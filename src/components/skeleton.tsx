@@ -347,10 +347,11 @@ export function SkeletonTimeline({
         <Skeleton className="h-6 w-20 rounded-full" />
         <Skeleton className="h-6 w-32 rounded-full" />
       </div>
-      <div className="flex flex-col gap-md border-l border-border-subtle pl-md">
+      <div className="relative flex flex-col gap-md pl-7">
+        <span className="pointer-events-none absolute inset-y-0 left-[11px] w-px bg-border-subtle" aria-hidden />
         {Array.from({ length: items }, (_, index) => (
           <div key={index} className="relative flex flex-col gap-xs">
-            <Skeleton className="absolute -left-[calc(0.5rem+5px)] top-1 size-2.5 rounded-full" />
+            <Skeleton className="absolute left-[11px] top-1 size-2.5 -translate-x-1/2 rounded-full" />
             <Skeleton className="h-3.5 w-40" />
             <Skeleton className="h-3 w-full" />
             <Skeleton className="h-3 w-[66%]" />
@@ -395,27 +396,49 @@ export function SkeletonProfileCard({
 /** Tela de login (Suspense / pré-mount). */
 export function SkeletonLogin({ label = "Carregando" }: { label?: string }) {
   return (
-    <SkeletonStatus
-      label={label}
-      className="flex min-h-screen flex-col items-center justify-center bg-surface-canvas px-md py-xl"
-    >
-      <div className="w-full max-w-[420px] rounded-xl border border-border-subtle bg-surface-card p-lg shadow-card">
-        <div className="mb-lg flex flex-col gap-md border-b border-border-subtle pb-md">
-          <Skeleton className="h-12 w-40 rounded-md" />
-          <Skeleton className="h-5 w-48" />
-          <Skeleton className="h-3 w-full" />
-          <Skeleton className="h-3 w-[80%]" />
+    <SkeletonStatus label={label} className="relative min-h-screen overflow-hidden">
+      <div
+        className="pointer-events-none absolute inset-0 bg-[url('/images/login/bg-split.jpg')] bg-cover bg-center"
+        aria-hidden
+      />
+      <div className="relative z-10 grid min-h-screen lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="hidden items-center justify-start px-xl py-2xl lg:flex lg:pl-[clamp(2.75rem,5.5vw,5rem)] lg:pr-[clamp(1rem,8vw,6rem)]">
+          <div className="flex w-full max-w-[30rem] flex-col gap-2xl xl:max-w-[32rem]">
+            <Skeleton className="h-[5.25rem] w-64 rounded-md xl:h-24 xl:w-72" />
+            <div className="flex flex-col gap-sm">
+              <Skeleton className="h-8 w-full max-w-[17rem]" />
+              <Skeleton className="h-10 w-72" />
+              <Skeleton className="mt-sm h-5 w-full max-w-[22rem]" />
+            </div>
+            <div className="flex flex-col gap-lg">
+              {Array.from({ length: 4 }, (_, index) => (
+                <div key={index} className="flex items-center gap-md">
+                  <Skeleton className="h-11 w-11 rounded-md" />
+                  <Skeleton className="h-5 w-52" />
+                </div>
+              ))}
+            </div>
+            <Skeleton className="h-4 w-80 max-w-full" />
+          </div>
         </div>
-        <div className="flex flex-col gap-md">
-          <div className="flex flex-col gap-xs">
-            <Skeleton className="h-3 w-16" />
-            <Skeleton className="h-input w-full rounded-md" />
+        <div className="flex min-h-screen items-center justify-center px-md py-xl lg:justify-start lg:pl-[clamp(0.5rem,2.5vw,1.75rem)] lg:pr-sm xl:pl-[clamp(0.75rem,3vw,2.25rem)]">
+          <div className="w-full max-w-[29.5rem] rounded-xl border border-white/10 bg-[#121e2c] p-lg lg:p-10">
+            <div className="mb-lg flex flex-col items-center gap-md border-b border-brass/25 pb-md">
+              <Skeleton className="h-[4.5rem] w-52 rounded-md lg:h-20 lg:w-56" />
+              <Skeleton className="h-4 w-36" />
+            </div>
+            <div className="flex flex-col gap-md">
+              <div className="flex flex-col gap-xs">
+                <Skeleton className="h-3 w-16" />
+                <Skeleton className="h-input w-full rounded-md" />
+              </div>
+              <div className="flex flex-col gap-xs">
+                <Skeleton className="h-3 w-14" />
+                <Skeleton className="h-input w-full rounded-md" />
+              </div>
+              <Skeleton className="mt-xs h-control w-full rounded-md bg-brass/40" />
+            </div>
           </div>
-          <div className="flex flex-col gap-xs">
-            <Skeleton className="h-3 w-14" />
-            <Skeleton className="h-input w-full rounded-md" />
-          </div>
-          <Skeleton className="mt-sm h-control w-full rounded-md" />
         </div>
       </div>
     </SkeletonStatus>

@@ -69,7 +69,7 @@ Cargo do colaborador. As permissões ficam em JSON.
 | id | INT | não | PK, autoincremento | |
 | nome | VARCHAR(255) | sim | | Nome do cargo |
 | descricao | VARCHAR(255) | sim | | |
-| permissao_json | TEXT | sim | | Permissões em JSON: por módulo (`dashboard`, `atendimentos`, `debitos`, `condominios`, `unidades`, `relatorios`, `importacoes`, `usuarios`, `cargos`, `auditoria`) e ação (`ler`, `criar`, `editar`, `excluir`, `exportar` em relatórios). Ver `src/lib/permissions/modulos.ts`. Cargos de fábrica com JSON vazio/`{}` são reparados na subida (`garantirIdentidadeInicialPg`) e pela migration `2026-11-11-reparar-permissao-json-cargos-padrao.sql`. |
+| permissao_json | TEXT | sim | | Permissões em JSON: por módulo e ação (`ler`, `criar`, `editar`, `excluir`, `exportar`; em **negociacoes** também `confirmar`, `recusar`, `cancelar` para decisão de proposta). Ver `src/lib/permissions/modulos.ts`. Cargos de fábrica com JSON vazio/`{}` são reparados na subida (`ensureIdentitySeed` / `unirPermissoesCargo`) e por migrations em `docs/migrations/`. |
 | ativo | BOOLEAN | não | padrão `true` | Cargo inativo não deve ser atribuído a novos colaboradores |
 
 ## user
@@ -326,6 +326,9 @@ Proposta de negociação (T15). Não representa pagamento recebido. Protótipo: 
 | valores_aprovados_por_id | INT | sim | FK → user.id | Quem aprovou o acordo |
 | negotiation_queue_at | TIMESTAMPTZ | sim | | Entrada na fila de negociação (T26 opção A) |
 | negotiation_queue_by_user_id | INT | sim | FK → user.id | Atendente que encaminhou |
+| legal_assumption_at | TIMESTAMPTZ | sim | | Data/hora da assunção jurídica pelo advogado |
+| legal_assumption_by_user_id | INT | sim | FK → user.id | Advogado que assumiu |
+| legal_assumption_referral_id | VARCHAR(64) | sim | FK → legal_case_referral.id | Encaminhamento gerado na assunção |
 
 ## negotiation_next_step_decision
 

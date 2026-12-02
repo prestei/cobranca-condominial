@@ -1,7 +1,7 @@
 "use client";
 
 import { useCadastrosStatus } from "@/hooks/use-cadastros";
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { Calendar, Flag, Wallet } from "lucide-react";
 import { Badge } from "@/components/badge";
 import { Button } from "@/components/button";
@@ -12,7 +12,7 @@ import { useToast } from "@/components/toast";
 import { confirmacaoPagamentoAcordo, formatarData, formatarMoeda, type PagamentoAcordo } from "@/data/catalogo";
 import { useCadastros } from "@/hooks/use-cadastros";
 import { identificadorColaboradorPorId } from "@/lib/colaboradores/re";
-import type { ResumoAcordo } from "@/lib/acordos/resumo";
+import { parcelasElegiveisParaPagamento, type ResumoAcordo } from "@/lib/acordos/resumo";
 import { aplicarMascaraMoedaPtBr } from "@/lib/moeda-input";
 import {
   centavosMonetarios,
@@ -70,6 +70,7 @@ export function AcordoAcompanhamentoBlock({
   const [resumo, setResumo] = useState<ResumoAcordo | null>(null);
   const [loading, setLoading] = useState(true);
   const [salvando, setSalvando] = useState(false);
+  const podeIncluirParcela = podeRegistrar || podeCorrigir;
 
   const [novaNumero, setNovaNumero] = useState("1");
   const [novaValor, setNovaValor] = useState("");
@@ -80,6 +81,22 @@ export function AcordoAcompanhamentoBlock({
   const [dataPagamento, setDataPagamento] = useState("");
   const [referenciaPagamento, setReferenciaPagamento] = useState("");
   const [confirmacaoPagamento, setConfirmacaoPagamento] = useState<string>("Confirmado");
+
+  const parcelasParaPagamento = useMemo(
+    () => (resumo ? parcelasElegiveisParaPagamento(resumo.parcelas) : []),
+    [resumo],
+  );
+
+  useEffect(() => {
+    if (parcelasParaPagamento.length === 0) {
+      if (parcelaPagamentoId) setParcelaPagamentoId("");
+      return;
+    }
+    const selecionadaAindaElegivel = parcelasParaPagamento.some((parcela) => parcela.id === parcelaPagamentoId);
+    if (!selecionadaAindaElegivel) {
+      setParcelaPagamentoId(parcelasParaPagamento[0]!.id);
+    }
+  }, [parcelasParaPagamento, parcelaPagamentoId]);
 
   const carregar = useCallback(async () => {
     setLoading(true);
@@ -129,7 +146,7 @@ export function AcordoAcompanhamentoBlock({
   }, [parcelaPagamentoId, resumo]);
 
   async function registrarParcela() {
-    if (!podeRegistrar) return;
+    if (!podeIncluirParcela) return;
     setSalvando(true);
     try {
       const response = await fetch(`/api/propostas/${propostaId}/parcelas`, {
@@ -226,7 +243,7 @@ export function AcordoAcompanhamentoBlock({
   }
 
   const camposNovaParcela =
-    podeRegistrar ? (
+    podeIncluirParcela ? (
       <div className="flex flex-col gap-md">
         <FormField label="Número da parcela">
           <Input
@@ -256,7 +273,7 @@ export function AcordoAcompanhamentoBlock({
     ) : null;
 
   const camposPagamento =
-    podeRegistrar && resumo && resumo.parcelas.length > 0 ? (
+    podeRegistrar && parcelasParaPagamento.length > 0 ? (
       <>
         <FormField label="Parcela">
           <Select
@@ -264,13 +281,11 @@ export function AcordoAcompanhamentoBlock({
             value={parcelaPagamentoId}
             onChange={(event) => setParcelaPagamentoId(event.target.value)}
           >
-            {resumo.parcelas
-              .filter((parcela) => parcela.status !== "Paga" && parcela.status !== "Cancelada")
-              .map((parcela) => (
-                <option key={parcela.id} value={parcela.id}>
-                  {parcela.numero} — {formatarMoeda(parcela.valorPrevisto)} — venc. {formatarData(parcela.vencimentoEm)}
-                </option>
-              ))}
+            {parcelasParaPagamento.map((parcela) => (
+              <option key={parcela.id} value={parcela.id}>
+                {parcela.numero} — {formatarMoeda(parcela.valorPrevisto)} — venc. {formatarData(parcela.vencimentoEm)}
+              </option>
+            ))}
           </Select>
         </FormField>
         <div className="grid gap-sm sm:grid-cols-2">
@@ -315,7 +330,7 @@ export function AcordoAcompanhamentoBlock({
     ) : null;
 
   const formularioNovaParcela =
-    podeRegistrar ? (
+    podeIncluirParcela ? (
       <div className="flex flex-col gap-sm">
         {camposNovaParcela}
         <Button type="button" disabled={salvando} onClick={() => void registrarParcela()}>
@@ -325,16 +340,20 @@ export function AcordoAcompanhamentoBlock({
     ) : null;
 
   const formularioPagamento =
-    podeRegistrar && resumo && resumo.parcelas.length > 0 ? (
-      <div className="flex flex-col gap-sm">
-        {camposPagamento}
-        <Button type="button" disabled={salvando} onClick={() => void registrarPagamento()}>
-          Registrar pagamento
-        </Button>
-      </div>
-    ) : (
-      <p className="text-body-sm text-on-surface-variant">Cadastre ao menos uma parcela antes de registrar pagamento.</p>
-    );
+    podeRegistrar && resumo ? (
+      parcelasParaPagamento.length > 0 ? (
+        <div className="flex flex-col gap-sm">
+          {camposPagamento}
+          <Button type="button" disabled={salvando} onClick={() => void registrarPagamento()}>
+            Registrar pagamento
+          </Button>
+        </div>
+      ) : resumo.parcelas.length > 0 ? (
+        <p className="text-body-sm text-on-surface-variant">Todas as parcelas estão pagas ou canceladas.</p>
+      ) : (
+        <p className="text-body-sm text-on-surface-variant">Cadastre ao menos uma parcela antes de registrar pagamento.</p>
+      )
+    ) : null;
 
   const parcelaInvalida =
     !novaNumero.trim() || !novaValor.trim() || !novaVencimento.trim() || Number.isNaN(Number(novaNumero));
@@ -348,11 +367,30 @@ export function AcordoAcompanhamentoBlock({
   }
 
   if (!resumo) {
-    return null;
+    if (modo === "completo") return null;
+    return (
+      <>
+        <SheetBody>
+          <p className="text-body-sm text-on-surface-variant">
+            Não foi possível carregar o cronograma do acordo. Confirme se a proposta está aceita e tente novamente.
+          </p>
+        </SheetBody>
+        {onFechar ? <SheetFooterForm onClose={() => onFechar()} saveLabel="Adicionar parcela" saveDisabled /> : null}
+      </>
+    );
   }
 
   if (modo === "nova-parcela") {
-    if (!podeRegistrar) return null;
+    if (!podeIncluirParcela) {
+      return (
+        <>
+          <SheetBody>
+            <p className="text-body-sm text-on-surface-variant">Sem permissão para incluir parcelas neste acordo.</p>
+          </SheetBody>
+          <SheetFooterForm onClose={() => onFechar?.()} saveLabel="Adicionar parcela" saveDisabled />
+        </>
+      );
+    }
     return (
       <SheetForm
         onSubmit={(event) => {
@@ -373,13 +411,15 @@ export function AcordoAcompanhamentoBlock({
 
   if (modo === "registrar-pagamento") {
     if (!podeRegistrar) return null;
-    if (!resumo.parcelas.length) {
+    if (parcelasParaPagamento.length === 0) {
+      const mensagemSemParcela =
+        resumo.parcelas.length > 0
+          ? "Não há parcelas pendentes para registrar pagamento."
+          : "Cadastre ao menos uma parcela antes de registrar pagamento.";
       return (
         <>
           <SheetBody>
-            <p className="text-body-sm text-on-surface-variant">
-              Cadastre ao menos uma parcela antes de registrar pagamento.
-            </p>
+            <p className="text-body-sm text-on-surface-variant">{mensagemSemParcela}</p>
           </SheetBody>
           <SheetFooterForm onClose={() => onFechar?.()} saveLabel="Registrar pagamento" saveDisabled />
         </>
@@ -509,7 +549,7 @@ export function AcordoAcompanhamentoBlock({
         </div>
       ) : null}
 
-      {podeRegistrar && resumo.parcelas.length > 0 ? (
+      {podeRegistrar && resumo ? (
         <div className="flex flex-col gap-sm rounded-md border border-border-subtle bg-surface px-md py-sm">
           <p className="text-label-sm text-on-surface">Registrar pagamento</p>
           {formularioPagamento}

@@ -27,47 +27,64 @@ const propostaBase = (partial?: Partial<PropostaNegociacao>): PropostaNegociacao
     ...partial,
   }) as PropostaNegociacao;
 
-const cadastrosMinimo = (unidade: Unidade, propostas: PropostaNegociacao[]) =>
-  ({ unidades: [unidade], propostasNegociacao: propostas, debitos: [] }) as never;
+const cadastroVazio = { propostasNegociacao: [] as PropostaNegociacao[], debitos: [] };
 
-test("unidade em cobrança sem acordo confirmado permanece na fila de atendimento", () => {
-  const unidade = unidadeBase();
-  assert.equal(unidadeElegivelFilaAtendimento(unidade, cadastrosMinimo(unidade, [])), true);
+test("unidade em cobrança sem negociação permanece na fila de atendimento", () => {
+  assert.equal(unidadeElegivelFilaAtendimento(unidadeBase(), cadastroVazio), true);
 });
 
-test("unidade com proposta aceita e acordo confirmado sai da fila de atendimento", () => {
-  const unidade = unidadeBase({ situacao: "Em acordo" });
+test("unidade com proposta aceita ou em acordo sai da fila de atendimento", () => {
   assert.equal(
-    unidadeElegivelFilaAtendimento(unidade, cadastrosMinimo(unidade, [propostaBase()])),
+    unidadeElegivelFilaAtendimento(unidadeBase({ situacao: "Em acordo" }), {
+      propostasNegociacao: [propostaBase()],
+      debitos: [],
+    }),
+    false,
+  );
+  assert.equal(
+    unidadeElegivelFilaAtendimento(unidadeBase(), {
+      propostasNegociacao: [propostaBase({ acordoConfirmadoEm: "" })],
+      debitos: [],
+    }),
     false,
   );
 });
 
-test("proposta em análise remove a unidade da fila de atendimento", () => {
-  const unidade = unidadeBase();
+test("proposta em análise encaminhada à negociação remove a unidade da fila de atendimento", () => {
   assert.equal(
-    unidadeElegivelFilaAtendimento(
-      unidade,
-      cadastrosMinimo(unidade, [
+    unidadeElegivelFilaAtendimento(unidadeBase(), {
+      propostasNegociacao: [
         propostaBase({
           status: "Em análise",
           acordoConfirmadoEm: "",
           filaNegociacaoEm: "2026-01-12T10:00:00.000Z",
           filaNegociacaoPorId: 3,
         }),
-      ]),
-    ),
+      ],
+      debitos: [],
+    }),
     false,
   );
 });
 
-test("proposta recusada permite a unidade voltar à fila de atendimento", () => {
-  const unidade = unidadeBase();
+test("proposta em análise sem encaminhamento à negociação permanece na fila", () => {
   assert.equal(
-    unidadeElegivelFilaAtendimento(
-      unidade,
-      cadastrosMinimo(unidade, [propostaBase({ status: "Recusada", acordoConfirmadoEm: "" })]),
-    ),
+    unidadeElegivelFilaAtendimento(unidadeBase(), {
+      propostasNegociacao: [
+        propostaBase({ status: "Em análise", acordoConfirmadoEm: "", filaNegociacaoEm: "" }),
+      ],
+      debitos: [],
+    }),
+    true,
+  );
+});
+
+test("proposta recusada permite a unidade voltar à fila de atendimento", () => {
+  assert.equal(
+    unidadeElegivelFilaAtendimento(unidadeBase(), {
+      propostasNegociacao: [propostaBase({ status: "Recusada", acordoConfirmadoEm: "" })],
+      debitos: [],
+    }),
     true,
   );
 });

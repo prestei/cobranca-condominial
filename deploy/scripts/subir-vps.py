@@ -174,11 +174,9 @@ class DeployTransport:
 
     def git_sync_project(self, app_dir: str, remote_url: str, branch: str, github_token: str | None) -> None:
         sys.path.insert(0, str(DEPLOY / "scripts"))
-        from deploy_git import remote_git_sync_command, ssh_to_https
+        from deploy_git import remote_clone_url, remote_git_sync_command
 
-        deploy_url = remote_url
-        if github_token and deploy_url.startswith("git@"):
-            deploy_url = ssh_to_https(deploy_url)
+        deploy_url = remote_clone_url(remote_url)
 
         cmd = remote_git_sync_command(
             app_dir=app_dir,
@@ -237,17 +235,35 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         default=DEFAULT_DOMAIN,
         help=f"Domínio HTTPS (padrão: {DEFAULT_DOMAIN})",
     )
+    parser.add_argument(
+        "--allow-dirty",
+        action="store_true",
+        help="Não exige working tree limpo (útil antes de push do próprio fix de deploy)",
+    )
+    parser.add_argument(
+        "--use-secrets",
+        action="store_true",
+        help="Lê VPS_HOST/VPS_PASSWORD de deploy/secrets/vps.env (não repete senha na linha de comando)",
+    )
     return parser.parse_args(argv)
 
 
 def main() -> int:
     args = parse_args(sys.argv[1:])
+    secrets_from_file: dict[str, str] = {}
+    if args.use_secrets:
+        sys.path.insert(0, str(DEPLOY / "scripts"))
+        from deploy_git import load_secrets
+
+        secrets_from_file = load_secrets()
+
     if not args.host or not args.password:
-        banner()
+        if not (args.use_secrets and secrets_from_file.get("VPS_HOST") and secrets_from_file.get("VPS_PASSWORD")):
+            banner()
     ensure_local_tools()
 
-    host = args.host or ask("IP da VPS")
-    password = args.password or ask("Senha SSH (root)", secret=True)
+    host = args.host or secrets_from_file.get("VPS_HOST") or ask("IP da VPS")
+    password = args.password or secrets_from_file.get("VPS_PASSWORD") or ask("Senha SSH (root)", secret=True)
     domain = normalize_domain(args.domain)
     user = DEFAULT_USER
     app_dir = DEFAULT_APP_DIR
@@ -261,10 +277,14 @@ def main() -> int:
     trust_host(host)
 
     sys.path.insert(0, str(DEPLOY / "scripts"))
-    from deploy_git import load_secrets as load_deploy_secrets, preflight_deploy, ssh_to_https
+    from deploy_git import (
+        load_secrets as load_deploy_secrets,
+        preflight_deploy,
+        remote_clone_url,
+    )
 
     print("\n==> Validando git local (commit publicado no origin)")
-    remote_url, branch = preflight_deploy()
+    remote_url, branch = preflight_deploy(strict_clean=not args.allow_dirty)
 
     transport = DeployTransport(host, user, password)
     deploy_secrets = load_deploy_secrets()
@@ -278,9 +298,7 @@ def main() -> int:
     transport.ssh(f"mkdir -p '{app_dir}/deploy'")
 
     print("\n==> 2/5 Atualizando código na VPS (git)")
-    deploy_url = remote_url
-    if github_token and deploy_url.startswith("git@"):
-        deploy_url = ssh_to_https(deploy_url)
+    deploy_url = remote_clone_url(remote_url)
     transport.git_sync_project(app_dir, deploy_url, branch, github_token)
 
     print("\n==> 3/5 Enviando .env.production")

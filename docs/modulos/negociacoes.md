@@ -17,7 +17,7 @@ Registrar tratativas de negociação vinculadas à unidade e aos débitos pertin
 
 | Onde | Descrição |
 | --- | --- |
-| **`/negociacoes`** | Tela exclusiva **sem tabela**: painel `NegociacoesPainel` (carteira em cards + detalhe fixo no desktop), `FiltrosSection` + `FilterBar` (busca textual e condomínio; respeita `escopoCondominios`), abas **Por condomínio** (`NegociacoesPorCondominioLista`, acordeão por condomínio) e **Geral** (grade paginada), chips de status no hero (**Em análise**, **Aceita**, **Recusada**, **Cancelada**, **Quitadas**, **Todas**), `PropostaNegociacaoCard` (link discreto «Encaminhar p/ jurídico» no rodapé do card, com `juridico.criar`), `PropostaNegociacaoDetalheConteudo`, sheet mobile (`PropostaDetalheSheet`), **Novo** (`NegociacaoNovaPropostaSheet`) |
+| **`/negociacoes`** | Tela exclusiva **sem tabela**: painel `NegociacoesPainel` (carteira em cards + detalhe fixo no desktop), `FiltrosSection` + `FilterBar` (busca textual e condomínio; respeita `escopoCondominios`), abas **Por condomínio** (`NegociacoesPorCondominioLista`, acordeão por condomínio) e **Geral** (grade paginada), chips de status no hero (**Em análise**, **Aceita**, **Recusada**, **Cancelada**, **Quitadas**, **Todas**), `PropostaNegociacaoCard` — **Advogado:** botão **Assumir juridicamente** quando a negociação exige intervenção (`juridico.editar`); **demais perfis:** link «Encaminhar p/ jurídico» (`juridico.criar`); `PropostaNegociacaoDetalheConteudo`, sheet mobile (`PropostaDetalheSheet`), **Novo** (`NegociacaoNovaPropostaSheet`) |
 | Fila de cobranças | Ação **Proposta** por unidade → `PropostaNegociacaoSheet` |
 | Histórico da unidade | Botão **Proposta** no sheet de linha do tempo |
 | Acordo confirmado | Bloco **Acompanhamento do acordo** no sheet (parcelas + pagamentos) |
@@ -35,7 +35,10 @@ Reutiliza o módulo **atendimentos** (palitagem na mesma carteira):
 | --- | --- |
 | Listar propostas / parcelas / pagamentos | `atendimentos.ler` **ou** `negociacoes.ler` |
 | Registrar proposta, parcela ou pagamento | `atendimentos.criar` / `negociacoes.criar` |
-| Confirmar acordo, corrigir ou cancelar parcela / pagamento | `atendimentos.editar` **ou** `negociacoes.editar` |
+| Confirmar acordo (`Aceita`) | `negociacoes.confirmar` |
+| Recusar proposta (`Recusada`) | `negociacoes.recusar` |
+| Cancelar proposta (`Cancelada`) | `negociacoes.cancelar` |
+| Corrigir parcela / pagamento | `atendimentos.editar` **ou** `negociacoes.editar` |
 | Configurar alçada por advogado | `usuarios.criar` (administradora) — `PATCH /api/negociacoes/regras-advogado` |
 
 ## API
@@ -47,14 +50,15 @@ Reutiliza o módulo **atendimentos** (palitagem na mesma carteira):
 | GET | `/api/propostas` | `atendimentos.ler` | Query: `unidadeId`, `condominioId`, `status` |
 | POST | `/api/propostas` | `atendimentos.criar` | Nova proposta — status **Em análise** |
 | GET | `/api/propostas/[id]` | `atendimentos.ler` | Detalhe |
-| PATCH | `/api/propostas/[id]` | `atendimentos.editar` | Status; `termosAprovados` obrigatório se **Aceita** |
+| PATCH | `/api/propostas/[id]` | Status: `negociacoes.confirmar` / `recusar` / `cancelar` conforme destino. Conteúdo (**Em análise**): `negociacoes.editar` ou `atendimentos.editar` | Status; `termosAprovados` obrigatório se **Aceita**. Ajuste: `valorProposto`, `debitoIds`, `quantidadeParcelas`, `observacoes` |
+| POST | `/api/propostas/[id]/assumir-juridicamente` | Perfil **advogado** + `juridico.editar` + `negociacoes.ler` | Registra advogado e data/hora da assunção, cria `legal_case_referral` (**Encaminhado**) e grava vínculo na proposta — **não** altera status do acordo |
 
 ### Parcelas e pagamentos (T16)
 
 | Método | Path | Permissão | Descrição |
 | --- | --- | --- | --- |
 | GET | `/api/propostas/[id]/parcelas` | `atendimentos.ler` | Proposta **Aceita**: parcelas + `resumo`; caso contrário `200` com `{ parcelas: [], resumo: null }` (sem 409 na leitura) |
-| POST | `/api/propostas/[id]/parcelas` | `atendimentos.criar` | Body: `{ parcelas: [{ numero, valorPrevisto, vencimentoEm }] }` — só proposta **Aceita** |
+| POST | `/api/propostas/[id]/parcelas` | `atendimentos.criar` ou `negociacoes.criar` ou `editar` no módulo equivalente | Body: `{ parcelas: [{ numero, valorPrevisto, vencimentoEm }] }` — só proposta **Aceita** |
 | GET | `/api/propostas/[id]/pagamentos` | `atendimentos.ler` | Pagamentos + `resumo` |
 | POST | `/api/propostas/[id]/pagamentos` | `atendimentos.criar` | Body: `parcelaId`, `valor`, `dataPagamento`, `referenciaComprovante?`, `confirmacao?` (`Informado` \| `Confirmado`) |
 | PATCH | `/api/parcelas-acordo/[id]` | `atendimentos.editar` | Correção auditada: `valorPrevisto`, `vencimentoEm` |
@@ -68,7 +72,7 @@ Regras: `src/lib/negociacoes/service.ts`, `src/lib/acordos/service.ts`, cálculo
 
 - Vinculada à unidade, autor e débitos da mesma unidade.
 - Estados: **Em análise**, **Aceita**, **Recusada**, **Cancelada**.
-- **Aceita** grava termos e origem do acordo; não baixa débito nem registra pagamento. Ao confirmar o acordo, a unidade **sai** da fila de `/atendimentos` e a `collection_assignment` vigente é encerrada (`src/lib/fila/unidade-fila-atendimento.ts`, `encerrar-carteira-vigente.ts`).
+- **Aceita** grava termos e origem do acordo; não baixa débito nem registra pagamento. Decisões **Em análise** usam flags do cargo em `role.permissao_json`: `negociacoes.confirmar`, `negociacoes.recusar`, `negociacoes.cancelar` (matriz em `/cargos`). Padrão de fábrica: **Administrador** e **Advogado** com as três; atendente sem decisão até a gestão liberar. Consultar e ajustar proposta usam `negociacoes.ler` / `negociacoes.editar` (advogado já tem no seed). Com proposta **Aceita** ou unidade em acordo, o caso **sai** de `/atendimentos`, da agenda de retornos e de **Próximos atendimentos** — acompanhamento só em `/negociacoes` (`unidadeEmNegociacaoOperacional`, `unidade-fila-atendimento.ts`). Ao confirmar o acordo, a `collection_assignment` vigente é encerrada (`encerrar-carteira-vigente.ts`).
 - **Alçada do advogado:** ao registrar ou aprovar, o servidor valida desconto máximo (`lawyer_negotiation_rule`, padrão 30%) e quantidade máxima de parcelas (padrão 24) do advogado principal do condomínio. Administradora ignora limites.
 - **Responsáveis:** `valores_definidos_por_id` (registro), `valores_aprovados_por_id` (confirmação), `advogado_responsavel_id` (condomínio).
 - **Detalhe:** valores original/atualizado da dívida, desconto, quantidade de parcelas, cronograma opcional ao confirmar (`primeiroVencimento` + geração automática).
@@ -82,6 +86,7 @@ Regras: `src/lib/negociacoes/service.ts`, `src/lib/acordos/service.ts`, cálculo
 - **Integridade:** soma das parcelas ativas = valor negociado (±1 centavo); pagamento confirmado duplicado na mesma parcela é rejeitado.
 - **Potencial descumprimento:** indício quando há parcela **Vencida** sem quitação confirmada — **não** equivale a “acordo quebrado” (regra oficial pendente).
 - **Carteira vs. histórico quitado (`/negociacoes`):** proposta **Aceita** com **saldo restante zero** (pagamentos **Confirmados**, mesma regra de `calcularResumoAcordo`) é tratada como acordo quitado. Nos chips por status (**Em análise**, **Aceita**, etc.) a carteira **exclui** quitadas; o chip **Quitadas** mostra só o histórico quitado; o chip **Todas** lista **todas** as propostas do escopo (ativas + quitadas). Na aba **Por condomínio** com **Todas**, todos os acordeões de condomínio abrem expandidos. Indicadores do painel (propostas na carteira, acordos ativos, parcelas vencidas) consideram apenas propostas **não** quitadas.
+- **Assunção jurídica (advogado):** botão **Assumir juridicamente** só quando `negociacaoExigeIntervencaoAdvogado` — **Em análise**; acordo **Aceita** com parcelas vencidas ou potencial descumprimento. Uma assunção por proposta (`legal_assumption_at`). O histórico da negociação permanece; o acordo **não** é cancelado automaticamente.
 - **Saldo restante (T25):** ao confirmar acordo, o sistema grava snapshot financeiro por débito em `negotiation_proposal_debt` (valor original registrado, valor negociado alocado, desconto, pago confirmado e saldo restante) e atualiza o **valor atualizado exibido** no painel `/debitos` sem nova importação. Pagamentos **Confirmados** recalculam o saldo; **Informado** não conta. Importação não sobrescreve `valor_original` nem `valor_atualizado` de débitos em acordo formalizado (`Aceita`). Histórico em `negotiation_proposal_debt_financial_change` e `audit_log` (`debt`).
 - Correções administrativas geram `audit_log` com estado anterior (`agreement_installment`, `agreement_payment`).
 

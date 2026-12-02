@@ -16,6 +16,10 @@ import {
 } from "@/lib/db/repositories/negotiation-repository";
 import { openAssignmentForUnit, requireUnitInScope } from "@/lib/db/service-context";
 import { temPermissao } from "@/lib/permissions/check";
+import {
+  acaoNegociacoesParaStatusProposta,
+  mensagemSemPermissaoDecisaoProposta,
+} from "@/lib/negociacoes/proposta-status-permission";
 import { resolverPermissoesUsuario } from "@/lib/permissions/resolver";
 import {
   calcularTotaisDebitos,
@@ -53,6 +57,13 @@ export type PropostaNegociacaoStatusInput = {
   termosAprovados?: string;
   /** Ao aceitar: gera cronograma quando informado com quantidadeParcelas da proposta. */
   primeiroVencimento?: string;
+};
+
+export type PropostaNegociacaoConteudoInput = {
+  valorProposto: string;
+  observacoes?: string;
+  debitoIds: number[];
+  quantidadeParcelas?: number | null;
 };
 
 export type PropostaNegociacaoFiltros = {
@@ -309,6 +320,9 @@ export async function criarPropostaNegociacao(
     valoresAprovadosPorId: null,
     filaNegociacaoEm: criadoEm,
     filaNegociacaoPorId: userId,
+    assuncaoJuridicaEm: "",
+    assuncaoJuridicaPorId: null,
+    encaminhamentoJuridicoAssuncaoId: "",
   };
 
   const criada = await createNegotiationProposal(registro);
@@ -344,6 +358,74 @@ export async function criarPropostaNegociacao(
   return criada;
 }
 
+export async function atualizarConteudoPropostaNegociacao(
+  userId: number,
+  id: string,
+  input: PropostaNegociacaoConteudoInput,
+  meta?: { ip?: string; userAgent?: string },
+): Promise<PropostaNegociacao> {
+  const perm = await permissoesUsuario(userId);
+  if (!temPermissao(perm, "negociacoes", "editar") && !temPermissao(perm, "atendimentos", "editar")) {
+    throw new PropostaNegociacaoServiceError("Sem permissão para alterar a proposta.", 403);
+  }
+
+  const anterior = await findNegotiationProposalById(id);
+  if (!anterior) {
+    throw new PropostaNegociacaoServiceError("Proposta não encontrada.", 404);
+  }
+  await assertLeituraProposta(userId, anterior);
+
+  if (anterior.status !== "Em análise") {
+    throw new PropostaNegociacaoServiceError("Só é possível ajustar propostas em análise.", 409);
+  }
+
+  const pularAlcada = await usuarioAdministradora(userId);
+  const entrada: PropostaNegociacaoInput = {
+    condominioId: anterior.condominioId,
+    unidadeId: anterior.unidadeId,
+    valorProposto: input.valorProposto,
+    observacoes: input.observacoes,
+    debitoIds: input.debitoIds,
+    quantidadeParcelas: input.quantidadeParcelas,
+  };
+  const dados = await validarEntrada(entrada, userId, pularAlcada);
+
+  const atualizado: PropostaNegociacao = {
+    ...anterior,
+    valorProposto: dados.valorProposto,
+    observacoes: dados.observacoes,
+    debitoIds: dados.debitoIds,
+    quantidadeParcelas: dados.quantidadeParcelas,
+    valorDividaOriginal: dados.totais.original,
+    valorDividaAtualizada: dados.totais.atualizado,
+  };
+
+  const salvo = await updateNegotiationProposal(atualizado);
+  await writeAuditLog({
+    entity: "negotiation_proposal",
+    recordId: id,
+    action: "UPDATE",
+    previousData: JSON.stringify({
+      valorProposto: anterior.valorProposto,
+      observacoes: anterior.observacoes,
+      debitoIds: anterior.debitoIds,
+      quantidadeParcelas: anterior.quantidadeParcelas,
+    }),
+    newData: JSON.stringify({
+      valorProposto: salvo.valorProposto,
+      observacoes: salvo.observacoes,
+      debitoIds: salvo.debitoIds,
+      quantidadeParcelas: salvo.quantidadeParcelas,
+    }),
+    changedFields: "valor_proposto, observacoes, debito_ids, quantidade_parcelas, valor_divida_original, valor_divida_atualizada",
+    userId,
+    ip: meta?.ip,
+    userAgent: meta?.userAgent,
+  });
+
+  return salvo;
+}
+
 export async function atualizarStatusPropostaNegociacao(
   userId: number,
   id: string,
@@ -351,11 +433,6 @@ export async function atualizarStatusPropostaNegociacao(
   meta?: { ip?: string; userAgent?: string },
 ): Promise<PropostaNegociacao> {
   const perm = await permissoesUsuario(userId);
-  const podeEditarAtendimento = temPermissao(perm, "atendimentos", "editar");
-  const podeEditarNegociacao = temPermissao(perm, "negociacoes", "editar");
-  if (!podeEditarAtendimento && !podeEditarNegociacao) {
-    throw new PropostaNegociacaoServiceError("Sem permissão para alterar o status da proposta.", 403);
-  }
 
   const anterior = await findNegotiationProposalById(id);
   if (!anterior) {
@@ -369,34 +446,9 @@ export async function atualizarStatusPropostaNegociacao(
   }
   validarTransicaoStatus(anterior.status, status);
 
-  const pularAlcada = await usuarioAdministradora(userId);
-  if (status === "Aceita") {
-    const { regra } = await carregarRegraAdvogadoResponsavel(anterior.condominioId);
-    const alcada = validarAlcadaNegociacao(
-      regra,
-      {
-        valorDividaAtualizada: anterior.valorDividaAtualizada || "0",
-        valorProposto: anterior.valorProposto,
-        quantidadeParcelas: anterior.quantidadeParcelas,
-      },
-      { pularValidacao: pularAlcada },
-    );
-    if (!alcada.ok) {
-      throw new PropostaNegociacaoServiceError(
-        alcada.mensagens[0] ?? "Não é possível aprovar condições fora da alçada.",
-        403,
-        alcada.mensagens,
-      );
-    }
-    if (
-      podeEditarNegociacao &&
-      !podeEditarAtendimento &&
-      anterior.advogadoResponsavelId != null &&
-      anterior.advogadoResponsavelId !== userId &&
-      !pularAlcada
-    ) {
-      throw new PropostaNegociacaoServiceError("Apenas o advogado responsável pode confirmar este acordo.", 403);
-    }
+  const acaoDecisao = acaoNegociacoesParaStatusProposta(status);
+  if (!acaoDecisao || !temPermissao(perm, "negociacoes", acaoDecisao)) {
+    throw new PropostaNegociacaoServiceError(mensagemSemPermissaoDecisaoProposta(status), 403);
   }
 
   let termosAprovados = anterior.termosAprovados;

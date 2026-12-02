@@ -14,7 +14,7 @@ Gestão de colaboradores, login individual, código RE para todos os colaborador
 
 ## Rotas e telas
 
-- `/login` — `src/app/login/page.tsx` — entrada com código e senha
+- `/login` — `src/app/login/page.tsx` — entrada com código e senha; layout split (fundo `public/images/login/bg-split.jpg`, painel institucional à esquerda em `lg+`, card escuro com logo oficial à direita)
 - `/usuarios` — `src/app/usuarios/page.tsx` — CRUD, situação ativo/inativo, RE e condomínios do advogado (sheet)
 
 ## Perfis e permissões
