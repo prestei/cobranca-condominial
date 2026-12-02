@@ -51,4 +51,27 @@ export function parcelasCoerentesComValorAcordado(somaParcelasCent: number, valo
   return Math.abs(somaParcelasCent - valorAcordadoCent) <= 1;
 }
 
+/** Cronograma parcial: soma ativa não pode ultrapassar o valor negociado. */
+export function somaParcelasAtivaNaoExcedeAcordado(somaParcelasCent: number, valorAcordadoCent: number): boolean {
+  return somaParcelasCent <= valorAcordadoCent + 1;
+}
+
+/** Valor previsto sugerido ao incluir a próxima parcela (resto ÷ parcelas faltantes, quando houver). */
+export function sugerirValorProximaParcela(
+  valorAcordado: string,
+  parcelasAtivas: { valorPrevisto: string }[],
+  quantidadeTotalEsperada: number | null | undefined,
+): string {
+  const somaCent = parcelasAtivas.reduce((sum, item) => sum + centavos(item.valorPrevisto), 0);
+  const alvoCent = centavos(valorAcordado);
+  const restanteCent = Math.max(0, alvoCent - somaCent);
+  if (restanteCent <= 0) return "0.00";
+  const faltam =
+    quantidadeTotalEsperada && quantidadeTotalEsperada > parcelasAtivas.length
+      ? quantidadeTotalEsperada - parcelasAtivas.length
+      : 1;
+  const partes = distribuirValorEmParcelas(deCentavos(restanteCent), faltam);
+  return partes[0] ?? deCentavos(restanteCent);
+}
+
 export { centavos as centavosMonetarios, deCentavos as monetarioDeCentavos };

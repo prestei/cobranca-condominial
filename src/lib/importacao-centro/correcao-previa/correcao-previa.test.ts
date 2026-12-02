@@ -43,7 +43,7 @@ test("aplicarCorrecoesPayloadDebitos rejeita campo não autorizado", () => {
     valorPago: "",
     identificadorExterno: "",
   };
-  const { erros } = aplicarCorrecoesPayloadDebitos(row, { referencia: "10/2026" });
+  const { erros } = aplicarCorrecoesPayloadDebitos(row, { status: "Pago" });
   assert.ok(erros.some((item) => item.includes("não pode ser corrigido")));
 });
 

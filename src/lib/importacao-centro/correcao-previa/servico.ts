@@ -120,7 +120,12 @@ export async function corrigirLinhaPreviaDebitos(
     throw new ImportacaoCentroError("Esta linha não possui dados corrigíveis.", 400);
   }
 
-  const { payload: payloadCorrigido, aplicadas, erros } = aplicarCorrecoesPayloadDebitos(payloadBase, input.campos);
+  const { payload: payloadCorrigido, aplicadas, erros } = aplicarCorrecoesPayloadDebitos(payloadBase, input.campos, {
+    contexto: {
+      condominios: sessao.contexto.condominios,
+      unidades: sessao.contexto.unidades,
+    },
+  });
   if (aplicadas.length === 0 && erros.length === 0) {
     throw new ImportacaoCentroError("Nenhuma alteração válida foi informada.", 400);
   }

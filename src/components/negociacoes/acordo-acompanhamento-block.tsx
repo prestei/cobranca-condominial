@@ -14,11 +14,18 @@ import { useCadastros } from "@/hooks/use-cadastros";
 import { identificadorColaboradorPorId } from "@/lib/colaboradores/re";
 import type { ResumoAcordo } from "@/lib/acordos/resumo";
 import { aplicarMascaraMoedaPtBr } from "@/lib/moeda-input";
+import {
+  centavosMonetarios,
+  monetarioDeCentavos,
+  sugerirValorProximaParcela,
+} from "@/lib/negociacoes/parcelamento";
 
 type ModoAcordoAcompanhamento = "completo" | "nova-parcela" | "registrar-pagamento";
 
 type Props = {
   propostaId: string;
+  /** Quantidade acordada na proposta — usada para sugerir o valor da próxima parcela. */
+  quantidadeParcelas?: number | null;
   podeRegistrar: boolean;
   podeCorrigir: boolean;
   onChanged?: () => void;
@@ -36,8 +43,19 @@ const badgeParcela: Record<string, "success" | "secondary" | "error" | "neutral"
   Cancelada: "neutral",
 };
 
+function parcelasAtivasDoResumo(resumo: ResumoAcordo) {
+  return resumo.parcelas.filter((item) => item.status !== "Cancelada");
+}
+
+function valorMoedaParaCampo(valor: string): string {
+  const cent = centavosMonetarios(valor);
+  if (cent <= 0) return "";
+  return aplicarMascaraMoedaPtBr(String(cent));
+}
+
 export function AcordoAcompanhamentoBlock({
   propostaId,
+  quantidadeParcelas,
   podeRegistrar,
   podeCorrigir,
   onChanged,
@@ -61,7 +79,7 @@ export function AcordoAcompanhamentoBlock({
   const [valorPagamento, setValorPagamento] = useState("");
   const [dataPagamento, setDataPagamento] = useState("");
   const [referenciaPagamento, setReferenciaPagamento] = useState("");
-  const [confirmacaoPagamento, setConfirmacaoPagamento] = useState<string>("Informado");
+  const [confirmacaoPagamento, setConfirmacaoPagamento] = useState<string>("Confirmado");
 
   const carregar = useCallback(async () => {
     setLoading(true);
@@ -78,19 +96,37 @@ export function AcordoAcompanhamentoBlock({
         return;
       }
       setResumo(payload.resumo);
-      if (!parcelaPagamentoId && payload.resumo.parcelas.length > 0) {
-        setParcelaPagamentoId(payload.resumo.parcelas[0]?.id ?? "");
+      const parcelaAlvo =
+        payload.resumo.parcelas.find((item) => item.status !== "Paga" && item.status !== "Cancelada") ??
+        payload.resumo.parcelas[0];
+      if (parcelaAlvo) {
+        setParcelaPagamentoId(parcelaAlvo.id);
       }
       const proximoNumero = payload.resumo.parcelas.reduce((max, item) => Math.max(max, item.numero), 0) + 1;
       setNovaNumero(String(proximoNumero));
+      const ativas = parcelasAtivasDoResumo(payload.resumo);
+      const sugerido = sugerirValorProximaParcela(payload.resumo.valorAcordado, ativas, quantidadeParcelas);
+      setNovaValor(valorMoedaParaCampo(sugerido));
     } finally {
       setLoading(false);
     }
-  }, [propostaId, toast]);
+  }, [propostaId, quantidadeParcelas, toast]);
 
   useEffect(() => {
     void carregar();
   }, [carregar]);
+
+  useEffect(() => {
+    if (!resumo || !parcelaPagamentoId) return;
+    const parcela = resumo.parcelas.find((item) => item.id === parcelaPagamentoId);
+    if (!parcela || parcela.status === "Paga" || parcela.status === "Cancelada") return;
+    const previstoCent = centavosMonetarios(parcela.valorPrevisto);
+    const confirmadoCent = centavosMonetarios(parcela.valorPagoConfirmado);
+    const restanteCent = Math.max(0, previstoCent - confirmadoCent);
+    if (restanteCent > 0) {
+      setValorPagamento(valorMoedaParaCampo(monetarioDeCentavos(restanteCent)));
+    }
+  }, [parcelaPagamentoId, resumo]);
 
   async function registrarParcela() {
     if (!podeRegistrar) return;
@@ -173,7 +209,15 @@ export function AcordoAcompanhamentoBlock({
       setResumo(payload.resumo);
       setValorPagamento("");
       setReferenciaPagamento("");
-      toast({ variant: "success", title: "Pagamento registrado" });
+      if (confirmacaoPagamento === "Informado") {
+        toast({
+          variant: "success",
+          title: "Pagamento informado",
+          description: "Use Confirmado na confirmação para quitar a parcela e atualizar o total recebido.",
+        });
+      } else {
+        toast({ variant: "success", title: "Pagamento confirmado", description: "Parcela atualizada no resumo." });
+      }
       onChanged?.();
       onConcluido?.();
     } finally {
@@ -220,11 +264,13 @@ export function AcordoAcompanhamentoBlock({
             value={parcelaPagamentoId}
             onChange={(event) => setParcelaPagamentoId(event.target.value)}
           >
-            {resumo.parcelas.map((parcela) => (
-              <option key={parcela.id} value={parcela.id}>
-                {parcela.numero} — {formatarMoeda(parcela.valorPrevisto)} — venc. {formatarData(parcela.vencimentoEm)}
-              </option>
-            ))}
+            {resumo.parcelas
+              .filter((parcela) => parcela.status !== "Paga" && parcela.status !== "Cancelada")
+              .map((parcela) => (
+                <option key={parcela.id} value={parcela.id}>
+                  {parcela.numero} — {formatarMoeda(parcela.valorPrevisto)} — venc. {formatarData(parcela.vencimentoEm)}
+                </option>
+              ))}
           </Select>
         </FormField>
         <div className="grid gap-sm sm:grid-cols-2">
@@ -260,6 +306,10 @@ export function AcordoAcompanhamentoBlock({
               </option>
             ))}
           </Select>
+          <p className="mt-xs text-body-sm text-on-surface-variant">
+            <strong>Confirmado</strong> quita a parcela e entra no total recebido. <strong>Informado</strong> é só
+            anotação.
+          </p>
         </FormField>
       </>
     ) : null;

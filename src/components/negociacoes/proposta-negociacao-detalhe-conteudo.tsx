@@ -170,6 +170,7 @@ export function PropostaNegociacaoDetalheConteudo({
         {proposta.status === "Aceita" ? (
           <AcordoAcompanhamentoBlock
             propostaId={proposta.id}
+            quantidadeParcelas={proposta.quantidadeParcelas}
             podeRegistrar={pode("atendimentos", "criar") || pode("negociacoes", "criar")}
             podeCorrigir={podeEditar}
             onChanged={() => {

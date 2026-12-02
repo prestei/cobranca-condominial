@@ -313,6 +313,10 @@ function FilaCobrancasOperacaoPanel({ topoAcoes, className }: { topoAcoes?: Reac
         tituloCondominio={propostaContexto?.condominio}
         debitoIdsIniciais={propostaContexto?.debitoIds ?? null}
         onClose={() => setPropostaContexto(null)}
+        onSalvo={() => {
+          void refetch();
+          void recarregar();
+        }}
       />
       <EncaminhamentoJuridicoSheet
         unidadeId={juridicoContexto?.unidadeId ?? null}

@@ -8,6 +8,7 @@ import type {
 } from "react";
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useLayoutEffect,
@@ -61,11 +62,23 @@ type SheetContentProps = HTMLAttributes<HTMLDialogElement> & {
 
 export function SheetContent({ children, className, size = "default", ...props }: SheetContentProps) {
   const maxWidthClass =
-    size === "xl" ? "open:max-w-[min(96vw,80rem)]" : size === "wide" ? "open:max-w-[52rem]" : "open:max-w-sheet";
+    size === "xl" ? "max-w-[min(96vw,80rem)]" : size === "wide" ? "max-w-[52rem]" : "max-w-sheet";
+  const layoutClassName =
+    `m-0 ml-auto flex h-full max-h-none w-full ${maxWidthClass} min-h-0 flex-col rounded-tl-xl rounded-bl-xl border border-border-subtle border-r-0 bg-surface-card p-0 shadow-modal [&::backdrop]:bg-overlay`;
   const { open, onOpenChange } = useSheetContext();
   const ref = useRef<HTMLDialogElement>(null);
   const ignoreCloseRef = useRef(false);
   const isClient = useIsClient();
+
+  const assignDialogRef = useCallback(
+    (node: HTMLDialogElement | null) => {
+      ref.current = node;
+      if (!node || !open) return;
+      ignoreCloseRef.current = false;
+      if (!node.open) node.showModal();
+    },
+    [open],
+  );
 
   useLayoutEffect(() => {
     const dialog = ref.current;
@@ -113,7 +126,7 @@ export function SheetContent({ children, className, size = "default", ...props }
       dialog.removeEventListener("cancel", handleCancel);
       dialog.removeEventListener("close", handleClose);
     };
-  }, [isClient, onOpenChange]);
+  }, [isClient, onOpenChange, open]);
 
   useEffect(() => {
     return () => {
@@ -129,8 +142,8 @@ export function SheetContent({ children, className, size = "default", ...props }
 
   return createPortal(
     <dialog
-      ref={ref}
-      className={`open:m-0 open:ml-auto open:flex open:h-full open:max-h-none open:w-full ${maxWidthClass} open:min-h-0 flex-col rounded-tl-xl rounded-bl-xl border border-border-subtle border-r-0 bg-surface-card p-0 shadow-modal [&::backdrop]:bg-overlay ${className ?? ""}`}
+      ref={assignDialogRef}
+      className={`${layoutClassName} ${className ?? ""}`}
       {...props}
     >
       {children}

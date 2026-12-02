@@ -131,11 +131,15 @@ import {
 } from "@/lib/debitos/recorte-listagem-operacional";
 import {
   filtrarDebitosPorRecorteListagem,
+  assinaturaResumoPainelSituacao,
   montarResumoPainelSituacao,
   ROTULOS_RECORTE_LISTAGEM,
   type RecorteListagemInadimplenciaId,
 } from "@/lib/debitos/painel-situacao";
-import { montarResumoPainelUnidade } from "@/lib/debitos/painel-unidade";
+import {
+  assinaturaResumoPainelUnidade,
+  montarResumoPainelUnidade,
+} from "@/lib/debitos/painel-unidade";
 import { exportarCsv, exportarExcel, exportarPdf } from "@/lib/exportar";
 
 const etapas = ["Identificação", "Valores e acréscimos", "Pagamento"] as const;
@@ -608,14 +612,52 @@ function DebitosPage() {
     totalAtualizado > 0 ? (acimaLimite / totalAtualizado) * 100 : null;
   const percentualValorAte =
     totalAtualizado > 0 ? (ateLimite / totalAtualizado) * 100 : null;
-  const chaveGraficos = `${appliedCondominioId}-${appliedUnidadeId}-${appliedCidade}-${appliedStatus}-${appliedSituacaoCobranca}-${appliedSituacaoInadimplencia}-${appliedOrigem}-${appliedDataBase}-${query}`;
   const resumoPainelSituacao = useMemo(
     () => montarResumoPainelSituacao(debitosFiltrados, appliedDataBase, cadastros),
     [debitosFiltrados, appliedDataBase, cadastros],
   );
   const resumoPainelUnidade = useMemo(
-    () => montarResumoPainelUnidade(unidadesNoRecorte, visible, appliedDataBase, cadastros),
-    [unidadesNoRecorte, visible, appliedDataBase, cadastros],
+    () => montarResumoPainelUnidade(unidadesNoRecorte, debitosFiltrados, appliedDataBase, cadastros),
+    [unidadesNoRecorte, debitosFiltrados, appliedDataBase, cadastros],
+  );
+  const chaveGraficos = useMemo(
+    () =>
+      [
+        appliedPeriodo.preset,
+        appliedPeriodo.de,
+        appliedPeriodo.ate,
+        appliedCondominioId,
+        appliedUnidadeId,
+        appliedCidade,
+        appliedStatus,
+        appliedSituacaoCobranca,
+        appliedSituacaoInadimplencia,
+        appliedOrigem,
+        appliedDataBase,
+        query,
+        assinaturaResumoPainelSituacao(resumoPainelSituacao),
+        assinaturaResumoPainelUnidade(resumoPainelUnidade),
+        `${totalAtualizado.toFixed(2)}|${ateLimite.toFixed(2)}|${acimaLimite.toFixed(2)}`,
+      ].join("::"),
+    [
+      appliedPeriodo.preset,
+      appliedPeriodo.de,
+      appliedPeriodo.ate,
+      appliedCondominioId,
+      appliedUnidadeId,
+      appliedCidade,
+      appliedStatus,
+      appliedSituacaoCobranca,
+      appliedSituacaoInadimplencia,
+      appliedOrigem,
+      appliedDataBase,
+      query,
+      resumoPainelSituacao,
+      resumoPainelUnidade,
+      totalAtualizado,
+      ateLimite,
+      acimaLimite,
+    ],
   );
   const subtituloUnidadesGrafico =
     unidadesCarteira > 0
@@ -1375,6 +1417,7 @@ function DebitosPage() {
         </FiltrosSection>
 
         <InadimplenciaPainelGraficos
+          key={chaveGraficos}
           chaveGraficos={chaveGraficos}
           vazioGrafico={vazioGrafico}
           resumo={resumoPainelSituacao}

@@ -18,7 +18,9 @@ import {
   useState,
   createContext,
   useContext,
+  type MouseEvent,
 } from "react";
+import { useRouter } from "next/navigation";
 import { Icon } from "@/components/icon";
 import { SkeletonAppHeader, SkeletonInlineList } from "@/components/skeleton";
 import { useContaProfile } from "@/context/conta-profile-context";
@@ -34,6 +36,7 @@ type AppShellUser = {
 
 type AppShellContextValue = {
   closeMobileNav: () => void;
+  closeHeaderMenus: () => void;
 };
 
 const AppShellContext = createContext<AppShellContextValue | null>(null);
@@ -121,8 +124,9 @@ export function AppShell({
   const shellContext = useMemo(
     () => ({
       closeMobileNav,
+      closeHeaderMenus: closeMenus,
     }),
-    [closeMobileNav],
+    [closeMobileNav, closeMenus],
   );
 
   const toggleLabel = mobileNavOpen ? "Fechar menu" : "Abrir menu";
@@ -152,16 +156,16 @@ export function AppShell({
 
         <div
           id={mobileNavId}
-          className={`fixed inset-y-0 left-0 z-50 shrink-0 overflow-hidden transition-[width,transform] duration-200 ease-out min-[961px]:sticky min-[961px]:bottom-auto min-[961px]:h-screen min-[961px]:translate-x-0 min-[961px]:self-start ${
-            mobileNavOpen ? "translate-x-0" : "-translate-x-full"
-          }`}
+          className={`pointer-events-auto z-[100] shrink-0 overflow-hidden transition-[width,transform] duration-200 ease-out max-[960px]:fixed max-[960px]:inset-y-0 max-[960px]:left-0 min-[961px]:sticky min-[961px]:top-0 min-[961px]:h-screen min-[961px]:self-start ${
+            mobileNavOpen ? "max-[960px]:translate-x-0" : "max-[960px]:-translate-x-full"
+          } min-[961px]:translate-x-0`}
           style={{ width: SIDEBAR_WIDTH }}
         >
           <div className="h-full">{sidebar}</div>
         </div>
 
         <div
-          className={`app-main flex min-w-0 flex-1 flex-col ${
+          className={`app-main relative z-0 flex min-w-0 flex-1 flex-col ${
             viewportLocked ? "h-dvh min-h-0 w-full overflow-hidden" : ""
           }`}
         >
@@ -297,14 +301,35 @@ export function AppShellNavLink({
   onNavigate,
 }: AppShellNavLinkProps) {
   const shell = useContext(AppShellContext);
+  const router = useRouter();
+
+  const handleClick = useCallback(
+    (event: MouseEvent<HTMLAnchorElement>) => {
+      onNavigate?.();
+      shell?.closeMobileNav();
+      shell?.closeHeaderMenus();
+
+      if (
+        event.defaultPrevented ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey ||
+        event.button !== 0
+      ) {
+        return;
+      }
+
+      event.preventDefault();
+      router.push(href);
+    },
+    [href, onNavigate, router, shell],
+  );
 
   return (
     <Link
       href={href}
-      onClick={() => {
-        onNavigate?.();
-        shell?.closeMobileNav();
-      }}
+      onClick={handleClick}
       aria-current={active ? "page" : undefined}
       className={`relative flex min-h-11 items-center gap-md rounded-[10px] px-[14px] text-[15px] font-medium text-[#C3CFDF] transition-colors hover:bg-[#26395A] hover:text-on-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass ${
         active ? "bg-primary-hover font-semibold text-on-primary before:absolute before:bottom-[10px] before:left-[-14px] before:top-[10px] before:w-1 before:rounded-r before:bg-brass before:content-['']" : ""

@@ -163,7 +163,7 @@ function PainelDebitos({
       }
     >
       <div className="mb-md flex flex-wrap items-start justify-between gap-sm">
-        <h4 className="text-label-md font-semibold text-on-surface">Débitos vinculados a esta inadimplência</h4>
+        <h4 className="text-label-md font-semibold text-on-surface">Débitos vinculados</h4>
         <Button type="button" variant="ghost" size="sm" className="shrink-0 gap-xs" onClick={onFechar}>
           Fechar detalhes
           <Icon icon={ChevronUp} size="sm" aria-hidden />
@@ -173,7 +173,7 @@ function PainelDebitos({
       {debitos.length === 0 ? (
         <p className="text-body-sm text-on-surface-variant">Nenhum débito operacional ativo nesta unidade.</p>
       ) : variante === "desktop" ? (
-        <Table aria-label="Débitos da inadimplência" showExport={false} fitContainer containerClassName="rounded-lg border border-border-subtle">
+        <Table aria-label="Débitos vinculados" showExport={false} fitContainer containerClassName="rounded-lg border border-border-subtle">
           <TableHeader className="bg-surface-subtle">
             <TableRow className="hover:bg-transparent">
               <TableHead className="w-10">
@@ -231,7 +231,7 @@ function PainelDebitos({
           </TableBody>
         </Table>
       ) : (
-        <ul className="flex flex-col gap-sm" aria-label="Débitos da inadimplência">
+        <ul className="flex flex-col gap-sm" aria-label="Débitos vinculados">
           {debitos.map((debito) => {
             const podeMarcar = debitoEmAberto(debito);
             return (

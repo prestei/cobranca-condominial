@@ -27,30 +27,47 @@ const propostaBase = (partial?: Partial<PropostaNegociacao>): PropostaNegociacao
     ...partial,
   }) as PropostaNegociacao;
 
+const cadastrosMinimo = (unidade: Unidade, propostas: PropostaNegociacao[]) =>
+  ({ unidades: [unidade], propostasNegociacao: propostas, debitos: [] }) as never;
+
 test("unidade em cobrança sem acordo confirmado permanece na fila de atendimento", () => {
-  assert.equal(
-    unidadeElegivelFilaAtendimento(unidadeBase(), { propostasNegociacao: [] }),
-    true,
-  );
+  const unidade = unidadeBase();
+  assert.equal(unidadeElegivelFilaAtendimento(unidade, cadastrosMinimo(unidade, [])), true);
 });
 
 test("unidade com proposta aceita e acordo confirmado sai da fila de atendimento", () => {
+  const unidade = unidadeBase({ situacao: "Em acordo" });
   assert.equal(
-    unidadeElegivelFilaAtendimento(unidadeBase({ situacao: "Em acordo" }), {
-      propostasNegociacao: [propostaBase()],
-    }),
+    unidadeElegivelFilaAtendimento(unidade, cadastrosMinimo(unidade, [propostaBase()])),
     false,
   );
 });
 
-test("proposta em análise ou aceita sem confirmação não remove a unidade da fila", () => {
+test("proposta em análise remove a unidade da fila de atendimento", () => {
+  const unidade = unidadeBase();
   assert.equal(
-    unidadeElegivelFilaAtendimento(unidadeBase(), {
-      propostasNegociacao: [
-        propostaBase({ status: "Em análise", acordoConfirmadoEm: "" }),
-        propostaBase({ status: "Aceita", acordoConfirmadoEm: "" }),
-      ],
-    }),
+    unidadeElegivelFilaAtendimento(
+      unidade,
+      cadastrosMinimo(unidade, [
+        propostaBase({
+          status: "Em análise",
+          acordoConfirmadoEm: "",
+          filaNegociacaoEm: "2026-01-12T10:00:00.000Z",
+          filaNegociacaoPorId: 3,
+        }),
+      ]),
+    ),
+    false,
+  );
+});
+
+test("proposta recusada permite a unidade voltar à fila de atendimento", () => {
+  const unidade = unidadeBase();
+  assert.equal(
+    unidadeElegivelFilaAtendimento(
+      unidade,
+      cadastrosMinimo(unidade, [propostaBase({ status: "Recusada", acordoConfirmadoEm: "" })]),
+    ),
     true,
   );
 });

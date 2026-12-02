@@ -25,6 +25,7 @@ import {
 import { montarDetalheProposta, type PropostaNegociacaoDetalhe } from "@/lib/negociacoes/detalhe";
 import { gerarCronogramaParcelasPadrao } from "@/lib/negociacoes/gerar-cronograma";
 import { encerrarCarteiraVigente } from "@/lib/atendimentos/encerrar-carteira-vigente";
+import { restaurarCarteiraAposRecusaNegociacao } from "@/lib/atendimentos/restaurar-carteira-recusa-negociacao";
 import { formalizarFinanceiroNegociacao } from "@/lib/debitos/negotiation-financial-sync";
 import { sincronizarSituacaoOperacionalUnidade } from "@/lib/debitos/operational-situation-sync";
 
@@ -56,6 +57,7 @@ export type PropostaNegociacaoStatusInput = {
 
 export type PropostaNegociacaoFiltros = {
   unidadeId?: number;
+  condominioId?: number;
   status?: string;
 };
 
@@ -250,6 +252,9 @@ export async function listarPropostasNegociacao(
   if (filtros?.unidadeId) {
     lista = lista.filter((item) => item.unidadeId === filtros.unidadeId);
   }
+  if (filtros?.condominioId) {
+    lista = lista.filter((item) => item.condominioId === filtros.condominioId);
+  }
   if (filtros?.status && filtros.status !== "todos") {
     lista = lista.filter((item) => item.status === filtros.status);
   }
@@ -282,12 +287,13 @@ export async function criarPropostaNegociacao(
 
   const { advogadoId } = await carregarRegraAdvogadoResponsavel(input.condominioId);
 
+  const criadoEm = agoraIso();
   const registro: PropostaNegociacao = {
     id: crypto.randomUUID(),
     condominioId: input.condominioId,
     unidadeId: input.unidadeId,
     usuarioId: userId,
-    criadoEm: agoraIso(),
+    criadoEm: criadoEm,
     status: "Em análise",
     valorProposto: dados.valorProposto,
     observacoes: dados.observacoes,
@@ -301,11 +307,17 @@ export async function criarPropostaNegociacao(
     quantidadeParcelas: dados.quantidadeParcelas,
     valoresDefinidosPorId: userId,
     valoresAprovadosPorId: null,
-    filaNegociacaoEm: "",
-    filaNegociacaoPorId: null,
+    filaNegociacaoEm: criadoEm,
+    filaNegociacaoPorId: userId,
   };
 
   const criada = await createNegotiationProposal(registro);
+  await encerrarCarteiraVigente(
+    userId,
+    input.unidadeId,
+    `Proposta encaminhada para negociação (${criada.id})`,
+    meta,
+  );
   await writeAuditLog({
     entity: "negotiation_proposal",
     recordId: criada.id,
@@ -405,6 +417,8 @@ export async function atualizarStatusPropostaNegociacao(
     valoresAprovadosPorId = userId;
   }
 
+  const limparFilaNegociacao = status === "Recusada" || status === "Cancelada";
+
   const atualizado: PropostaNegociacao = {
     ...anterior,
     status,
@@ -412,6 +426,8 @@ export async function atualizarStatusPropostaNegociacao(
     acordoConfirmadoEm,
     acordoConfirmadoPorId,
     valoresAprovadosPorId,
+    filaNegociacaoEm: limparFilaNegociacao ? "" : anterior.filaNegociacaoEm,
+    filaNegociacaoPorId: limparFilaNegociacao ? null : anterior.filaNegociacaoPorId,
   };
 
   const salvo = await updateNegotiationProposal(atualizado);
@@ -451,6 +467,10 @@ export async function atualizarStatusPropostaNegociacao(
       `Acordo confirmado (proposta ${salvo.id})`,
       meta,
     );
+  }
+
+  if (status === "Recusada") {
+    await restaurarCarteiraAposRecusaNegociacao(userId, anterior, meta);
   }
 
   await sincronizarSituacaoOperacionalUnidade(salvo.unidadeId, {

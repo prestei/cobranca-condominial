@@ -88,6 +88,7 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
 
   const [sheetOpen, setSheetOpen] = useState(false);
   const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
+  const [reopenSheetAfterLeaveDismiss, setReopenSheetAfterLeaveDismiss] = useState(false);
   const [step, setStep] = useState(0);
   const [origem, setOrigem] = useState("");
   const [nomeArquivo, setNomeArquivo] = useState("");
@@ -140,6 +141,8 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
       return;
     }
     if (step > 0 || origem || nomeArquivo) {
+      setReopenSheetAfterLeaveDismiss(true);
+      setSheetOpen(false);
       setLeaveConfirmOpen(true);
       return;
     }
@@ -152,7 +155,16 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
     onConcluida?.();
   }
 
+  function handleLeaveConfirmOpenChange(open: boolean) {
+    setLeaveConfirmOpen(open);
+    if (!open && reopenSheetAfterLeaveDismiss) {
+      setReopenSheetAfterLeaveDismiss(false);
+      setSheetOpen(true);
+    }
+  }
+
   function confirmLeave() {
+    setReopenSheetAfterLeaveDismiss(false);
     setLeaveConfirmOpen(false);
     setSheetOpen(false);
     resetWizard();
@@ -695,7 +707,7 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
       </Sheet>
       <ConfirmDialog
         open={leaveConfirmOpen}
-        onOpenChange={setLeaveConfirmOpen}
+        onOpenChange={handleLeaveConfirmOpenChange}
         title="Tem certeza que quer sair?"
         description="As informações preenchidas serão perdidas."
         confirmLabel="Sair"

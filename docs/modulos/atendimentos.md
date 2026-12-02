@@ -63,7 +63,7 @@ Regras: `src/lib/fila/service.ts`, `src/lib/distribuicao/service.ts`, `src/lib/a
 ## Regras de negócio (fila)
 
 - Coluna **Situação** na fila (`GET /api/fila`, campo `situacao`): estado operacional do caso na carteira — **Novo** (inadimplência na fila sem `collection_assignment` vigente), **Em cobrança** (com RE atribuído) e **Em negociação** (unidade em acordo, proposta aceita/encaminhada à fila de negociação ou débito com `situacao_operacional` **Em negociação**). Distinto da situação de cobrança cadastral da unidade (`unit.situacao`). Lógica em `src/lib/fila/situacao-operacional.ts`.
-- Unidade na fila: situação `Em cobrança`, `Em acordo`, `Notificada` ou `Ajuizada`; cadastro **Inativa** ou **Quitada** fora da fila. Unidade com proposta **Aceita** e acordo confirmado (`acordo_confirmado_em`) **não** entra em `GET /api/fila` — acompanhamento exclusivo em `/negociacoes`. Débitos com **Inadimplência prescrita** não entram na cobrança operacional, mas a unidade pode permanecer ativa com outros débitos.
+- Unidade na fila: situação `Em cobrança`, `Em acordo`, `Notificada` ou `Ajuizada`; cadastro **Inativa** ou **Quitada** fora da fila. Unidade com **qualquer** proposta ativa (Em análise ou Aceita, exceto Recusada/Cancelada), situação **Em acordo** ou débito em negociação operacional **não** entra em `GET /api/fila` (`unidade-fila-atendimento.ts` + `unidade-em-negociacao.ts`) — acompanhamento em `/negociacoes`. Débitos com **Inadimplência prescrita** não entram na cobrança operacional, mas a unidade pode permanecer ativa com outros débitos.
 - Inadimplência exibida a partir de débitos `Pendente`/`Vencido` da unidade.
 - RE responsável: vigência em `AtribuicaoCobranca` / `collection_assignment` (`encerrado_em` nulo = vigente).
 - Redistribuição encerra a vigência anterior, grava `anterior_atendente_id`, autor (`atribuido_por_id`), data/hora e motivo opcional; **não altera** `usuario_id` dos atendimentos já registrados.
@@ -80,7 +80,7 @@ Regras: `src/lib/fila/service.ts`, `src/lib/distribuicao/service.ts`, `src/lib/a
 5. **Registrar contato** — menu de ações, atalho WhatsApp/E-mail do atendente ou `?novo=1&unidade=` (`&canal=` opcional) → `POST /api/atendimentos` (um registro por canal marcado). Sheet: débitos (linha), **assunto**/**descrição**; **respondeu**; **canais** em linha (multisseleção); motivo se Sim; data e próxima ação opcionais na mesma linha; situação `Pendente` automática.
 6. **Agendar atendimento** — ação com `atendimentos.criar` em unidades, débitos, detalhe/histórico da unidade, `/minha-agenda` e home do atendente (não na fila: lá o fluxo é **Registrar contato**). Abre sheet dedicado que cria um `service_ticket` com `data_proxima_acao` e `proxima_acao`; o compromisso entra na agenda e no filtro de retornos.
 7. Cada tentativa acrescenta um `service_ticket`; registros anteriores não são sobrescritos.
-8. **Proposta de negociação (T26)** — após **Registrar proposta** no sheet, o diálogo **Próximo passo** oferece: encaminhar para fila de negociação (sai da carteira do atendente), continuar atendimento (permanece na fila) ou encaminhar para análise (advogado ou jurídico conforme permissão). Confirmação obrigatória; evento na linha do tempo com RE do autor.
+8. **Proposta de negociação (T26)** — ao **Registrar proposta**, o servidor encaminha automaticamente para `/negociacoes` (encerra carteira e remove a unidade da fila de atendimentos). Se a proposta for **recusada**, a unidade volta à carteira do atendente autor com saldo de inadimplência original.
 
 ## Regras de negócio (agenda de retornos — T11)
 

@@ -15,6 +15,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/table";
+import { CelulaEdicaoImportacaoPrevia } from "@/components/importacao-pre-visualizacao/celula-edicao-importacao-previa";
 import { DetalheLinhaImportacao } from "@/components/importacao-pre-visualizacao/detalhe-linha-importacao";
 import { colunasPreVisualizacaoPorModulo } from "@/components/importacao-pre-visualizacao/config-modulos";
 import type {
@@ -118,6 +119,7 @@ export function ImportacaoPreVisualizacao({
   const [detalheLinha, setDetalheLinha] = useState<LinhaPreVisualizacaoImportacaoUi | null>(null);
   const [detalheOpen, setDetalheOpen] = useState(false);
   const [salvandoCorrecao, setSalvandoCorrecao] = useState(false);
+  const [celulaAtiva, setCelulaAtiva] = useState<{ linha: number; colunaId: string } | null>(null);
 
   const colunas = useMemo(
     () => colunasPreVisualizacaoPorModulo(cabecalho.moduloDestino),
@@ -166,15 +168,19 @@ export function ImportacaoPreVisualizacao({
     setDetalheLinha((atual) => (atual?.linha === linha ? { ...atual, ignoradoPeloUsuario: !ignoradas.has(linha) } : atual));
   }
 
-  async function salvarEdicoes(linha: number, valores: Record<string, string>) {
-    if (!permissaoCorrigir) return;
+  async function salvarEdicoes(
+    linha: number,
+    valores: Record<string, string>,
+    opcoes?: { fecharDetalhe?: boolean },
+  ): Promise<boolean> {
+    if (!permissaoCorrigir) return false;
     if (!sessaoPreviaId?.trim()) {
       toast({
         variant: "error",
         title: "Sessão indisponível",
         description: "Valide o arquivo novamente para corrigir linhas na prévia.",
       });
-      return;
+      return false;
     }
     if (!hashArquivo?.trim()) {
       toast({
@@ -182,7 +188,7 @@ export function ImportacaoPreVisualizacao({
         title: "Arquivo sem identificação",
         description: "Valide o arquivo novamente para corrigir linhas na prévia.",
       });
-      return;
+      return false;
     }
     if (Object.keys(valores).length === 0) {
       toast({
@@ -190,7 +196,7 @@ export function ImportacaoPreVisualizacao({
         title: "Nada para corrigir",
         description: "Informe ao menos um valor antes de aplicar a correção.",
       });
-      return;
+      return false;
     }
     setSalvandoCorrecao(true);
     try {
@@ -212,7 +218,7 @@ export function ImportacaoPreVisualizacao({
           title: "Correção não aplicada",
           description: body.error ?? "Verifique os valores informados.",
         });
-        return;
+        return false;
       }
       onPreviewAtualizado?.(body.preview);
       const linhaAtualizada = body.linha;
@@ -229,9 +235,13 @@ export function ImportacaoPreVisualizacao({
           ? "Os totais e a validação foram atualizados."
           : "Ainda há inconsistências nesta linha.",
       });
-      setDetalheOpen(false);
+      if (opcoes?.fecharDetalhe !== false) {
+        setDetalheOpen(false);
+      }
+      return true;
     } catch {
       toast({ variant: "error", title: "Erro de rede", description: "Não foi possível salvar a correção." });
+      return false;
     } finally {
       setSalvandoCorrecao(false);
     }
@@ -326,20 +336,41 @@ export function ImportacaoPreVisualizacao({
                               ? unidadeAtual
                               : coluna.valor(item);
                           const titulo = typeof valor === "string" ? valor : undefined;
+                          const colunaEditavelInline = Boolean(coluna.editavel && coluna.campoNormalizado);
+                          const celulaEmEdicao =
+                            celulaAtiva?.linha === item.linha && celulaAtiva.colunaId === coluna.id;
                           return (
                           <TableCell
                             key={coluna.id}
                             className={[
                               coluna.className,
                               coluna.alinhamento === "right" ? "text-right tabular-nums" : undefined,
-                              "relative z-0 max-w-[12rem] truncate",
+                              "relative z-0 max-w-[12rem]",
+                              colunaEditavelInline ? "min-w-[6rem] max-w-[14rem]" : "truncate",
                               agruparPorUnidade && coluna.id === "unidade" ? "text-on-surface-variant" : undefined,
                             ]
                               .filter(Boolean)
                               .join(" ")}
-                            title={titulo}
+                            title={colunaEditavelInline ? undefined : titulo}
                           >
-                            {valor}
+                            <CelulaEdicaoImportacaoPrevia
+                              linha={item}
+                              coluna={coluna}
+                              valorExibido={valor}
+                              editavel={colunaEditavelInline}
+                              permissaoCorrigir={permissaoCorrigir}
+                              salvandoCampo={salvandoCorrecao}
+                              celulaAtiva={celulaEmEdicao}
+                              onAtivar={() => setCelulaAtiva({ linha: item.linha, colunaId: coluna.id })}
+                              onDesativar={() =>
+                                setCelulaAtiva((atual) =>
+                                  atual?.linha === item.linha && atual.colunaId === coluna.id ? null : atual,
+                                )
+                              }
+                              onSalvar={(numeroLinha, campos) =>
+                                salvarEdicoes(numeroLinha, campos, { fecharDetalhe: false })
+                              }
+                            />
                           </TableCell>
                           );
                         })}
@@ -389,12 +420,15 @@ export function ImportacaoPreVisualizacao({
 
       <DetalheLinhaImportacao
         open={detalheOpen}
-        onOpenChange={setDetalheOpen}
+        onOpenChange={(open) => {
+          setDetalheOpen(open);
+          if (!open) setCelulaAtiva(null);
+        }}
         linha={detalheLinha}
         colunas={colunas}
         origem={cabecalho.origem}
         nomeArquivo={cabecalho.nomeArquivo}
-        onSalvarEdicoes={(numeroLinha, valores) => void salvarEdicoes(numeroLinha, valores)}
+        onSalvarEdicoes={(numeroLinha, valores) => void salvarEdicoes(numeroLinha, valores, { fecharDetalhe: true })}
         onAlternarIgnorar={alternarIgnorar}
         salvando={salvandoCorrecao}
         permissaoCorrigir={permissaoCorrigir}

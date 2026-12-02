@@ -18,8 +18,7 @@ export function unidadeEmNegociacaoOperacionalFromUnidade(cadastros: Cadastros, 
 
   for (const proposta of cadastros.propostasNegociacao) {
     if (proposta.unidadeId !== unidade.id || !propostaContaComoNegociacaoCriada(proposta)) continue;
-    if (proposta.filaNegociacaoEm?.trim()) return true;
-    if (proposta.status === "Aceita") return true;
+    return true;
   }
 
   return cadastros.debitos.some(

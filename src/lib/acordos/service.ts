@@ -15,7 +15,11 @@ import { obterPropostaNegociacao, PropostaNegociacaoServiceError } from "@/lib/n
 import { temPermissao } from "@/lib/permissions/check";
 import { resolverPermissoesUsuario } from "@/lib/permissions/resolver";
 import { calcularResumoAcordo, somaPagamentosParcela, type ResumoAcordo } from "@/lib/acordos/resumo";
-import { centavosMonetarios, parcelasCoerentesComValorAcordado } from "@/lib/negociacoes/parcelamento";
+import {
+  centavosMonetarios,
+  parcelasCoerentesComValorAcordado,
+  somaParcelasAtivaNaoExcedeAcordado,
+} from "@/lib/negociacoes/parcelamento";
 import { sincronizarFinanceiroPagamentosAcordo } from "@/lib/debitos/negotiation-financial-sync";
 
 export class AcordoServiceError extends Error {
@@ -203,9 +207,9 @@ export async function registrarParcelasAcordo(
   const todas = [...existentes, ...novas];
   const somaCent = todas.filter((p) => !p.canceladoEm).reduce((sum, p) => sum + centavosMonetarios(p.valorPrevisto), 0);
   const alvoCent = centavosMonetarios(proposta.valorProposto);
-  if (todas.length > 0 && !parcelasCoerentesComValorAcordado(somaCent, alvoCent)) {
+  if (todas.length > 0 && !somaParcelasAtivaNaoExcedeAcordado(somaCent, alvoCent)) {
     throw new AcordoServiceError(
-      "A soma das parcelas deve corresponder ao valor negociado (tolerância de 1 centavo).",
+      "A soma das parcelas não pode ultrapassar o valor negociado (tolerância de 1 centavo).",
       400,
     );
   }
@@ -330,6 +334,74 @@ export async function corrigirParcelaAcordo(
   return salvo;
 }
 
+/** Promove pagamentos Informado para Confirmado até quitar o previsto da parcela. */
+export async function confirmarRecebimentoParcela(
+  userId: number,
+  parcelaId: string,
+  meta?: { ip?: string; userAgent?: string },
+): Promise<void> {
+  const perm = await resolverPermissoesUsuario(userId);
+  if (!temPermissao(perm, "atendimentos", "criar")) {
+    throw new AcordoServiceError("Sem permissão para confirmar pagamentos.", 403);
+  }
+
+  const parcela = await findAgreementInstallmentById(parcelaId);
+  if (!parcela) {
+    throw new AcordoServiceError("Parcela não encontrada.", 404);
+  }
+  if (parcela.canceladoEm) {
+    throw new AcordoServiceError("Parcela cancelada.", 409);
+  }
+
+  const proposta = await obterPropostaNegociacao(userId, parcela.propostaId);
+  assertPropostaAcordo(proposta);
+  await assertCarteiraParaRegistrar(userId, proposta.unidadeId);
+
+  const pagamentos = await pagamentosDaProposta(parcela.propostaId);
+  const previstoCent = centavosMonetarios(parcela.valorPrevisto);
+  let confirmadoCent = somaPagamentosParcela(parcelaId, pagamentos, "Confirmado");
+
+  if (confirmadoCent >= previstoCent) {
+    throw new AcordoServiceError("Esta parcela já está quitada.", 409);
+  }
+
+  const informados = pagamentos
+    .filter((item) => item.parcelaId === parcelaId && item.confirmacao === "Informado")
+    .sort((a, b) => a.dataPagamento.localeCompare(b.dataPagamento));
+
+  if (informados.length === 0) {
+    throw new AcordoServiceError("Não há pagamento informado para confirmar nesta parcela.", 400);
+  }
+
+  for (const pagamento of informados) {
+    if (confirmadoCent >= previstoCent) break;
+    const pagoCent = centavosMonetarios(pagamento.valor);
+    const faltaCent = previstoCent - confirmadoCent;
+    if (pagoCent > faltaCent) {
+      throw new AcordoServiceError(
+        "Há valor informado acima do restante da parcela. Ajuste ou registre um pagamento confirmado com o valor correto.",
+        400,
+      );
+    }
+    const salvo: PagamentoAcordo = { ...pagamento, confirmacao: "Confirmado" };
+    await updateAgreementPayment(salvo);
+    await writeAuditLog({
+      entity: "agreement_payment",
+      recordId: pagamento.id,
+      action: "UPDATE",
+      previousData: JSON.stringify({ confirmacao: "Informado" }),
+      newData: JSON.stringify({ confirmacao: "Confirmado" }),
+      changedFields: "confirmacao",
+      userId,
+      ip: meta?.ip,
+      userAgent: meta?.userAgent,
+    });
+    confirmadoCent += pagoCent;
+  }
+
+  await sincronizarFinanceiroPagamentosAcordo(parcela.propostaId, { userId, ...meta });
+}
+
 export async function registrarPagamentoAcordo(
   userId: number,
   propostaId: string,
@@ -353,7 +425,7 @@ export async function registrarPagamentoAcordo(
     throw new AcordoServiceError("Não é possível registrar pagamento em parcela cancelada.", 409);
   }
 
-  const confirmacao = (input.confirmacao ?? "Informado").trim();
+  const confirmacao = (input.confirmacao ?? "Confirmado").trim();
   if (!confirmacaoPagamentoAcordo.includes(confirmacao as (typeof confirmacaoPagamentoAcordo)[number])) {
     throw new AcordoServiceError("Confirmação inválida. Use Informado ou Confirmado.", 400);
   }
@@ -372,15 +444,24 @@ export async function registrarPagamentoAcordo(
   if (duplicado) {
     throw new AcordoServiceError("Este pagamento confirmado já foi registrado e não pode ser duplicado.", 409);
   }
+  const confirmadoCent = somaPagamentosParcela(parcela.id, pagamentosAtuais, "Confirmado");
+  const informadoCent = somaPagamentosParcela(parcela.id, pagamentosAtuais, "Informado");
+  const previstoCent = centavosMonetarios(parcela.valorPrevisto);
+  const valorPagoCent = centavosMonetarios(valorPago);
+
   if (confirmacao === "Confirmado") {
-    const confirmadoCent = somaPagamentosParcela(parcela.id, pagamentosAtuais, "Confirmado");
-    const previstoCent = centavosMonetarios(parcela.valorPrevisto);
     if (confirmadoCent >= previstoCent) {
       throw new AcordoServiceError("Esta parcela já está quitada. Não é possível contabilizar o pagamento novamente.", 409);
     }
-    const novoTotal = confirmadoCent + centavosMonetarios(valorPago);
-    if (novoTotal > previstoCent) {
+    if (confirmadoCent + valorPagoCent > previstoCent) {
       throw new AcordoServiceError("O valor confirmado excede o previsto da parcela.", 400);
+    }
+  } else if (confirmacao === "Informado") {
+    if (confirmadoCent >= previstoCent) {
+      throw new AcordoServiceError("Esta parcela já está quitada.", 409);
+    }
+    if (confirmadoCent + informadoCent + valorPagoCent > previstoCent) {
+      throw new AcordoServiceError("O valor informado excede o previsto da parcela.", 400);
     }
   }
 

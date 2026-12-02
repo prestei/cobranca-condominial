@@ -17,7 +17,7 @@ Registrar tratativas de negociação vinculadas à unidade e aos débitos pertin
 
 | Onde | Descrição |
 | --- | --- |
-| **`/negociacoes`** | Tela exclusiva **sem tabela**: painel `NegociacoesPainel` (carteira em cards + detalhe fixo no desktop), `PropostaNegociacaoCard` (link discreto «Encaminhar p/ jurídico» no rodapé do card, com `juridico.criar`), `PropostaNegociacaoDetalheConteudo`, sheet mobile (`PropostaDetalheSheet`), **Novo** (`NegociacaoNovaPropostaSheet`) |
+| **`/negociacoes`** | Tela exclusiva **sem tabela**: painel `NegociacoesPainel` (carteira em cards + detalhe fixo no desktop), `FiltrosSection` + `FilterBar` (busca textual e condomínio; respeita `escopoCondominios`), abas **Por condomínio** (`NegociacoesPorCondominioLista`, acordeão por condomínio) e **Geral** (grade paginada), chips de status no hero (**Em análise**, **Aceita**, **Recusada**, **Cancelada**, **Quitadas**, **Todas**), `PropostaNegociacaoCard` (link discreto «Encaminhar p/ jurídico» no rodapé do card, com `juridico.criar`), `PropostaNegociacaoDetalheConteudo`, sheet mobile (`PropostaDetalheSheet`), **Novo** (`NegociacaoNovaPropostaSheet`) |
 | Fila de cobranças | Ação **Proposta** por unidade → `PropostaNegociacaoSheet` |
 | Histórico da unidade | Botão **Proposta** no sheet de linha do tempo |
 | Acordo confirmado | Bloco **Acompanhamento do acordo** no sheet (parcelas + pagamentos) |
@@ -44,7 +44,7 @@ Reutiliza o módulo **atendimentos** (palitagem na mesma carteira):
 
 | Método | Path | Permissão | Descrição |
 | --- | --- | --- | --- |
-| GET | `/api/propostas` | `atendimentos.ler` | Query: `unidadeId`, `status` |
+| GET | `/api/propostas` | `atendimentos.ler` | Query: `unidadeId`, `condominioId`, `status` |
 | POST | `/api/propostas` | `atendimentos.criar` | Nova proposta — status **Em análise** |
 | GET | `/api/propostas/[id]` | `atendimentos.ler` | Detalhe |
 | PATCH | `/api/propostas/[id]` | `atendimentos.editar` | Status; `termosAprovados` obrigatório se **Aceita** |
@@ -81,16 +81,15 @@ Regras: `src/lib/negociacoes/service.ts`, `src/lib/acordos/service.ts`, cálculo
 - **Pendente / Paga / Vencida / Cancelada:** status calculado (quitação só com pagamentos **Confirmados** ≥ valor previsto; cancelamento sem pagamento confirmado).
 - **Integridade:** soma das parcelas ativas = valor negociado (±1 centavo); pagamento confirmado duplicado na mesma parcela é rejeitado.
 - **Potencial descumprimento:** indício quando há parcela **Vencida** sem quitação confirmada — **não** equivale a “acordo quebrado” (regra oficial pendente).
+- **Carteira vs. histórico quitado (`/negociacoes`):** proposta **Aceita** com **saldo restante zero** (pagamentos **Confirmados**, mesma regra de `calcularResumoAcordo`) é tratada como acordo quitado. Nos chips por status (**Em análise**, **Aceita**, etc.) a carteira **exclui** quitadas; o chip **Quitadas** mostra só o histórico quitado; o chip **Todas** lista **todas** as propostas do escopo (ativas + quitadas). Na aba **Por condomínio** com **Todas**, todos os acordeões de condomínio abrem expandidos. Indicadores do painel (propostas na carteira, acordos ativos, parcelas vencidas) consideram apenas propostas **não** quitadas.
 - **Saldo restante (T25):** ao confirmar acordo, o sistema grava snapshot financeiro por débito em `negotiation_proposal_debt` (valor original registrado, valor negociado alocado, desconto, pago confirmado e saldo restante) e atualiza o **valor atualizado exibido** no painel `/debitos` sem nova importação. Pagamentos **Confirmados** recalculam o saldo; **Informado** não conta. Importação não sobrescreve `valor_original` nem `valor_atualizado` de débitos em acordo formalizado (`Aceita`). Histórico em `negotiation_proposal_debt_financial_change` e `audit_log` (`debt`).
 - Correções administrativas geram `audit_log` com estado anterior (`agreement_installment`, `agreement_payment`).
 
-### Próximo passo após registrar proposta (T26)
+### Encaminhamento e recusa (T26)
 
-- Após `POST /api/propostas`, o atendente confirma o destino em `POST /api/propostas/:id/proximo-passo` (diálogo na fila e em **Nova proposta** em `/negociacoes`).
-- **Encaminhar para negociação:** encerra atribuição vigente; proposta com `negotiation_queue_at` visível em `/negociacoes`.
-- **Continuar atendimento:** sem alterar `collection_assignment`.
-- **Encaminhar para análise:** encerra carteira após confirmação; destino advogado (proposta) ou `legal_case_referral` (exige `juridico.criar`).
-- Uma decisão por proposta (`negotiation_next_step_decision`); duplicidade bloqueada por `idempotency_key` e validação no servidor.
+- `POST /api/propostas` grava a proposta **Em análise**, define `negotiation_queue_at` na hora, encerra a carteira do atendente e exibe o caso em `/negociacoes`.
+- **Recusada:** remove da fila de negociação, reabre `collection_assignment` para o atendente autor (quando cabível), recalcula situação operacional dos débitos para **Em aberto** (valores persistidos inalterados até formalização **Aceita**).
+- `POST /api/propostas/:id/proximo-passo` permanece opcional para **Encaminhar para análise** (advogado ou jurídico), com confirmação, `idempotency_key` e registro em `negotiation_next_step_decision`.
 
 ## Fluxos
 
@@ -102,7 +101,9 @@ Regras: `src/lib/negociacoes/service.ts`, `src/lib/acordos/service.ts`, cálculo
 ## Estados de interface
 
 - Resumo: acordado, pago confirmado, pago informado, saldo (confirmado).
-- Badges de parcela: Prevista, Vencida, Quitada.
+- Badges de parcela: Pendente, Paga, Vencida, Cancelada.
+- **Registrar pagamento:** campo **Confirmação** (`Informado` | `Confirmado`), padrão **Confirmado**; só Confirmado quita parcela e atualiza “Total recebido”.
+- Registros antigos só **Informado** exibem ação **Confirmar recebimento** na linha da parcela (`PATCH /api/parcelas-acordo/:id` com `{ confirmarRecebimento: true }`).
 - Aviso **Potencial descumprimento** (não “acordo quebrado”).
 
 ## Pendências e decisões

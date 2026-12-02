@@ -68,13 +68,15 @@ export function NotificationDetailSheet({
     };
   }, [open, notificacao?.id, onConsultar, onAtualizado]);
 
+  useEffect(() => {
+    if (open && !notificacao) {
+      onOpenChange(false);
+    }
+  }, [notificacao, onOpenChange, open]);
+
   const atual = detalhe ?? notificacao;
   if (!atual) {
-    return (
-      <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent size="default" />
-      </Sheet>
-    );
+    return null;
   }
 
   const visual = notificationEventVisual(atual.evento);

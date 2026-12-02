@@ -13,6 +13,8 @@ function parseFiltros(searchParams: URLSearchParams): PropostaNegociacaoFiltros 
   const filtros: PropostaNegociacaoFiltros = {};
   const unidadeId = Number(searchParams.get("unidadeId"));
   if (Number.isFinite(unidadeId) && unidadeId > 0) filtros.unidadeId = unidadeId;
+  const condominioId = Number(searchParams.get("condominioId"));
+  if (Number.isFinite(condominioId) && condominioId > 0) filtros.condominioId = condominioId;
   const status = searchParams.get("status");
   if (status && status !== "todos") filtros.status = status;
   return filtros;

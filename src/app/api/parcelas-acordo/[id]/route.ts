@@ -1,9 +1,10 @@
 import { isErrorResponse, requireSession } from "@/lib/api/require-auth";
-import { requirePropostaEditar } from "@/lib/api/require-proposta-auth";
+import { requirePropostaCriar, requirePropostaEditar } from "@/lib/api/require-proposta-auth";
 import {
   AcordoServiceError,
   PropostaNegociacaoServiceError,
   cancelarParcelaAcordo,
+  confirmarRecebimentoParcela,
   corrigirParcelaAcordo,
   obterResumoAcordo,
   requestMeta,
@@ -13,9 +14,14 @@ import { loadFullOperationalCadastros } from "@/lib/db/cadastros-scope";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
-function parseCorrecaoBody(body: unknown): { correcao?: ParcelaAcordoCorrecaoInput; cancelar?: boolean } | null {
+function parseCorrecaoBody(
+  body: unknown,
+): { correcao?: ParcelaAcordoCorrecaoInput; cancelar?: boolean; confirmarRecebimento?: boolean } | null {
   if (!body || typeof body !== "object") return null;
   const record = body as Record<string, unknown>;
+  if (record.confirmarRecebimento === true) {
+    return { confirmarRecebimento: true };
+  }
   if (record.cancelar === true) {
     return { cancelar: true };
   }
@@ -29,8 +35,6 @@ function parseCorrecaoBody(body: unknown): { correcao?: ParcelaAcordoCorrecaoInp
 export async function PATCH(request: Request, context: RouteContext) {
   const session = await requireSession();
   if (isErrorResponse(session)) return session;
-  const denied = await requirePropostaEditar(session);
-  if (denied) return denied;
 
   const { id } = await context.params;
   if (!id?.trim()) {
@@ -46,10 +50,28 @@ export async function PATCH(request: Request, context: RouteContext) {
 
   const parsed = parseCorrecaoBody(body);
   if (!parsed) {
-    return Response.json({ error: "Informe valor, vencimento ou cancelamento." }, { status: 400 });
+    return Response.json({ error: "Informe valor, vencimento, confirmação de recebimento ou cancelamento." }, { status: 400 });
+  }
+
+  if (parsed.confirmarRecebimento) {
+    const denied = await requirePropostaCriar(session);
+    if (denied) return denied;
+  } else {
+    const denied = await requirePropostaEditar(session);
+    if (denied) return denied;
   }
 
   try {
+    if (parsed.confirmarRecebimento) {
+      await confirmarRecebimentoParcela(session.userId, id, requestMeta(request));
+      const propostaId = (await loadFullOperationalCadastros()).parcelasAcordo.find((item) => item.id === id)?.propostaId;
+      if (!propostaId) {
+        return Response.json({ error: "Parcela não encontrada." }, { status: 404 });
+      }
+      const resumo = await obterResumoAcordo(session.userId, propostaId);
+      return Response.json({ resumo });
+    }
+
     const parcela = parsed.cancelar
       ? await cancelarParcelaAcordo(session.userId, id, requestMeta(request))
       : await corrigirParcelaAcordo(session.userId, id, parsed.correcao ?? {}, requestMeta(request));
