@@ -165,10 +165,10 @@ Testes da arquitetura: `src/lib/importacao-centro/arquitetura.test.ts`, `importa
 ### Correção na pré-visualização (Ticket 08)
 
 - Sessão em memória (`correcao-previa/sessao.ts`), vinculada ao `processoId` do upload, retém linhas parseadas e conferidas até confirmação ou expiração (mesma retenção do arquivo temporário).
-- Campos editáveis em débitos: `valorOriginal`, `multa`, `juros`, `correcao`, `valorAtualizado` (demais campos do módulo permanecem bloqueados).
+- Campos editáveis em débitos: identificação (`condominioNome`, `unidadeIdentificacao`, `responsavel`, `descricao`), competência e vencimento (`referencia`, `dataVencimento`) e componentes financeiros (`valorOriginal`, `multa`, `juros`, `correcao`, `valorAtualizado`). Na conferência, qualquer célula dessas colunas pode ser clicada para editar inline — inclusive **Unidade** na tabela agrupada por unidade; **Detalhes** mantém o mesmo fluxo com revalidação em lote.
 - Cada correção passa por normalização monetária, **revalidação** no motor (`revalidar-linha.ts`), nova detecção de duplicidade no arquivo e nova classificação na base; `dadosOriginais` da planilha não são alterados.
 - Histórico: `RegistroHistoricoCorrecaoPrevia` (original, corrigido, usuário, data, resultado da revalidação); na confirmação, entradas são serializadas em `observacaoInterna.relatorio.correcoesPrevia` do registro `import`.
-- UI: o botão **Detalhes** abre a caixa de conferência; **Aplicar correções na prévia** chama `POST …/preview/corrigir` e atualiza contadores/resumo da prévia.
+- UI: células editáveis na tabela da conferência (clique → edição → confirmação com Enter ou ao sair do campo); o botão **Detalhes** abre a caixa de conferência; **Aplicar correções na prévia** chama `POST …/preview/corrigir` e atualiza contadores/resumo da prévia.
 
 Testes: `src/lib/importacao-centro/correcao-previa/correcao-previa.test.ts`.
 

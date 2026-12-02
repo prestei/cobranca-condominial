@@ -50,12 +50,39 @@ test("unidade com proposta aceita ou em acordo sai da fila de atendimento", () =
   );
 });
 
+test("proposta em análise encaminhada à negociação remove a unidade da fila de atendimento", () => {
+  assert.equal(
+    unidadeElegivelFilaAtendimento(unidadeBase(), {
+      propostasNegociacao: [
+        propostaBase({
+          status: "Em análise",
+          acordoConfirmadoEm: "",
+          filaNegociacaoEm: "2026-01-12T10:00:00.000Z",
+          filaNegociacaoPorId: 3,
+        }),
+      ],
+      debitos: [],
+    }),
+    false,
+  );
+});
+
 test("proposta em análise sem encaminhamento à negociação permanece na fila", () => {
   assert.equal(
     unidadeElegivelFilaAtendimento(unidadeBase(), {
       propostasNegociacao: [
         propostaBase({ status: "Em análise", acordoConfirmadoEm: "", filaNegociacaoEm: "" }),
       ],
+      debitos: [],
+    }),
+    true,
+  );
+});
+
+test("proposta recusada permite a unidade voltar à fila de atendimento", () => {
+  assert.equal(
+    unidadeElegivelFilaAtendimento(unidadeBase(), {
+      propostasNegociacao: [propostaBase({ status: "Recusada", acordoConfirmadoEm: "" })],
       debitos: [],
     }),
     true,

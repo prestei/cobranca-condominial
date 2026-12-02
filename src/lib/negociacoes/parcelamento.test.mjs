@@ -23,12 +23,24 @@ function parcelasCoerentesComValorAcordado(somaCent, valorAcordadoCent) {
   return Math.abs(somaCent - valorAcordadoCent) <= 1;
 }
 
+function somaParcelasAtivaNaoExcedeAcordado(somaCent, valorAcordadoCent) {
+  return somaCent <= valorAcordadoCent + 1;
+}
+
 test("6000 em 12 parcelas soma ao valor negociado", () => {
   const valores = distribuirValorEmParcelas("6000.00", 12);
   assert.equal(valores.length, 12);
   const soma = valores.reduce((acc, item) => acc + centavos(item), 0);
   assert.equal(soma, centavos("6000.00"));
   assert.ok(parcelasCoerentesComValorAcordado(soma, centavos("6000.00")));
+});
+
+test("cronograma parcial pode somar menos que o valor negociado", () => {
+  const alvo = centavos("1700.00");
+  const parcial = centavos("566.67");
+  assert.ok(somaParcelasAtivaNaoExcedeAcordado(parcial, alvo));
+  assert.ok(!parcelasCoerentesComValorAcordado(parcial, alvo));
+  assert.ok(!somaParcelasAtivaNaoExcedeAcordado(alvo + 2, alvo));
 });
 
 test("arredondamento distribui centavos extras nas primeiras parcelas", () => {

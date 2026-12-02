@@ -7,8 +7,13 @@ import { Button } from "@/components/button";
 import { EmptyState } from "@/components/empty-state";
 import { Icon } from "@/components/icon";
 import { EncaminhamentoJuridicoSheet } from "@/components/juridico/encaminhamento-juridico-sheet";
+import {
+  NegociacoesPorCondominioLista,
+  type GrupoPropostasCondominio,
+} from "@/components/negociacoes/negociacoes-por-condominio-lista";
 import { PAGE_SIZE, Pagination } from "@/components/pagination";
 import { PropostaNegociacaoCard } from "@/components/negociacoes/proposta-negociacao-card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/tabs";
 import {
   nomeCondominio,
   statusPropostaNegociacao,
@@ -43,6 +48,9 @@ type Props = {
   erro?: string;
   status: string;
   onStatusChange: (value: string) => void;
+  visao: "condominio" | "geral";
+  onVisaoChange: (value: "condominio" | "geral") => void;
+  gruposCondominio: GrupoPropostasCondominio[];
 };
 
 function FaixaIndicador({
@@ -93,6 +101,9 @@ export function NegociacoesPainel({
   erro,
   status,
   onStatusChange,
+  visao,
+  onVisaoChange,
+  gruposCondominio,
 }: Props) {
   const router = useRouter();
   const { toast } = useToast();
@@ -126,6 +137,26 @@ export function NegociacoesPainel({
     onPageChange(1);
   }
 
+  const emptyPropostas = (
+    <EmptyState
+      icon={<Icon icon={Handshake} size="md" />}
+      title={
+        status === "quitadas"
+          ? "Nenhuma negociação quitada"
+          : status === "todos"
+            ? "Nenhuma negociação"
+            : "Nenhuma proposta"
+      }
+      description={
+        status === "quitadas"
+          ? "Acordos com saldo zerado por pagamentos confirmados aparecem aqui."
+          : status === "todos"
+            ? "Não há propostas no seu escopo."
+            : "Altere o status no topo ou registre uma nova tratativa."
+      }
+    />
+  );
+
   async function assumirJuridicamente(proposta: PropostaNegociacao) {
     if (assumindoId) return;
     setAssumindoId(proposta.id);
@@ -151,6 +182,16 @@ export function NegociacoesPainel({
     }
   }
 
+  function propsCartaoProposta(item: PropostaNegociacao) {
+    const exigeAssuncao =
+      podeAssumirJuridicamente && negociacaoExigeIntervencaoAdvogado(item, resumoPorProposta.get(item.id));
+    return {
+      onEncaminharJuridico: podeEncaminharJuridico ? () => abrirJuridico(item) : undefined,
+      onAssumirJuridicamente: exigeAssuncao ? () => void assumirJuridicamente(item) : undefined,
+      assumindoJuridicamente: assumindoId === item.id,
+    };
+  }
+
   return (
     <div className="flex flex-col gap-lg">
       <section className="overflow-hidden rounded-xl border border-border-subtle bg-gradient-to-br from-primary-fixed/35 via-surface-card to-surface-card shadow-card">
@@ -162,9 +203,8 @@ export function NegociacoesPainel({
             <div>
               <p className="text-label-sm uppercase tracking-wide text-on-surface-variant">Centro de negociações</p>
               <h2 className="text-headline-sm text-on-surface">Propostas e acompanhamento de acordos</h2>
-              <p className="mt-xs max-w-prose text-body-sm text-on-surface-variant">
-                Valores sujeitos à alçada do advogado. Pagamentos confirmados atualizam o saldo do acordo — proposta não
-                equivale a recebimento.
+              <p className="mt-xs text-body-sm text-on-surface-variant">
+                Alçada do advogado nos valores; só pagamento confirmado atualiza o saldo — proposta não é recebimento.
               </p>
             </div>
           </div>
@@ -180,6 +220,14 @@ export function NegociacoesPainel({
                 {item}
               </Button>
             ))}
+            <Button
+              type="button"
+              size="sm"
+              variant={status === "quitadas" ? "primary" : "secondary"}
+              onClick={() => selecionarChip("quitadas")}
+            >
+              Quitadas
+            </Button>
             <Button
               type="button"
               size="sm"
@@ -228,40 +276,53 @@ export function NegociacoesPainel({
 
       {erro ? <p className="text-body-sm text-error">{erro}</p> : null}
 
-      <section className="flex flex-col gap-md">
-        <div className="grid gap-md min-[768px]:grid-cols-2 min-[1280px]:grid-cols-3">
-          {propostasPagina.length === 0 ? (
-            <EmptyState
-              className="col-span-full"
-              icon={<Icon icon={Handshake} size="md" />}
-              title="Nenhuma proposta"
-              description="Altere o status no topo ou registre uma nova tratativa."
-            />
-          ) : (
-            propostasPagina.map((item) => (
-              <PropostaNegociacaoCard
-                key={item.id}
-                proposta={item}
-                cadastros={cadastros}
-                resumo={resumoPorProposta.get(item.id)}
-                selecionada={false}
-                onClick={() => onSelecionar(item.id)}
-                onEncaminharJuridico={podeEncaminharJuridico ? () => abrirJuridico(item) : undefined}
-                onAssumirJuridicamente={
-                  podeAssumirJuridicamente &&
-                  negociacaoExigeIntervencaoAdvogado(item, resumoPorProposta.get(item.id))
-                    ? () => void assumirJuridicamente(item)
-                    : undefined
-                }
-                assumindoJuridicamente={assumindoId === item.id}
-              />
-            ))
-          )}
-        </div>
-        {totalFiltradas > PAGE_SIZE ? (
-          <Pagination page={page} pageSize={PAGE_SIZE} total={totalFiltradas} onPageChange={onPageChange} />
-        ) : null}
-      </section>
+      <Tabs
+        value={visao}
+        onValueChange={(value) => {
+          onVisaoChange(value as "condominio" | "geral");
+          onPageChange(1);
+        }}
+        defaultValue="condominio"
+        className="flex flex-col gap-md"
+      >
+        <TabsList>
+          <TabsTrigger value="condominio">Por condomínio</TabsTrigger>
+          <TabsTrigger value="geral">Geral</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="condominio" className="flex flex-col gap-md !bg-transparent !p-0">
+          <NegociacoesPorCondominioLista
+            grupos={gruposCondominio}
+            cadastros={cadastros}
+            resumoPorProposta={resumoPorProposta}
+            emptyState={emptyPropostas}
+            expandirTodos={status === "todos"}
+            onSelecionar={(id) => onSelecionar(id)}
+            onEncaminharJuridico={podeEncaminharJuridico ? abrirJuridico : undefined}
+          />
+        </TabsContent>
+
+        <TabsContent value="geral" className="flex flex-col gap-md !bg-transparent !p-0">
+          <div className="grid gap-md min-[768px]:grid-cols-2 min-[1280px]:grid-cols-3">
+            {propostasPagina.length === 0
+              ? emptyPropostas
+              : propostasPagina.map((item) => (
+                  <PropostaNegociacaoCard
+                    key={item.id}
+                    proposta={item}
+                    cadastros={cadastros}
+                    resumo={resumoPorProposta.get(item.id)}
+                    selecionada={false}
+                    onClick={() => onSelecionar(item.id)}
+                    {...propsCartaoProposta(item)}
+                  />
+                ))}
+          </div>
+          {totalFiltradas > PAGE_SIZE ? (
+            <Pagination page={page} pageSize={PAGE_SIZE} total={totalFiltradas} onPageChange={onPageChange} />
+          ) : null}
+        </TabsContent>
+      </Tabs>
 
       <EncaminhamentoJuridicoSheet
         unidadeId={juridicoContexto?.unidadeId ?? null}

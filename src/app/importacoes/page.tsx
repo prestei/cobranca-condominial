@@ -121,6 +121,7 @@ function ImportacoesPage() {
   const [page, setPage] = useState(1);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
+  const [reopenSheetAfterLeaveDismiss, setReopenSheetAfterLeaveDismiss] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Importacao | null>(null);
   const [detalheOpen, setDetalheOpen] = useState(false);
   const [detalheCarregando, setDetalheCarregando] = useState(false);
@@ -267,6 +268,8 @@ function ImportacoesPage() {
       return;
     }
     if (step > 0 || origem || nomeArquivo) {
+      setReopenSheetAfterLeaveDismiss(true);
+      setSheetOpen(false);
       setLeaveConfirmOpen(true);
       return;
     }
@@ -278,7 +281,16 @@ function ImportacoesPage() {
     resetWizard();
   }
 
+  function handleLeaveConfirmOpenChange(open: boolean) {
+    setLeaveConfirmOpen(open);
+    if (!open && reopenSheetAfterLeaveDismiss) {
+      setReopenSheetAfterLeaveDismiss(false);
+      setSheetOpen(true);
+    }
+  }
+
   function confirmLeave() {
+    setReopenSheetAfterLeaveDismiss(false);
     setLeaveConfirmOpen(false);
     setSheetOpen(false);
     resetWizard();
@@ -1105,7 +1117,7 @@ function ImportacoesPage() {
 
       <ConfirmDialog
         open={leaveConfirmOpen}
-        onOpenChange={setLeaveConfirmOpen}
+        onOpenChange={handleLeaveConfirmOpenChange}
         title="Tem certeza que quer sair?"
         description="As informações preenchidas serão perdidas."
         confirmLabel="Sair"

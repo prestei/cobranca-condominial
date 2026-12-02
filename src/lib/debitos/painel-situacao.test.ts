@@ -244,8 +244,8 @@ test("proposta ativa classifica em negociação mesmo com situacao_operacional E
         quantidadeParcelas: 3,
         valoresDefinidosPorId: 1,
         valoresAprovadosPorId: null,
-        filaNegociacaoEm: "",
-        filaNegociacaoPorId: null,
+        filaNegociacaoEm: "2025-01-02T10:00:00.000Z",
+        filaNegociacaoPorId: 1,
         assuncaoJuridicaEm: "",
         assuncaoJuridicaPorId: null,
         encaminhamentoJuridicoAssuncaoId: "",
@@ -274,4 +274,31 @@ test("monta resumo com total e evolução de cinco meses", () => {
   assert.equal(resumo.fatias.find((f) => f.id === "em_negociacao")?.quantidade, 1);
   assert.equal(resumo.fatias.find((f) => f.id === "em_aberto")?.quantidade, 1);
   assert.equal(resumo.fatias.find((f) => f.id === "quitadas")?.quantidade, 1);
+});
+
+test("kpis, fatias e último ponto da evolução permanecem alinhados", () => {
+  const dataBase = "2025-05-31";
+  const debitos = [
+    debitoBase({ id: 20, unidadeId: 1, status: "Vencido" }),
+    debitoBase({ id: 21, unidadeId: 2, status: "Pago", dataPagamento: "2025-05-10" }),
+  ];
+  const resumo = montarResumoPainelSituacao(debitos, dataBase, catalogoMinimo);
+  const ultimo = resumo.evolucao.at(-1);
+  assert.ok(ultimo);
+
+  for (const kpi of resumo.kpis) {
+    const fatia = resumo.fatias.find((item) => item.id === kpi.id);
+    assert.equal(kpi.valor, fatia?.quantidade);
+    const ultimaSerie = kpi.serie.at(-1);
+    assert.equal(ultimaSerie, kpi.valor);
+    const noUltimoMes =
+      kpi.id === "em_aberto"
+        ? ultimo.emAberto
+        : kpi.id === "em_negociacao"
+          ? ultimo.emNegociacao
+          : kpi.id === "quitadas"
+            ? ultimo.quitadas
+            : ultimo.prescritas;
+    assert.equal(noUltimoMes, kpi.valor);
+  }
 });

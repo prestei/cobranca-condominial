@@ -10,11 +10,13 @@ import { WorkspaceShell } from "@/components/workspace-shell";
 import { NegociacaoNovaPropostaSheet } from "@/components/negociacoes/negociacao-nova-proposta-sheet";
 import { NegociacoesPainel } from "@/components/negociacoes/negociacoes-painel";
 import { PropostaNegociacaoExclusiva } from "@/components/negociacoes/proposta-negociacao-exclusiva";
+import { agruparPropostasPorCondominio } from "@/components/negociacoes/negociacoes-por-condominio-lista";
 import { type PropostaNegociacao } from "@/data/catalogo";
 import { useAuth } from "@/context/auth-context";
 import { useCadastros, useCadastrosStatus } from "@/hooks/use-cadastros";
 import { usePermissao } from "@/hooks/use-permissao";
 import { calcularResumoAcordo } from "@/lib/acordos/resumo";
+import { propostaAcordoQuitado } from "@/lib/negociacoes/proposta-acordo-quitado";
 import { resolverPerfilOperacional } from "@/lib/perfil-operacional";
 
 function NegociacoesPageContent() {
@@ -39,6 +41,8 @@ function NegociacoesPageContent() {
 
   const [novaOpen, setNovaOpen] = useState(false);
 
+  const [visao, setVisao] = useState<"condominio" | "geral">("condominio");
+
   const propostaSelecionadaId = searchParams?.get("proposta")?.trim() || null;
   const carregar = useCallback(async () => {
     if (!podeLer) {
@@ -50,7 +54,8 @@ function NegociacoesPageContent() {
     setErro("");
     try {
       const params = new URLSearchParams();
-      if (status !== "todos") params.set("status", status);
+      if (status !== "todos" && status !== "quitadas") params.set("status", status);
+      else if (status === "quitadas") params.set("status", "Aceita");
       const qs = params.toString();
       const response = await fetch(qs ? `/api/propostas?${qs}` : "/api/propostas", { credentials: "same-origin" });
       const payload = (await response.json()) as { error?: string; propostas?: PropostaNegociacao[] };
@@ -101,14 +106,38 @@ function NegociacoesPageContent() {
     return mapa;
   }, [propostas, cadastros.parcelasAcordo, cadastros.pagamentosAcordo]);
 
-  const filtradas = useMemo(() => {
-    if (perfil !== "advogado" || !sessao?.userId) return propostas;
-    return propostas.filter((item) => item.advogadoResponsavelId === sessao.userId);
+  const acordoQuitado = useCallback(
+    (proposta: PropostaNegociacao) => propostaAcordoQuitado(proposta, resumoPorProposta.get(proposta.id)),
+    [resumoPorProposta],
+  );
+
+  const filtradasEscopo = useMemo(() => {
+    let lista = propostas;
+    if (perfil === "advogado" && sessao?.userId) {
+      lista = lista.filter((item) => item.advogadoResponsavelId === sessao.userId);
+    }
+    return lista;
   }, [propostas, perfil, sessao?.userId]);
 
+  const propostasVisiveis = useMemo(() => {
+    if (status === "quitadas") {
+      return filtradasEscopo.filter(acordoQuitado);
+    }
+    if (status === "todos") {
+      return filtradasEscopo;
+    }
+    return filtradasEscopo.filter((item) => !acordoQuitado(item));
+  }, [acordoQuitado, filtradasEscopo, status]);
+
+  const gruposCondominio = useMemo(
+    () => agruparPropostasPorCondominio(propostasVisiveis, cadastros),
+    [cadastros, propostasVisiveis],
+  );
+
   const metricas = useMemo(() => {
-    const emAnalise = filtradas.filter((item) => item.status === "Em análise").length;
-    const aceitas = filtradas.filter((item) => item.status === "Aceita");
+    const ativas = filtradasEscopo.filter((item) => !acordoQuitado(item));
+    const emAnalise = ativas.filter((item) => item.status === "Em análise").length;
+    const aceitas = ativas.filter((item) => item.status === "Aceita");
     let parcelasVencidas = 0;
     let acordosComDescumprimento = 0;
     for (const proposta of aceitas) {
@@ -118,18 +147,18 @@ function NegociacoesPageContent() {
       if (resumo.potencialDescumprimento) acordosComDescumprimento += 1;
     }
     return {
-      total: filtradas.length,
+      total: ativas.length,
       emAnalise,
       aceitas: aceitas.length,
       parcelasVencidas,
       acordosComDescumprimento,
     };
-  }, [filtradas, resumoPorProposta]);
+  }, [acordoQuitado, filtradasEscopo, resumoPorProposta]);
 
   const propostasPagina = useMemo(() => {
     const inicio = (page - 1) * PAGE_SIZE;
-    return filtradas.slice(inicio, inicio + PAGE_SIZE);
-  }, [filtradas, page]);
+    return propostasVisiveis.slice(inicio, inicio + PAGE_SIZE);
+  }, [propostasVisiveis, page]);
 
   if (!podeLer) {
     return (
@@ -172,7 +201,7 @@ function NegociacoesPageContent() {
                 cadastros={cadastros}
                 metricas={metricas}
                 propostasPagina={propostasPagina}
-                totalFiltradas={filtradas.length}
+                totalFiltradas={propostasVisiveis.length}
                 page={page}
                 onPageChange={setPage}
                 resumoPorProposta={resumoPorProposta}
@@ -184,7 +213,13 @@ function NegociacoesPageContent() {
                 }}
                 erro={erro}
                 status={status}
-                onStatusChange={setStatus}
+                onStatusChange={(value) => {
+                  setStatus(value);
+                  setPage(1);
+                }}
+                visao={visao}
+                onVisaoChange={setVisao}
+                gruposCondominio={gruposCondominio}
               />
             )}
           </PageContent>

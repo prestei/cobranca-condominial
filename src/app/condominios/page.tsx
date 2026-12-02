@@ -837,7 +837,18 @@ export default function CondominiosPage() {
   );
 
   const desktopTable = (
-    <Table aria-label="Condomínios" showExport={false}>
+    <Table aria-label="Condomínios" showExport={false} fitContainer>
+      <colgroup>
+        <col className="w-[15%]" />
+        <col className="w-[11%]" />
+        <col className="w-[13%]" />
+        <col className="w-[8%]" />
+        <col className="w-[10%]" />
+        <col className="w-[12%]" />
+        <col className="w-[13%]" />
+        <col className="w-[5.5rem]" />
+        <col className="w-[4.5rem]" />
+      </colgroup>
       <TableHeader>
         <TableRow className="border-border-subtle/50 hover:bg-transparent">
           <TableHead sortable sortDirection={directionFor("nome")} onSort={() => handleSort("nome")}>
@@ -854,7 +865,7 @@ export default function CondominiosPage() {
           </TableHead>
           <TableHead>Inadimplência</TableHead>
           <TableHead
-            className="w-40"
+            className="w-36"
             sortable
             sortDirection={directionFor("delinquencyTrackingDays")}
             onSort={() => handleSort("delinquencyTrackingDays")}
@@ -870,7 +881,7 @@ export default function CondominiosPage() {
           </TableHead>
           <TableHead
             align="right"
-            className="w-32"
+            className="w-[5.5rem]"
             sortable
             sortDirection={directionFor("unidades")}
             onSort={() => handleSort("unidades")}
@@ -886,8 +897,8 @@ export default function CondominiosPage() {
         ) : (
           pageRows.map((item) => (
             <TableRow key={item.id}>
-              <TableCell className="font-medium">
-                <div className="flex items-center gap-sm">
+              <TableCell className="max-w-0 font-medium">
+                <div className="flex min-w-0 items-center gap-sm">
                   <span
                     className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface-subtle text-on-surface-variant"
                     aria-hidden="true"
@@ -895,30 +906,30 @@ export default function CondominiosPage() {
                     <Icon icon={Building2} size="sm" />
                   </span>
                   <div className="flex min-w-0 flex-col gap-xs">
-                    <span>{item.nome}</span>
+                    <span className="truncate">{item.nome}</span>
                     {item.identificadorExterno ? (
-                      <span className="text-body-sm text-on-surface-variant">{item.identificadorExterno}</span>
+                      <span className="truncate text-body-sm text-on-surface-variant">{item.identificadorExterno}</span>
                     ) : null}
                   </div>
                 </div>
               </TableCell>
-              <TableCell>
+              <TableCell className="max-w-0">
                 {item.cidade.trim() ? (
-                  <div className="flex items-center justify-start gap-sm">
+                  <div className="flex min-w-0 items-center justify-start gap-sm">
                     <Icon icon={MapPin} size="sm" className="shrink-0 text-on-surface-variant" aria-hidden="true" />
-                    <span>{item.cidade}</span>
+                    <span className="min-w-0 truncate">{item.cidade}</span>
                   </div>
                 ) : (
                   <span className="text-on-surface-variant">—</span>
                 )}
               </TableCell>
-              <TableCell>{celulaAdvogados(item)}</TableCell>
+              <TableCell className="max-w-0 truncate">{celulaAdvogados(item)}</TableCell>
               <TableCell>
                 <Badge variant={item.status === "Ativo" ? "success" : "secondary"}>{item.status}</Badge>
               </TableCell>
               <TableCell>{celulaInadimplencia(item)}</TableCell>
               <TableCell>{celulaPrazoInadimplencia(item)}</TableCell>
-              <TableCell>
+              <TableCell className="max-w-0">
                 {item.administradora.trim() ? (
                   <div className="flex min-w-0 items-center justify-start gap-sm">
                     <Icon icon={Briefcase} size="sm" className="shrink-0 text-on-surface-variant" aria-hidden="true" />
@@ -928,7 +939,7 @@ export default function CondominiosPage() {
                   <span className="text-on-surface-variant">—</span>
                 )}
               </TableCell>
-              <TableCell align="right" className="tabular-nums">
+              <TableCell align="right" className="whitespace-nowrap tabular-nums">
                 {contarUnidades(item.id)}
               </TableCell>
               <TableActionsCell label={`Ações de ${item.nome}`} actions={acoes(item)} />

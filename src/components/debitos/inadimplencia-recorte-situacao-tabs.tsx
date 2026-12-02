@@ -71,12 +71,12 @@ export function InadimplenciaRecorteSituacaoTabs({ value, onValueChange, classNa
       className={className}
     >
       <div
-        className="overflow-x-auto rounded-t-xl border border-border-subtle bg-surface-card shadow-card"
+        className="overflow-x-auto overflow-y-hidden rounded-t-xl border border-border-subtle bg-surface-card shadow-card"
         role="presentation"
       >
         <TabsList
           aria-label="Situação da inadimplência no recorte"
-          className="flex w-full min-w-max flex-nowrap divide-x divide-border-subtle border-b-0"
+          className="flex w-full min-w-max flex-nowrap border-b-0"
         >
           {RECORTES_LISTAGEM_INADIMPLENCIA.map((id) => {
             const situacaoId = id as SituacaoPainelId;

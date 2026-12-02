@@ -136,3 +136,14 @@ export function montarResumoPainelUnidade(
 
   return { totalUnidades, fatias, evolucao, kpis };
 }
+
+/** Assinatura estável dos totais do painel por unidade — força atualização visual dos gráficos quando os números mudam. */
+export function assinaturaResumoPainelUnidade(resumo: ResumoPainelUnidade): string {
+  const kpis = resumo.kpis.map((item) => `${item.id}:${item.valor}`).join(",");
+  const ultimo = resumo.evolucao.at(-1);
+  const evolucao =
+    ultimo == null
+      ? ""
+      : `${ultimo.emAberto}.${ultimo.emNegociacao}.${ultimo.emDia}.${ultimo.quitada}`;
+  return `${resumo.totalUnidades}|${kpis}|${evolucao}`;
+}

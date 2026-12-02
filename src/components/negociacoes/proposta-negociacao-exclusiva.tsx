@@ -144,6 +144,7 @@ export function PropostaNegociacaoExclusiva({ propostaId, cadastros, onVoltar, o
   const [termosErro, setTermosErro] = useState("");
   const [primeiroVencimento, setPrimeiroVencimento] = useState("");
   const [statusSalvando, setStatusSalvando] = useState(false);
+  const [confirmandoParcelaId, setConfirmandoParcelaId] = useState<string | null>(null);
 
   const carregar = useCallback(async () => {
     setLoading(true);
@@ -257,6 +258,30 @@ export function PropostaNegociacaoExclusiva({ propostaId, cadastros, onVoltar, o
     if (historicoCompleto) return historico;
     return historico.slice(0, HISTORICO_PREVIEW);
   }, [historico, historicoCompleto]);
+
+  async function confirmarRecebimentoParcela(parcelaId: string) {
+    if (!podeRegistrar) return;
+    setConfirmandoParcelaId(parcelaId);
+    try {
+      const response = await fetch(`/api/parcelas-acordo/${parcelaId}`, {
+        method: "PATCH",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirmarRecebimento: true }),
+      });
+      const payload = (await response.json()) as { error?: string; resumo?: ResumoAcordo };
+      if (!response.ok || !payload.resumo) {
+        toast({ variant: "error", title: "Pagamento", description: payload.error ?? "Não foi possível confirmar." });
+        return;
+      }
+      setResumo(payload.resumo);
+      void refetch();
+      onRecarregar();
+      toast({ variant: "success", title: "Recebimento confirmado", description: "Parcela quitada no resumo." });
+    } finally {
+      setConfirmandoParcelaId(null);
+    }
+  }
 
   async function alterarStatus(status: string) {
     if (!detalhe || !podeDecidirStatusProposta(permissoes, status)) return;
@@ -487,7 +512,14 @@ export function PropostaNegociacaoExclusiva({ propostaId, cadastros, onVoltar, o
                       <TableCell className="tabular-nums">{formatarData(parcela.vencimentoEm)}</TableCell>
                       <TableCell className="tabular-nums font-medium">{formatarMoeda(parcela.valorPrevisto)}</TableCell>
                       <TableCell align="right">
-                        <CelulaStatusPagamento parcela={parcela} className="items-end" />
+                        <CelulaStatusPagamento
+                          parcela={parcela}
+                          cadastros={cadastros}
+                          className="items-end"
+                          podeConfirmar={podeRegistrar}
+                          confirmando={confirmandoParcelaId === parcela.id}
+                          onConfirmarRecebimento={() => void confirmarRecebimentoParcela(parcela.id)}
+                        />
                       </TableCell>
                     </TableRow>
                   ))
@@ -646,6 +678,7 @@ export function PropostaNegociacaoExclusiva({ propostaId, cadastros, onVoltar, o
               {sheetParcelaAberto ? (
                 <AcordoAcompanhamentoBlock
                   propostaId={proposta.id}
+                  quantidadeParcelas={proposta.quantidadeParcelas}
                   podeRegistrar={podeRegistrar}
                   podeCorrigir={podeEditar}
                   modo="nova-parcela"
@@ -678,6 +711,7 @@ export function PropostaNegociacaoExclusiva({ propostaId, cadastros, onVoltar, o
               {sheetPagamentoAberto ? (
                 <AcordoAcompanhamentoBlock
                   propostaId={proposta.id}
+                  quantidadeParcelas={proposta.quantidadeParcelas}
                   podeRegistrar={podeRegistrar}
                   podeCorrigir={podeEditar}
                   modo="registrar-pagamento"
@@ -752,8 +786,14 @@ function LinhaDescontoNegociado({
 
 function BarraProgressoParcelas({ resumo }: { resumo: ResumoAcordo }) {
   const parcelas = [...resumo.parcelas].sort((a, b) => a.numero - b.numero);
+  if (parcelas.length === 0) return null;
+
   return (
-    <div className="flex w-full gap-1" role="img" aria-label="Progresso das parcelas">
+    <div
+      className="flex h-2.5 w-full gap-1 overflow-hidden rounded-full bg-surface-container p-px"
+      role="img"
+      aria-label="Progresso das parcelas"
+    >
       {parcelas.map((parcela) => {
         const paga = parcela.status === "Paga";
         const vencida = parcela.status === "Vencida";
@@ -761,11 +801,11 @@ function BarraProgressoParcelas({ resumo }: { resumo: ResumoAcordo }) {
           ? "bg-status-settled"
           : vencida
             ? "bg-status-critical"
-            : "bg-primary-fixed/35";
+            : "bg-primary-container";
         return (
           <div
             key={parcela.id}
-            className={`h-2.5 min-w-0 flex-1 rounded-full ${classe}`}
+            className={`min-h-full min-w-0 flex-1 rounded-full ${classe}`}
             title={`Parcela ${parcela.numero}`}
           />
         );
@@ -795,19 +835,29 @@ function LegendaParcelas({ resumo }: { resumo: ResumoAcordo }) {
 
 function CelulaStatusPagamento({
   parcela,
+  cadastros,
   className,
+  podeConfirmar,
+  confirmando,
+  onConfirmarRecebimento,
 }: {
   parcela: ParcelaAcordoEnriquecida;
+  cadastros: Cadastros;
   className?: string;
+  podeConfirmar?: boolean;
+  confirmando?: boolean;
+  onConfirmarRecebimento?: () => void;
 }) {
   const pago = parcela.status === "Paga";
   const vencida = parcela.status === "Vencida";
   const confirmado = parcela.pagamentos.find((item) => item.confirmacao === "Confirmado");
+  const temInformado =
+    !pago && parcela.pagamentos.some((item) => item.confirmacao === "Informado");
 
   const rotulo = pago ? "Paga" : vencida ? "Vencida" : "Pendente";
 
   return (
-    <div className={`flex flex-col gap-xs ${className ?? ""}`}>
+    <div className={`flex flex-col items-end gap-xs ${className ?? ""}`}>
       {pago || vencida ? (
         <Badge variant={pago ? "success" : "error"} className="w-fit gap-1 font-medium">
           <span aria-hidden>●</span>
@@ -819,9 +869,22 @@ function CelulaStatusPagamento({
         </Badge>
       )}
       {pago && confirmado ? (
-        <p className="text-body-sm text-on-surface-variant">
-          {formatarDataHoraPagamento(confirmado.dataPagamento)}
+        <p className="text-end text-body-sm text-on-surface-variant">
+          {formatarMoeda(confirmado.valor)} · {formatarDataHoraPagamento(confirmado.dataPagamento)} ·{" "}
+          {identificadorColaboradorPorId(confirmado.registradoPorId, cadastros)}
         </p>
+      ) : null}
+      {temInformado && podeConfirmar && onConfirmarRecebimento ? (
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          className="h-8"
+          disabled={confirmando}
+          onClick={onConfirmarRecebimento}
+        >
+          {confirmando ? "Confirmando…" : "Confirmar recebimento"}
+        </Button>
       ) : null}
     </div>
   );

@@ -1,7 +1,7 @@
 "use client";
 
 import type { ButtonHTMLAttributes, HTMLAttributes, InputHTMLAttributes, KeyboardEvent, ReactNode, TableHTMLAttributes, TdHTMLAttributes, ThHTMLAttributes } from "react";
-import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import {
   ChevronDown,
@@ -16,6 +16,8 @@ import {
 import { Icon } from "@/components/icon";
 import { Button } from "@/components/button";
 import { Checkbox } from "@/components/input";
+
+const TableLayoutContext = createContext({ fitContainer: false });
 
 const formatosExportacao: Array<{ id: string; label: string; description: string; icon: LucideIcon }> = [
   {
@@ -301,12 +303,14 @@ export function Table({
       <div
         className={`min-w-0 w-full rounded-lg border border-border-subtle bg-surface-card shadow-card ${fitContainer ? "overflow-x-hidden" : "overflow-x-auto"} ${containerClassName ?? ""}`}
       >
-        <table
-          className={`w-full border-collapse text-left text-body-md ${fitContainer ? "min-w-0 table-fixed" : "min-w-max"} ${className ?? ""}`}
-          {...props}
-        >
-          {children}
-        </table>
+        <TableLayoutContext.Provider value={{ fitContainer }}>
+          <table
+            className={`w-full border-collapse text-left text-body-md ${fitContainer ? "min-w-0 table-fixed" : "min-w-max"} ${className ?? ""}`}
+            {...props}
+          >
+            {children}
+          </table>
+        </TableLayoutContext.Provider>
       </div>
     </div>
   );
@@ -437,6 +441,8 @@ export function TableHead({
   children,
   ...props
 }: TableHeadProps) {
+  const { fitContainer: tableFitsContainer } = useContext(TableLayoutContext);
+
   if (selection) {
     return (
       <th
@@ -458,10 +464,13 @@ export function TableHead({
   }
 
   if (actions) {
+    const stickyActionsClass = tableFitsContainer
+      ? "bg-surface-subtle"
+      : "sticky right-0 z-[2] border-l border-border-subtle/40 bg-surface-subtle";
     return (
       <th
         scope="col"
-        className={`sticky right-0 z-[2] w-14 shrink-0 whitespace-nowrap px-md py-md text-center text-label-lg text-primary-container ${className ?? ""}`}
+        className={`w-14 shrink-0 whitespace-nowrap px-sm py-md text-center text-label-lg text-primary-container ${stickyActionsClass} ${className ?? ""}`}
         {...props}
       >
         Ação
@@ -725,10 +734,15 @@ export function TableActionsCell({
   actions,
   ...props
 }: TableActionsButtonProps) {
+  const { fitContainer: tableFitsContainer } = useContext(TableLayoutContext);
+  const stickyActionsClass = tableFitsContainer
+    ? "bg-inherit"
+    : "sticky right-0 z-[1] border-l border-border-subtle/30 bg-surface-card group-hover/row:bg-gold-subtle/25";
+
   return (
     <TableCell
       align="center"
-      className={`sticky right-0 z-[1] w-14 shrink-0 whitespace-nowrap bg-inherit px-sm ${className ?? ""}`}
+      className={`w-14 shrink-0 whitespace-nowrap px-sm ${stickyActionsClass} ${className ?? ""}`}
       onClick={(event) => event.stopPropagation()}
     >
       <div className="flex justify-center">

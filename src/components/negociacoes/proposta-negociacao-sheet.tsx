@@ -27,7 +27,6 @@ import { useToast } from "@/components/toast";
 import { debitoEmAberto, formatarData, formatarMoeda, type PropostaNegociacao } from "@/data/catalogo";
 import { aplicarMascaraMoedaPtBr } from "@/lib/moeda-input";
 import { AcordoAcompanhamentoBlock } from "@/components/negociacoes/acordo-acompanhamento-block";
-import { NegociacaoProximoPassoDialog } from "@/components/negociacoes/negociacao-proximo-passo-dialog";
 import { PropostaDetalheResumo } from "@/components/negociacoes/proposta-detalhe-resumo";
 import { useCadastros, useCadastrosStatus } from "@/hooks/use-cadastros";
 import { usePermissao } from "@/hooks/use-permissao";
@@ -87,9 +86,6 @@ export function PropostaNegociacaoSheet({
   const [statusSalvandoId, setStatusSalvandoId] = useState<string | null>(null);
   const [quantidadeParcelas, setQuantidadeParcelas] = useState("");
   const [primeiroVencimentoPorId, setPrimeiroVencimentoPorId] = useState<Record<string, string>>({});
-  const [proximoPassoAberto, setProximoPassoAberto] = useState(false);
-  const [propostaParaProximoPasso, setPropostaParaProximoPasso] = useState<PropostaNegociacao | null>(null);
-
   const debitosUnidade = useMemo(() => {
     if (unidadeId === null) return [];
     return cadastros.debitos
@@ -122,8 +118,6 @@ export function PropostaNegociacaoSheet({
       setValorProposto("");
       setObservacoes("");
       setDebitoIds([]);
-      setProximoPassoAberto(false);
-      setPropostaParaProximoPasso(null);
       return;
     }
     void carregar();
@@ -174,14 +168,17 @@ export function PropostaNegociacaoSheet({
         return;
       }
       void refetch();
-      toast({ variant: "success", title: "Proposta registrada" });
+      toast({
+        variant: "success",
+        title: "Proposta registrada",
+        description: "A cobrança saiu da sua fila e segue em Negociações.",
+      });
       setValorProposto("");
       setObservacoes("");
       setDebitoIds(debitosSelecionaveis.map((item) => item.id));
       await carregar();
-      setPropostaParaProximoPasso(payload.proposta);
-      setProximoPassoAberto(true);
       onSalvo?.();
+      onClose();
     } finally {
       setSalvando(false);
     }
@@ -234,16 +231,14 @@ export function PropostaNegociacaoSheet({
   }
 
   const aberto = unidadeId !== null && condominioId !== null;
-  const sheetVisivel = aberto && !proximoPassoAberto;
   const titulo = tituloUnidade ?? "Unidade";
   const condominio = tituloCondominio ?? "";
 
   return (
-    <>
     <Sheet
-      open={sheetVisivel}
+      open={aberto}
       onOpenChange={(open) => {
-        if (!open && !proximoPassoAberto) onClose();
+        if (!open) onClose();
       }}
     >
       <SheetContent aria-labelledby={`${formId}-proposta-title`}>
@@ -306,6 +301,7 @@ export function PropostaNegociacaoSheet({
                     {item.status === "Aceita" ? (
                       <AcordoAcompanhamentoBlock
                         propostaId={item.id}
+                        quantidadeParcelas={item.quantidadeParcelas}
                         podeRegistrar={podeCriar}
                         podeCorrigir={podeEditar}
                         onChanged={() => {
@@ -474,19 +470,5 @@ export function PropostaNegociacaoSheet({
         </SheetBody>
       </SheetContent>
     </Sheet>
-      <NegociacaoProximoPassoDialog
-        open={proximoPassoAberto}
-        onOpenChange={setProximoPassoAberto}
-        proposta={propostaParaProximoPasso}
-        tituloUnidade={titulo}
-        tituloCondominio={condominio}
-        onConcluido={() => {
-          void refetch();
-          void carregar();
-          onSalvo?.();
-          onClose();
-        }}
-      />
-    </>
   );
 }

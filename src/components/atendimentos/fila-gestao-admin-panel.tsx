@@ -1213,6 +1213,10 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
         tituloCondominio={propostaContexto?.condominio}
         debitoIdsIniciais={propostaContexto?.debitoIds ?? null}
         onClose={() => setPropostaContexto(null)}
+        onSalvo={() => {
+          void refetch();
+          void recarregar();
+        }}
       />
       <EncaminhamentoJuridicoSheet
         unidadeId={juridicoContexto?.unidadeId ?? null}
