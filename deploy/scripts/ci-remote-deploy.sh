@@ -79,28 +79,77 @@ fi
 # Evita ENOTEMPTY/ENOENT residual de installs interrompidos ou em corrida.
 chmod -R u+w node_modules 2>/dev/null || true
 rm -rf node_modules
-# Preferir npm ci; se o cache/extracao falhar, limpa cache e tenta de novo.
-if ! npm ci; then
+# deploy/.env.production define NODE_ENV=production; o build ainda precisa de devDependencies (Tailwind, TS).
+if ! npm ci --include=dev; then
   echo "==> npm ci falhou; limpando cache e retentando"
   npm cache clean --force >/dev/null 2>&1 || true
   rm -rf node_modules
-  npm ci
+  npm ci --include=dev
 fi
 
 echo "==> Prisma generate + migrate deploy"
 npx prisma generate
-# Produção já tem schema (docs/migrations/*.sql): marca baseline antes do deploy
-# para evitar P3005 em banco não vazio sem _prisma_migrations.
-npx prisma migrate resolve --applied 20261110120000_baseline >/dev/null 2>&1 || true
-npx prisma migrate deploy
+
+prisma_mark_applied() {
+  npx prisma migrate resolve --applied "$1" >/dev/null 2>&1 || true
+}
+
+# psql via DATABASE_URL (já carregado de deploy/.env.production).
+db_has_app_schema() {
+  local reg
+  reg="$(psql "$DATABASE_URL" -tAc 'SELECT to_regclass($$public."user"$$)' 2>/dev/null | tr -d '[:space:]')"
+  [[ -n "$reg" ]]
+}
+
+if db_has_app_schema; then
+  # Produção legada: schema veio de docs/migrations — baseline é só marcador.
+  echo "==> Banco com schema existente: migrate deploy incremental"
+  prisma_mark_applied "20261110120000_baseline"
+  npx prisma migrate deploy
+else
+  echo "==> Banco vazio (VPS nova): prisma db push + registro das migrations"
+  if ! npx prisma db push --skip-generate; then
+    echo "ERROR: prisma db push falhou no banco vazio" >&2
+    exit 1
+  fi
+  for mig_dir in prisma/migrations/*/; do
+    mig_name="$(basename "$mig_dir")"
+    if [[ "$mig_name" == "*" ]]; then
+      continue
+    fi
+    prisma_mark_applied "$mig_name"
+  done
+fi
 
 if [[ -f catalogo-operacional.import.json ]]; then
   echo "==> Importando catálogo operacional para o PostgreSQL"
   node deploy/scripts/importar-catalogo-json.mjs catalogo-operacional.import.json
 fi
 
-echo "==> Build Next.js"
-npm run build
+# VPS típica (~1,5 GiB RAM): webpack evita pico de memória do Turbopack; swap reduz OOM no npm ci/build.
+ensure_swap_for_build() {
+  local swapfile="/swapfile"
+  local size_mb="${DEPLOY_SWAP_MB:-2048}"
+  local min_total_mb="${DEPLOY_SWAP_MIN_MB:-1536}"
+  local current_mb
+  current_mb="$(free -m | awk '/^Swap:/ {print $2}')"
+  if [[ "${current_mb:-0}" -ge "$min_total_mb" ]]; then
+    return
+  fi
+  if swapon --show 2>/dev/null | grep -q "$swapfile"; then
+    return
+  fi
+  echo "==> Swap atual ${current_mb:-0}MB < ${min_total_mb}MB — criando ${size_mb}MB em ${swapfile}"
+  fallocate -l "${size_mb}M" "$swapfile" 2>/dev/null || dd if=/dev/zero of="$swapfile" bs=1M count="$size_mb" status=progress
+  chmod 600 "$swapfile"
+  mkswap "$swapfile" >/dev/null
+  swapon "$swapfile"
+}
+
+ensure_swap_for_build
+
+echo "==> Build Next.js (webpack — menor pico de RAM que Turbopack)"
+NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=768}" npm run build -- --webpack
 
 if ! next_runnable; then
   echo "ERROR: build não gerou .next utilizável (BUILD_ID / prerender-manifest)" >&2

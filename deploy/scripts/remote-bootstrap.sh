@@ -110,6 +110,26 @@ SQL
   fi
 }
 
+configure_swap() {
+  local swapfile="/swapfile"
+  local size_mb="${SWAP_MB:-2048}"
+  if swapon --show 2>/dev/null | grep -q "$swapfile"; then
+    log "Swap ${swapfile} já ativo"
+    return
+  fi
+  if [[ -f "$swapfile" ]]; then
+    swapon "$swapfile" 2>/dev/null && return
+  fi
+  log "Swap ${size_mb}MB (${swapfile}) para npm ci / next build"
+  fallocate -l "${size_mb}M" "$swapfile" 2>/dev/null || dd if=/dev/zero of="$swapfile" bs=1M count="$size_mb" status=none
+  chmod 600 "$swapfile"
+  mkswap "$swapfile" >/dev/null
+  swapon "$swapfile"
+  if ! grep -q "$swapfile" /etc/fstab 2>/dev/null; then
+    echo "$swapfile none swap sw 0 0" >>/etc/fstab
+  fi
+}
+
 configure_firewall() {
   log "Firewall UFW (22/80/443)"
   ufw allow OpenSSH >/dev/null 2>&1 || ufw allow 22/tcp >/dev/null 2>&1 || true
@@ -175,6 +195,7 @@ main() {
   install_node
   install_caddy
   install_postgres
+  configure_swap
   configure_firewall
   configure_caddy
   install_app_unit

@@ -44,6 +44,14 @@ def ssh_to_https(url: str) -> str:
     return url.strip()
 
 
+def remote_clone_url(remote_url: str) -> str:
+    """Na VPS não há chave SSH do GitHub; clone sempre via HTTPS (PAT se repo privado)."""
+    url = remote_url.strip()
+    if url.startswith("git@"):
+        return ssh_to_https(url)
+    return url
+
+
 def git_origin_url() -> str:
     try:
         out = subprocess.check_output(
@@ -177,45 +185,44 @@ def run_ssh(command: str) -> int:
     return subprocess.call([sys.executable, str(SSH_PTY), "ssh", command], env=env)
 
 
-def cmd_preflight(_: argparse.Namespace) -> int:
-    url, branch = preflight_deploy()
-    print(f"OK para deploy: origin/{branch} @ {url}")
-    return 0
-
-
-def cmd_sync(_: argparse.Namespace) -> int:
-    secrets = load_secrets()
-    remote_url, branch = preflight_deploy()
-    app_dir = secrets.get("VPS_APP_DIR", "/opt/cobranca-condominial")
-    token = secrets.get("GITHUB_DEPLOY_TOKEN", "").strip() or None
-    deploy_url = remote_url
-    if token and deploy_url.startswith("git@"):
-        deploy_url = ssh_to_https(deploy_url)
-
-    cmd = remote_git_sync_command(
-        app_dir=app_dir,
-        remote_url=deploy_url,
-        branch=branch,
-        github_token=token,
-    )
-    host = secrets.get("VPS_USER", "root") + "@" + secrets.get("VPS_HOST", "")
-    print(f"\n$ git sync → {host}:{app_dir} ({branch})")
-    code = run_ssh(cmd)
-    if code != 0:
-        die(f"git sync falhou (exit {code})")
-    return 0
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Deploy via git na VPS")
     sub = parser.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("preflight", help="Valida commit limpo e publicado no origin")
-    sub.add_parser("sync", help="Preflight + git fetch/reset na VPS")
+    pre = sub.add_parser("preflight", help="Valida commit limpo e publicado no origin")
+    pre.add_argument(
+        "--allow-dirty",
+        action="store_true",
+        help="Ignora working tree sujo (só valida alinhamento com origin)",
+    )
+    sync = sub.add_parser("sync", help="Preflight + git fetch/reset na VPS")
+    sync.add_argument(
+        "--allow-dirty",
+        action="store_true",
+        help="Ignora working tree sujo",
+    )
     args = parser.parse_args(argv)
     if args.cmd == "preflight":
-        return cmd_preflight(args)
+        url, branch = preflight_deploy(strict_clean=not args.allow_dirty)
+        print(f"OK para deploy: origin/{branch} @ {url}")
+        return 0
     if args.cmd == "sync":
-        return cmd_sync(args)
+        remote_url, branch = preflight_deploy(strict_clean=not args.allow_dirty)
+        secrets = load_secrets()
+        app_dir = secrets.get("VPS_APP_DIR", "/opt/cobranca-condominial")
+        token = secrets.get("GITHUB_DEPLOY_TOKEN", "").strip() or None
+        deploy_url = remote_clone_url(remote_url)
+        cmd = remote_git_sync_command(
+            app_dir=app_dir,
+            remote_url=deploy_url,
+            branch=branch,
+            github_token=token,
+        )
+        host = secrets.get("VPS_USER", "root") + "@" + secrets.get("VPS_HOST", "")
+        print(f"\n$ git sync → {host}:{app_dir} ({branch})")
+        code = run_ssh(cmd)
+        if code != 0:
+            die(f"git sync falhou (exit {code})")
+        return 0
     return 1
 
 

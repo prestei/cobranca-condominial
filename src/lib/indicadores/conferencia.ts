@@ -126,7 +126,6 @@ export async function consultarReferenciaIndicador(
     throw error;
   }
 
-  const cadastros = await loadCadastrosForScope();
   return {
     indicador,
     definicao,
