@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { ReactNode } from "react";
+import { escalaEixoYContagem, escalaEixoYPercentagem } from "@/lib/charts/axis-scale";
 
 export type TomGrafico = "navy" | "brass" | "settled" | "pending" | "critical" | "mist";
 
@@ -30,6 +31,25 @@ const traco: Record<TomGrafico, string> = {
   pending: "stroke-status-pending",
   critical: "stroke-status-critical",
   mist: "stroke-inverse-primary",
+};
+
+/** Cores explícitas no SVG — classes Tailwind de `stroke` nem sempre aplicam em `<path>`. */
+const corTracoSvg: Record<TomGrafico, string> = {
+  navy: "var(--color-primary-container)",
+  brass: "var(--color-brass)",
+  settled: "var(--color-status-settled)",
+  pending: "var(--color-status-pending)",
+  critical: "var(--color-status-critical)",
+  mist: "var(--color-inverse-primary)",
+};
+
+const corPreenchimentoSvg: Record<TomGrafico, string> = {
+  navy: "var(--color-primary-container)",
+  brass: "var(--color-brass)",
+  settled: "var(--color-status-settled)",
+  pending: "var(--color-status-pending)",
+  critical: "var(--color-status-critical)",
+  mist: "var(--color-inverse-primary)",
 };
 
 const tons: TomGrafico[] = ["navy", "brass", "settled", "pending", "critical", "mist"];
@@ -274,49 +294,53 @@ export function GraficoRosca({
   vazio,
   chave,
   semLegenda = false,
+  legendaComPercentualEmDestaque = false,
 }: {
-  fatias: Array<{ nome: string; valor: number; detalhe: string; tom?: TomGrafico }>;
+  fatias: Array<{ nome: string; valor: number; detalhe: string; tom?: TomGrafico; resumo?: string }>;
   centro: string;
   legenda: string;
   vazio: ReactNode;
   chave: string;
   semLegenda?: boolean;
+  /** Valor principal à direita na legenda (ex.: 72,4%); detalhe secundário fica no title da linha. */
+  legendaComPercentualEmDestaque?: boolean;
 }) {
   const progresso = useProgresso(chave);
   const ativas = fatias.filter((fatia) => fatia.valor > 0);
   const total = ativas.reduce((soma, fatia) => soma + fatia.valor, 0);
   if (ativas.length === 0 || total <= 0) return vazio;
 
-  const raio = 58;
+  const raio = 54;
+  const espessura = 18;
   const circunferencia = casa(2 * Math.PI * raio);
-  const folga = ativas.length > 1 ? 4 : 0;
+  const folga = ativas.length > 1 ? 6 : 0;
   let percorrido = 0;
 
   return (
     <div
       className={
         semLegenda
-          ? "flex flex-col items-center"
-          : "flex flex-col items-center gap-lg min-[768px]:flex-row min-[768px]:items-center"
+          ? "flex w-full flex-col items-center"
+          : "flex w-full flex-col items-center gap-lg min-[640px]:flex-row min-[640px]:items-center min-[640px]:justify-between min-[640px]:gap-lg"
       }
     >
-      <svg viewBox="0 0 160 160" className="size-44 shrink-0" role="img" aria-label={`${legenda}: ${centro}`}>
-        <g transform="rotate(-90 80 80)">
-          <circle cx="80" cy="80" r={raio} className="fill-none stroke-surface-subtle" strokeWidth="16" />
+      <svg viewBox="0 0 176 176" className="size-[11.5rem] shrink-0" role="img" aria-label={`${legenda}: ${centro}`}>
+        <g transform="rotate(-90 88 88)">
+          <circle cx="88" cy="88" r={raio} className="fill-none stroke-surface-subtle" strokeWidth={espessura} />
           {ativas.map((fatia, indice) => {
             const bruto = casa((fatia.valor / total) * circunferencia);
             const comprimento = casa(Math.max(0, bruto - folga) * progresso);
-            const deslocamento = percorrido;
+            const deslocamento = percorrido + folga / 2;
             percorrido = casa(percorrido + bruto);
             return (
               <circle
                 key={fatia.nome}
-                cx="80"
-                cy="80"
+                cx="88"
+                cy="88"
                 r={raio}
                 fill="none"
-                strokeWidth="16"
-                strokeLinecap="butt"
+                strokeWidth={espessura}
+                strokeLinecap="round"
                 className={traco[fatia.tom ?? tomPorIndice(indice)]}
                 strokeDasharray={`${comprimento} ${circunferencia}`}
                 strokeDashoffset={-deslocamento}
@@ -324,24 +348,36 @@ export function GraficoRosca({
             );
           })}
         </g>
-        <text x="80" y="76" textAnchor="middle" className="fill-on-surface font-sans text-[18px] font-semibold">
+        <text x="88" y="84" textAnchor="middle" className="fill-on-surface font-sans text-[22px] font-semibold tabular-nums">
           {centro}
         </text>
         {!semLegenda ? (
-          <text x="80" y="96" textAnchor="middle" className="fill-on-surface-variant font-sans text-[11px]">
+          <text x="88" y="104" textAnchor="middle" className="fill-on-surface-variant font-sans text-[12px]">
             {legenda}
           </text>
         ) : null}
       </svg>
       {semLegenda ? null : (
-        <ul className="flex w-full min-w-0 flex-col gap-sm">
+        <ul className="flex w-full min-w-0 flex-1 flex-col gap-sm min-[640px]:max-w-none min-[640px]:gap-md">
           {fatias.map((fatia, indice) => (
-            <li key={fatia.nome} className="flex items-center justify-between gap-md">
+            <li
+              key={fatia.nome}
+              className="flex items-center justify-between gap-md"
+              title={legendaComPercentualEmDestaque ? (fatia.resumo ?? `${fatia.nome}: ${fatia.detalhe}`) : undefined}
+            >
               <span className="flex min-w-0 items-center gap-sm">
                 <span className={`size-2.5 shrink-0 rounded-full ${preenchimento[fatia.tom ?? tomPorIndice(indice)]}`} />
                 <span className="truncate text-body-md text-on-surface">{fatia.nome}</span>
               </span>
-              <span className="shrink-0 text-body-sm tabular-nums text-on-surface-variant">{fatia.detalhe}</span>
+              <span
+                className={`shrink-0 tabular-nums ${
+                  legendaComPercentualEmDestaque
+                    ? "text-body-md font-medium text-on-surface"
+                    : "text-body-sm text-on-surface-variant"
+                }`}
+              >
+                {fatia.detalhe}
+              </span>
             </li>
           ))}
         </ul>
@@ -543,23 +579,62 @@ export function GraficoLinhasMultiplas({
   series,
   vazio,
   chave,
+  mostrarEixoY = false,
+  formatarEixoY,
+  serieMedia,
+  serieDestaque,
+  gradienteAreaPrimaria = false,
+  escalaEixo = "contagem",
+  formatarValorDestaque,
+  formatarValorSerie,
+  legendaCompacta = false,
 }: {
   categorias: string[];
   series: SerieLinha[];
   vazio: ReactNode;
   chave: string;
+  mostrarEixoY?: boolean;
+  formatarEixoY?: (valor: number) => string;
+  /** Nome da série cuja média aritmética vira linha tracejada (legenda “Média do período”). */
+  serieMedia?: string;
+  /** Callout no último ponto da série indicada. */
+  serieDestaque?: string;
+  /** Gradiente suave sob a primeira série com `area: true`. */
+  gradienteAreaPrimaria?: boolean;
+  escalaEixo?: "contagem" | "percentual";
+  /** Rótulo do destaque no último ponto (padrão: mesmo formatador do eixo Y). */
+  formatarValorDestaque?: (valor: number) => string;
+  /** Legenda sem caixa, alinhada ao layout compacto do painel. */
+  legendaCompacta?: boolean;
+  /** Formato dos valores na lista acessível e no tooltip (padrão: string do número). */
+  formatarValorSerie?: (valor: number) => string;
 }) {
   const progresso = useProgresso(chave);
-  const maximo = Math.max(...series.flatMap((item) => item.valores), 0);
-  if (categorias.length === 0 || series.length === 0 || maximo <= 0) return vazio;
+  const gradienteId = useId().replace(/:/g, "");
+  const valorMaximoDados = Math.max(...series.flatMap((item) => item.valores), 0);
+  if (categorias.length === 0 || series.length === 0 || valorMaximoDados <= 0) return vazio;
+
+  const { teto: maximo, marcas: marcasEixoY } = mostrarEixoY
+    ? escalaEixo === "percentual"
+      ? escalaEixoYPercentagem(valorMaximoDados, 4)
+      : escalaEixoYContagem(valorMaximoDados, 4)
+    : { teto: valorMaximoDados, marcas: [] as number[] };
 
   const largura = 640;
-  const altura = 220;
-  const margem = { topo: 20, direita: 20, base: 36, esquerda: 36 };
+  const altura = 240;
+  const margem = {
+    topo: 28,
+    direita: 20,
+    base: 40,
+    esquerda: mostrarEixoY ? (escalaEixo === "percentual" ? 52 : 48) : 36,
+  };
   const internoLargura = largura - margem.esquerda - margem.direita;
   const internoAltura = altura - margem.topo - margem.base;
   const base = margem.topo + internoAltura;
   const passo = categorias.length === 1 ? 0 : internoLargura / (categorias.length - 1);
+  const rotuloEixo = formatarEixoY ?? ((valor: number) => String(Math.round(valor)));
+  const rotuloDestaque = formatarValorDestaque ?? rotuloEixo;
+  const rotuloSerie = formatarValorSerie ?? ((valor: number) => String(valor));
 
   const linhas = series.map((serie) => {
     const pontos = categorias.map((_, indice) => {
@@ -581,42 +656,130 @@ export function GraficoLinhasMultiplas({
     return { serie, pontos, path, area };
   });
 
+  const serieMediaRef = serieMedia ? series.find((item) => item.nome === serieMedia) : undefined;
+  const mediaValor =
+    serieMediaRef && serieMediaRef.valores.length > 0
+      ? serieMediaRef.valores.reduce((soma, valor) => soma + valor, 0) / serieMediaRef.valores.length
+      : null;
+  const yMedia =
+    mediaValor != null && maximo > 0
+      ? casa(margem.topo + internoAltura - (mediaValor / maximo) * internoAltura * progresso)
+      : null;
+
+  const destaqueLinha = serieDestaque ? linhas.find((item) => item.serie.nome === serieDestaque) : undefined;
+  const ultimoDestaque = destaqueLinha?.pontos[destaqueLinha.pontos.length - 1];
+
+  const areaComGradiente = gradienteAreaPrimaria ? linhas.find((item) => item.area) : undefined;
+  const tomGradiente = areaComGradiente?.serie.tom ?? "navy";
+  const corGradiente = corPreenchimentoSvg[tomGradiente];
+
+  const marcasGrade =
+    marcasEixoY.length > 0
+      ? marcasEixoY
+      : [0, maximo].filter((valor, indice, lista) => valor === lista[0] || indice > 0);
+
+  const legendaItens = (
+    <>
+      {series.map((item, indice) => (
+        <span key={item.nome} role="listitem" className="inline-flex min-w-0 items-center gap-xs">
+          <span className={`size-2.5 shrink-0 rounded-full ${preenchimento[item.tom ?? tomPorIndice(indice)]}`} />
+          <span className="truncate">{item.nome}</span>
+        </span>
+      ))}
+      {yMedia != null && serieMedia ? (
+        <span role="listitem" className="inline-flex min-w-0 items-center gap-xs">
+          <span className="h-0 w-4 shrink-0 border-t border-dashed border-on-surface-variant/70" aria-hidden="true" />
+          Média do período
+        </span>
+      ) : null}
+    </>
+  );
+
   return (
-    <div className="flex flex-col gap-md">
-      <p className="flex flex-wrap gap-md text-body-sm text-on-surface-variant">
-        {series.map((item, indice) => (
-          <span key={item.nome} className="inline-flex items-center gap-xs">
-            <span className={`size-2.5 rounded-full ${preenchimento[item.tom ?? tomPorIndice(indice)]}`} />
-            {item.nome}
-          </span>
-        ))}
-      </p>
-      <svg viewBox={`0 0 ${largura} ${altura}`} className="h-56 w-full" role="img" aria-label="Evolução por situação">
-        {[0.25, 0.5, 0.75, 1].map((marca) => {
-          const y = margem.topo + internoAltura * (1 - marca);
+    <div className="flex min-w-0 flex-1 flex-col gap-md">
+      {legendaCompacta ? (
+        <div
+          className="flex flex-wrap items-center justify-center gap-x-lg gap-y-sm text-body-sm text-on-surface-variant"
+          role="list"
+          aria-label="Legenda do gráfico"
+        >
+          {legendaItens}
+        </div>
+      ) : (
+        <div
+          className="rounded-lg border border-border-subtle/70 bg-surface-subtle/50 px-md py-sm"
+          role="list"
+          aria-label="Legenda do gráfico"
+        >
+          <p className="grid grid-cols-1 gap-x-md gap-y-sm text-body-sm text-on-surface-variant min-[480px]:grid-cols-2">
+            {legendaItens}
+          </p>
+        </div>
+      )}
+      <svg viewBox={`0 0 ${largura} ${altura}`} className="h-[15.5rem] w-full min-w-0" role="img" aria-label="Evolução por situação">
+        {areaComGradiente ? (
+          <defs>
+            <linearGradient id={gradienteId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={corGradiente} stopOpacity="0.32" />
+              <stop offset="100%" stopColor={corGradiente} stopOpacity="0.03" />
+            </linearGradient>
+          </defs>
+        ) : null}
+        {marcasGrade.map((valorMarca) => {
+          const proporcao = maximo <= 0 ? 0 : valorMarca / maximo;
+          const y = margem.topo + internoAltura * (1 - proporcao);
           return (
-            <line
-              key={marca}
-              x1={margem.esquerda}
-              x2={largura - margem.direita}
-              y1={y}
-              y2={y}
-              className="stroke-border-subtle"
-              strokeWidth="1"
-              strokeDasharray="4 4"
-            />
+            <g key={valorMarca}>
+              <line
+                x1={margem.esquerda}
+                x2={largura - margem.direita}
+                y1={y}
+                y2={y}
+                className="stroke-border-subtle/80"
+                strokeWidth="1"
+                strokeDasharray={proporcao === 0 || proporcao === 1 ? undefined : "4 5"}
+              />
+              {mostrarEixoY ? (
+                <text
+                  x={margem.esquerda - 8}
+                  y={y + 4}
+                  textAnchor="end"
+                  className="fill-on-surface-variant font-sans text-[10px] tabular-nums"
+                >
+                  {rotuloEixo(valorMarca)}
+                </text>
+              ) : null}
+            </g>
           );
         })}
+        {yMedia != null ? (
+          <line
+            x1={margem.esquerda}
+            x2={largura - margem.direita}
+            y1={yMedia}
+            y2={yMedia}
+            className="stroke-on-surface-variant/45"
+            strokeWidth="1.5"
+            strokeDasharray="6 5"
+          />
+        ) : null}
         {linhas.map(({ serie, path, area, pontos }) => {
           const tom = serie.tom ?? "navy";
+          const usarGradiente = gradienteAreaPrimaria && area && areaComGradiente?.serie.nome === serie.nome;
           return (
             <g key={serie.nome}>
-              {area ? <path d={area} className={`${preenchimentoSvg[tom]} opacity-15`} /> : null}
+              {area ? (
+                <path
+                  d={area}
+                  fill={usarGradiente ? `url(#${gradienteId})` : undefined}
+                  className={usarGradiente ? undefined : `${preenchimentoSvg[tom]} opacity-[0.18]`}
+                />
+              ) : null}
               <path
                 d={path}
                 fill="none"
-                className={traco[tom]}
-                strokeWidth="2.5"
+                stroke={corTracoSvg[tom]}
+                strokeWidth={serie.area ? "3" : "2.25"}
                 strokeLinejoin="round"
                 strokeLinecap="round"
               />
@@ -625,33 +788,64 @@ export function GraficoLinhasMultiplas({
                   key={`${serie.nome}-${indice}`}
                   cx={ponto.x}
                   cy={ponto.y}
-                  r="3.5"
-                  className={`fill-surface-card ${traco[tom]}`}
-                  strokeWidth="2"
+                  r={serie.area ? "4.5" : "3.5"}
+                  fill="var(--color-surface-card)"
+                  stroke={corTracoSvg[tom]}
+                  strokeWidth={serie.area ? "2.5" : "2"}
                 >
-                  <title>{`${categorias[indice] ?? ""} · ${serie.nome}: ${ponto.valor}`}</title>
+                  <title>{`${categorias[indice] ?? ""} · ${serie.nome}: ${rotuloSerie(ponto.valor)}`}</title>
                 </circle>
               ))}
             </g>
           );
         })}
-        {categorias.map((nome, indice) => (
-          <text
-            key={nome}
-            x={margem.esquerda + passo * indice}
-            y={altura - 10}
-            textAnchor="middle"
-            className="fill-on-surface-variant font-sans text-[11px]"
-          >
-            {nome}
-          </text>
-        ))}
+        {ultimoDestaque && destaqueLinha ? (
+          <g>
+            <rect
+              x={ultimoDestaque.x - 28}
+              y={ultimoDestaque.y - 32}
+              width="56"
+              height="22"
+              rx="6"
+              fill={
+                destaqueLinha.serie.tom
+                  ? corTracoSvg[destaqueLinha.serie.tom ?? "navy"]
+                  : "var(--color-primary-container)"
+              }
+            />
+            <text
+              x={ultimoDestaque.x}
+              y={ultimoDestaque.y - 17}
+              textAnchor="middle"
+              className="fill-inverse-on-surface font-sans text-[11px] font-semibold tabular-nums"
+            >
+              {rotuloDestaque(ultimoDestaque.valor)}
+            </text>
+          </g>
+        ) : null}
+        {categorias.map((nome, indice) => {
+          const x = margem.esquerda + passo * indice;
+          const ultimo = categorias.length - 1;
+          const ancora = indice === 0 ? "start" : indice === ultimo ? "end" : "middle";
+          const xAjustado = indice === 0 ? x + 2 : indice === ultimo ? x - 2 : x;
+          return (
+            <text
+              key={`${nome}-${indice}`}
+              x={xAjustado}
+              y={altura - 12}
+              textAnchor={ancora}
+              className="fill-on-surface-variant font-sans text-[11px]"
+            >
+              {nome}
+            </text>
+          );
+        })}
       </svg>
       <ListaOculta
         itens={categorias.flatMap((nome, indice) =>
           series.map((serie) => ({
             nome: `${nome} — ${serie.nome}`,
-            detalhe: String(serie.valores[indice] ?? 0),
+            detalhe: rotuloSerie(serie.valores[indice] ?? 0),
           })),
         )}
       />
@@ -672,13 +866,34 @@ export function Sparkline({
 }) {
   const progresso = useProgresso(chave);
   const maximo = Math.max(...valores, 0);
-  if (valores.length === 0 || maximo <= 0) {
-    return <div className={`h-8 w-full rounded-sm bg-surface-subtle ${className ?? ""}`} aria-hidden="true" />;
-  }
-
   const largura = 120;
   const altura = 32;
   const margem = 2;
+  if (valores.length === 0) {
+    return <div className={`h-8 w-full rounded-sm bg-surface-subtle ${className ?? ""}`} aria-hidden="true" />;
+  }
+  if (maximo <= 0) {
+    const y = altura - margem;
+    const path = `M ${margem} ${y} L ${largura - margem} ${y}`;
+    return (
+      <svg
+        viewBox={`0 0 ${largura} ${altura}`}
+        className={`h-8 w-full min-w-[5rem] ${className ?? ""}`}
+        role="img"
+        aria-hidden="true"
+      >
+        <path
+          d={path}
+          fill="none"
+          className={traco[tom]}
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    );
+  }
+
   const internoLargura = largura - margem * 2;
   const internoAltura = altura - margem * 2;
   const passo = valores.length === 1 ? 0 : internoLargura / (valores.length - 1);

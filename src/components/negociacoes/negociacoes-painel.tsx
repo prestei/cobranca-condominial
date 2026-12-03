@@ -13,7 +13,8 @@ import {
 } from "@/components/negociacoes/negociacoes-por-condominio-lista";
 import { PAGE_SIZE, Pagination } from "@/components/pagination";
 import { PropostaNegociacaoCard } from "@/components/negociacoes/proposta-negociacao-card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/tabs";
+import { NegociacoesVisaoListagemTabs } from "@/components/negociacoes/negociacoes-visao-listagem-tabs";
+import { Tabs, TabsContent } from "@/components/tabs";
 import {
   nomeCondominio,
   statusPropostaNegociacao,
@@ -285,10 +286,16 @@ export function NegociacoesPainel({
         defaultValue="condominio"
         className="flex flex-col gap-md"
       >
-        <TabsList>
-          <TabsTrigger value="condominio">Por condomínio</TabsTrigger>
-          <TabsTrigger value="geral">Geral</TabsTrigger>
-        </TabsList>
+        <div className="border-b border-border-subtle">
+          <NegociacoesVisaoListagemTabs
+            className="min-w-0 w-full"
+            value={visao}
+            onValueChange={(next) => {
+              onVisaoChange(next);
+              onPageChange(1);
+            }}
+          />
+        </div>
 
         <TabsContent value="condominio" className="flex flex-col gap-md !bg-transparent !p-0">
           <NegociacoesPorCondominioLista

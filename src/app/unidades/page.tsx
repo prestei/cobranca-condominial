@@ -83,12 +83,14 @@ import {
   type TableExportFormat,
   type TableSortDirection,
 } from "@/components/table";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/tabs";
+import { inadimplenciaDebitoRowClassName } from "@/components/list-group-accordion";
+import { Tabs, TabsContent } from "@/components/tabs";
 import { UnidadeDetalheSheet } from "@/components/unidade-detalhe-sheet";
 import {
   agruparUnidadesPorCondominio,
   UnidadesPorCondominioLista,
 } from "@/components/unidades/unidades-por-condominio-lista";
+import { UnidadesVisaoListagemTabs } from "@/components/unidades/unidades-visao-listagem-tabs";
 import { useToast } from "@/components/toast";
 import { WorkspaceShell } from "@/components/workspace-shell";
 import { garantirCondominiosPersistidosNoServidor } from "@/lib/condominios/ensure-server-sync";
@@ -1014,7 +1016,7 @@ function UnidadesPage() {
           <TableEmpty colSpan={8}>{emptyState}</TableEmpty>
         ) : (
           pageRows.map((item) => (
-            <TableRow key={item.id}>
+            <TableRow key={item.id} className={inadimplenciaDebitoRowClassName}>
               <TableCell className="max-w-0 align-middle font-medium">
                 <div className="flex min-w-0 items-center gap-sm">
                   <span
@@ -1242,26 +1244,26 @@ function UnidadesPage() {
           className="flex flex-col gap-md"
         >
           <div className="flex flex-col gap-sm border-b border-border-subtle min-[768px]:flex-row min-[768px]:items-end min-[768px]:justify-between">
-            <TabsList className="min-w-0 w-full border-b-0 min-[768px]:w-auto">
-              <TabsTrigger value="condominio">Por condomínio</TabsTrigger>
-              <TabsTrigger value="geral">Geral</TabsTrigger>
-            </TabsList>
-            <div className="hidden w-full shrink-0 min-[768px]:block min-[768px]:w-auto">
-              <TableDataBar
-                className="justify-end pb-sm"
-                onExport={aoExportar}
-                onImport={abrirImportacao}
-                showImport={podeImportar}
-              />
-            </div>
-            <div className="min-[768px]:hidden">
-              <TableDataBar
-                className={unidadesMobileDataBarClassName}
-                onExport={aoExportar}
-                onImport={abrirImportacao}
-                showImport={podeImportar}
-              />
-            </div>
+            <UnidadesVisaoListagemTabs
+              className="min-w-0 w-full flex-1"
+              value={visao}
+              onValueChange={(next) => {
+                setVisao(next);
+                setPage(1);
+              }}
+            />
+            <TableDataBar
+              className="hidden w-full shrink-0 justify-end pb-sm min-[768px]:flex min-[768px]:w-auto"
+              onExport={aoExportar}
+              onImport={abrirImportacao}
+              showImport={podeImportar}
+            />
+            <TableDataBar
+              className={`min-[768px]:hidden ${unidadesMobileDataBarClassName}`}
+              onExport={aoExportar}
+              onImport={abrirImportacao}
+              showImport={podeImportar}
+            />
           </div>
           <TabsContent value="condominio" className="flex flex-col gap-md !bg-transparent !p-0">
             <ResponsiveTable

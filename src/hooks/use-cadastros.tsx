@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import type { Cadastros } from "@/data/catalogo";
+import { useAuth } from "@/context/auth-context";
 
 export const cadastrosVazios: Cadastros = {
   condominios: [],
@@ -42,11 +43,18 @@ type CadastrosContextValue = {
 const CadastrosContext = createContext<CadastrosContextValue | null>(null);
 
 export function CadastrosProvider({ children }: { children: ReactNode }) {
+  const { user, loading: sessaoCarregando } = useAuth();
   const [cadastros, setCadastros] = useState<Cadastros>(cadastrosVazios);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const refetch = useCallback(async () => {
+    if (!user?.userId) {
+      setCadastros(cadastrosVazios);
+      setError(null);
+      setLoading(false);
+      return;
+    }
     setError(null);
     try {
       const response = await fetch("/api/catalog", { credentials: "same-origin" });
@@ -61,11 +69,12 @@ export function CadastrosProvider({ children }: { children: ReactNode }) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [user?.userId]);
 
   useEffect(() => {
+    if (sessaoCarregando) return;
     void refetch();
-  }, [refetch]);
+  }, [refetch, sessaoCarregando]);
 
   const value = useMemo(
     () => ({ cadastros, loading, error, refetch }),

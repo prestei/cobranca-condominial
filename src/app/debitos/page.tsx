@@ -9,7 +9,11 @@ import {
 } from "@/components/importacao-wizard/importacao-wizard-sheet";
 import {
   agruparDebitosPorCondominio,
+  agruparDebitosPorUnidade,
   InadimplenciaPorCondominioLista,
+  InadimplenciaRelatorioDesktop,
+  InadimplenciaRelatorioMobile,
+  somarTotaisDebitos,
 } from "@/components/debitos/inadimplencia-relatorio-table";
 import {
   Building2,
@@ -41,6 +45,7 @@ import { InadimplenciaHistoricoPainel } from "@/components/debitos/inadimplencia
 import { InadimplenciaRecorteListagem } from "@/components/debitos/inadimplencia-recorte-listagem";
 import { InadimplenciaRecortePorCondominioLista } from "@/components/debitos/inadimplencia-recorte-por-condominio-lista";
 import { InadimplenciaRecorteSituacaoTabs } from "@/components/debitos/inadimplencia-recorte-situacao-tabs";
+import { InadimplenciaVisaoListagemTabs } from "@/components/debitos/inadimplencia-visao-listagem-tabs";
 import { HistoricoUnidadeSheet } from "@/components/unidades/historico-unidade-sheet";
 import { Button } from "@/components/button";
 import { CardMetric } from "@/components/card-metric";
@@ -79,7 +84,7 @@ import {
   SheetHeaderText,
   SheetTitle,
 } from "@/components/sheet";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/tabs";
+import { Tabs, TabsContent } from "@/components/tabs";
 import { ResponsiveTable, TableDataBar, type TableExportFormat, type TableSortDirection } from "@/components/table";
 import { useToast } from "@/components/toast";
 import { WorkspaceShell } from "@/components/workspace-shell";
@@ -113,6 +118,7 @@ import {
   type Unidade,
 } from "@/data/catalogo";
 import type { DebitoNegociacaoFinanceira } from "@/lib/debitos/negotiation-financial-sync";
+import { diasAtrasoDebito } from "@/lib/debitos/recorte-listagem-operacional";
 import { DelinquencyTrackingBadge } from "@/components/debitos/delinquency-tracking-badge";
 import {
   computeDelinquencyTrackingForDebt,
@@ -533,6 +539,8 @@ function DebitosPage() {
   }, [visible, appliedCodigoRe, cadastros]);
 
   const usarRelatorioCondominio = visao === "condominio" && recorteSituacao === "em_aberto";
+  const usarRelatorioGeral = visao === "geral" && recorteSituacao === "em_aberto";
+  const usarRelatorioFinanceiroEmAberto = usarRelatorioCondominio || usarRelatorioGeral;
   const usarRecortePorCondominio = visao === "condominio" && recorteSituacao !== "em_aberto";
   const destacarCondominiosGeral = visao === "geral" && recorteSituacao !== "em_aberto";
   const unidadeHistoricoPainel =
@@ -570,9 +578,25 @@ function DebitosPage() {
     });
   }, [visibleComRe, destacarCondominiosGeral, cadastros]);
 
-  const pageCount = Math.max(1, Math.ceil(itensRecorteListagem.length / PAGE_SIZE));
+  const gruposUnidadeGeral = useMemo(
+    () => (usarRelatorioGeral ? agruparDebitosPorUnidade(visibleComRe, cadastros) : []),
+    [usarRelatorioGeral, visibleComRe, cadastros],
+  );
+  const totaisRelatorioGeral = useMemo(
+    () =>
+      usarRelatorioGeral
+        ? somarTotaisDebitos(visibleComRe)
+        : { valor: 0, juros: 0, multa: 0, correcao: 0, projRec: 0 },
+    [usarRelatorioGeral, visibleComRe],
+  );
+
+  const paginationListLength = usarRelatorioGeral ? gruposUnidadeGeral.length : itensRecorteListagem.length;
+  const pageCount = Math.max(1, Math.ceil(paginationListLength / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
   const pageRows = itensRecorteListagem.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const gruposUnidadePagina = usarRelatorioGeral
+    ? gruposUnidadeGeral.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
+    : [];
   const condominioFiltrado =
     appliedCondominioId !== "todos"
       ? cadastros.condominios.find((item) => String(item.id) === appliedCondominioId)
@@ -613,8 +637,8 @@ function DebitosPage() {
   const percentualValorAte =
     totalAtualizado > 0 ? (ateLimite / totalAtualizado) * 100 : null;
   const resumoPainelSituacao = useMemo(
-    () => montarResumoPainelSituacao(debitosFiltrados, appliedDataBase, cadastros),
-    [debitosFiltrados, appliedDataBase, cadastros],
+    () => montarResumoPainelSituacao(debitosFiltrados, appliedDataBase, cadastros, unidadesNoRecorte),
+    [debitosFiltrados, appliedDataBase, cadastros, unidadesNoRecorte],
   );
   const resumoPainelUnidade = useMemo(
     () => montarResumoPainelUnidade(unidadesNoRecorte, debitosFiltrados, appliedDataBase, cadastros),
@@ -1144,9 +1168,10 @@ function DebitosPage() {
   }
 
   function linhasExportacao() {
-    if (usarRelatorioCondominio) {
+    if (usarRelatorioFinanceiroEmAberto) {
       return visibleComRe.map((item) => {
         const unidade = cadastros.unidades.find((u) => u.id === item.unidadeId);
+        const diasAtraso = diasAtrasoDebito(item, appliedDataBase);
         return [
           nomeCondominio(item.condominioId, cadastros),
           unidade?.identificacao ?? nomeUnidade(item.unidadeId, cadastros),
@@ -1158,6 +1183,7 @@ function DebitosPage() {
           formatarMoeda(item.multa),
           formatarMoeda(item.correcao),
           formatarMoeda(item.valorAtualizado),
+          diasAtraso !== null ? String(diasAtraso) : "—",
           item.status,
         ];
       });
@@ -1186,7 +1212,7 @@ function DebitosPage() {
       });
       return;
     }
-    const colunas = usarRelatorioCondominio
+    const colunas = usarRelatorioFinanceiroEmAberto
       ? [
           "Condomínio",
           "Unidade",
@@ -1198,6 +1224,7 @@ function DebitosPage() {
           "Multa",
           "Correção",
           "Proj. rec.",
+          "Dias em atraso",
           "Situação",
         ]
       : colunasExportacaoRecorte(recorteSituacao);
@@ -1228,6 +1255,7 @@ function DebitosPage() {
       condominios={gruposCondominio}
       emptyState={emptyState}
       acoes={acoes}
+      dataBase={appliedDataBase}
       variante="desktop"
       descricaoPrazoCondominio={descricaoPrazoCondominio}
     />
@@ -1238,6 +1266,7 @@ function DebitosPage() {
       condominios={gruposCondominio}
       emptyState={emptyState}
       acoes={acoes}
+      dataBase={appliedDataBase}
       variante="mobile"
       descricaoPrazoCondominio={descricaoPrazoCondominio}
     />
@@ -1462,10 +1491,14 @@ function DebitosPage() {
           className="flex flex-col gap-md"
         >
           <div className="flex flex-col gap-sm border-b border-border-subtle min-[768px]:flex-row min-[768px]:items-end min-[768px]:justify-between">
-            <TabsList className="min-w-0 w-full border-b-0 min-[768px]:w-auto">
-              <TabsTrigger value="condominio">Por condomínio</TabsTrigger>
-              <TabsTrigger value="geral">Geral</TabsTrigger>
-            </TabsList>
+            <InadimplenciaVisaoListagemTabs
+              className="min-w-0 w-full flex-1"
+              value={visao}
+              onValueChange={(next) => {
+                setVisao(next);
+                setPage(1);
+              }}
+            />
             <TableDataBar
               className="w-full shrink-0 justify-end pb-sm min-[768px]:w-auto"
               onExport={aoExportar}
@@ -1567,26 +1600,60 @@ function DebitosPage() {
             )}
           </TabsContent>
           <TabsContent value="geral" className="flex flex-col gap-md !bg-transparent !p-0">
-            <InadimplenciaRecorteListagem
-              recorte={recorteSituacao}
-              itens={itensRecorteListagem}
-              pageRows={pageRows}
-              cadastros={cadastros}
-              dataBase={appliedDataBase}
-              negociacaoPorDebito={negociacaoPorDebito}
-              emptyState={emptyState}
-              acoes={acoes}
-              currentPage={currentPage}
-              total={itensRecorteListagem.length}
-              pageSize={PAGE_SIZE}
-              destacarCondominios={destacarCondominiosGeral}
-              onAbrirHistoricoUnidade={
-                recorteSituacao === "historico" ? (id) => setHistoricoUnidadeId(id) : undefined
-              }
-            />
-            {itensRecorteListagem.length > 0 ? (
-              <Pagination page={currentPage} total={itensRecorteListagem.length} onPageChange={setPage} />
-            ) : null}
+            {usarRelatorioGeral ? (
+              <>
+                <div className="hidden min-[768px]:block">
+                  <InadimplenciaRelatorioDesktop
+                    grupos={gruposUnidadePagina}
+                    totalGeral={totaisRelatorioGeral}
+                    emptyState={emptyState}
+                    acoes={acoes}
+                    dataBase={appliedDataBase}
+                    destacarCondominios
+                    rotuloRodapeTotal="Total geral"
+                  />
+                </div>
+                <div className="min-[768px]:hidden">
+                  <InadimplenciaRelatorioMobile
+                    grupos={gruposUnidadePagina}
+                    totalGeral={totaisRelatorioGeral}
+                    emptyState={emptyState}
+                    acoes={acoes}
+                    dataBase={appliedDataBase}
+                    destacarCondominios
+                    rotuloRodapeTotal="Total geral"
+                    pageOffset={(currentPage - 1) * PAGE_SIZE}
+                    totalGrupos={gruposUnidadeGeral.length}
+                  />
+                </div>
+                {gruposUnidadeGeral.length > 0 ? (
+                  <Pagination page={currentPage} total={gruposUnidadeGeral.length} onPageChange={setPage} />
+                ) : null}
+              </>
+            ) : (
+              <>
+                <InadimplenciaRecorteListagem
+                  recorte={recorteSituacao}
+                  itens={itensRecorteListagem}
+                  pageRows={pageRows}
+                  cadastros={cadastros}
+                  dataBase={appliedDataBase}
+                  negociacaoPorDebito={negociacaoPorDebito}
+                  emptyState={emptyState}
+                  acoes={acoes}
+                  currentPage={currentPage}
+                  total={itensRecorteListagem.length}
+                  pageSize={PAGE_SIZE}
+                  destacarCondominios={destacarCondominiosGeral}
+                  onAbrirHistoricoUnidade={
+                    recorteSituacao === "historico" ? (id) => setHistoricoUnidadeId(id) : undefined
+                  }
+                />
+                {itensRecorteListagem.length > 0 ? (
+                  <Pagination page={currentPage} total={itensRecorteListagem.length} onPageChange={setPage} />
+                ) : null}
+              </>
+            )}
           </TabsContent>
         </Tabs>
         </>

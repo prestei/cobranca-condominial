@@ -3,6 +3,7 @@
 import type { HTMLAttributes, ReactNode } from "react";
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useLayoutEffect,
@@ -50,22 +51,47 @@ type DialogContentProps = HTMLAttributes<HTMLDialogElement> & {
   children: ReactNode;
 };
 
+const dialogLayoutClassName =
+  "m-auto flex max-h-[min(92vh,40rem)] open:w-[min(28rem,calc(100%-var(--spacing-xl)))] flex-col overflow-hidden rounded-xl border border-border-subtle bg-surface-card p-0 shadow-modal sm:max-w-none [&::backdrop]:bg-overlay";
+
 export function DialogContent({ children, className, ...props }: DialogContentProps) {
   const { open, onOpenChange } = useDialogContext();
   const ref = useRef<HTMLDialogElement>(null);
+  const ignoreCloseRef = useRef(false);
   const isClient = useIsClient();
+
+  const assignDialogRef = useCallback(
+    (node: HTMLDialogElement | null) => {
+      ref.current = node;
+      if (!node || !open) return;
+      ignoreCloseRef.current = false;
+      if (!node.open) node.showModal();
+    },
+    [open],
+  );
 
   useLayoutEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
-
     if (open) {
+      ignoreCloseRef.current = false;
       if (!dialog.open) dialog.showModal();
       return;
     }
-
-    if (dialog.open) dialog.close();
+    if (dialog.open) {
+      ignoreCloseRef.current = true;
+      dialog.close();
+    }
   }, [open]);
+
+  useEffect(() => {
+    return () => {
+      const dialog = ref.current;
+      if (!dialog?.open) return;
+      ignoreCloseRef.current = true;
+      dialog.close();
+    };
+  }, []);
 
   useEffect(() => {
     const dialog = ref.current;
@@ -75,23 +101,26 @@ export function DialogContent({ children, className, ...props }: DialogContentPr
       event.preventDefault();
       onOpenChange(false);
     };
-    const handleClose = () => onOpenChange(false);
+    const handleClose = () => {
+      if (ignoreCloseRef.current) {
+        ignoreCloseRef.current = false;
+        return;
+      }
+      onOpenChange(false);
+    };
     dialog.addEventListener("cancel", handleCancel);
     dialog.addEventListener("close", handleClose);
     return () => {
       dialog.removeEventListener("cancel", handleCancel);
       dialog.removeEventListener("close", handleClose);
     };
-  }, [onOpenChange]);
+  }, [onOpenChange, open]);
 
-  if (!open || !isClient) return null;
+  // Sem portal quando fechado: evita <dialog> no top layer como faixa estreita (texto vertical).
+  if (!isClient || !open) return null;
 
   return createPortal(
-    <dialog
-      ref={ref}
-      className={`m-auto flex w-[min(28rem,calc(100%-var(--spacing-xl)))] max-w-lg flex-col rounded-xl border border-border-subtle bg-surface-card p-0 shadow-modal [&::backdrop]:bg-overlay ${className ?? ""}`}
-      {...props}
-    >
+    <dialog ref={assignDialogRef} className={`${dialogLayoutClassName} ${className ?? ""}`} {...props}>
       {children}
     </dialog>,
     document.body,

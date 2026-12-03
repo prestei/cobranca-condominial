@@ -20,7 +20,6 @@ import {
   useContext,
   type MouseEvent,
 } from "react";
-import { useRouter } from "next/navigation";
 import { Icon } from "@/components/icon";
 import { SkeletonAppHeader, SkeletonInlineList } from "@/components/skeleton";
 import { useContaProfile } from "@/context/conta-profile-context";
@@ -66,7 +65,7 @@ type AppShellProps = {
   notificacoesCarregando?: boolean;
   onMarcarTodasNotificacoesLidas?: () => void;
   onAbrirNotificacao?: (id: number) => void;
-  onLogout?: () => void;
+  onLogout?: () => void | Promise<void>;
   className?: string;
   /** Trava a altura da viewport (inbox estilo WhatsApp) — só usar em rotas dedicadas. */
   viewportLocked?: boolean;
@@ -136,15 +135,6 @@ export function AppShell({
       <div
         className={`app-layout flex bg-[#F6F8FB] ${viewportLocked ? "h-dvh overflow-hidden" : "min-h-screen"} ${className ?? ""}`}
       >
-        {(notifOpen || userOpen) && (
-          <button
-            type="button"
-            className="fixed inset-0 z-20 border-0 bg-transparent"
-            aria-label="Fechar menus"
-            onClick={closeMenus}
-          />
-        )}
-
         {mobileNavOpen ? (
           <button
             type="button"
@@ -169,6 +159,14 @@ export function AppShell({
             viewportLocked ? "h-dvh min-h-0 w-full overflow-hidden" : ""
           }`}
         >
+          {(notifOpen || userOpen) && (
+            <button
+              type="button"
+              className="absolute inset-0 top-16 z-10 border-0 bg-transparent"
+              aria-label="Fechar menus"
+              onClick={closeMenus}
+            />
+          )}
           <AppShellHeader
             user={user}
             headerPage={headerPage}
@@ -301,7 +299,6 @@ export function AppShellNavLink({
   onNavigate,
 }: AppShellNavLinkProps) {
   const shell = useContext(AppShellContext);
-  const router = useRouter();
 
   const handleClick = useCallback(
     (event: MouseEvent<HTMLAnchorElement>) => {
@@ -310,7 +307,6 @@ export function AppShellNavLink({
       shell?.closeHeaderMenus();
 
       if (
-        event.defaultPrevented ||
         event.metaKey ||
         event.ctrlKey ||
         event.shiftKey ||
@@ -319,11 +315,8 @@ export function AppShellNavLink({
       ) {
         return;
       }
-
-      event.preventDefault();
-      router.push(href);
     },
-    [href, onNavigate, router, shell],
+    [onNavigate, shell],
   );
 
   return (
@@ -371,7 +364,7 @@ type AppShellHeaderProps = {
   notifOpen: boolean;
   userOpen: boolean;
   toggleLabel: string;
-  onLogout?: () => void;
+  onLogout?: () => void | Promise<void>;
   onMarcarTodasNotificacoesLidas?: () => void;
   onAbrirNotificacao?: (id: number) => void;
   onToggleSidebar: () => void;
@@ -405,7 +398,7 @@ function AppShellHeader({
   const { openContaProfile } = useContaProfile();
 
   return (
-    <header className="relative z-30 flex h-16 shrink-0 items-center justify-between gap-md border-b border-border-subtle bg-surface-card px-md min-[768px]:px-6">
+    <header className="relative z-20 flex h-16 shrink-0 items-center justify-between gap-md border-b border-border-subtle bg-surface-card px-md min-[768px]:px-6">
       {headerCarregando ? (
         <>
           <AppShellIconButton label={toggleLabel} onClick={onToggleSidebar} className="min-[961px]:hidden">
@@ -559,9 +552,10 @@ function AppShellHeader({
                   type="button"
                   role="menuitem"
                   className="flex min-h-11 w-full items-center border-t border-[#EEF1F6] px-md text-left text-[15px] font-semibold text-status-critical hover:bg-[#F3F6FA] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brass"
-                  onClick={() => {
+                  onClick={(event) => {
+                    event.stopPropagation();
                     onToggleUser();
-                    onLogout?.();
+                    void onLogout?.();
                   }}
                 >
                   Sair

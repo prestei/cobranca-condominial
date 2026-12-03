@@ -39,7 +39,9 @@ export type ResumoPainelUnidade = {
     id: UnidadePainelId;
     valor: number;
     variacaoPercentual: number | null;
+    percentualParticipacao: number | null;
     serie: number[];
+    seriePercentual: number[];
   }>;
 };
 
@@ -126,11 +128,27 @@ export function montarResumoPainelUnidade(
             : evolucao.map((ponto) => ponto.quitada);
     const atual = serie[serie.length - 1] ?? 0;
     const anterior = serie.length > 1 ? (serie[serie.length - 2] ?? 0) : 0;
+    const seriePercentual = evolucao.map((ponto) => {
+      const total = ponto.emAberto + ponto.emNegociacao + ponto.emDia + ponto.quitada;
+      if (total <= 0) return 0;
+      const quantidade =
+        id === "em_aberto"
+          ? ponto.emAberto
+          : id === "em_negociacao"
+            ? ponto.emNegociacao
+            : id === "em_dia"
+              ? ponto.emDia
+              : ponto.quitada;
+      return Math.round((quantidade / total) * 1000) / 10;
+    });
     return {
       id,
       valor: contagemAtual[id],
       variacaoPercentual: variacaoPercentual(atual, anterior),
+      percentualParticipacao:
+        totalUnidades > 0 ? Math.round((contagemAtual[id] / totalUnidades) * 1000) / 10 : null,
       serie,
+      seriePercentual,
     };
   });
 

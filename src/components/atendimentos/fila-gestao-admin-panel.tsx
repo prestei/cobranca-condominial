@@ -34,6 +34,8 @@ import {
   agruparFilaPorCondominio,
   FilaPorGruposLista,
 } from "@/components/atendimentos/fila-por-grupos-lista";
+import { FilaVisaoListagemTabs } from "@/components/atendimentos/fila-visao-listagem-tabs";
+import { inadimplenciaDebitoRowClassName } from "@/components/list-group-accordion";
 import { BadgeSituacaoFila } from "@/components/badge-situacao-fila";
 import { Button } from "@/components/button";
 import { CardMetric } from "@/components/card-metric";
@@ -46,7 +48,7 @@ import { Icon } from "@/components/icon";
 import { Checkbox, FormField, Select, Textarea } from "@/components/input";
 import { PAGE_SIZE, Pagination } from "@/components/pagination";
 import { SkeletonMetrics, SkeletonTable } from "@/components/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/tabs";
+import { Tabs, TabsContent } from "@/components/tabs";
 import {
   Sheet,
   SheetBody,
@@ -731,11 +733,15 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
             className="flex flex-col gap-md"
           >
             <div className="flex flex-col gap-sm border-b border-border-subtle min-[768px]:flex-row min-[768px]:items-end min-[768px]:justify-between">
-              <TabsList className="min-w-0 w-full border-b-0 min-[768px]:w-auto">
-                {visaoGeral ? <TabsTrigger value="atendente">Por atendente</TabsTrigger> : null}
-                <TabsTrigger value="condominio">Por condomínio</TabsTrigger>
-                <TabsTrigger value="geral">Geral</TabsTrigger>
-              </TabsList>
+              <FilaVisaoListagemTabs
+                className="min-w-0 w-full flex-1"
+                value={visao}
+                mostrarPorAtendente={visaoGeral}
+                onValueChange={(next) => {
+                  setVisao(next);
+                  setPage(1);
+                }}
+              />
               <TableDataBar
                 className="w-full shrink-0 justify-end pb-sm min-[768px]:w-auto"
                 onExport={(formato) => void aoExportar(formato)}
@@ -963,7 +969,11 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
                             <Fragment key={item.unidadeId}>
                             <TableRow
                               id={`fila-unidade-${item.unidadeId}`}
-                              className={destaqueUnidadeId === item.unidadeId ? "bg-[#FFF8E6]" : undefined}
+                              className={
+                                destaqueUnidadeId === item.unidadeId
+                                  ? "border-b border-border-subtle bg-gold-subtle/50 hover:bg-gold-subtle/50"
+                                  : inadimplenciaDebitoRowClassName
+                              }
                             >
                               <TableCell align="center" className="w-12">
                                 <div className="flex justify-center">
@@ -1022,7 +1032,7 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
                               />
                             </TableRow>
                             {expandido ? (
-                              <TableRow className="bg-surface-subtle/40 hover:bg-surface-subtle/40">
+                              <TableRow className="border-b border-border-subtle bg-surface-card hover:bg-surface-card">
                                 <TableCell colSpan={colSpanGeral} className="p-sm">
                                   <FilaInadimplenciaDebitosExpandido
                                     cadastros={cadastros}

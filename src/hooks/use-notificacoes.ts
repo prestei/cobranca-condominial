@@ -33,7 +33,6 @@ export function useNotificacoes() {
         const payload = (await listaRes.json()) as { notificacoes?: NotificacaoUi[] };
         const lista = payload.notificacoes ?? [];
         setItens(lista);
-        void refetch();
       }
       if (contagemRes.ok) {
         const payload = (await contagemRes.json()) as { total?: number };

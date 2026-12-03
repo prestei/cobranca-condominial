@@ -146,6 +146,10 @@
 }
 
 @layer base {
+  dialog:not([open]) {
+    display: none;
+  }
+
   html {
     scroll-behavior: smooth;
   }

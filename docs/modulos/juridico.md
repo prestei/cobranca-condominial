@@ -17,11 +17,11 @@ Registrar encaminhamentos de cobrança para análise jurídica, associar advogad
 
 | Onde | Descrição |
 | --- | --- |
-| `/juridico` | **Administradora:** abas **Por advogados** (padrão) e **Geral**. **Advogado:** KPIs, filtros, **Kanban** (4 colunas); em **Em processo**, **Finalizar caso** → **Arquivado** (sai do board; contagem em KPI **Finalizados**); sheet com abas Resumo / **Ação** / Histórico / **Documentos**; **Salvar ação** no rodapé |
+| `/juridico` | **Administradora:** abas **Por advogados** (padrão) e **Geral** no padrão `ListagemRecorteTabs` (`JuridicoVisaoListagemTabs`); listagem agrupada com acordeão alinhado à inadimplência (`JuridicoPorGruposLista`). **Advogado:** KPIs, filtros, **Kanban** (4 colunas); em **Em processo**, **Finalizar caso** → **Arquivado** (sai do board; contagem em KPI **Finalizados**); sheet com abas Resumo / **Ação** / Histórico / **Documentos**; **Salvar ação** no rodapé |
 | Fila de cobranças | Ação **Jurídico** por unidade |
 | Histórico da unidade (T12) | Botão **Jurídico** e eventos na linha do tempo |
 
-Arquivos: `src/app/juridico/page.tsx`, `src/components/juridico/juridico-advogado-hero.tsx`, `src/components/juridico/juridico-advogado-painel.tsx`, `src/components/juridico/juridico-kanban-card.tsx`, `src/components/juridico/encaminhamento-juridico-detalhe-sheet.tsx`, `src/components/juridico/encaminhamento-juridico-acao-form.tsx`, `src/components/juridico/encaminhamento-juridico-documentos-tab.tsx`, `src/components/juridico/encaminhamento-juridico-painel-detalhe.tsx`, `src/components/juridico/encaminhamento-juridico-sheet.tsx`, `src/components/juridico/juridico-por-grupos-lista.tsx`, `src/lib/juridico/kanban-colunas.ts`, `src/lib/juridico/etapas-advogado.ts`, `src/lib/juridico/service.ts`.
+Arquivos: `src/app/juridico/page.tsx`, `src/components/juridico/juridico-visao-listagem-tabs.tsx`, `src/components/juridico/juridico-advogado-hero.tsx`, `src/components/juridico/juridico-advogado-painel.tsx`, `src/components/juridico/juridico-kanban-card.tsx`, `src/components/juridico/encaminhamento-juridico-detalhe-sheet.tsx`, `src/components/juridico/encaminhamento-juridico-acao-form.tsx`, `src/components/juridico/encaminhamento-juridico-documentos-tab.tsx`, `src/components/juridico/encaminhamento-juridico-painel-detalhe.tsx`, `src/components/juridico/encaminhamento-juridico-sheet.tsx`, `src/components/juridico/juridico-por-grupos-lista.tsx`, `src/lib/juridico/kanban-colunas.ts`, `src/lib/juridico/etapas-advogado.ts`, `src/lib/juridico/service.ts`.
 
 ## Perfis e permissões
 
