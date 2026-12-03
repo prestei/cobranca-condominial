@@ -6,11 +6,16 @@ import { Badge } from "@/components/badge";
 import { Button } from "@/components/button";
 import { Icon } from "@/components/icon";
 import { Checkbox } from "@/components/input";
+import {
+  inadimplenciaDebitoRowClassName,
+  listGroupEmbeddedTableHeaderClassName,
+} from "@/components/list-group-accordion";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/table";
 import {
   debitoEmAberto,
   formatarData,
   formatarMoeda,
+  persistedDebtBalance,
   persistedDebtBalanceAmount,
   type Cadastros,
   type Debito,
@@ -24,6 +29,11 @@ function valorNumerico(valor: string) {
 
 function jurosMultaTotal(debito: Debito) {
   return valorNumerico(debito.juros) + valorNumerico(debito.multa);
+}
+
+function saldoAtualizadoExibicao(debito: Debito) {
+  const saldo = persistedDebtBalance(debito);
+  return saldo ? formatarMoeda(saldo) : "—";
 }
 
 function badgeVariantSituacao(situacao: string): "error" | "secondary" | "neutral" {
@@ -174,7 +184,7 @@ function PainelDebitos({
         <p className="text-body-sm text-on-surface-variant">Nenhum débito operacional ativo nesta unidade.</p>
       ) : variante === "desktop" ? (
         <Table aria-label="Débitos vinculados" showExport={false} fitContainer containerClassName="rounded-lg border border-border-subtle">
-          <TableHeader className="bg-surface-subtle">
+          <TableHeader className={listGroupEmbeddedTableHeaderClassName}>
             <TableRow className="hover:bg-transparent">
               <TableHead className="w-10">
                 <Checkbox
@@ -197,7 +207,7 @@ function PainelDebitos({
             {debitos.map((debito) => {
               const podeMarcar = debitoEmAberto(debito);
               return (
-                <TableRow key={debito.id}>
+                <TableRow key={debito.id} className={inadimplenciaDebitoRowClassName}>
                   <TableCell>
                     <Checkbox
                       aria-label={`Incluir ${debito.descricao} na proposta`}
@@ -217,8 +227,8 @@ function PainelDebitos({
                   <TableCell align="right" className="tabular-nums">
                     {formatarMoeda(String(jurosMultaTotal(debito)))}
                   </TableCell>
-                  <TableCell align="right" className="tabular-nums font-medium">
-                    {formatarMoeda(debito.valorAtualizado)}
+                  <TableCell align="right" className="tabular-nums font-semibold">
+                    {saldoAtualizadoExibicao(debito)}
                   </TableCell>
                   <TableCell>
                     <Badge variant={badgeVariantSituacao(debito.situacaoOperacional)}>
@@ -237,7 +247,7 @@ function PainelDebitos({
             return (
               <li
                 key={debito.id}
-                className="flex flex-col gap-xs rounded-lg border border-border-subtle/60 bg-surface-subtle/40 p-sm"
+                className="flex flex-col gap-xs rounded-lg border border-border-subtle bg-surface-card p-sm"
               >
                 <label className="flex items-start gap-sm">
                   <Checkbox
@@ -258,7 +268,7 @@ function PainelDebitos({
                   </Badge>
                 </label>
                 <div className="flex flex-wrap justify-between gap-xs ps-8 text-body-sm tabular-nums text-on-surface">
-                  <span>Atualizado: {formatarMoeda(debito.valorAtualizado)}</span>
+                  <span className="font-semibold">Atualizado: {saldoAtualizadoExibicao(debito)}</span>
                   <span className="text-on-surface-variant">
                     Orig. {formatarMoeda(debito.valorOriginal || debito.valor)} · enc.{" "}
                     {formatarMoeda(String(jurosMultaTotal(debito)))}

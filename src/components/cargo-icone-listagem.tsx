@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import { Lock, Settings, Shield, UserRound } from "lucide-react";
 import { Icon } from "@/components/icon";
+import { listGroupAccordionLeadIconClassName } from "@/components/list-group-accordion";
 
 export function iconeCargoListagem(nome: string): LucideIcon {
   const chave = nome.trim().toLocaleLowerCase("pt-BR");
@@ -16,10 +17,7 @@ type CargoIconeListagemProps = {
 
 export function CargoIconeListagem({ nome }: CargoIconeListagemProps) {
   return (
-    <span
-      className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-primary-fixed-dim/35 bg-primary-fixed/45 text-primary-container"
-      aria-hidden
-    >
+    <span className={listGroupAccordionLeadIconClassName} aria-hidden>
       <Icon icon={iconeCargoListagem(nome)} size="sm" />
     </span>
   );

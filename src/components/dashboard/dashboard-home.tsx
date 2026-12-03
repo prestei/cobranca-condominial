@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { LayoutDashboard } from "lucide-react";
 import { Alert } from "@/components/alert";
 import { Button } from "@/components/button";
@@ -21,7 +22,8 @@ const descricaoPorPerfil = {
 } as const;
 
 export function DashboardHome() {
-  const { user: sessao } = useAuth();
+  const router = useRouter();
+  const { user: sessao, loading: sessaoCarregando } = useAuth();
   const cadastros = useCadastros();
   const usuario = usuarioSessaoApp(cadastros, sessao?.userId, sessao);
   const [dados, setDados] = useState<DashboardPayload | null>(null);
@@ -29,11 +31,26 @@ export function DashboardHome() {
   const [carregando, setCarregando] = useState(true);
 
   const carregar = useCallback(async () => {
+    if (!sessao?.userId) return;
     setCarregando(true);
     setErro(null);
     try {
       const response = await fetch("/api/dashboard", { credentials: "same-origin" });
+      const contentType = response.headers.get("content-type") ?? "";
+      if (!contentType.includes("application/json")) {
+        if (response.status === 401) {
+          router.replace("/login?from=/");
+          return;
+        }
+        setErro("Não foi possível carregar o dashboard.");
+        setDados(null);
+        return;
+      }
       const body = (await response.json()) as { dashboard?: DashboardPayload; error?: string };
+      if (response.status === 401) {
+        router.replace("/login?from=/");
+        return;
+      }
       if (!response.ok) {
         setDados(null);
         setErro(body.error ?? "Não foi possível carregar o dashboard.");
@@ -52,11 +69,16 @@ export function DashboardHome() {
     } finally {
       setCarregando(false);
     }
-  }, []);
+  }, [router, sessao?.userId]);
 
   useEffect(() => {
+    if (sessaoCarregando) return;
+    if (!sessao?.userId) {
+      router.replace("/login?from=/");
+      return;
+    }
     void carregar();
-  }, [carregar]);
+  }, [carregar, router, sessao?.userId, sessaoCarregando]);
 
   const chaveGrafico = dados ? `dash|${dados.perfil}|${dados.dataBase}` : "dash";
   const perfilAtendente = !carregando && !erro && dados?.perfil === "atendente";

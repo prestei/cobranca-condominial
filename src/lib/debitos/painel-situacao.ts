@@ -1,4 +1,11 @@
-import { debitoAbertoNaData, debitoPrescrito, type Cadastros, type Debito } from "@/data/catalogo";
+import {
+  debitoAbertoNaData,
+  debitoAbertoOperacionalNaData,
+  debitoPrescrito,
+  type Cadastros,
+  type Debito,
+  type Unidade,
+} from "@/data/catalogo";
 import { chaveUnicaIndicador } from "@/lib/debitos/indicadores";
 import { debitoInadimplenciaAtiva, idsDebitosEmNegociacaoAtiva } from "@/lib/debitos/operational-situation";
 import {
@@ -35,6 +42,10 @@ export type PontoEvolucaoSituacaoPainel = {
   quitadas: number;
   prescritas: number;
   emNegociacao: number;
+  /** % de unidades com débito operacional vencido na data de referência do mês. */
+  percentualInadimplencia: number | null;
+  /** % de registros classificados como em aberto na data de referência do mês (alinhado à rosca). */
+  percentualEmAberto: number | null;
 };
 
 export type ResumoPainelSituacao = {
@@ -45,7 +56,11 @@ export type ResumoPainelSituacao = {
     id: SituacaoPainelId;
     valor: number;
     variacaoPercentual: number | null;
+    /** % da situação sobre o total na data-base (mesmo número da rosca). */
+    percentualParticipacao: number | null;
     serie: number[];
+    /** Evolução mensal do % de participação (sparkline dos cartões). */
+    seriePercentual: number[];
   }>;
 };
 
@@ -141,6 +156,21 @@ export function variacaoPercentual(atual: number, anterior: number): number | nu
   return ((atual - anterior) / anterior) * 100;
 }
 
+function arredondarPercentualPainel(valor: number) {
+  return Math.round(valor * 10) / 10;
+}
+
+function totalRegistrosPontoEvolucao(ponto: PontoEvolucaoSituacaoPainel) {
+  return ponto.emAberto + ponto.emNegociacao + ponto.quitadas + ponto.prescritas;
+}
+
+function contagemPontoEvolucao(ponto: PontoEvolucaoSituacaoPainel, id: SituacaoPainelId) {
+  if (id === "em_aberto") return ponto.emAberto;
+  if (id === "em_negociacao") return ponto.emNegociacao;
+  if (id === "quitadas") return ponto.quitadas;
+  return ponto.prescritas;
+}
+
 const ROTULOS: Record<SituacaoPainelId, string> = {
   em_aberto: "Em aberto",
   em_negociacao: "Em negociação",
@@ -172,10 +202,26 @@ export function filtrarDebitosPorRecorteListagem(
   return itens.filter((item) => recorteListagemInadimplencia(item, dataBase, cadastros) === recorte);
 }
 
+/** Alinhado a `calcularIndicadoresInadimplencia`: unidades devedoras ÷ unidades do recorte. */
+export function percentualInadimplenciaUnidades(
+  unidades: Unidade[],
+  debitos: Debito[],
+  dataRef: string,
+): number | null {
+  if (unidades.length === 0) return null;
+  const idsUnidades = new Set(unidades.map((item) => item.id));
+  const emAbertoOperacional = debitos.filter(
+    (item) => idsUnidades.has(item.unidadeId) && debitoAbertoOperacionalNaData(item, dataRef),
+  );
+  const unidadesDevedoras = new Set(emAbertoOperacional.map((item) => item.unidadeId)).size;
+  return (unidadesDevedoras / unidades.length) * 100;
+}
+
 export function montarResumoPainelSituacao(
   debitos: Debito[],
   dataBase: string,
   cadastros: Cadastros,
+  unidadesRecorte: Unidade[] = [],
 ): ResumoPainelSituacao {
   const base = deduplicarDebitos(debitos);
   const contagemAtual = contarPorSituacao(base, dataBase, cadastros);
@@ -196,6 +242,9 @@ export function montarResumoPainelSituacao(
     const fimMes = ultimoDiaMes(mes);
     const dataRef = fimMes > dataBase ? dataBase : fimMes;
     const contagem = contarPorSituacao(base, dataRef, cadastros);
+    const totalMes =
+      contagem.em_aberto + contagem.em_negociacao + contagem.quitadas + contagem.prescritas;
+    const brutoInadimplenciaUnidades = percentualInadimplenciaUnidades(unidadesRecorte, base, dataRef);
     return {
       mes,
       mesRotulo: rotuloMesCurtoPainel(mes),
@@ -203,6 +252,10 @@ export function montarResumoPainelSituacao(
       emNegociacao: contagem.em_negociacao,
       quitadas: contagem.quitadas,
       prescritas: contagem.prescritas,
+      percentualInadimplencia:
+        brutoInadimplenciaUnidades == null ? null : arredondarPercentualPainel(brutoInadimplenciaUnidades),
+      percentualEmAberto:
+        totalMes > 0 ? arredondarPercentualPainel((contagem.em_aberto / totalMes) * 100) : null,
     };
   });
 
@@ -217,11 +270,20 @@ export function montarResumoPainelSituacao(
             : evolucao.map((ponto) => ponto.prescritas);
     const atual = serie[serie.length - 1] ?? 0;
     const anterior = serie.length > 1 ? (serie[serie.length - 2] ?? 0) : 0;
+    const percentualParticipacao =
+      totalRegistros > 0 ? arredondarPercentualPainel((contagemAtual[id] / totalRegistros) * 100) : null;
+    const seriePercentual = evolucao.map((ponto) => {
+      const total = totalRegistrosPontoEvolucao(ponto);
+      if (total <= 0) return 0;
+      return arredondarPercentualPainel((contagemPontoEvolucao(ponto, id) / total) * 100);
+    });
     return {
       id,
       valor: contagemAtual[id],
       variacaoPercentual: variacaoPercentual(atual, anterior),
+      percentualParticipacao,
       serie,
+      seriePercentual,
     };
   });
 
@@ -235,6 +297,6 @@ export function assinaturaResumoPainelSituacao(resumo: ResumoPainelSituacao): st
   const evolucao =
     ultimo == null
       ? ""
-      : `${ultimo.emAberto}.${ultimo.emNegociacao}.${ultimo.quitadas}.${ultimo.prescritas}`;
+      : `${ultimo.emAberto}.${ultimo.emNegociacao}.${ultimo.quitadas}.${ultimo.prescritas}.${ultimo.percentualEmAberto ?? "n"}`;
   return `${resumo.totalRegistros}|${kpis}|${evolucao}`;
 }

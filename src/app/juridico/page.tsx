@@ -35,7 +35,9 @@ import {
   type TableSortDirection,
 } from "@/components/table";
 import { useToast } from "@/components/toast";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/tabs";
+import { JuridicoVisaoListagemTabs } from "@/components/juridico/juridico-visao-listagem-tabs";
+import { Tabs, TabsContent } from "@/components/tabs";
+import { inadimplenciaDebitoRowClassName } from "@/components/list-group-accordion";
 import { WorkspaceShell } from "@/components/workspace-shell";
 import { EncaminhamentoJuridicoSheet } from "@/components/juridico/encaminhamento-juridico-sheet";
 import {
@@ -422,7 +424,7 @@ export default function JuridicoPage() {
               nomeUnidade(item.unidadeId, cadastros);
             const rotuloAcoes = `${nomeCondominio(item.condominioId, cadastros)} · ${identificacaoUnidade}`;
             return (
-            <TableRow key={item.id} className="border-b border-border-subtle bg-surface-subtle/80 hover:bg-surface-subtle">
+            <TableRow key={item.id} className={inadimplenciaDebitoRowClassName}>
               <TableCell className="font-medium">{formatarData(item.encaminhadoEm)}</TableCell>
               <TableCell>{nomeCondominio(item.condominioId, cadastros)}</TableCell>
               <TableCell>{identificacaoUnidade}</TableCell>
@@ -695,10 +697,16 @@ export default function JuridicoPage() {
           defaultValue="advogado"
           className="flex flex-col gap-md"
         >
-          <TabsList>
-            <TabsTrigger value="advogado">Por advogados</TabsTrigger>
-            <TabsTrigger value="geral">Geral</TabsTrigger>
-          </TabsList>
+          <div className="border-b border-border-subtle">
+            <JuridicoVisaoListagemTabs
+              className="min-w-0 w-full"
+              value={visao}
+              onValueChange={(next) => {
+                setVisao(next);
+                setPage(1);
+              }}
+            />
+          </div>
           <TabsContent value="advogado" className="flex flex-col gap-md !bg-transparent !p-0">
             <ResponsiveTable
               desktop={desktopTableAdvogado}

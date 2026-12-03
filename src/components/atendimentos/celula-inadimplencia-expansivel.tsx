@@ -16,7 +16,7 @@ export function CelulaInadimplenciaExpansivel({ item, alinhamento = "center" }: 
   return (
     <div className={`min-w-0 ${textAlign}`}>
       {item.valorInadimplencia ? (
-        <span className="font-semibold tabular-nums text-on-surface">{item.valorInadimplencia}</span>
+        <span className="font-semibold tabular-nums text-brass">{item.valorInadimplencia}</span>
       ) : (
         "—"
       )}

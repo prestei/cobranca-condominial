@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import {
   Briefcase,
@@ -13,7 +13,6 @@ import {
   Power,
   Trash2,
   UserRound,
-  Users,
   UserX,
 } from "lucide-react";
 import { Button } from "@/components/button";
@@ -26,7 +25,17 @@ import { FormField, Input, Select } from "@/components/input";
 import { PAGE_SIZE, Pagination } from "@/components/pagination";
 import { PageContent, PageHeader } from "@/components/page-header";
 import { SkeletonListPage } from "@/components/skeleton";
-import { Tabs, TabsList, TabsTrigger } from "@/components/tabs";
+import {
+  agruparColaboradoresPorCargo,
+  ColaboradoresPorCargoLista,
+} from "@/components/usuarios/colaboradores-por-cargo-lista";
+import {
+  ColaboradoresSituacaoTabs,
+  type ColaboradoresSituacaoId,
+} from "@/components/usuarios/colaboradores-situacao-tabs";
+import { ColaboradoresVisaoListagemTabs } from "@/components/usuarios/colaboradores-visao-listagem-tabs";
+import { inadimplenciaDebitoRowClassName, listGroupEmbeddedTableHeaderClassName } from "@/components/list-group-accordion";
+import { Tabs, TabsContent } from "@/components/tabs";
 import {
   Sheet,
   SheetBody,
@@ -76,6 +85,7 @@ import { idsCondominiosDoAdvogadoNoCadastro } from "@/lib/usuarios/advogado-cond
 import { garantirUsuariosPersistidosNoServidor } from "@/lib/usuarios/ensure-server-sync";
 
 type SortKey = "nome" | "codigoRe" | "email" | "telefone" | "cargo" | "ativo";
+type VisaoListagem = "cargo" | "geral";
 
 const colunasExportacao = [
   "Nome",
@@ -142,13 +152,14 @@ export default function UsuariosPage() {
   const usuarios = cadastros.usuarios;
   const [search, setSearch] = useState("");
   const [cargo, setCargo] = useState("todos");
-  const [situacao, setSituacao] = useState("todos");
+  const [situacao, setSituacao] = useState<ColaboradoresSituacaoId>("todos");
   const [appliedSearch, setAppliedSearch] = useState("");
   const [appliedCargo, setAppliedCargo] = useState("todos");
-  const [appliedSituacao, setAppliedSituacao] = useState("todos");
+  const [appliedSituacao, setAppliedSituacao] = useState<ColaboradoresSituacaoId>("todos");
   const [sortKey, setSortKey] = useState<SortKey>("nome");
   const [sortDirection, setSortDirection] = useState<Exclude<TableSortDirection, "none">>("asc");
   const [page, setPage] = useState(1);
+  const [visao, setVisao] = useState<VisaoListagem>("cargo");
   const [sheetOpen, setSheetOpen] = useState(false);
   const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Usuario | null>(null);
@@ -237,6 +248,10 @@ export default function UsuariosPage() {
   const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
   const pageRows = visible.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const gruposCargo = useMemo(
+    () => agruparColaboradoresPorCargo(visible, cadastros, nomeCargo),
+    [visible, cadastros],
+  );
 
   function directionFor(key: SortKey): TableSortDirection {
     return sortKey === key ? sortDirection : "none";
@@ -273,7 +288,7 @@ export default function UsuariosPage() {
     setPage(1);
   }
 
-  function handleTabSituacao(value: string) {
+  function handleTabSituacao(value: ColaboradoresSituacaoId) {
     setSituacao(value);
     setAppliedSituacao(value);
     setPage(1);
@@ -567,7 +582,7 @@ export default function UsuariosPage() {
         <col className="w-[18%]" />
         <col className="w-[4.5rem]" />
       </colgroup>
-      <TableHeader>
+      <TableHeader className={listGroupEmbeddedTableHeaderClassName}>
         <TableRow className="border-border-subtle/50 hover:bg-transparent">
           <TableHead sortable sortDirection={directionFor("nome")} onSort={() => handleSort("nome")}>
             Nome
@@ -602,7 +617,7 @@ export default function UsuariosPage() {
           <TableEmpty colSpan={6}>{emptyState}</TableEmpty>
         ) : (
           pageRows.map((item) => (
-            <TableRow key={item.id}>
+            <TableRow key={item.id} className={inadimplenciaDebitoRowClassName}>
               <TableCell className="!align-middle py-md">
                 <div className="flex min-w-0 items-center gap-sm">
                   <span
@@ -739,44 +754,79 @@ export default function UsuariosPage() {
           />
         </FiltrosSection>
 
-        <section className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-border-subtle bg-surface-card shadow-card">
-          <div className="flex flex-col gap-sm border-b border-border-subtle px-md pt-sm min-[768px]:flex-row min-[768px]:items-center min-[768px]:justify-between">
-            <Tabs value={appliedSituacao} onValueChange={handleTabSituacao} className="min-w-0 flex-1">
-              <TabsList className="w-full border-b-0 min-[768px]:w-auto">
-                <TabsTrigger value="todos" className="gap-sm">
-                  <Icon icon={Users} size="sm" />
-                  Todos
-                </TabsTrigger>
-                <TabsTrigger value="ativos" className="gap-sm">
-                  <span className="size-2.5 shrink-0 rounded-full bg-status-settled" aria-hidden />
-                  Ativos
-                </TabsTrigger>
-                <TabsTrigger value="inativos" className="gap-sm">
-                  <span className="size-2.5 shrink-0 rounded-full bg-on-surface-variant/50" aria-hidden />
-                  Inativos
-                </TabsTrigger>
-              </TabsList>
-            </Tabs>
-            <TableDataBar className="shrink-0 pb-sm" onExport={aoExportar} onImport={aoImportar} showImport />
+        <Tabs
+          value={visao}
+          onValueChange={(value) => {
+            setVisao(value as VisaoListagem);
+            setPage(1);
+          }}
+          defaultValue="cargo"
+          className="flex flex-col gap-md"
+        >
+          <div className="flex flex-col gap-sm border-b border-border-subtle min-[768px]:flex-row min-[768px]:items-end min-[768px]:justify-between">
+            <ColaboradoresVisaoListagemTabs
+              className="min-w-0 w-full flex-1"
+              value={visao}
+              onValueChange={(next) => {
+                setVisao(next);
+                setPage(1);
+              }}
+            />
+            <TableDataBar
+              className="w-full shrink-0 justify-end pb-sm min-[768px]:w-auto"
+              onExport={aoExportar}
+              onImport={aoImportar}
+              showImport
+            />
           </div>
-          <ResponsiveTable
-            className="min-w-0"
-            desktop={desktopTable}
-            mobile={mobileTable}
-            showExport={false}
-            onExport={aoExportar}
-            onImport={aoImportar}
-            showImport
-          />
-        </section>
-        {visible.length > 0 ? (
-          <Pagination
-            page={currentPage}
-            total={visible.length}
-            onPageChange={setPage}
-            itemLabel="colaboradores"
-          />
-        ) : null}
+
+          <ColaboradoresSituacaoTabs value={appliedSituacao} onValueChange={handleTabSituacao} />
+
+          <TabsContent value="cargo" className="flex flex-col gap-md !bg-transparent !p-0">
+            <ResponsiveTable
+              desktop={
+                <ColaboradoresPorCargoLista
+                  grupos={gruposCargo}
+                  emptyState={emptyState}
+                  variante="desktop"
+                  rotuloRe={rotuloReListagem}
+                  renderSituacao={(item) => <SituacaoColaboradorBadge ativo={item.ativo !== false} />}
+                  acoes={acoes}
+                />
+              }
+              mobile={
+                <ColaboradoresPorCargoLista
+                  grupos={gruposCargo}
+                  emptyState={emptyState}
+                  variante="mobile"
+                  rotuloRe={rotuloReListagem}
+                  renderSituacao={(item) => <SituacaoColaboradorBadge ativo={item.ativo !== false} />}
+                  acoes={acoes}
+                />
+              }
+              showExport={false}
+            />
+          </TabsContent>
+
+          <TabsContent value="geral" className="flex flex-col gap-md !bg-transparent !p-0">
+            <section className="overflow-hidden rounded-lg border border-border-subtle bg-surface-card shadow-card">
+              <ResponsiveTable
+                className="min-w-0"
+                desktop={desktopTable}
+                mobile={mobileTable}
+                showExport={false}
+              />
+            </section>
+            {visible.length > 0 ? (
+              <Pagination
+                page={currentPage}
+                total={visible.length}
+                onPageChange={setPage}
+                itemLabel="colaboradores"
+              />
+            ) : null}
+          </TabsContent>
+        </Tabs>
         </>
         )}
       </PageContent>

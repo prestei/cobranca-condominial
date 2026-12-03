@@ -465,12 +465,13 @@ export function TableHead({
 
   if (actions) {
     const stickyActionsClass = tableFitsContainer
-      ? "bg-surface-subtle"
+      ? ""
       : "sticky right-0 z-[2] border-l border-border-subtle/40 bg-surface-subtle";
+    const actionsWidthClass = tableFitsContainer ? "min-w-0 w-auto" : "w-14 shrink-0";
     return (
       <th
         scope="col"
-        className={`w-14 shrink-0 whitespace-nowrap px-sm py-md text-center text-label-lg text-primary-container ${stickyActionsClass} ${className ?? ""}`}
+        className={`${actionsWidthClass} whitespace-nowrap px-sm py-md text-center text-label-lg text-primary-container ${stickyActionsClass} ${className ?? ""}`}
         {...props}
       >
         Ação

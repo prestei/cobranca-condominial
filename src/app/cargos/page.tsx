@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useId, useState } from "react";
 import type { FormEvent } from "react";
-import { LayoutGrid, Pencil, Plus, Shield, Trash2, UserRound, Users } from "lucide-react";
+import { LayoutGrid, Pencil, Plus, Shield, Trash2, UserRound } from "lucide-react";
 import { CargoIconeListagem } from "@/components/cargo-icone-listagem";
+import { CargosSituacaoTabs, type CargosSituacaoId } from "@/components/cargos/cargos-situacao-tabs";
 import { Button } from "@/components/button";
 import { CardMetric } from "@/components/card-metric";
 import { KpiMobileCard } from "@/components/kpi-mobile-card";
@@ -16,7 +17,10 @@ import { MatrizPermissoesCargo } from "@/components/matriz-permissoes-cargo";
 import { FormField, Input, Switch } from "@/components/input";
 import { PAGE_SIZE, Pagination } from "@/components/pagination";
 import { PageContent, PageHeader } from "@/components/page-header";
-import { Tabs, TabsList, TabsTrigger } from "@/components/tabs";
+import {
+  inadimplenciaDebitoRowClassName,
+  listGroupEmbeddedTableHeaderClassName,
+} from "@/components/list-group-accordion";
 import {
   Sheet,
   SheetBody,
@@ -121,8 +125,8 @@ export default function CargosPage() {
   const [appliedSearch, setAppliedSearch] = useState("");
   const [appliedDescricaoFiltro, setAppliedDescricaoFiltro] = useState("todos");
   const [appliedAreaFiltro, setAppliedAreaFiltro] = useState("todas");
-  const [situacao, setSituacao] = useState("todos");
-  const [appliedSituacao, setAppliedSituacao] = useState("todos");
+  const [situacao, setSituacao] = useState<CargosSituacaoId>("todos");
+  const [appliedSituacao, setAppliedSituacao] = useState<CargosSituacaoId>("todos");
   const [sortKey, setSortKey] = useState<SortKey>("nome");
   const [sortDirection, setSortDirection] = useState<Exclude<TableSortDirection, "none">>("asc");
   const [page, setPage] = useState(1);
@@ -232,7 +236,7 @@ export default function CargosPage() {
     setPage(1);
   }
 
-  function handleTabSituacao(value: string) {
+  function handleTabSituacao(value: CargosSituacaoId) {
     setSituacao(value);
     setAppliedSituacao(value);
     setPage(1);
@@ -478,7 +482,7 @@ export default function CargosPage() {
         <col className="w-[14%]" />
         <col className="w-[4.5rem]" />
       </colgroup>
-      <TableHeader>
+      <TableHeader className={listGroupEmbeddedTableHeaderClassName}>
         <TableRow className="border-border-subtle/50 hover:bg-transparent">
           <TableHead sortable sortDirection={directionFor("nome")} onSort={() => handleSort("nome")}>
             Cargo
@@ -504,7 +508,7 @@ export default function CargosPage() {
           <TableEmpty colSpan={5}>{emptyState}</TableEmpty>
         ) : (
           pageRows.map((item) => (
-            <TableRow key={item.id}>
+            <TableRow key={item.id} className={inadimplenciaDebitoRowClassName}>
               <TableCell className="max-w-0 !align-middle py-md">
                 <div className="flex min-w-0 items-center gap-sm">
                   <CargoIconeListagem nome={item.nome} />
@@ -659,37 +663,26 @@ export default function CargosPage() {
           />
         </FiltrosSection>
 
-        <section className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-border-subtle bg-surface-card shadow-card">
-          <div className="flex flex-col gap-sm border-b border-border-subtle px-md pt-sm min-[768px]:flex-row min-[768px]:items-center min-[768px]:justify-between">
-            <Tabs value={appliedSituacao} onValueChange={handleTabSituacao} className="min-w-0 flex-1">
-              <TabsList className="w-full border-b-0 min-[768px]:w-auto">
-                <TabsTrigger value="todos" className="gap-sm">
-                  <Icon icon={Users} size="sm" />
-                  Todos
-                </TabsTrigger>
-                <TabsTrigger value="ativos" className="gap-sm">
-                  <span className="size-2.5 shrink-0 rounded-full bg-status-settled" aria-hidden />
-                  Ativos
-                </TabsTrigger>
-                <TabsTrigger value="inativos" className="gap-sm">
-                  <span className="size-2.5 shrink-0 rounded-full bg-on-surface-variant/50" aria-hidden />
-                  Inativos
-                </TabsTrigger>
-              </TabsList>
-            </Tabs>
-            <TableDataBar className="shrink-0 pb-sm" onExport={aoExportar} onImport={aoImportar} showImport />
+        <div className="flex flex-col gap-md">
+          <div className="flex flex-col gap-sm border-b border-border-subtle min-[768px]:flex-row min-[768px]:items-end min-[768px]:justify-end">
+            <TableDataBar
+              className="w-full shrink-0 justify-end pb-sm min-[768px]:w-auto"
+              onExport={aoExportar}
+              onImport={aoImportar}
+              showImport
+            />
           </div>
-          <ResponsiveTable
-            className="min-w-0"
-            desktop={desktopTable}
-            mobile={mobileTable}
-            showExport={false}
-            onExport={aoExportar}
-            onImport={aoImportar}
-            showImport
-          />
-        </section>
-        {visible.length > 0 ? <Pagination page={currentPage} total={visible.length} onPageChange={setPage} /> : null}
+
+          <CargosSituacaoTabs value={appliedSituacao} onValueChange={handleTabSituacao} />
+
+          <section className="overflow-hidden rounded-lg border border-border-subtle bg-surface-card shadow-card">
+            <ResponsiveTable className="min-w-0" desktop={desktopTable} mobile={mobileTable} showExport={false} />
+          </section>
+
+          {visible.length > 0 ? (
+            <Pagination page={currentPage} total={visible.length} onPageChange={setPage} />
+          ) : null}
+        </div>
       </PageContent>
 
       <Sheet

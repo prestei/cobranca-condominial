@@ -5,12 +5,19 @@ import { Building2, ChevronDown, Scale, User } from "lucide-react";
 import { Badge } from "@/components/badge";
 import { Icon } from "@/components/icon";
 import {
+  inadimplenciaDebitoRowClassName,
+  listGroupAccordionActionColumn12,
+  listGroupAccordionChevronClassName,
+  listGroupAccordionChevronDesktopClassName,
+  listGroupAccordionDesktopHeaderGridClassName,
+  listGroupAccordionDesktopToggleSubgridClassName,
+  listGroupAccordionLeadIconClassName,
   listGroupAccordionPanelClassName,
   listGroupAccordionPanelFooterClassName,
   listGroupAccordionToggleClassName,
   listGroupEmbeddedTableContainerClassName,
   listGroupEmbeddedTableHeaderClassName,
-  listGroupEmbeddedTableRowClassName,
+  listGroupEmbeddedTableScrollClassName,
 } from "@/components/list-group-accordion";
 import { PAGE_SIZE, Pagination } from "@/components/pagination";
 import {
@@ -172,11 +179,7 @@ function TabelaDesktop({
           itens.map((item) => (
             <TableRow
               key={item.id}
-              className={
-                embutida
-                  ? listGroupEmbeddedTableRowClassName
-                  : "border-b border-border-subtle bg-surface-subtle/80 hover:bg-surface-subtle"
-              }
+              className={inadimplenciaDebitoRowClassName}
             >
               <TableCell className="align-middle font-medium whitespace-nowrap">
                 {formatarData(item.encaminhadoEm)}
@@ -234,10 +237,7 @@ function TabelaMobile({
       {itens.map((item, index) => (
         <TableMobileCard key={item.id}>
           <TableMobileCardHeader>
-            <span
-              className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-surface-subtle text-on-surface-variant"
-              aria-hidden="true"
-            >
+            <span className={listGroupAccordionLeadIconClassName} aria-hidden="true">
               <Icon icon={Scale} size="sm" />
             </span>
             <div className="min-w-0 flex-1">
@@ -321,39 +321,65 @@ function PainelGrupo({
   const emAnalise = grupo.itens.filter((item) => item.status === "Em análise").length;
   const IconeGrupo = modo === "advogado" ? User : Building2;
 
+  const tituloResumo = (
+    <span className="min-w-0">
+      <span className="block truncate font-semibold text-on-surface">{grupo.nome}</span>
+      <span className="mt-xs block text-body-sm font-normal text-on-surface-variant">
+        {total} encaminhamento{total === 1 ? "" : "s"}
+        {emAnalise > 0 ? ` · ${emAnalise} em análise` : ""}
+      </span>
+    </span>
+  );
+
+  const chevron = (
+    <Icon icon={ChevronDown} size="sm" className={`transition-transform duration-200 ${aberto ? "rotate-180" : ""}`} />
+  );
+
   return (
     <section className="overflow-hidden rounded-lg border border-border-subtle bg-surface-card shadow-card">
       <h3 className="text-label-lg text-on-surface">
-        <button
-          type="button"
-          className={listGroupAccordionToggleClassName}
-          aria-expanded={aberto}
-          aria-controls={painelId}
-          onClick={onToggle}
-        >
-          <span className="flex min-w-0 items-center gap-sm">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface-card text-on-surface-variant">
-              <Icon icon={IconeGrupo} size="sm" />
-            </span>
-            <span className="min-w-0">
-              <span className="block truncate font-semibold text-on-surface">{grupo.nome}</span>
-              <span className="mt-xs block text-body-sm font-normal text-on-surface-variant">
-                {total} encaminhamento{total === 1 ? "" : "s"}
-                {emAnalise > 0 ? ` · ${emAnalise} em análise` : ""}
+        {variante === "desktop" ? (
+          <div className={listGroupAccordionDesktopHeaderGridClassName(listGroupAccordionActionColumn12)}>
+            <button
+              type="button"
+              className={listGroupAccordionDesktopToggleSubgridClassName}
+              aria-expanded={aberto}
+              aria-controls={painelId}
+              onClick={onToggle}
+            >
+              <span className="flex min-w-0 items-center gap-sm">
+                <span className={listGroupAccordionLeadIconClassName} aria-hidden>
+                  <Icon icon={IconeGrupo} size="sm" />
+                </span>
+                {tituloResumo}
               </span>
-            </span>
-          </span>
-          <span
-            className="inline-flex size-8 shrink-0 items-center justify-center text-on-surface-variant"
-            aria-hidden
+              <span
+                className={`${listGroupAccordionChevronClassName} ${listGroupAccordionChevronDesktopClassName}`}
+                aria-hidden
+              >
+                {chevron}
+              </span>
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            className={listGroupAccordionToggleClassName}
+            aria-expanded={aberto}
+            aria-controls={painelId}
+            onClick={onToggle}
           >
-            <Icon
-              icon={ChevronDown}
-              size="sm"
-              className={`transition-transform duration-200 ${aberto ? "rotate-180" : ""}`}
-            />
-          </span>
-        </button>
+            <span className="flex min-w-0 items-center gap-sm">
+              <span className={listGroupAccordionLeadIconClassName} aria-hidden>
+                <Icon icon={IconeGrupo} size="sm" />
+              </span>
+              {tituloResumo}
+            </span>
+            <span className={listGroupAccordionChevronClassName} aria-hidden>
+              {chevron}
+            </span>
+          </button>
+        )}
       </h3>
       {aberto ? (
         <div
@@ -363,14 +389,16 @@ function PainelGrupo({
           className={listGroupAccordionPanelClassName}
         >
           {variante === "desktop" ? (
-            <TabelaDesktop
-              itens={pageItens}
-              modo={modo}
-              cadastros={cadastros}
-              emptyState={null}
-              acoesLinha={acoesLinha}
-              embutida
-            />
+            <div className={listGroupEmbeddedTableScrollClassName}>
+              <TabelaDesktop
+                itens={pageItens}
+                modo={modo}
+                cadastros={cadastros}
+                emptyState={null}
+                acoesLinha={acoesLinha}
+                embutida
+              />
+            </div>
           ) : (
             <TabelaMobile
               itens={pageItens}

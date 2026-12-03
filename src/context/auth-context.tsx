@@ -60,10 +60,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [refresh]);
 
   const logout = useCallback(async () => {
-    await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
     setUser(null);
     setPermissoes(null);
     setUsuarioLogadoId(null);
+    void fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
     window.location.assign("/login");
   }, []);
 

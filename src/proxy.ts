@@ -19,6 +19,14 @@ function isPublicPath(pathname: string) {
   return PUBLIC_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(prefix));
 }
 
+function isApiRoute(pathname: string) {
+  return pathname.startsWith("/api/");
+}
+
+function respostaNaoAutenticadoApi() {
+  return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+}
+
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
@@ -37,6 +45,9 @@ export async function proxy(request: NextRequest) {
 
   const token = request.cookies.get(SESSION_COOKIE_NAME)?.value;
   if (!token) {
+    if (isApiRoute(pathname)) {
+      return respostaNaoAutenticadoApi();
+    }
     const loginUrl = new URL("/login", request.url);
     if (pathname !== "/") {
       loginUrl.searchParams.set("from", pathname);
@@ -46,6 +57,11 @@ export async function proxy(request: NextRequest) {
 
   const session = await readSessionToken(token);
   if (!session) {
+    if (isApiRoute(pathname)) {
+      const response = respostaNaoAutenticadoApi();
+      response.cookies.delete(SESSION_COOKIE_NAME);
+      return response;
+    }
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("from", pathname);
     const response = NextResponse.redirect(loginUrl);
@@ -62,16 +78,18 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  // Permissões no JWT (gravadas no login/refresh a partir do PostgreSQL) — sem importar `pg` no proxy.
-  const modulo = moduloDaRota(pathname);
-  const permissoes = session.permissoes ?? permissoesVazias();
-  if (!podeAcessarRota(permissoes, modulo)) {
-    const destino = new URL("/acesso-negado", request.url);
-    destino.searchParams.set("modulo", modulo);
-    if (pathname !== "/") {
-      destino.searchParams.set("from", pathname);
+  // APIs respondem 403 no handler; evita redirect HTML que quebra fetch no cliente.
+  if (!isApiRoute(pathname)) {
+    const modulo = moduloDaRota(pathname);
+    const permissoes = session.permissoes ?? permissoesVazias();
+    if (!podeAcessarRota(permissoes, modulo)) {
+      const destino = new URL("/acesso-negado", request.url);
+      destino.searchParams.set("modulo", modulo);
+      if (pathname !== "/") {
+        destino.searchParams.set("from", pathname);
+      }
+      return NextResponse.redirect(destino);
     }
-    return NextResponse.redirect(destino);
   }
 
   return NextResponse.next();

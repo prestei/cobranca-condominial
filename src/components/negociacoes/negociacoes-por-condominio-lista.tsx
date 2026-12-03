@@ -4,7 +4,14 @@ import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { Building2, ChevronDown } from "lucide-react";
 import { Icon } from "@/components/icon";
 import {
+  listGroupAccordionActionColumn12,
+  listGroupAccordionChevronClassName,
+  listGroupAccordionChevronDesktopClassName,
+  listGroupAccordionCondominiumIconClassName,
+  listGroupAccordionDesktopHeaderGridClassName,
+  listGroupAccordionDesktopToggleSubgridClassName,
   listGroupAccordionPanelClassName,
+  listGroupAccordionPanelFooterClassName,
   listGroupAccordionToggleClassName,
 } from "@/components/list-group-accordion";
 import { PAGE_SIZE, Pagination } from "@/components/pagination";
@@ -111,32 +118,62 @@ function PainelCondominio({
     setPage(1);
   }, [grupo.condominioId, total]);
 
+  const tituloResumo = (
+    <span className="min-w-0">
+      <span className="block truncate font-semibold text-on-surface">{grupo.nome}</span>
+      <span className="mt-xs block text-body-sm font-normal text-on-surface-variant">
+        {total} proposta{total === 1 ? "" : "s"}
+        {emAnalise > 0 ? ` · ${emAnalise} em análise` : ""}
+        {aceitas > 0 ? ` · ${aceitas} aceita${aceitas === 1 ? "" : "s"}` : ""}
+        {valorCarteira > 0 ? ` · ${formatarMoeda(String(valorCarteira))}` : ""}
+      </span>
+    </span>
+  );
+
+  const chevron = (
+    <Icon icon={ChevronDown} size="sm" className={`transition-transform duration-200 ${aberto ? "rotate-180" : ""}`} />
+  );
+
   return (
     <section className="overflow-hidden rounded-lg border border-border-subtle bg-surface-card shadow-card">
       <h3 className="text-label-lg text-on-surface">
+        <div className={`hidden min-[768px]:block ${listGroupAccordionDesktopHeaderGridClassName(listGroupAccordionActionColumn12)}`}>
+          <button
+            type="button"
+            className={listGroupAccordionDesktopToggleSubgridClassName}
+            aria-expanded={aberto}
+            aria-controls={painelId}
+            onClick={onToggle}
+          >
+            <span className="flex min-w-0 items-center gap-sm">
+              <span className={listGroupAccordionCondominiumIconClassName} aria-hidden>
+                <Icon icon={Building2} size="sm" />
+              </span>
+              {tituloResumo}
+            </span>
+            <span
+              className={`${listGroupAccordionChevronClassName} ${listGroupAccordionChevronDesktopClassName}`}
+              aria-hidden
+            >
+              {chevron}
+            </span>
+          </button>
+        </div>
         <button
           type="button"
-          className={listGroupAccordionToggleClassName}
+          className={`min-[768px]:hidden ${listGroupAccordionToggleClassName}`}
           aria-expanded={aberto}
           aria-controls={painelId}
           onClick={onToggle}
         >
           <span className="flex min-w-0 items-center gap-sm">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface-subtle text-on-surface-variant">
+            <span className={listGroupAccordionCondominiumIconClassName} aria-hidden>
               <Icon icon={Building2} size="sm" />
             </span>
-            <span className="min-w-0">
-              <span className="block truncate font-semibold text-on-surface">{grupo.nome}</span>
-              <span className="mt-xs block text-body-sm font-normal text-on-surface-variant">
-                {total} proposta{total === 1 ? "" : "s"}
-                {emAnalise > 0 ? ` · ${emAnalise} em análise` : ""}
-                {aceitas > 0 ? ` · ${aceitas} aceita${aceitas === 1 ? "" : "s"}` : ""}
-                {valorCarteira > 0 ? ` · ${formatarMoeda(String(valorCarteira))}` : ""}
-              </span>
-            </span>
+            {tituloResumo}
           </span>
-          <span className="inline-flex size-8 shrink-0 items-center justify-center text-on-surface-variant" aria-hidden>
-            <Icon icon={ChevronDown} size="sm" className={`transition-transform duration-200 ${aberto ? "rotate-180" : ""}`} />
+          <span className={listGroupAccordionChevronClassName} aria-hidden>
+            {chevron}
           </span>
         </button>
       </h3>
@@ -145,17 +182,19 @@ function PainelCondominio({
           id={painelId}
           role="region"
           aria-label={`Propostas de ${grupo.nome}`}
-          className={`${listGroupAccordionPanelClassName} md:px-md`}
+          className={listGroupAccordionPanelClassName}
         >
-          <GradePropostas
-            itens={pageItens}
-            cadastros={cadastros}
-            resumoPorProposta={resumoPorProposta}
-            onSelecionar={onSelecionar}
-            onEncaminharJuridico={onEncaminharJuridico}
-          />
+          <div className="px-md md:px-md">
+            <GradePropostas
+              itens={pageItens}
+              cadastros={cadastros}
+              resumoPorProposta={resumoPorProposta}
+              onSelecionar={onSelecionar}
+              onEncaminharJuridico={onEncaminharJuridico}
+            />
+          </div>
           {total > PAGE_SIZE ? (
-            <div className="mt-md border-t border-border-subtle pt-md">
+            <div className={`mt-md border-t border-border-subtle pt-md ${listGroupAccordionPanelFooterClassName}`}>
               <Pagination page={currentPage} pageSize={PAGE_SIZE} total={total} onPageChange={setPage} />
             </div>
           ) : null}
@@ -207,7 +246,7 @@ export function NegociacoesPorCondominioLista({
   }
 
   return (
-    <div className="flex flex-col gap-md">
+    <div className="flex flex-col gap-lg">
       {grupos.map((grupo) => (
         <PainelCondominio
           key={grupo.condominioId}

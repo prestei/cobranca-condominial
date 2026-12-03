@@ -9,11 +9,15 @@ import {
   listGroupAccordionActionColumn12,
   listGroupAccordionChevronClassName,
   listGroupAccordionChevronDesktopClassName,
+  listGroupAccordionCondominiumIconClassName,
   listGroupAccordionDesktopHeaderGridClassName,
   listGroupAccordionDesktopToggleSubgridClassName,
   listGroupAccordionToggleClassName,
   listGroupEmbeddedTableContainerClassName,
   listGroupEmbeddedTableHeaderClassName,
+  listGroupEmbeddedTableScrollClassName,
+  inadimplenciaDebitoRowClassName,
+  inadimplenciaUnitGroupRowClassName,
 } from "@/components/list-group-accordion";
 import { PAGE_SIZE, Pagination } from "@/components/pagination";
 import {
@@ -35,7 +39,17 @@ import {
   TableRow,
   type TableAction,
 } from "@/components/table";
-import { formatarData, formatarMoeda, nomeCondominio, nomeResponsavel, persistedDebtBalanceAmount, type Debito, type Cadastros } from "@/data/catalogo";
+import {
+  formatarData,
+  formatarMoeda,
+  nomeCondominio,
+  nomeResponsavel,
+  persistedDebtBalance,
+  persistedDebtBalanceAmount,
+  type Debito,
+  type Cadastros,
+} from "@/data/catalogo";
+import { diasAtrasoDebito } from "@/lib/debitos/recorte-listagem-operacional";
 
 export type TotaisDebitoRelatorio = {
   valor: number;
@@ -150,6 +164,18 @@ function moedaTotais(valor: number) {
   return formatarMoeda(String(valor));
 }
 
+/** Saldo projetado de recuperação na coluna Proj. rec. (valor persistido, sem recálculo de encargos). */
+function valorProjRecExibicao(item: Debito) {
+  const saldo = persistedDebtBalance(item);
+  return saldo ? formatarMoeda(saldo) : "—";
+}
+
+function exibirDiasAtraso(item: Debito, dataBase: string) {
+  const dias = diasAtrasoDebito(item, dataBase);
+  if (dias === null) return "—";
+  return String(dias);
+}
+
 function CelulaMoeda({
   valor,
   destaque = false,
@@ -159,7 +185,7 @@ function CelulaMoeda({
 }) {
   const texto = typeof valor === "number" ? moedaTotais(valor) : formatarMoeda(valor);
   return (
-    <TableCell align="right" className={`tabular-nums whitespace-nowrap ${destaque ? "font-semibold" : ""}`}>
+    <TableCell className={`tabular-nums whitespace-nowrap ${destaque ? "font-semibold" : ""}`}>
       {texto}
     </TableCell>
   );
@@ -170,20 +196,26 @@ type Props = {
   totalGeral: TotaisDebitoRelatorio;
   emptyState: ReactNode;
   acoes: (item: Debito) => TableAction[];
+  /** Data-base do painel (ISO) para calcular dias em atraso por lançamento. */
+  dataBase: string;
   destacarCondominios?: boolean;
   /** Remove borda/sombra do wrapper quando a tabela fica dentro do painel do condomínio. */
   embutida?: boolean;
+  /** Rótulo da linha de totais no rodapé (ex.: visão Geral em todos os condomínios). */
+  rotuloRodapeTotal?: string;
 };
 
-const COL_SPAN = 9;
+const COL_SPAN = 10;
 
 export function InadimplenciaRelatorioDesktop({
   grupos,
   totalGeral,
   emptyState,
   acoes,
+  dataBase,
   destacarCondominios = false,
   embutida = false,
+  rotuloRodapeTotal = "Total do condomínio",
 }: Props) {
   let condominioAnterior: number | null = null;
 
@@ -196,14 +228,15 @@ export function InadimplenciaRelatorioDesktop({
     >
       {embutida ? (
         <colgroup>
-          <col className="w-[16%]" />
-          <col className="w-[10%]" />
-          <col className="w-[12%]" />
-          <col className="w-[11%]" />
+          <col className="w-[14%]" />
           <col className="w-[9%]" />
+          <col className="w-[11%]" />
+          <col className="w-[10%]" />
+          <col className="w-[8%]" />
+          <col className="w-[8%]" />
           <col className="w-[9%]" />
           <col className="w-[10%]" />
-          <col className="w-[11%]" />
+          <col className="w-[9%]" />
           <col className="w-[12%]" />
         </colgroup>
       ) : null}
@@ -212,11 +245,12 @@ export function InadimplenciaRelatorioDesktop({
           <TableHead>Lançamento</TableHead>
           <TableHead>Mês ref.</TableHead>
           <TableHead>Vencimento</TableHead>
-          <TableHead align="right">Valor</TableHead>
-          <TableHead align="right">Juros</TableHead>
-          <TableHead align="right">Multa</TableHead>
-          <TableHead align="right">Correção</TableHead>
-          <TableHead align="right">Proj. rec.</TableHead>
+          <TableHead>Valor</TableHead>
+          <TableHead>Juros</TableHead>
+          <TableHead>Multa</TableHead>
+          <TableHead>Correção</TableHead>
+          <TableHead>Proj. rec.</TableHead>
+          <TableHead>Dias em atraso</TableHead>
           <TableHead actions />
         </TableRow>
       </TableHeader>
@@ -247,7 +281,7 @@ export function InadimplenciaRelatorioDesktop({
             linhas.push(
               <TableRow
                 key={`unidade-${grupo.unidadeId}`}
-                className="bg-surface-subtle hover:bg-surface-subtle"
+                className={inadimplenciaUnitGroupRowClassName}
               >
                 <TableCell colSpan={COL_SPAN} className="py-sm text-body-md font-semibold text-on-surface">
                   Unidade {grupo.identificacao}
@@ -260,11 +294,8 @@ export function InadimplenciaRelatorioDesktop({
 
             for (const item of grupo.debitos) {
               linhas.push(
-                <TableRow
-                  key={item.id}
-                  className="border-b border-border-subtle bg-surface-subtle/80 hover:bg-surface-subtle"
-                >
-                  <TableCell className="pl-lg" title={item.descricao?.trim() || undefined}>
+                <TableRow key={item.id} className={inadimplenciaDebitoRowClassName}>
+                  <TableCell className="pl-md" title={item.descricao?.trim() || undefined}>
                     {item.descricao?.trim() || "—"}
                   </TableCell>
                   <TableCell className="whitespace-nowrap">
@@ -277,7 +308,12 @@ export function InadimplenciaRelatorioDesktop({
                   <CelulaMoeda valor={item.juros} />
                   <CelulaMoeda valor={item.multa} />
                   <CelulaMoeda valor={item.correcao} />
-                  <CelulaMoeda valor={item.valorAtualizado} destaque />
+                  <TableCell className="tabular-nums whitespace-nowrap font-semibold">
+                    {valorProjRecExibicao(item)}
+                  </TableCell>
+                  <TableCell className="tabular-nums whitespace-nowrap">
+                    {exibirDiasAtraso(item, dataBase)}
+                  </TableCell>
                   <TableActionsCell
                     label={`Ações do débito ${item.referencia}`}
                     actions={acoes(item)}
@@ -302,6 +338,7 @@ export function InadimplenciaRelatorioDesktop({
                 <CelulaMoeda valor={grupo.totais.correcao} destaque />
                 <CelulaMoeda valor={grupo.totais.projRec} destaque />
                 <TableCell />
+                <TableCell />
               </TableRow>,
             );
 
@@ -312,7 +349,7 @@ export function InadimplenciaRelatorioDesktop({
       {grupos.length > 0 ? (
         <TableFooter>
           <TableRow className="hover:bg-transparent">
-            <TableCell className="font-semibold">Total do condomínio</TableCell>
+            <TableCell className="font-semibold">{rotuloRodapeTotal}</TableCell>
             <TableCell />
             <TableCell />
             <CelulaMoeda valor={totalGeral.valor} destaque />
@@ -320,6 +357,7 @@ export function InadimplenciaRelatorioDesktop({
             <CelulaMoeda valor={totalGeral.multa} destaque />
             <CelulaMoeda valor={totalGeral.correcao} destaque />
             <CelulaMoeda valor={totalGeral.projRec} destaque />
+            <TableCell />
             <TableCell />
           </TableRow>
         </TableFooter>
@@ -333,7 +371,9 @@ export function InadimplenciaRelatorioMobile({
   totalGeral,
   emptyState,
   acoes,
+  dataBase,
   destacarCondominios = false,
+  rotuloRodapeTotal = "Total do condomínio",
   pageOffset = 0,
   totalGrupos = 0,
 }: Props & { pageOffset?: number; totalGrupos?: number }) {
@@ -398,17 +438,17 @@ export function InadimplenciaRelatorioMobile({
                     </div>
                     <div className="grid grid-cols-2 gap-xs text-body-sm">
                       <span className="text-on-surface-variant">Valor</span>
-                      <span className="text-end tabular-nums">{formatarMoeda(item.valorOriginal || item.valor)}</span>
+                      <span className="tabular-nums">{formatarMoeda(item.valorOriginal || item.valor)}</span>
                       <span className="text-on-surface-variant">Juros</span>
-                      <span className="text-end tabular-nums">{formatarMoeda(item.juros)}</span>
+                      <span className="tabular-nums">{formatarMoeda(item.juros)}</span>
                       <span className="text-on-surface-variant">Multa</span>
-                      <span className="text-end tabular-nums">{formatarMoeda(item.multa)}</span>
+                      <span className="tabular-nums">{formatarMoeda(item.multa)}</span>
                       <span className="text-on-surface-variant">Correção</span>
-                      <span className="text-end tabular-nums">{formatarMoeda(item.correcao)}</span>
+                      <span className="tabular-nums">{formatarMoeda(item.correcao)}</span>
                       <span className="font-medium text-on-surface">Proj. rec.</span>
-                      <span className="text-end font-semibold tabular-nums">
-                        {formatarMoeda(item.valorAtualizado)}
-                      </span>
+                      <span className="font-semibold tabular-nums">{valorProjRecExibicao(item)}</span>
+                      <span className="text-on-surface-variant">Dias em atraso</span>
+                      <span className="tabular-nums">{exibirDiasAtraso(item, dataBase)}</span>
                     </div>
                   </div>
                 ))}
@@ -427,7 +467,7 @@ export function InadimplenciaRelatorioMobile({
         );
       })}
       <div className="rounded-lg border border-border-subtle bg-surface-subtle px-md py-sm">
-        <p className="text-label-lg font-semibold text-on-surface">Total do condomínio</p>
+        <p className="text-label-lg font-semibold text-on-surface">{rotuloRodapeTotal}</p>
         <p className="mt-xs text-body-md font-semibold tabular-nums text-on-surface">
           {moedaTotais(totalGeral.projRec)}
         </p>
@@ -444,6 +484,7 @@ type ListaProps = {
   condominios: GrupoCondominioInadimplencia[];
   emptyState: ReactNode;
   acoes: (item: Debito) => TableAction[];
+  dataBase: string;
   /** `desktop` usa tabela; `mobile` usa cards. */
   variante: "desktop" | "mobile";
   descricaoPrazoCondominio?: (condominioId: number) => string | undefined;
@@ -454,6 +495,7 @@ function PainelCondominio({
   aberto,
   onToggle,
   acoes,
+  dataBase,
   variante,
   descricaoPrazoCondominio,
 }: {
@@ -461,6 +503,7 @@ function PainelCondominio({
   aberto: boolean;
   onToggle: () => void;
   acoes: (item: Debito) => TableAction[];
+  dataBase: string;
   variante: "desktop" | "mobile";
   descricaoPrazoCondominio?: (condominioId: number) => string | undefined;
 }) {
@@ -495,7 +538,7 @@ function PainelCondominio({
               onClick={onToggle}
             >
               <span className="flex min-w-0 items-center gap-sm">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface-card text-on-surface-variant">
+                <span className={listGroupAccordionCondominiumIconClassName} aria-hidden>
                   <Icon icon={Building2} size="sm" />
                 </span>
                 <span className="min-w-0">
@@ -525,7 +568,7 @@ function PainelCondominio({
             onClick={onToggle}
           >
             <span className="flex min-w-0 items-center gap-sm">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface-card text-on-surface-variant">
+              <span className={listGroupAccordionCondominiumIconClassName} aria-hidden>
                 <Icon icon={Building2} size="sm" />
               </span>
               <span className="min-w-0">
@@ -555,20 +598,24 @@ function PainelCondominio({
           className={listGroupAccordionPanelClassName}
         >
           {variante === "desktop" ? (
-            <InadimplenciaRelatorioDesktop
-              grupos={unidadesPagina}
-              totalGeral={condominio.totais}
-              emptyState={null}
-              acoes={acoes}
-              destacarCondominios={false}
-              embutida
-            />
+            <div className={listGroupEmbeddedTableScrollClassName}>
+              <InadimplenciaRelatorioDesktop
+                grupos={unidadesPagina}
+                totalGeral={condominio.totais}
+                emptyState={null}
+                acoes={acoes}
+                dataBase={dataBase}
+                destacarCondominios={false}
+                embutida
+              />
+            </div>
           ) : (
             <InadimplenciaRelatorioMobile
               grupos={unidadesPagina}
               totalGeral={condominio.totais}
               emptyState={null}
               acoes={acoes}
+              dataBase={dataBase}
               destacarCondominios={false}
               pageOffset={(currentPage - 1) * PAGE_SIZE}
               totalGrupos={qtdUnidades}
@@ -590,6 +637,7 @@ export function InadimplenciaPorCondominioLista({
   condominios,
   emptyState,
   acoes,
+  dataBase,
   variante,
   descricaoPrazoCondominio,
 }: ListaProps) {
@@ -625,6 +673,7 @@ export function InadimplenciaPorCondominioLista({
           aberto={abertos.has(condominio.condominioId)}
           onToggle={() => alternar(condominio.condominioId)}
           acoes={acoes}
+          dataBase={dataBase}
           variante={variante}
           descricaoPrazoCondominio={descricaoPrazoCondominio}
         />

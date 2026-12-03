@@ -281,13 +281,38 @@ function montarApresentacao(item: NotificacaoInterna): NotificacaoApresentacao {
   };
 }
 
+/** Evita reprocessar catálogo inteiro a cada poll do header (listagem + contagem em paralelo). */
+const INTERVALO_EFEITOS_COLATERAIS_MS = 60_000;
+let ultimoEfeitosColateraisEm = 0;
+let efeitosColateraisEmAndamento: Promise<void> | null = null;
+
+async function garantirEfeitosColateraisNotificacoes() {
+  const agora = Date.now();
+  if (agora - ultimoEfeitosColateraisEm < INTERVALO_EFEITOS_COLATERAIS_MS) {
+    return;
+  }
+  if (efeitosColateraisEmAndamento) {
+    await efeitosColateraisEmAndamento;
+    return;
+  }
+  efeitosColateraisEmAndamento = (async () => {
+    try {
+      await processarLembretesRetornoHoje();
+      await processarAlertasPrazoInadimplencia();
+      ultimoEfeitosColateraisEm = Date.now();
+    } finally {
+      efeitosColateraisEmAndamento = null;
+    }
+  })();
+  await efeitosColateraisEmAndamento;
+}
+
 export async function listarNotificacoes(
   userId: number,
   opcoes?: { limit?: number; apenasNaoLidas?: boolean },
 ): Promise<NotificacaoApresentacao[]> {
   await assertPodeConsultarNotificacoes(userId);
-  await processarLembretesRetornoHoje();
-  await processarAlertasPrazoInadimplencia();
+  await garantirEfeitosColateraisNotificacoes();
 
   const limit = Math.min(100, Math.max(1, opcoes?.limit ?? 20));
   let lista = await listInternalNotificationsByRecipient(userId);
@@ -302,8 +327,6 @@ export async function listarNotificacoes(
 
 export async function contarNotificacoesNaoLidas(userId: number) {
   await assertPodeConsultarNotificacoes(userId);
-  await processarLembretesRetornoHoje();
-  await processarAlertasPrazoInadimplencia();
   const lista = await listInternalNotificationsByRecipient(userId);
   return lista.filter((item) => !item.lidaEm).length;
 }

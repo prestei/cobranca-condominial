@@ -10,6 +10,7 @@ import {
   listGroupAccordionChevronDesktopClassName,
   listGroupAccordionDesktopHeaderGridClassName,
   listGroupAccordionDesktopToggleSubgridClassName,
+  listGroupAccordionCondominiumIconClassName,
   listGroupAccordionToggleClassName,
 } from "@/components/list-group-accordion";
 import { InadimplenciaRecorteListagem } from "@/components/debitos/inadimplencia-recorte-listagem";
@@ -106,7 +107,7 @@ function PainelRecorteCondominio({
               onClick={onToggle}
             >
               <span className="flex min-w-0 items-center gap-sm">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface-card text-on-surface-variant">
+                <span className={listGroupAccordionCondominiumIconClassName} aria-hidden>
                   <Icon icon={Building2} size="sm" />
                 </span>
                 <span className="min-w-0">
@@ -139,7 +140,7 @@ function PainelRecorteCondominio({
             onClick={onToggle}
           >
             <span className="flex min-w-0 items-center gap-sm">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface-card text-on-surface-variant">
+              <span className={listGroupAccordionCondominiumIconClassName} aria-hidden>
                 <Icon icon={Building2} size="sm" />
               </span>
               <span className="min-w-0">

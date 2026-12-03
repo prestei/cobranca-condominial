@@ -268,12 +268,36 @@ test("monta resumo com total e evolução de cinco meses", () => {
     debitoBase({ id: 11, unidadeId: 2, status: "Vencido" }),
     debitoBase({ id: 12, unidadeId: 1, status: "Pago", dataPagamento: "2025-04-01" }),
   ];
-  const resumo = montarResumoPainelSituacao(debitos, dataBase, catalogoMinimo);
+  const resumo = montarResumoPainelSituacao(debitos, dataBase, catalogoMinimo, catalogoMinimo.unidades);
   assert.equal(resumo.totalRegistros, 3);
   assert.equal(resumo.evolucao.length, 5);
   assert.equal(resumo.fatias.find((f) => f.id === "em_negociacao")?.quantidade, 1);
   assert.equal(resumo.fatias.find((f) => f.id === "em_aberto")?.quantidade, 1);
   assert.equal(resumo.fatias.find((f) => f.id === "quitadas")?.quantidade, 1);
+});
+
+test("evolução mensal expõe percentual de unidades devedoras", () => {
+  const dataBase = "2025-05-31";
+  const debitos = [debitoBase({ id: 10, unidadeId: 1, status: "Vencido" })];
+  const resumo = montarResumoPainelSituacao(debitos, dataBase, catalogoMinimo, catalogoMinimo.unidades);
+  const ultimo = resumo.evolucao.at(-1);
+  assert.ok(ultimo);
+  assert.equal(ultimo.percentualInadimplencia, 50);
+});
+
+test("evolução mensal percentual em aberto bate com a fatia da rosca no último mês", () => {
+  const dataBase = "2025-05-31";
+  const debitos = [
+    debitoBase({ id: 10, unidadeId: 1, status: "Vencido" }),
+    debitoBase({ id: 11, unidadeId: 2, status: "Vencido" }),
+    debitoBase({ id: 12, unidadeId: 1, status: "Pago", dataPagamento: "2025-05-10" }),
+  ];
+  const resumo = montarResumoPainelSituacao(debitos, dataBase, catalogoMinimo, catalogoMinimo.unidades);
+  const fatia = resumo.fatias.find((item) => item.id === "em_aberto");
+  const ultimo = resumo.evolucao.at(-1);
+  assert.ok(fatia?.percentual != null);
+  assert.ok(ultimo);
+  assert.equal(ultimo.percentualEmAberto, Math.round(fatia.percentual! * 10) / 10);
 });
 
 test("kpis, fatias e último ponto da evolução permanecem alinhados", () => {
@@ -282,13 +306,16 @@ test("kpis, fatias e último ponto da evolução permanecem alinhados", () => {
     debitoBase({ id: 20, unidadeId: 1, status: "Vencido" }),
     debitoBase({ id: 21, unidadeId: 2, status: "Pago", dataPagamento: "2025-05-10" }),
   ];
-  const resumo = montarResumoPainelSituacao(debitos, dataBase, catalogoMinimo);
+  const resumo = montarResumoPainelSituacao(debitos, dataBase, catalogoMinimo, catalogoMinimo.unidades);
   const ultimo = resumo.evolucao.at(-1);
   assert.ok(ultimo);
 
   for (const kpi of resumo.kpis) {
     const fatia = resumo.fatias.find((item) => item.id === kpi.id);
     assert.equal(kpi.valor, fatia?.quantidade);
+    if (fatia?.percentual != null && kpi.percentualParticipacao != null) {
+      assert.equal(kpi.percentualParticipacao, Math.round(fatia.percentual * 10) / 10);
+    }
     const ultimaSerie = kpi.serie.at(-1);
     assert.equal(ultimaSerie, kpi.valor);
     const noUltimoMes =

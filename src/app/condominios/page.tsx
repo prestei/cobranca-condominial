@@ -57,12 +57,20 @@ import {
   SheetTitle,
 } from "@/components/sheet";
 import {
+  CondominiosPorCidadeLista,
+  agruparCondominiosPorCidade,
+} from "@/components/condominios/condominios-por-cidade-lista";
+import { CondominiosVisaoListagemTabs } from "@/components/condominios/condominios-visao-listagem-tabs";
+import { inadimplenciaDebitoRowClassName } from "@/components/list-group-accordion";
+import { Tabs, TabsContent } from "@/components/tabs";
+import {
   ResponsiveTable,
   Table,
   TableActionsButton,
   TableActionsCell,
   TableBody,
   TableCell,
+  TableDataBar,
   TableEmpty,
   TableHead,
   TableHeader,
@@ -142,6 +150,8 @@ type SortKey =
   | "status"
   | "delinquencyTrackingDays";
 
+type VisaoListagem = "cidade" | "geral";
+
 function DetalheCampo({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex flex-col gap-xs">
@@ -205,6 +215,7 @@ export default function CondominiosPage() {
   const [sortKey, setSortKey] = useState<SortKey>("nome");
   const [sortDirection, setSortDirection] = useState<Exclude<TableSortDirection, "none">>("asc");
   const [page, setPage] = useState(1);
+  const [visao, setVisao] = useState<VisaoListagem>("geral");
   const [sheetOpen, setSheetOpen] = useState(false);
   const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
   const [statusTarget, setStatusTarget] = useState<Condominio | null>(null);
@@ -364,6 +375,7 @@ export default function CondominiosPage() {
   const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
   const pageRows = visible.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const gruposCidade = useMemo(() => agruparCondominiosPorCidade(visible), [visible]);
 
   const ativos = visible.filter((item) => item.status === "Ativo").length;
   const unidadesComDebitoAberto = new Set(
@@ -836,6 +848,28 @@ export default function CondominiosPage() {
     />
   );
 
+  const desktopTableCidade = (
+    <CondominiosPorCidadeLista
+      grupos={gruposCidade}
+      emptyState={emptyState}
+      variante="desktop"
+      contarUnidades={contarUnidades}
+      rotuloAdvogados={rotuloAdvogadosCondominio}
+      acoes={acoes}
+    />
+  );
+
+  const mobileTableCidade = (
+    <CondominiosPorCidadeLista
+      grupos={gruposCidade}
+      emptyState={emptyState}
+      variante="mobile"
+      contarUnidades={contarUnidades}
+      rotuloAdvogados={rotuloAdvogadosCondominio}
+      acoes={acoes}
+    />
+  );
+
   const desktopTable = (
     <Table aria-label="Condomínios" showExport={false} fitContainer>
       <colgroup>
@@ -896,7 +930,7 @@ export default function CondominiosPage() {
           <TableEmpty colSpan={9}>{emptyState}</TableEmpty>
         ) : (
           pageRows.map((item) => (
-            <TableRow key={item.id}>
+            <TableRow key={item.id} className={inadimplenciaDebitoRowClassName}>
               <TableCell className="max-w-0 font-medium">
                 <div className="flex min-w-0 items-center gap-sm">
                   <span
@@ -1122,17 +1156,49 @@ export default function CondominiosPage() {
             />
           </FiltrosSection>
 
-        <ResponsiveTable
-          desktop={desktopTable}
-          mobile={mobileTable}
-          onExport={aoExportar}
-          onImport={abrirImportacao}
-          showImport={podeImportar}
-          mobileDataBarClassName={condominiosMobileDataBarClassName}
-        />
-        {visible.length > 0 ? (
-          <Pagination page={currentPage} total={visible.length} onPageChange={setPage} />
-        ) : null}
+        <Tabs
+          value={visao}
+          onValueChange={(value) => {
+            setVisao(value as VisaoListagem);
+            setPage(1);
+          }}
+          defaultValue="geral"
+          className="flex flex-col gap-md"
+        >
+          <div className="flex flex-col gap-sm border-b border-border-subtle min-[768px]:flex-row min-[768px]:items-end min-[768px]:justify-between">
+            <CondominiosVisaoListagemTabs
+              className="min-w-0 w-full flex-1"
+              value={visao}
+              onValueChange={(next) => {
+                setVisao(next);
+                setPage(1);
+              }}
+            />
+            <TableDataBar
+              className="hidden w-full shrink-0 justify-end pb-sm min-[768px]:flex min-[768px]:w-auto"
+              onExport={aoExportar}
+              onImport={abrirImportacao}
+              showImport={podeImportar}
+            />
+            <TableDataBar
+              className={`min-[768px]:hidden ${condominiosMobileDataBarClassName}`}
+              onExport={aoExportar}
+              onImport={abrirImportacao}
+              showImport={podeImportar}
+            />
+          </div>
+
+          <TabsContent value="cidade" className="flex flex-col gap-md !bg-transparent !p-0">
+            <ResponsiveTable desktop={desktopTableCidade} mobile={mobileTableCidade} showExport={false} />
+          </TabsContent>
+
+          <TabsContent value="geral" className="flex flex-col gap-md !bg-transparent !p-0">
+            <ResponsiveTable desktop={desktopTable} mobile={mobileTable} showExport={false} />
+            {visible.length > 0 ? (
+              <Pagination page={currentPage} total={visible.length} onPageChange={setPage} />
+            ) : null}
+          </TabsContent>
+        </Tabs>
           </>
           )}
         </PageContent>
