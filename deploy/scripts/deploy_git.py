@@ -41,6 +41,9 @@ def ssh_to_https(url: str) -> str:
     m = re.match(r"git@([^:]+):(.+)$", u)
     if m:
         host, path = m.groups()
+        # Host alias do SSH (git@github.com-org:owner/repo) → github.com na VPS.
+        if host != "github.com" and "github.com" in host:
+            host = "github.com"
         if not path.endswith(".git"):
             path = f"{path}.git"
         return f"https://{host}/{path}"
