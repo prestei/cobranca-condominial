@@ -60,7 +60,6 @@ import {
   moduloWizardValido,
   type ModuloWizardImportacao,
 } from "@/lib/importacoes/config-wizard-importacao";
-import { DataBaseCampo } from "@/components/data-base-campo";
 import { ImportacaoPreVisualizacao } from "@/components/importacao-pre-visualizacao/importacao-pre-visualizacao";
 import { ROTULO_MODULO_IMPORTACAO } from "@/components/importacao-pre-visualizacao/config-modulos";
 import {
@@ -975,15 +974,6 @@ function ImportacoesPage() {
               </div>
               <SheetClose />
             </SheetHeader>
-            {step === 1 && preview && moduloWizard === "debitos" ? (
-              <div className="shrink-0 border-b border-border-subtle px-md py-sm min-[768px]:px-lg">
-                <DataBaseCampo
-                  id="importacao-data-base"
-                  value={dataBaseImportacao}
-                  onChange={setDataBaseImportacao}
-                />
-              </div>
-            ) : null}
             <div className="relative flex min-h-0 flex-1 flex-col">
               <SheetBody aria-busy={processando || undefined}>
                 {step === 0 ? (
@@ -1039,6 +1029,7 @@ function ImportacoesPage() {
                       permissaoCorrigir={configModulo.suportaCorrecaoPrevia && podeCorrigirPrevia}
                       podeContinuarAprovacao={avancoPrevia.pode}
                       motivoBloqueioContinuar={avancoPrevia.motivo}
+                      onDataBaseChange={moduloWizard === "debitos" ? setDataBaseImportacao : undefined}
                     />
                     {preview.resumoAprovacao ? (
                       <ImportacaoAprovacao

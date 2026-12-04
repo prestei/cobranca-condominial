@@ -17,7 +17,6 @@ Importar sempre de `@/components/...`. Não recriar markup ou estilos locais equ
 | `IconChoiceGroup` | `icon-choice-group.tsx` | `layout`: `grid` (grade), `row` (ícones em uma linha), `segmented` (barra Sim/Não). |
 | `FiltrosSection` | `filtros-section.tsx` | Título **Filtros** (`text-label-lg`), espaçamento curto e seta para expandir/recolher. Envolve o `FilterBar` em todas as listagens. |
 | `FilterBar` | `filter-bar.tsx` | Barra de filtros de listagem: busca, selects, data, período, Limpar e Filtrar. Campos sem ícone interno. |
-| `DataBaseCampo` | `data-base-campo.tsx` | Campo **Data-base** fixo no topo da conferência de importação e logo abaixo do título em `/debitos`: data a que se referem os valores; dias de atraso = data-base menos vencimento. |
 | `PercentuaisInadimplenciaGlossario` | `percentuais-inadimplencia-glossario.tsx` | Bloco com as fórmulas **% de inadimplência (valor)** e **(unidades)** (glossário da proposta). |
 | `ValorEmitidoCampo` | `valor-emitido-campo.tsx` | Valor total emitido no mês da data-base (um condomínio filtrado em `/debitos`): denominador do % de inadimplência (valor). |
 | `Badge` | `badge.tsx` | Etiquetas. Variantes: `primary`, `secondary`, `neutral` (fundo claro, texto escuro), `success`, `error` (subtle Bootstrap: fundo claro + texto emphasis). |

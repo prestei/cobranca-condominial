@@ -16,7 +16,11 @@ import {
   aguardandoRetornoTerceiro,
   atendimentoPendenteAcao,
 } from "@/lib/dashboard/indicadores-operacionais-atendente";
-import { somarValorAtualizadoSemDuplicata, somarValorOriginalSemDuplicata } from "@/lib/debitos/indicadores";
+import {
+  calcularIndicadoresInadimplencia,
+  somarValorAtualizadoSemDuplicata,
+  somarValorOriginalSemDuplicata,
+} from "@/lib/debitos/indicadores";
 import { percentuaisInadimplenciaCondominio } from "@/lib/debitos/percentual-inadimplencia";
 import { listarDebitos } from "@/lib/debitos/service";
 import { listarFilaCobranca } from "@/lib/fila/service";

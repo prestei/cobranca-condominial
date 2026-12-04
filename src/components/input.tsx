@@ -163,6 +163,16 @@ function useCliente() {
   );
 }
 
+/** Portal do painel: dentro do `<dialog>` do Sheet/Dialog (top layer), não no `body` atrás do modal. */
+function containerPortalSelect(ancora: HTMLButtonElement | null): HTMLElement {
+  if (!ancora) return document.body;
+  const dialogNativo = ancora.closest("dialog");
+  if (dialogNativo) return dialogNativo;
+  const dialogRole = ancora.closest("[role='dialog']");
+  if (dialogRole instanceof HTMLElement) return dialogRole;
+  return document.body;
+}
+
 export function Select({
   className,
   invalid,
@@ -213,7 +223,7 @@ export function Select({
 
   function abrir() {
     if (disabled) return;
-    setPainelPai((botaoRef.current?.closest("[role='dialog']") as HTMLElement | null) ?? document.body);
+    setPainelPai(containerPortalSelect(botaoRef.current));
     setAberto(true);
   }
 

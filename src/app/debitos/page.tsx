@@ -61,7 +61,6 @@ import {
   DialogTitle,
 } from "@/components/dialog";
 import { EmptyState } from "@/components/empty-state";
-import { DataBaseCampo } from "@/components/data-base-campo";
 import { PercentuaisInadimplenciaGlossario } from "@/components/percentuais-inadimplencia-glossario";
 import { ValorEmitidoCampo } from "@/components/valor-emitido-campo";
 import { FilterBar } from "@/components/filter-bar";
@@ -1298,15 +1297,6 @@ function DebitosPage() {
       />
       {!authLoading ? (
         <div className="px-md min-[768px]:px-8">
-          <DataBaseCampo
-            id="inadimplencia-data-base"
-            value={dataBase}
-            onChange={(value) => {
-              setDataBase(value);
-              setAppliedDataBase(value || hojeIso());
-              setPage(1);
-            }}
-          />
           {condominioFiltrado ? (
             <div className="mt-sm">
               <ValorEmitidoCampo

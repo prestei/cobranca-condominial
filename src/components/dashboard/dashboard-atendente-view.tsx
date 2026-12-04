@@ -9,10 +9,8 @@ import {
   ListOrdered,
   MessageCircle,
   Phone,
-  Percent,
   Play,
   Wallet,
-  Building2,
 } from "lucide-react";
 import { Button } from "@/components/button";
 import { CardMetric } from "@/components/card-metric";
@@ -23,8 +21,6 @@ import { useAgendarAtendimento } from "@/context/agendar-atendimento-context";
 import type { DashboardAtendente, DashboardRetornoLinha } from "@/lib/dashboard/service";
 import { percentual, rotuloSituacaoRetorno } from "@/components/dashboard/dashboard-shared";
 import { formatarData } from "@/data/catalogo";
-import { formatarPercentualInadimplencia } from "@/lib/debitos/percentual-inadimplencia";
-
 type Props = {
   dados: DashboardAtendente;
   nomeUsuario: string;
@@ -157,33 +153,6 @@ export function DashboardAtendenteView({ dados, nomeUsuario }: Props) {
           />
         </CardMetricRow>
       </section>
-
-      {dados.indicadores ? (
-        <section aria-label="Percentuais de inadimplência da carteira">
-          <CardMetricRow aria-label="Percentuais de inadimplência" desktopCols={2}>
-            <CardMetric
-              accent="brass"
-              iconClassName="bg-gold-subtle text-brass"
-              icon={<Icon icon={Percent} size="md" className="text-brass" />}
-              rotulo="% de inadimplência (valor)"
-              valor={formatarPercentualInadimplencia(dados.indicadores.percentualValor)}
-              detalhe="Vencido e não pago ÷ emitido no mês da data-base × 100"
-              onClick={() => router.push("/debitos")}
-              ariaLabel={`Percentual de inadimplência por valor: ${formatarPercentualInadimplencia(dados.indicadores.percentualValor)}.`}
-            />
-            <CardMetric
-              accent="primary"
-              iconClassName="bg-primary-fixed/50 text-primary-container"
-              icon={<Icon icon={Building2} size="md" className="text-primary-container" />}
-              rotulo="% de inadimplência (unidades)"
-              valor={formatarPercentualInadimplencia(dados.indicadores.percentualUnidades)}
-              detalhe={`${dados.indicadores.unidadesDevedoras} unidade(s) com débito vencido na carteira`}
-              onClick={() => router.push("/debitos")}
-              ariaLabel={`Percentual de inadimplência por unidades: ${formatarPercentualInadimplencia(dados.indicadores.percentualUnidades)}.`}
-            />
-          </CardMetricRow>
-        </section>
-      ) : null}
 
       <div className="grid grid-cols-1 gap-md min-[1000px]:grid-cols-[minmax(0,1.65fr)_minmax(17rem,0.9fr)]">
         <section

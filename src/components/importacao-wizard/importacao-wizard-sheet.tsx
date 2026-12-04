@@ -28,7 +28,6 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/sheet";
-import { DataBaseCampo } from "@/components/data-base-campo";
 import { ImportacaoArquivoCampo } from "@/components/importacao-wizard/importacao-arquivo-campo";
 import { ImportacaoWizardLoading } from "@/components/importacao-wizard/importacao-wizard-loading";
 import { useToast } from "@/components/toast";
@@ -596,15 +595,6 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
               </div>
               <SheetClose />
             </SheetHeader>
-            {step === 1 && preview && moduloWizard === "debitos" ? (
-              <div className="shrink-0 border-b border-border-subtle px-md py-sm min-[768px]:px-lg">
-                <DataBaseCampo
-                  id="importacao-data-base"
-                  value={dataBaseImportacao}
-                  onChange={setDataBaseImportacao}
-                />
-              </div>
-            ) : null}
             <div className="relative flex min-h-0 flex-1 flex-col">
               <SheetBody aria-busy={processando || undefined}>
                 {step === 0 ? (
@@ -664,6 +654,7 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
                       permissaoCorrigir={configModulo.suportaCorrecaoPrevia && podeCorrigirPrevia}
                       podeContinuarAprovacao={avancoPrevia.pode}
                       motivoBloqueioContinuar={avancoPrevia.motivo}
+                      onDataBaseChange={moduloWizard === "debitos" ? setDataBaseImportacao : undefined}
                     />
                     {preview.resumoAprovacao ? (
                       <ImportacaoAprovacao

@@ -120,7 +120,13 @@ export function DialogContent({ children, className, ...props }: DialogContentPr
   if (!isClient || !open) return null;
 
   return createPortal(
-    <dialog ref={assignDialogRef} className={`${dialogLayoutClassName} ${className ?? ""}`} {...props}>
+    <dialog
+      ref={assignDialogRef}
+      role="dialog"
+      aria-modal="true"
+      className={`${dialogLayoutClassName} ${className ?? ""}`}
+      {...props}
+    >
       {children}
     </dialog>,
     document.body,

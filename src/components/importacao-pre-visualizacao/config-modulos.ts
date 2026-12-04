@@ -1,5 +1,6 @@
 import { formatarMoeda } from "@/data/catalogo";
 import type { ColunaPreVisualizacaoImportacao } from "@/components/importacao-pre-visualizacao/types";
+import { diasAtrasoLinhaPrevia } from "@/lib/importacoes/dias-atraso-linha-previa";
 
 function moeda(valor: string | undefined): string {
   const bruto = (valor ?? "").trim();
@@ -68,6 +69,19 @@ export const COLUNAS_PRE_VISUALIZACAO_DEBITOS: ColunaPreVisualizacaoImportacao[]
     editavel: true,
     campoNormalizado: "dataVencimento",
   },
+];
+
+function colunaDiasAtrasoPrevia(dataBase: string | undefined): ColunaPreVisualizacaoImportacao {
+  return {
+    id: "diasAtraso",
+    rotulo: "Dias em atraso",
+    alinhamento: "right",
+    className: "min-w-[5.5rem] whitespace-nowrap tabular-nums",
+    valor: (l) => diasAtrasoLinhaPrevia(l, dataBase),
+  };
+}
+
+const COLUNAS_PRE_VISUALIZACAO_DEBITOS_FINANCEIRAS: ColunaPreVisualizacaoImportacao[] = [
   {
     id: "valorOriginal",
     rotulo: "Valor original",
@@ -134,8 +148,17 @@ const COLUNAS_PRE_VISUALIZACAO_RESPONSAVEIS: ColunaPreVisualizacaoImportacao[] =
   { id: "vinculo", rotulo: "Vínculo", valor: (l) => texto(l.resumo, "tipoVinculo") },
 ];
 
-export function colunasPreVisualizacaoPorModulo(modulo: string): ColunaPreVisualizacaoImportacao[] {
-  if (modulo === "debitos") return COLUNAS_PRE_VISUALIZACAO_DEBITOS;
+export function colunasPreVisualizacaoPorModulo(
+  modulo: string,
+  dataBase?: string,
+): ColunaPreVisualizacaoImportacao[] {
+  if (modulo === "debitos") {
+    return [
+      ...COLUNAS_PRE_VISUALIZACAO_DEBITOS,
+      colunaDiasAtrasoPrevia(dataBase),
+      ...COLUNAS_PRE_VISUALIZACAO_DEBITOS_FINANCEIRAS,
+    ];
+  }
   if (modulo === "condominios") return COLUNAS_PRE_VISUALIZACAO_CONDOMINIOS;
   if (modulo === "unidades") return COLUNAS_PRE_VISUALIZACAO_UNIDADES;
   if (modulo === "responsaveis") return COLUNAS_PRE_VISUALIZACAO_RESPONSAVEIS;

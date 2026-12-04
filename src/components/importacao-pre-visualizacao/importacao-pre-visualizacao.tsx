@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useId, useMemo, useState } from "react";
 import { Eye } from "lucide-react";
 import { Alert } from "@/components/alert";
 import { Button } from "@/components/button";
@@ -30,6 +30,7 @@ import {
 } from "@/lib/importacao-centro/pre-visualizacao";
 import type { PreviewImportacaoModulo } from "@/lib/importacoes/preview-importacao-modulo.types";
 import type { PreviewImportacaoDebitos, ResultadoCorrecaoPreviewDebitos } from "@/lib/importacoes/debitos-service.types";
+import { FormField, Input } from "@/components/input";
 import { useToast } from "@/components/toast";
 
 function mapLinhasUi(
@@ -100,6 +101,8 @@ export type ImportacaoPreVisualizacaoProps = {
   permissaoCorrigir?: boolean;
   podeContinuarAprovacao?: boolean;
   motivoBloqueioContinuar?: string;
+  /** Conferência de débitos: edição da data-base (mesmo padrão dos demais campos do fluxo). */
+  onDataBaseChange?: (value: string) => void;
 };
 
 export function ImportacaoPreVisualizacao({
@@ -112,7 +115,9 @@ export function ImportacaoPreVisualizacao({
   permissaoCorrigir = true,
   podeContinuarAprovacao = true,
   motivoBloqueioContinuar,
+  onDataBaseChange,
 }: ImportacaoPreVisualizacaoProps) {
+  const dataBaseFieldId = useId();
   const { toast } = useToast();
   const [page, setPage] = useState(1);
   const [ignoradas, setIgnoradas] = useState<Set<number>>(() => new Set());
@@ -122,8 +127,8 @@ export function ImportacaoPreVisualizacao({
   const [celulaAtiva, setCelulaAtiva] = useState<{ linha: number; colunaId: string } | null>(null);
 
   const colunas = useMemo(
-    () => colunasPreVisualizacaoPorModulo(cabecalho.moduloDestino),
-    [cabecalho.moduloDestino],
+    () => colunasPreVisualizacaoPorModulo(cabecalho.moduloDestino, cabecalho.dataBase),
+    [cabecalho.moduloDestino, cabecalho.dataBase],
   );
 
   const linhasUi = useMemo(() => mapLinhasUi(linhas, ignoradas), [linhas, ignoradas]);
@@ -253,6 +258,17 @@ export function ImportacaoPreVisualizacao({
         <Alert variant="warning" title="Arquivo já importado">
           Este arquivo já foi gravado anteriormente. A confirmação não duplicará registros já existentes.
         </Alert>
+      ) : null}
+
+      {cabecalho.moduloDestino === "debitos" && onDataBaseChange ? (
+        <FormField label="Data-base" htmlFor={dataBaseFieldId} required>
+          <Input
+            id={dataBaseFieldId}
+            type="date"
+            value={cabecalho.dataBase ?? ""}
+            onChange={(event) => onDataBaseChange(event.target.value)}
+          />
+        </FormField>
       ) : null}
 
       <section className="flex flex-col gap-md">

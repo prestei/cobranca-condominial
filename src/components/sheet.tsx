@@ -143,6 +143,8 @@ export function SheetContent({ children, className, size = "default", ...props }
   return createPortal(
     <dialog
       ref={assignDialogRef}
+      role="dialog"
+      aria-modal="true"
       className={`${layoutClassName} ${className ?? ""}`}
       {...props}
     >
