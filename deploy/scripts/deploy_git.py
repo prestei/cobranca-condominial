@@ -44,8 +44,8 @@ def ssh_to_https(url: str) -> str:
         if not path.endswith(".git"):
             path = f"{path}.git"
         return f"https://{host}/{path}"
-  # Alias SSH no ~/.ssh/config (ex.: github.com-org:owner/repo.git)
-    m = re.match(r"^[^/\\s]+:([^/]+/.+)$", u)
+    # Alias SSH no ~/.ssh/config (ex.: github.com-org:owner/repo.git)
+    m = re.match(r"^\S+:([^/]+/.+)$", u)
     if m and not u.startswith(("http://", "https://", "git://", "ssh://")):
         path = m.group(1)
         if not path.endswith(".git"):
