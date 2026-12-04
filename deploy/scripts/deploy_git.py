@@ -37,19 +37,26 @@ def load_secrets() -> dict[str, str]:
 
 
 def ssh_to_https(url: str) -> str:
-    m = re.match(r"git@([^:]+):(.+?)(?:\.git)?$", url.strip())
+    u = url.strip()
+    m = re.match(r"git@([^:]+):(.+)$", u)
     if m:
         host, path = m.groups()
-        return f"https://{host}/{path}.git" if not path.endswith(".git") else f"https://{host}/{path}"
-    return url.strip()
+        if not path.endswith(".git"):
+            path = f"{path}.git"
+        return f"https://{host}/{path}"
+  # Alias SSH no ~/.ssh/config (ex.: github.com-org:owner/repo.git)
+    m = re.match(r"^[^/\\s]+:([^/]+/.+)$", u)
+    if m and not u.startswith(("http://", "https://", "git://", "ssh://")):
+        path = m.group(1)
+        if not path.endswith(".git"):
+            path = f"{path}.git"
+        return f"https://github.com/{path}"
+    return u
 
 
 def remote_clone_url(remote_url: str) -> str:
     """Na VPS não há chave SSH do GitHub; clone sempre via HTTPS (PAT se repo privado)."""
-    url = remote_url.strip()
-    if url.startswith("git@"):
-        return ssh_to_https(url)
-    return url
+    return ssh_to_https(remote_url)
 
 
 def git_origin_url() -> str:
