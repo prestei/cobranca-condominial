@@ -149,7 +149,7 @@ ensure_swap_for_build() {
 ensure_swap_for_build
 
 echo "==> Build Next.js (webpack — menor pico de RAM que Turbopack)"
-NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=768}" npm run build -- --webpack
+NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=1536}" npm run build -- --webpack
 
 if ! next_runnable; then
   echo "ERROR: build não gerou .next utilizável (BUILD_ID / prerender-manifest)" >&2
