@@ -57,6 +57,8 @@ export type ContextoImportacaoDebitos = {
   /** Unidades que receberam débito novo/atualizado nesta confirmação → entram em cobrança. */
   unidadeIdsComDebitoImportado: Set<number>;
   formatoDetectado?: string;
+  /** Data a que se referem os valores do arquivo (`AAAA-MM-DD`). */
+  dataBase?: string;
   inconsistenciasRelatorio?: InconsistenciaValidacao[];
 };
 
@@ -332,6 +334,7 @@ export const adaptadorImportacaoDebitos: AdaptadorImportacao<DebitoImportRow, Co
       usuarioIniciouId: rascunho?.usuarioId ?? input.userId,
       resultadoFinanceiro: metaRascunho?.resultadoFinanceiro,
       resumoInconsistencias: metaRascunho?.resumoInconsistencias,
+      dataBase: metaRascunho?.dataBase,
     });
 
     return {
@@ -360,11 +363,13 @@ export const adaptadorImportacaoDebitos: AdaptadorImportacao<DebitoImportRow, Co
     if (sessao?.formatoDetectado) {
       contexto.formatoDetectado = sessao.formatoDetectado;
       contexto.inconsistenciasRelatorio = sessao.inconsistenciasRelatorio ?? [];
+      contexto.dataBase = sessao.dataBase ?? entrada.metadadosRelatorio?.dataBase;
       return contexto;
     }
     if (entrada.metadadosRelatorio) {
       contexto.formatoDetectado = entrada.metadadosRelatorio.tipo;
       contexto.inconsistenciasRelatorio = [...entrada.metadadosRelatorio.inconsistencias];
+      contexto.dataBase = entrada.metadadosRelatorio.dataBase ?? sessao?.dataBase;
     }
     return contexto;
   },
@@ -375,6 +380,10 @@ export const adaptadorImportacaoDebitos: AdaptadorImportacao<DebitoImportRow, Co
 
   formatoEfetivo(contexto) {
     return contexto.formatoDetectado;
+  },
+
+  dataBaseEfetivo(contexto) {
+    return contexto.dataBase;
   },
 
   aposConferencia(linhas) {

@@ -61,6 +61,9 @@ import {
   DialogTitle,
 } from "@/components/dialog";
 import { EmptyState } from "@/components/empty-state";
+import { DataBaseCampo } from "@/components/data-base-campo";
+import { PercentuaisInadimplenciaGlossario } from "@/components/percentuais-inadimplencia-glossario";
+import { ValorEmitidoCampo } from "@/components/valor-emitido-campo";
 import { FilterBar } from "@/components/filter-bar";
 import { FiltrosSection } from "@/components/filtros-section";
 import { FormSteps } from "@/components/form-steps";
@@ -130,6 +133,8 @@ import { useAuth } from "@/context/auth-context";
 import { useCadastros, useCadastrosStatus } from "@/hooks/use-cadastros";
 import { usePermissao } from "@/hooks/use-permissao";
 import { calcularIndicadoresInadimplencia } from "@/lib/debitos/indicadores";
+import { yearMonthFromIso } from "@/lib/condominios/issued-amounts";
+import { formatarPercentualInadimplencia } from "@/lib/debitos/percentual-inadimplencia";
 import {
   colunasExportacaoRecorte,
   contextoCobrancaUnidade,
@@ -626,12 +631,16 @@ function DebitosPage() {
     dataBase: appliedDataBase,
     unidadesCarteira,
     catalog: cadastros,
+    condominiosNoRecorte: condominiosNoFiltro,
   });
   const totalOriginal = indicadores.totalOriginal;
   const totalAtualizado = indicadores.totalAtualizado;
   const ateLimite = indicadores.ateLimite;
   const acimaLimite = indicadores.acimaLimite;
   const unidadesDevedoras = indicadores.unidadesDevedoras;
+  const percentualUnidades = indicadores.percentualUnidades;
+  const percentualValor = indicadores.percentualValor;
+  const yearMonthDataBase = yearMonthFromIso(appliedDataBase) ?? appliedDataBase.slice(0, 7);
   const percentualValorAcima =
     totalAtualizado > 0 ? (acimaLimite / totalAtualizado) * 100 : null;
   const percentualValorAte =
@@ -1287,6 +1296,48 @@ function DebitosPage() {
           ) : undefined
         }
       />
+      {!authLoading ? (
+        <div className="px-md min-[768px]:px-8">
+          <DataBaseCampo
+            id="inadimplencia-data-base"
+            value={dataBase}
+            onChange={(value) => {
+              setDataBase(value);
+              setAppliedDataBase(value || hojeIso());
+              setPage(1);
+            }}
+          />
+          {condominioFiltrado ? (
+            <div className="mt-sm">
+              <ValorEmitidoCampo
+                condominio={condominioFiltrado}
+                yearMonth={yearMonthFromIso(dataBase || appliedDataBase) ?? yearMonthDataBase}
+                disabled={!pode("condominios", "editar")}
+                onSave={async (issuedAmount) => {
+                  const yearMonth = yearMonthFromIso(dataBase || appliedDataBase) ?? yearMonthDataBase;
+                  const response = await fetch(`/api/condominios/${condominioFiltrado.id}`, {
+                    method: "PATCH",
+                    credentials: "same-origin",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ yearMonth, issuedAmount }),
+                  });
+                  const body = (await response.json()) as { error?: string };
+                  if (!response.ok) {
+                    toast({
+                      variant: "error",
+                      title: "Não foi possível gravar o valor emitido",
+                      description: body.error ?? "Tente novamente.",
+                    });
+                    return;
+                  }
+                  await refetch();
+                }}
+              />
+            </div>
+          ) : null}
+          <PercentuaisInadimplenciaGlossario className="mt-sm" />
+        </div>
+      ) : null}
       <PageContent>
         {authLoading ? (
           <SkeletonListPage metrics={4} rows={8} cols={6} label="Carregando inadimplência" />
@@ -1298,6 +1349,18 @@ function DebitosPage() {
             <KpiMobileCard rotulo="Valor atualizado" valor={moeda(totalAtualizado)} icon={Wallet} />
             <KpiMobileCard rotulo={rotuloDentroPrazo} valor={moeda(ateLimite)} icon={Clock} />
             <KpiMobileCard rotulo={rotuloAcimaPrazo} valor={moeda(acimaLimite)} icon={Scale} />
+            <KpiMobileCard
+              rotulo="% de inadimplência (valor)"
+              valor={formatarPercentualInadimplencia(percentualValor)}
+              icon={Percent}
+              detalhe="Vencido e não pago ÷ emitido no mês da data-base"
+            />
+            <KpiMobileCard
+              rotulo="% de inadimplência (unidades)"
+              valor={formatarPercentualInadimplencia(percentualUnidades)}
+              icon={Building2}
+              detalhe={`${unidadesDevedoras} de ${unidadesCarteira} unidades com débito vencido`}
+            />
           </div>
           <div className="hidden grid-cols-1 gap-md min-[768px]:grid min-[768px]:grid-cols-2 min-[1024px]:grid-cols-4">
             <CardMetric
@@ -1328,6 +1391,26 @@ function DebitosPage() {
               rotulo={rotuloAcimaPrazo}
               valor={moeda(acimaLimite)}
             />
+            <CardMetric
+              accent="brass"
+              iconClassName="bg-gold-subtle text-brass"
+              icon={<Icon icon={Percent} size="md" className="text-brass" />}
+              rotulo="% de inadimplência (valor)"
+              valor={formatarPercentualInadimplencia(percentualValor)}
+              detalhe={
+                percentualValor == null
+                  ? "Informe o valor total emitido no mês da data-base (cadastro do condomínio)."
+                  : "Vencido e não pago ÷ valor total emitido no mesmo período × 100"
+              }
+            />
+            <CardMetric
+              accent="primary"
+              iconClassName="bg-primary-fixed/50 text-primary-container"
+              icon={<Icon icon={Building2} size="md" className="text-primary-container" />}
+              rotulo="% de inadimplência (unidades)"
+              valor={formatarPercentualInadimplencia(percentualUnidades)}
+              detalhe={`${unidadesDevedoras} de ${unidadesCarteira} unidades com débito vencido`}
+            />
           </div>
         </section>
 
@@ -1346,13 +1429,6 @@ function DebitosPage() {
               type: "period",
               value: periodo,
               onChange: setPeriodo,
-            },
-            {
-              id: "data-base",
-              label: "Data-base",
-              type: "date",
-              value: dataBase,
-              onChange: setDataBase,
             },
             {
               id: "condominio",
@@ -2070,7 +2146,13 @@ function DebitosPage() {
           ref={importacaoWizardRef}
           moduloInicial="debitos"
           moduloTravado
-          onConcluida={() => void recarregarDebitosDoServidor()}
+          onConcluida={(info) => {
+            void recarregarDebitosDoServidor();
+            if (info?.dataBase) {
+              setDataBase(info.dataBase);
+              setAppliedDataBase(info.dataBase);
+            }
+          }}
         />
       ) : null}
       <HistoricoUnidadeSheet

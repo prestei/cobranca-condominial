@@ -4,7 +4,7 @@ import { useId } from "react";
 import { AlertTriangle } from "lucide-react";
 import { Alert } from "@/components/alert";
 import { Icon } from "@/components/icon";
-import { formatarMoeda } from "@/data/catalogo";
+import { formatarData, formatarMoeda } from "@/data/catalogo";
 import type { ResumoAprovacaoImportacao } from "@/lib/importacao-centro/resumo-aprovacao";
 import { ROTULO_MODULO_IMPORTACAO } from "@/components/importacao-pre-visualizacao/config-modulos";
 
@@ -59,6 +59,15 @@ export function ImportacaoAprovacao({
             <dt className="text-on-surface-variant">Origem</dt>
             <dd className="font-medium text-on-surface">{resumo.origem}</dd>
           </div>
+          {resumo.dataBase ? (
+            <div className="min-[480px]:col-span-2">
+              <dt className="text-on-surface-variant">Data-base</dt>
+              <dd className="font-medium text-on-surface">
+                {formatarData(resumo.dataBase)} — valores atualizados até esta data; dias de atraso = data-base menos
+                o vencimento.
+              </dd>
+            </div>
+          ) : null}
           <div>
             <dt className="text-on-surface-variant">Total de registros</dt>
             <dd className="font-medium tabular-nums text-on-surface">{resumo.quantidadeTotal}</dd>

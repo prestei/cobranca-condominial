@@ -35,7 +35,7 @@ Componentes de listagem: `src/components/condominios/condominios-visao-listagem-
 
 Protótipo em memória (`src/data/catalogo.ts`), com mutações validadas no servidor via API. Snapshot compartilhado entre requisições no mesmo processo Node; o cliente sincroniza com `GET /api/condominios` ao abrir telas que dependem da carteira.
 
-Campos principais: `nome`, `identificadorExterno` (único quando preenchido), `status` (`Ativo` | `Inativo`), `advogados[]`, `administradora`, endereço (CEP, logradouro, número, complemento, cidade, estado), `observacao`, `delinquencyTrackingDays` (prazo de acompanhamento da inadimplência em dias; opcional — padrão 60).
+Campos principais: `nome`, `identificadorExterno` (único quando preenchido), `status` (`Ativo` | `Inativo`), `advogados[]`, `administradora`, endereço (CEP, logradouro, número, complemento, cidade, estado), `observacao`, `delinquencyTrackingDays` (prazo de acompanhamento da inadimplência em dias; opcional — padrão 60), `issuedAmountsByMonth` (valor total emitido por mês, denominador do % de inadimplência por valor).
 
 ## API e contratos
 
@@ -45,7 +45,7 @@ Todas exigem cookie de sessão (`lc_session`).
 | --- | --- | --- | --- |
 | GET | `/api/condominios` | `condominios.ler` | Lista condomínios no escopo do usuário → `{ condominios }` |
 | POST | `/api/condominios` | `condominios.criar` | Cria condomínio; body espelha `Condominio` sem `id` (opcional `id` na sincronização cliente→servidor) |
-| PATCH | `/api/condominios/:id` | `condominios.editar` | Atualiza cadastro completo **ou** body só `{ status }` para inativar/reativar |
+| PATCH | `/api/condominios/:id` | `condominios.editar` | Atualiza cadastro completo **ou** body só `{ status }` para inativar/reativar **ou** `{ yearMonth, issuedAmount }` para o valor emitido do mês |
 | DELETE | `/api/condominios/:id` | `condominios.excluir` | Remove só se não houver unidades nem histórico de cobrança → `{ ok: true }` |
 
 Erros comuns: `400` validação (nome, advogados), `403` escopo, `404` não encontrado, `409` identificador duplicado ou exclusão bloqueada.
@@ -67,6 +67,7 @@ Implementação: `src/lib/condominios/service.ts`, rotas em `src/app/api/condomi
 - Ao menos um advogado responsável; nomes devem constar em `opcoesAdvogadosResponsaveis` (advogados da carteira + usuários cargo Advogado).
 - `identificadorExterno` opcional; quando preenchido, único na carteira (case-insensitive).
 - `delinquencyTrackingDays` opcional; inteiro positivo; ausência usa 60 dias no cálculo de acompanhamento da inadimplência.
+- `issuedAmountsByMonth` opcional; mapa `YYYY-MM` → valor ≥ 0. Informado na etapa Dados (mês + valor) ou no painel `/debitos` com o condomínio filtrado. Sem o mês da data-base o % de inadimplência (valor) não é calculado.
 - Inativação não apaga unidades, débitos ou atendimentos; condomínio inativo some das rotinas que filtram **Ativo**.
 - Exclusão física apenas sem unidades e sem histórico de cobrança na unidade.
 - Novo condomínio via formulário sempre nasce **Ativo** (importação pode informar situação).

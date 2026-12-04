@@ -234,7 +234,8 @@ export function DashboardAdvogadoView({ dados, cadastros, nomeUsuario }: Props) 
             onLink={() => router.push("/relatorios?relatorio=carteira")}
           >
             <p className="mb-md text-body-sm text-on-surface-variant">
-              {percentual(ind.percentualUnidades)} das unidades no escopo estão inadimplentes.
+              {percentual(ind.percentualUnidades)} das unidades no escopo estão inadimplentes
+              {ind.percentualValor != null ? ` · ${percentual(ind.percentualValor)} do valor emitido no mês.` : "."}
             </p>
             <ListaValorCompacta
               integrada
@@ -242,7 +243,7 @@ export function DashboardAdvogadoView({ dados, cadastros, nomeUsuario }: Props) 
                 chave: String(linha.condominioId),
                 nome: linha.nome,
                 valor: dinheiro(linha.valor),
-                secundario: `${linha.unidadesDevedoras} unidade${linha.unidadesDevedoras === 1 ? "" : "s"}`,
+                secundario: `${percentual(linha.percentualUnidades)} un. · ${percentual(linha.percentualValor)} valor`,
               }))}
               vazio="Sem débitos no escopo."
             />

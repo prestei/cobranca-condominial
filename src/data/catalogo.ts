@@ -42,6 +42,8 @@ export type Condominio = {
   observacao: string;
   /** Prazo em dias para acompanhamento da inadimplência; `null` = padrão do sistema (`LIMITE_AMIGAVEL_DIAS`). */
   delinquencyTrackingDays: number | null;
+  /** Valor total emitido por mês (`YYYY-MM` → decimal). Denominador do % de inadimplência (valor). */
+  issuedAmountsByMonth?: Record<string, string>;
 };
 
 export type Cargo = {

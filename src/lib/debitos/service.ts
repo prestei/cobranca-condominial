@@ -332,6 +332,7 @@ export async function obterIndicadoresDebitos(
     limiteDias: input.limiteDias,
     unidadesCarteira: input.unidadesCarteira,
     catalog: cadastros,
+    condominiosNoRecorte: input.condominiosNoRecorte,
   });
 }
 

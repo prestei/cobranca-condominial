@@ -15,6 +15,7 @@ import {
   CheckCircle2,
   MessageCircle,
   AlertTriangle,
+  Percent,
 } from "lucide-react";
 import {
   GraficoBarras,
@@ -71,6 +72,14 @@ import type { RelatorioExportPayload } from "@/lib/relatorios/service";
 import { acimaDoLimite, canaisAtendimento, debitoAbertoNaData, diasDeAtraso, escopoCondominios, escopoUnidades, faixasAtraso, formatarData, opcoesAdvogadosResponsaveis, grupoDebito, gruposDebito, hojeIso, LIMITE_AMIGAVEL_DIAS, motivosPendencia, nomeUnidade, nomeUsuario, situacaoRetorno, type Atendimento, type Condominio, type Debito } from "@/data/catalogo";
 import { useAuth } from "@/context/auth-context";
 import { codigoReDoUsuario, listarAtendentesComRe } from "@/lib/colaboradores/re";
+import { issuedAmountForMonth, yearMonthFromIso } from "@/lib/condominios/issued-amounts";
+import {
+  formatarPercentualInadimplencia,
+  percentualInadimplenciaUnidades,
+  percentualInadimplenciaValor,
+  valorTotalEmitidoNoMes,
+} from "@/lib/debitos/percentual-inadimplencia";
+import { somarValorOriginalSemDuplicata } from "@/lib/debitos/indicadores";
 
 const filtroInicial = {
   busca: "",
@@ -182,8 +191,8 @@ function dinheiro(valor: number) {
   return valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
 
-function percentual(valor: number) {
-  return `${valor.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
+function percentual(valor: number | null | undefined) {
+  return formatarPercentualInadimplencia(valor);
 }
 
 function diaCurto(iso: string) {
@@ -672,7 +681,17 @@ function RelatoriosPage() {
   const unidadesCarteira = cadastros.unidades.filter((item) =>
     combinaCarteira(cadastros.condominios.find((atualItem) => atualItem.id === item.condominioId)),
   ).length;
-  const percentualUnidades = unidadesCarteira ? (unidadesDevedoras / unidadesCarteira) * 100 : 0;
+  const percentualUnidades = percentualInadimplenciaUnidades(unidadesDevedoras, unidadesCarteira);
+  const condominiosCarteira = cadastros.condominios.filter((item) => combinaCarteira(item));
+  const yearMonth = yearMonthFromIso(dataBase);
+  const vencidosNoMes = yearMonth
+    ? debitos.filter((item) => yearMonthFromIso(item.dataVencimento) === yearMonth)
+    : [];
+  const emitidoCarteira = valorTotalEmitidoNoMes(condominiosCarteira, dataBase);
+  const percentualValorInadimplencia =
+    emitidoCarteira == null
+      ? null
+      : percentualInadimplenciaValor(somarValorOriginalSemDuplicata(vencidosNoMes), emitidoCarteira);
   const parteJuridica = totalAberto ? (valorAcima60 / totalAberto) * 100 : 0;
 
   const rankingCondominio = [...new Set(debitos.map((item) => item.condominioId))]
@@ -680,15 +699,22 @@ function RelatoriosPage() {
       const itens = debitos.filter((item) => item.condominioId === id);
       const unidadesCondo = cadastros.unidades.filter((item) => item.condominioId === id).length;
       const devedoras = new Set(itens.map((item) => item.unidadeId)).size;
+      const condominio = cadastros.condominios.find((item) => item.id === id);
+      const vencidosCondo = yearMonth
+        ? itens.filter((item) => yearMonthFromIso(item.dataVencimento) === yearMonth)
+        : [];
+      const emitido = yearMonth ? issuedAmountForMonth(condominio, yearMonth) : null;
       return {
-        nome: cadastros.condominios.find((item) => item.id === id)?.nome ?? "—",
+        nome: condominio?.nome ?? "—",
         valor: somar(itens),
         ate: somar(itens.filter((item) => !acimaDoLimite(diasDeAtraso(item.dataVencimento, dataBase)))),
         acima: somar(itens.filter((item) => acimaDoLimite(diasDeAtraso(item.dataVencimento, dataBase)))),
         devedoras,
         unidades: unidadesCondo,
         percentualValor: totalAberto ? (somar(itens) / totalAberto) * 100 : 0,
-        percentualUnidades: unidadesCondo ? (devedoras / unidadesCondo) * 100 : 0,
+        percentualUnidades: percentualInadimplenciaUnidades(devedoras, unidadesCondo),
+        percentualInadimplenciaValor:
+          emitido == null ? null : percentualInadimplenciaValor(somarValorOriginalSemDuplicata(vencidosCondo), emitido),
       };
     })
     .sort((a, b) => b.valor - a.valor);
@@ -1229,7 +1255,8 @@ function RelatoriosPage() {
           <Leitura>
             {totalAberto > 0 ? (
               <>
-                Carteira com {dinheiro(totalAberto)} atualizado em {formatarData(dataBase)} — {percentual(percentualUnidades)} das unidades com débito vencido.
+                Carteira com {dinheiro(totalAberto)} atualizado em {formatarData(dataBase)} — {percentual(percentualUnidades)} das unidades com débito vencido
+                {percentualValorInadimplencia != null ? ` · ${percentual(percentualValorInadimplencia)} do valor emitido no mês.` : "."}
                 {grupoLider && grupoLider.valor > 0 ? ` ${grupoLider.nome} responde por ${percentual(grupoLider.percentual)} do total.` : ""}
                 {percentual(parteJuridica)} já está acima de {LIMITE_AMIGAVEL_DIAS} dias (fase jurídica).
                 {alertas.length > 0 ? ` ${alertas.length} alerta${alertas.length === 1 ? "" : "s"} pedem atenção.` : ""}
@@ -1242,7 +1269,7 @@ function RelatoriosPage() {
           </Leitura>
         ) : null}
         <RelatorioMetricas
-          desktopCols={4}
+          desktopCols={3}
           mobileCols={2}
           itens={[
             { valor: dinheiro(totalAberto), rotulo: "valor atualizado", destaque: true, icon: Wallet },
@@ -1261,9 +1288,15 @@ function RelatoriosPage() {
               icon: AlertTriangle,
             },
             {
+              valor: percentual(percentualValorInadimplencia),
+              rotulo: "% de inadimplência (valor)",
+              detalhe: "Vencido e não pago ÷ emitido no mês",
+              icon: Percent,
+            },
+            {
               valor: percentual(percentualUnidades),
-              rotulo: "unidades inadimplentes",
-              detalhe: "Sobre a carteira filtrada",
+              rotulo: "% de inadimplência (unidades)",
+              detalhe: "Unidades com débito vencido ÷ total",
               icon: Users,
             },
           ]}
@@ -1318,7 +1351,7 @@ function RelatoriosPage() {
               itens={rankingCondominio.slice(0, 10).map((linha) => ({
                 nome: linha.nome,
                 valor: linha.valor,
-                detalhe: `${dinheiro(linha.valor)} · ${linha.devedoras}/${linha.unidades} un.`,
+                detalhe: `${dinheiro(linha.valor)} · ${percentual(linha.percentualUnidades)} un. · ${percentual(linha.percentualInadimplenciaValor)} valor`,
               }))}
             />
           </RelatorioPainel>

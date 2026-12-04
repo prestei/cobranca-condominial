@@ -16,6 +16,10 @@ import {
 import { InadimplenciaRecorteListagem } from "@/components/debitos/inadimplencia-recorte-listagem";
 import type { GrupoCondominioInadimplencia } from "@/components/debitos/inadimplencia-relatorio-table";
 import {
+  formatarPercentualInadimplencia,
+  percentuaisInadimplenciaCondominio,
+} from "@/lib/debitos/percentual-inadimplencia";
+import {
   formatarMoeda,
   persistedDebtBalanceAmount,
   type Cadastros,
@@ -93,6 +97,21 @@ function PainelRecorteCondominio({
   const qtdUnidades = condominio.unidades.length;
   const qtdDebitos = debitos.length;
   const totais = totaisPainelCondominio(recorte, condominio, negociacaoPorDebito);
+  const condoCadastro = cadastros.condominios.find((item) => item.id === condominio.condominioId);
+  const unidadesCondominio = cadastros.unidades.filter((item) => item.condominioId === condominio.condominioId).length;
+  const percentuais =
+    recorte === "em_aberto"
+      ? percentuaisInadimplenciaCondominio(
+          cadastros.debitos.filter((item) => item.condominioId === condominio.condominioId),
+          dataBase,
+          condoCadastro,
+          unidadesCondominio,
+        )
+      : null;
+  const rotuloPercentuais =
+    percentuais && unidadesCondominio > 0
+      ? ` · ${formatarPercentualInadimplencia(percentuais.percentualValor)} valor · ${formatarPercentualInadimplencia(percentuais.percentualUnidades)} unidades`
+      : "";
 
   return (
     <section className="overflow-hidden rounded-lg border border-border-subtle bg-surface-card shadow-card">
@@ -116,6 +135,7 @@ function PainelRecorteCondominio({
                     {qtdUnidades} unidade{qtdUnidades === 1 ? "" : "s"} · {qtdDebitos} lançamento
                     {qtdDebitos === 1 ? "" : "s"}
                     {totais ? ` · ${totais.rotulo} ${formatarMoeda(String(totais.valor))}` : ""}
+                    {rotuloPercentuais}
                   </span>
                 </span>
               </span>
@@ -148,6 +168,7 @@ function PainelRecorteCondominio({
                 <span className="mt-xs block text-body-sm font-normal text-on-surface-variant">
                   {qtdUnidades} unidade{qtdUnidades === 1 ? "" : "s"} · {qtdDebitos} lançamento
                   {qtdDebitos === 1 ? "" : "s"}
+                  {rotuloPercentuais}
                 </span>
               </span>
             </span>

@@ -2,11 +2,13 @@ import { isErrorResponse, requirePermissao, requireSession } from "@/lib/api/req
 import {
   alterarStatusCondominio,
   atualizarCondominio,
+  atualizarValorEmitidoCondominio,
   CondominioServiceError,
   excluirCondominio,
   requestMeta,
   type CondominioInput,
 } from "@/lib/condominios/service";
+import { normalizeIssuedAmounts } from "@/lib/condominios/issued-amounts";
 import { statusCondominio, type StatusCondominio } from "@/data/catalogo";
 
 function parseCondominioBody(body: unknown): CondominioInput | null {
@@ -48,6 +50,10 @@ function parseCondominioBody(body: unknown): CondominioInput | null {
       delinquencyTrackingDays === null || (Number.isInteger(delinquencyTrackingDays) && delinquencyTrackingDays >= 1)
         ? delinquencyTrackingDays
         : null,
+    issuedAmountsByMonth:
+      record.issuedAmountsByMonth === undefined
+        ? undefined
+        : normalizeIssuedAmounts(record.issuedAmountsByMonth),
   };
 }
 
@@ -91,6 +97,36 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     body = await request.json();
   } catch {
     return Response.json({ error: "Corpo da requisição inválido." }, { status: 400 });
+  }
+
+  if (
+    body &&
+    typeof body === "object" &&
+    "yearMonth" in body &&
+    "issuedAmount" in body &&
+    !("nome" in body)
+  ) {
+    const yearMonth = typeof (body as { yearMonth?: unknown }).yearMonth === "string"
+      ? (body as { yearMonth: string }).yearMonth
+      : "";
+    const issuedAmount = typeof (body as { issuedAmount?: unknown }).issuedAmount === "string"
+      ? (body as { issuedAmount: string }).issuedAmount
+      : String((body as { issuedAmount?: unknown }).issuedAmount ?? "");
+    try {
+      const condominio = await atualizarValorEmitidoCondominio(
+        session.userId,
+        condominioId,
+        yearMonth,
+        issuedAmount,
+        requestMeta(request),
+      );
+      return Response.json({ condominio });
+    } catch (error) {
+      if (error instanceof CondominioServiceError) {
+        return Response.json({ error: error.message }, { status: error.status });
+      }
+      return Response.json({ error: "Não foi possível atualizar o valor emitido." }, { status: 500 });
+    }
   }
 
   if (body && typeof body === "object" && "status" in body && Object.keys(body as object).length === 1) {

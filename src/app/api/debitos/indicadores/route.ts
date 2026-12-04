@@ -52,6 +52,7 @@ export async function GET(request: Request) {
       limiteDias,
       unidadesCarteira,
       filtros,
+      condominiosNoRecorte: condominiosNoFiltro,
     });
     return Response.json({ indicadores, dataBase, limiteDias });
   } catch (error) {

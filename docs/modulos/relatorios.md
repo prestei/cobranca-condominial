@@ -73,6 +73,7 @@ Na interface, atendentes aparecem pelo **nome do colaborador**. O filtro e a API
 
 ## Regras de negócio
 
+- Carteira exibe **% de inadimplência (valor)** e **% de inadimplência (unidades)** com as mesmas fórmulas de `/debitos` (mês da data-base).
 - Filtros exibidos = parâmetros usados na exportação.
 - Exportação não inclui condomínios fora do vínculo do advogado.
 - Administradora pode segmentar por RE.

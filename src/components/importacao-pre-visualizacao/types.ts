@@ -39,4 +39,6 @@ export type DadosCabecalhoPreVisualizacao = {
   quantidadeRegistros: number;
   contagens: ContagensPreVisualizacaoImportacao;
   arquivoJaImportado?: boolean;
+  /** Data a que se referem os valores (`AAAA-MM-DD`). */
+  dataBase?: string;
 };

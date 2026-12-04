@@ -61,6 +61,7 @@ export function montarPreview<TPayload, TContexto>(
     }));
 
   const inconsistenciasArquivo = params.inconsistenciasArquivo ?? [];
+  const dataBase = params.adapter.dataBaseEfetivo?.(params.contexto);
   const base: PreviewImportacaoCentral = {
     hashArquivo: params.hashArquivo,
     formato: params.adapter.formato,
@@ -69,6 +70,7 @@ export function montarPreview<TPayload, TContexto>(
     quantidadeRegistros: params.linhas.length,
     contadores,
     arquivoJaImportado: params.adapter.arquivoJaImportado(params.hashArquivo),
+    dataBase,
     inconsistenciasArquivo,
     linhas: params.linhas.map((item) => ({
       linha: item.linha,

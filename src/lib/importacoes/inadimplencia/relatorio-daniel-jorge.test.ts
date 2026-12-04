@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
+import { diasDeAtraso } from "@/data/catalogo";
 import {
+  extrairDataBaseRelatorioInadimplencia,
   interpretarTextoRelatorioInadimplenciaGestao,
   textoPareceRelatorioInadimplenciaGestao,
 } from "@/lib/importacoes/inadimplencia/interpretar-relatorio-gestao-condominial";
@@ -39,7 +41,9 @@ Proj. Rec.
 
   const relatorio = interpretarTextoRelatorioInadimplenciaGestao(texto);
   assert.equal(relatorio.condominioNome, "Residencial Grand Park");
+  assert.equal(relatorio.dataBase, "2026-11-11");
   assert.equal(relatorio.linhas.length, 2);
+  assert.equal(diasDeAtraso("2026-05-10", "2026-11-11"), 185);
   assert.deepEqual(
     relatorio.linhas.map((l) => l.unidade),
     ["T1-0402", "T1-0402"],
@@ -64,6 +68,7 @@ Proj. Rec.
   assert.ok(textoPareceRelatorioInadimplenciaGestao(texto));
   const relatorio = interpretarTextoRelatorioInadimplenciaGestao(texto);
   assert.equal(relatorio.condominioNome, "Edifício Solar das Palmeiras");
+  assert.equal(relatorio.dataBase, "2026-11-10");
   assert.equal(relatorio.linhas.length, 3);
   assert.deepEqual(
     relatorio.linhas.map((l) => l.unidade),
@@ -86,4 +91,31 @@ test("PDF Solar das Palmeiras — extrai condomínio, unidades, responsáveis e 
   assert.equal(relatorio.totaisGerais?.valorOriginal, "6380.00");
   assert.equal(relatorio.totaisGerais?.total, "7532.62");
   assert.ok(!relatorio.inconsistencias.some((item) => item.codigo === "financeira.total_geral_divergente"));
+});
+
+test("data-base do PDF vira a data a que se referem os valores e os dias de atraso", () => {
+  const texto = `
+UNIDADES INADIMPLENTES
+Inadimplência até: 11/11/2026
+Condomínio Residencial Grand Park Data Base: 11/11/2026
+Unidade: T1-0402 — Eduardo Vasconcelos Rios
+TAXA CONDOMINIAL 05/2026 10/05/2026 1.420,00 85,20 28,40 35,50 1.569,10
+`;
+  assert.equal(extrairDataBaseRelatorioInadimplencia(texto), "2026-11-11");
+  const relatorio = interpretarTextoRelatorioInadimplenciaGestao(texto);
+  assert.equal(relatorio.dataBase, "2026-11-11");
+  assert.ok(!relatorio.inconsistencias.some((item) => item.codigo === "estrutural.data_base_ausente"));
+  assert.equal(diasDeAtraso("2026-05-10", "2026-11-11"), 185);
+});
+
+test("relatório sem data-base registra atenção e não inventa a data", () => {
+  const texto = `
+UNIDADES INADIMPLENTES
+Condomínio Residencial Sem Data
+Unidade: T1-0402 — Eduardo Vasconcelos Rios
+TAXA CONDOMINIAL 05/2026 10/05/2026 1.420,00 85,20 28,40 35,50 1.569,10
+`;
+  const relatorio = interpretarTextoRelatorioInadimplenciaGestao(texto);
+  assert.equal(relatorio.dataBase, undefined);
+  assert.ok(relatorio.inconsistencias.some((item) => item.codigo === "estrutural.data_base_ausente"));
 });

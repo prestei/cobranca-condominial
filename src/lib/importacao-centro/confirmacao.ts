@@ -5,6 +5,7 @@ import { runWithCatalogAsync } from "@/lib/db/request-catalog";
 import { validarAprovacao } from "@/lib/importacao-centro/aprovacao";
 import {
   anexarAcaoConfirmacao,
+  aplicarDataBaseNaImportacao,
   registrarHistoricoImportacao,
 } from "@/lib/importacao-centro/historico-auditoria";
 import { executarPersistenciaAprovada } from "@/lib/importacao-centro/persistencia";
@@ -144,18 +145,21 @@ export async function executarConfirmacaoImportacaoTransacional<TPayload, TConte
             : undefined,
       };
 
-      const importacao = adapter.montarRegistroImportacao({
-        userId,
-        origem,
-        arquivo,
-        hashArquivo,
-        processoId: input.processoId?.trim() || entrada.processoId,
-        contadores,
-        quantidadeRegistros: preview.quantidadeRegistros,
-        importacaoParcial: resumoAprovacao.importacaoParcial,
-        aprovacao: dadosAprovacao,
-        relatorio: relatorioFinal,
-      });
+      const importacao = aplicarDataBaseNaImportacao(
+        adapter.montarRegistroImportacao({
+          userId,
+          origem,
+          arquivo,
+          hashArquivo,
+          processoId: input.processoId?.trim() || entrada.processoId,
+          contadores,
+          quantidadeRegistros: preview.quantidadeRegistros,
+          importacaoParcial: resumoAprovacao.importacaoParcial,
+          aprovacao: dadosAprovacao,
+          relatorio: relatorioFinal,
+        }),
+        input.dataBase ?? preview.dataBase,
+      );
 
       registrarHistoricoImportacao(importacao);
       anexarAcaoConfirmacao(importacao, userId, false, meta);

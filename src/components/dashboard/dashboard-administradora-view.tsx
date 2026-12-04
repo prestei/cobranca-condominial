@@ -11,6 +11,7 @@ import {
   MessageCircle,
   Phone,
   Scale,
+  Percent,
   Users,
   Wallet,
 } from "lucide-react";
@@ -64,7 +65,8 @@ export function DashboardAdministradoraView({ dados, chaveGrafico }: Props) {
       {ind.totalAtualizado > 0 ? (
         <Leitura>
           Em aberto: {dinheiro(ind.totalAtualizado)} (valores de {formatarData(dados.dataBase)}).{" "}
-          {percentual(ind.percentualUnidades)} das unidades estão devendo.
+          {percentual(ind.percentualUnidades)} das unidades estão devendo
+          {ind.percentualValor != null ? ` · ${percentual(ind.percentualValor)} do valor emitido no mês.` : "."}
           {grupoLider && grupoLider.valor > 0
             ? ` A maior parte vem de ${grupoLider.nome} (${percentual(grupoLider.percentual)}).`
             : ""}
@@ -114,10 +116,17 @@ export function DashboardAdministradoraView({ dados, chaveGrafico }: Props) {
           />
           <CardMetric
             iconClassName="bg-gold-subtle text-brass"
+            icon={<Icon icon={Percent} size="md" className="text-brass" />}
+            rotulo="% de inadimplência (valor)"
+            valor={percentual(ind.percentualValor)}
+            detalhe="Vencido e não pago ÷ valor emitido no mês da data-base."
+          />
+          <CardMetric
+            iconClassName="bg-gold-subtle text-brass"
             icon={<Icon icon={Building2} size="md" className="text-brass" />}
-            rotulo="Unidades devendo"
+            rotulo="% de inadimplência (unidades)"
             valor={percentual(ind.percentualUnidades)}
-            detalhe={`${ind.unidadesDevedoras} unidades com débito em aberto.`}
+            detalhe={`${ind.unidadesDevedoras} unidades com débito vencido.`}
           />
           <CardMetric
             iconClassName="bg-surface-subtle text-on-surface-variant"
@@ -189,7 +198,7 @@ export function DashboardAdministradoraView({ dados, chaveGrafico }: Props) {
               itens={dados.rankingCondominio.map((linha) => ({
                 nome: linha.nome,
                 valor: linha.valor,
-                detalhe: `${dinheiro(linha.valor)} · ${linha.unidadesDevedoras} de ${linha.unidadesTotal} unidades devendo`,
+                detalhe: `${dinheiro(linha.valor)} · ${percentual(linha.percentualUnidades)} un. · ${percentual(linha.percentualValor)} valor`,
               }))}
             />
           </SubPainel>

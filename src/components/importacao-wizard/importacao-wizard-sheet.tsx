@@ -28,6 +28,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/sheet";
+import { DataBaseCampo } from "@/components/data-base-campo";
 import { ImportacaoArquivoCampo } from "@/components/importacao-wizard/importacao-arquivo-campo";
 import { ImportacaoWizardLoading } from "@/components/importacao-wizard/importacao-wizard-loading";
 import { useToast } from "@/components/toast";
@@ -65,11 +66,15 @@ export type ImportacaoWizardHandle = {
   retomar: (retomada: Extract<RetomadaImportacaoHistorico, { disponivel: true }>) => Promise<void>;
 };
 
+export type ResultadoWizardImportacao = {
+  dataBase?: string;
+};
+
 type Props = {
   moduloTravado?: boolean;
   moduloInicial?: ModuloWizardImportacao;
   onHistoricoAtualizado?: () => void;
-  onConcluida?: () => void;
+  onConcluida?: (info?: ResultadoWizardImportacao) => void;
 };
 
 export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(function ImportacaoWizardSheet(
@@ -106,6 +111,7 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
   const [confirmacaoJaEnviada, setConfirmacaoJaEnviada] = useState(false);
   const [linhasIgnoradas, setLinhasIgnoradas] = useState<number[]>([]);
   const [decisoesLinha, setDecisoesLinha] = useState<DecisaoLinhaImportacao[]>([]);
+  const [dataBaseImportacao, setDataBaseImportacao] = useState("");
 
   const configModulo = useMemo(() => configWizardImportacao(moduloWizard), [moduloWizard]);
 
@@ -125,6 +131,7 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
     setConfirmacaoMarcada(false);
     setLinhasIgnoradas([]);
     setDecisoesLinha([]);
+    setDataBaseImportacao("");
     setCienciaParcial(false);
     setConfirmacaoJaEnviada(false);
     setProcessando(false);
@@ -150,9 +157,10 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
   }, [step, resultado, origem, nomeArquivo, moduloWizard]);
 
   function concluirWizardImportacao() {
+    const dataBase = resultado?.dataBase ?? dataBaseImportacao ?? preview?.dataBase;
     setSheetOpen(false);
     resetWizard();
-    onConcluida?.();
+    onConcluida?.(dataBase ? { dataBase } : undefined);
   }
 
   function handleLeaveConfirmOpenChange(open: boolean) {
@@ -185,6 +193,7 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
       setProcessoId(retomada.processoId);
       setHashRecebimento(retomada.hashArquivo);
       setPreview(null);
+      setDataBaseImportacao("");
       setResultado(null);
       setConfirmacaoMarcada(false);
       setLinhasIgnoradas([]);
@@ -224,6 +233,7 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
           return;
         }
         setPreview(body.preview);
+        setDataBaseImportacao(body.preview.dataBase ?? "");
         setDataHoraPrevia(agoraIso());
         setStep(1);
         if (body.condominios || body.unidades || body.responsaveis || body.vinculos) {
@@ -406,6 +416,7 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
         return;
       }
       setPreview(body.preview);
+      setDataBaseImportacao(body.preview.dataBase ?? "");
       setLinhasIgnoradas([]);
       setDecisoesLinha([]);
       setDataHoraPrevia(agoraIso());
@@ -438,6 +449,7 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
           cienciaImportacaoParcial: preview.resumoAprovacao.importacaoParcial ? cienciaParcial : undefined,
           linhasIgnoradas: linhasIgnoradas.length > 0 ? linhasIgnoradas : undefined,
           decisoesLinha: decisoesLinha.length > 0 ? decisoesLinha : undefined,
+          dataBase: dataBaseImportacao || undefined,
         }),
       });
       const body = (await response.json()) as {
@@ -472,7 +484,11 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
         void refetch();
       }
       onHistoricoAtualizado?.();
-      onConcluida?.();
+      onConcluida?.(
+        (body.resultado.dataBase || dataBaseImportacao)
+          ? { dataBase: body.resultado.dataBase || dataBaseImportacao }
+          : undefined,
+      );
       const sitFinal = normalizarSituacaoImportacao(body.resultado.importacao.status);
       const parcialFinal = sitFinal === "Concluida parcialmente";
       toast({
@@ -580,6 +596,15 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
               </div>
               <SheetClose />
             </SheetHeader>
+            {step === 1 && preview && moduloWizard === "debitos" ? (
+              <div className="shrink-0 border-b border-border-subtle px-md py-sm min-[768px]:px-lg">
+                <DataBaseCampo
+                  id="importacao-data-base"
+                  value={dataBaseImportacao}
+                  onChange={setDataBaseImportacao}
+                />
+              </div>
+            ) : null}
             <div className="relative flex min-h-0 flex-1 flex-col">
               <SheetBody aria-busy={processando || undefined}>
                 {step === 0 ? (
@@ -626,6 +651,7 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
                         quantidadeRegistros: preview.quantidadeRegistros,
                         contagens: preview.contagensPrevia,
                         arquivoJaImportado: preview.arquivoJaImportado,
+                        dataBase: dataBaseImportacao || preview.dataBase,
                       }}
                       linhas={preview.linhas}
                       sessaoPreviaId={preview.sessaoPreviaId ?? processoId}
@@ -641,7 +667,10 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
                     />
                     {preview.resumoAprovacao ? (
                       <ImportacaoAprovacao
-                        resumo={preview.resumoAprovacao}
+                        resumo={{
+                          ...preview.resumoAprovacao,
+                          dataBase: dataBaseImportacao || preview.resumoAprovacao.dataBase,
+                        }}
                         usuarioResponsavel={sessao?.nome ?? "—"}
                         confirmacaoMarcada={confirmacaoMarcada}
                         onConfirmacaoMarcadaChange={setConfirmacaoMarcada}

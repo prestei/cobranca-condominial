@@ -13,6 +13,7 @@ import {
   rotuloSituacaoImportacao,
 } from "@/lib/importacao-centro/situacao-importacao";
 import { ROTULO_MODULO_IMPORTACAO } from "@/components/importacao-pre-visualizacao/config-modulos";
+import { formatarData } from "@/data/catalogo";
 
 type Props = {
   resultado: ResultadoConfirmacaoModulo;
@@ -58,6 +59,15 @@ export function ImportacaoResultado({ resultado, moduloDestino, exibirManualProt
             <dt className="text-on-surface-variant">Origem</dt>
             <dd className="font-medium text-on-surface">{resultado.importacao.origem || "—"}</dd>
           </div>
+          {resultado.dataBase ? (
+            <div className="min-[480px]:col-span-2">
+              <dt className="text-on-surface-variant">Data-base</dt>
+              <dd className="font-medium text-on-surface">
+                {formatarData(resultado.dataBase)} — valores atualizados até esta data; dias de atraso = data-base
+                menos o vencimento.
+              </dd>
+            </div>
+          ) : null}
         </dl>
       </section>
 

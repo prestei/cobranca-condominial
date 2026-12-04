@@ -30,6 +30,7 @@ function parseBody(
   confirmacaoExplicita?: boolean;
   cienciaImportacaoParcial?: boolean;
   linhasIgnoradas?: number[];
+  dataBase?: string;
 } | null {
   if (!body || typeof body !== "object") return null;
   const record = body as Record<string, unknown>;
@@ -56,6 +57,8 @@ function parseBody(
   const linhasIgnoradas = Array.isArray(record.linhasIgnoradas)
     ? record.linhasIgnoradas.filter((item): item is number => typeof item === "number" && Number.isFinite(item))
     : undefined;
+  const dataBaseBruto = typeof record.dataBase === "string" ? record.dataBase.trim() : "";
+  const dataBase = /^\d{4}-\d{2}-\d{2}$/.test(dataBaseBruto) ? dataBaseBruto : undefined;
   return {
     origem,
     arquivo,
@@ -66,6 +69,7 @@ function parseBody(
     confirmacaoExplicita,
     cienciaImportacaoParcial,
     linhasIgnoradas,
+    dataBase,
   };
 }
 

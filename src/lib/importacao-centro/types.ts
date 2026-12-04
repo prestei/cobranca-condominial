@@ -56,6 +56,8 @@ export type EntradaConfirmacaoImportacao = EntradaImportacaoArquivo & {
   cienciaImportacaoParcial?: boolean;
   /** Linhas marcadas para ignorar na conferência (quando suportado pelo módulo). */
   linhasIgnoradas?: number[];
+  /** Data-base informada ou editada pelo usuário (`AAAA-MM-DD`). */
+  dataBase?: string;
 };
 
 export type DadosAprovacaoImportacao = {
@@ -86,6 +88,8 @@ export type PreviewImportacaoCentral = {
   arquivoJaImportado: boolean;
   linhas: LinhaConferencia[];
   amostraValida: LinhaConferencia[];
+  /** Data a que se referem os valores importados (`AAAA-MM-DD`), quando o arquivo informa. */
+  dataBase?: string;
   /** Registros validados pelo motor central (sem persistência). */
   registrosValidados?: RegistroValidadoImportacao[];
   inconsistenciasArquivo?: InconsistenciaValidacao[];
@@ -113,6 +117,7 @@ export type PoliticaAprovacaoModuloImportacao = {
 export type MetadadosLeituraArquivoImportacao = {
   tipo: string;
   inconsistencias: InconsistenciaValidacao[];
+  dataBase?: string;
 };
 
 export type EntradaGanchosLeituraImportacao<TContexto> = {
@@ -217,6 +222,9 @@ export interface AdaptadorImportacao<TPayload, TContexto> {
   inconsistenciasArquivo?(contexto: TContexto): InconsistenciaValidacao[];
 
   formatoEfetivo?(contexto: TContexto): string | undefined;
+
+  /** Data-base extraída do arquivo (valores atualizados até esta data). */
+  dataBaseEfetivo?(contexto: TContexto): string | undefined;
 
   /** Pós-processa a conferência para a prévia (sem persistir). */
   aposConferencia?(linhas: LinhaConferencia<TPayload>[], contexto: TContexto): LinhaConferencia<TPayload>[];

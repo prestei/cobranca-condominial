@@ -57,7 +57,8 @@ sync_tree() {
   cd "$APP_DIR"
   "${GIT[@]}" fetch --prune "$REMOTE_NAME" "$BRANCH"
   "${GIT[@]}" reset --hard "${REMOTE_NAME}/${BRANCH}"
-  "${GIT[@]}" clean -fdx
+  # Sem -x: preserva node_modules, .next e deploy/.env.production (gitignored).
+  "${GIT[@]}" clean -fd
   restore_local_state
 }
 
@@ -75,7 +76,7 @@ if [[ ! -d "${APP_DIR}/.git" ]]; then
       || "${GIT[@]}" remote set-url "$REMOTE_NAME" "$REMOTE_URL"
     "${GIT[@]}" fetch --prune "$REMOTE_NAME" "$BRANCH"
     "${GIT[@]}" reset --hard "${REMOTE_NAME}/${BRANCH}"
-    "${GIT[@]}" clean -fdx
+    "${GIT[@]}" clean -fd
   fi
   restore_local_state
 else

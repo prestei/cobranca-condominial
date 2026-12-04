@@ -17,6 +17,7 @@ import {
 } from "@/lib/importacao-centro/pre-visualizacao";
 import type { MetaExecucaoImportacao } from "@/lib/importacao-centro/types";
 import type { DecisaoLinhaImportacao } from "@/lib/importacao-centro/detecao-duplicidades/types";
+import { parseObservacaoImportacao } from "@/lib/importacoes/hash-arquivo";
 
 export { ImportacaoCentroError };
 export type {
@@ -60,6 +61,7 @@ export function mapearPreviewImportacaoModulo(
     manualProtegido: preview.contadores.manualProtegido,
     revisoes: preview.contadores.revisoes,
     arquivoJaImportado: preview.arquivoJaImportado,
+    dataBase: preview.dataBase,
     contagensPrevia: contarPreVisualizacao(preview.linhas),
     linhas,
     amostraValida: preview.amostraValida.map((item) => ({
@@ -112,6 +114,7 @@ export function criarServicoImportacaoModulo(modulo: string) {
         duplicados: resultado.contadores.duplicados,
         erros: resultado.contadores.erros,
         manualProtegido: resultado.contadores.manualProtegido,
+        dataBase: parseObservacaoImportacao(resultado.importacao.observacaoInterna).dataBase,
       };
     },
   };

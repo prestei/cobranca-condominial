@@ -1,4 +1,5 @@
 import { Condominio } from "@/data/catalogo";
+import { serializeIssuedAmountsJson } from "@/lib/condominios/issued-amounts";
 import { prisma } from "@/lib/db/prisma";
 import { mapCondominiumToCondominio } from "@/lib/db/mappers";
 
@@ -23,6 +24,7 @@ function condominioToCreateData(item: Condominio) {
     complement: texto(item.complemento),
     notes: texto(item.observacao),
     delinquencyTrackingDays: item.delinquencyTrackingDays,
+    issuedAmountsJson: serializeIssuedAmountsJson(item.issuedAmountsByMonth),
   };
 }
 
@@ -79,6 +81,7 @@ export async function updateCondominium(item: Condominio): Promise<Condominio> {
       complement: base.complement,
       notes: base.notes,
       delinquencyTrackingDays: base.delinquencyTrackingDays,
+      issuedAmountsJson: base.issuedAmountsJson,
     },
   });
   return mapCondominiumToCondominio(row);

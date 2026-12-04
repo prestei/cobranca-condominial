@@ -27,6 +27,8 @@ export type PreviewImportacaoModulo = {
   manualProtegido: number;
   revisoes: number;
   arquivoJaImportado: boolean;
+  /** Data a que se referem os valores importados (`AAAA-MM-DD`). */
+  dataBase?: string;
   contagensPrevia: ContagensPreVisualizacaoImportacao;
   linhas: LinhaPreviewImportacaoModulo[];
   amostraValida: LinhaPreviewImportacaoModulo[];
@@ -41,6 +43,8 @@ export type ResultadoConfirmacaoModulo = {
   duplicados: number;
   erros: number;
   manualProtegido: number;
+  /** Data a que se referem os valores gravados (`AAAA-MM-DD`). */
+  dataBase?: string;
 };
 
 export type EntradaPreviewImportacaoModulo = {
@@ -56,4 +60,5 @@ export type EntradaConfirmarImportacaoModulo = EntradaPreviewImportacaoModulo & 
   confirmacaoExplicita?: boolean;
   cienciaImportacaoParcial?: boolean;
   linhasIgnoradas?: number[];
+  dataBase?: string;
 };

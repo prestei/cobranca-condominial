@@ -1,4 +1,5 @@
 import { Atendimento, AtribuicaoCobranca, Auditoria, Cadastros, Condominio, Debito, DocumentoJuridico, EncaminhamentoJuridico, Importacao, NotificacaoFalha, NotificacaoInterna, PagamentoAcordo, ParcelaAcordo, PropostaNegociacao, Responsavel, Unidade, Usuario, Vinculo, Cargo } from "@/data/catalogo";
+import { serializeIssuedAmountsJson } from "@/lib/condominios/issued-amounts";
 import { dateFromIsoDate, dateFromIsoDateTime, decimalFromString } from "@/lib/db/mappers";
 import { negotiationQueueFields } from "@/lib/db/negotiation-queue-fields";
 import {
@@ -214,6 +215,7 @@ async function upsertCondominiums(tx: Tx, condominios: Condominio[]): Promise<vo
         complement: trimText(item.complemento),
         notes: trimText(item.observacao),
         delinquencyTrackingDays: item.delinquencyTrackingDays,
+        issuedAmountsJson: serializeIssuedAmountsJson(item.issuedAmountsByMonth),
       },
       update: {
         name: item.nome,
@@ -229,6 +231,7 @@ async function upsertCondominiums(tx: Tx, condominios: Condominio[]): Promise<vo
         complement: trimText(item.complemento),
         notes: trimText(item.observacao),
         delinquencyTrackingDays: item.delinquencyTrackingDays,
+        issuedAmountsJson: serializeIssuedAmountsJson(item.issuedAmountsByMonth),
       },
     });
   }

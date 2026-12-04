@@ -7,6 +7,7 @@ import {
   type CondominioInput,
 } from "@/lib/condominios/service";
 import { statusCondominio, type StatusCondominio } from "@/data/catalogo";
+import { normalizeIssuedAmounts } from "@/lib/condominios/issued-amounts";
 import { limparCadastrosProvisionadosPreviaAbandonada } from "@/lib/importacoes/inadimplencia/reverter-provisionamento-previa-debitos";
 
 function parseCondominioBody(body: unknown): CondominioInput | null {
@@ -50,6 +51,10 @@ function parseCondominioBody(body: unknown): CondominioInput | null {
       delinquencyTrackingDays === null || (Number.isInteger(delinquencyTrackingDays) && delinquencyTrackingDays >= 1)
         ? delinquencyTrackingDays
         : null,
+    issuedAmountsByMonth:
+      record.issuedAmountsByMonth === undefined
+        ? undefined
+        : normalizeIssuedAmounts(record.issuedAmountsByMonth),
   };
 }
 

@@ -1,4 +1,5 @@
 import { Atendimento, AtribuicaoCobranca, Auditoria, Cargo, Condominio, Debito, DecisaoProximoPassoNegociacao, DocumentoJuridico, EncaminhamentoJuridico, Importacao, NotificacaoFalha, NotificacaoInterna, PagamentoAcordo, ParcelaAcordo, PropostaNegociacao, Responsavel, Unidade, Usuario, Vinculo } from "@/data/catalogo";
+import { parseIssuedAmountsJson } from "@/lib/condominios/issued-amounts";
 import type {
   AgreementInstallment,
   AgreementPayment,
@@ -86,6 +87,7 @@ export function mapCondominiumToCondominio(row: Condominium): Condominio {
     complemento: row.complement ?? "",
     observacao: row.notes ?? "",
     delinquencyTrackingDays: row.delinquencyTrackingDays ?? null,
+    issuedAmountsByMonth: parseIssuedAmountsJson(row.issuedAmountsJson),
   };
 }
 

@@ -17,6 +17,9 @@ Importar sempre de `@/components/...`. Não recriar markup ou estilos locais equ
 | `IconChoiceGroup` | `icon-choice-group.tsx` | `layout`: `grid` (grade), `row` (ícones em uma linha), `segmented` (barra Sim/Não). |
 | `FiltrosSection` | `filtros-section.tsx` | Título **Filtros** (`text-label-lg`), espaçamento curto e seta para expandir/recolher. Envolve o `FilterBar` em todas as listagens. |
 | `FilterBar` | `filter-bar.tsx` | Barra de filtros de listagem: busca, selects, data, período, Limpar e Filtrar. Campos sem ícone interno. |
+| `DataBaseCampo` | `data-base-campo.tsx` | Campo **Data-base** fixo no topo da conferência de importação e logo abaixo do título em `/debitos`: data a que se referem os valores; dias de atraso = data-base menos vencimento. |
+| `PercentuaisInadimplenciaGlossario` | `percentuais-inadimplencia-glossario.tsx` | Bloco com as fórmulas **% de inadimplência (valor)** e **(unidades)** (glossário da proposta). |
+| `ValorEmitidoCampo` | `valor-emitido-campo.tsx` | Valor total emitido no mês da data-base (um condomínio filtrado em `/debitos`): denominador do % de inadimplência (valor). |
 | `Badge` | `badge.tsx` | Etiquetas. Variantes: `primary`, `secondary`, `neutral` (fundo claro, texto escuro), `success`, `error` (subtle Bootstrap: fundo claro + texto emphasis). |
 | `Tabs`, `TabsList`, `TabsTrigger`, `TabsContent` | `tabs.tsx` | Navegação por abas (client component). |
 | `CardMetric` | `card-metric.tsx` | Cartão de métrica compacto (`p-md`, ícone `size-9` em caixa `rounded-lg`). Ordem fixa: **valor** (`text-metric` / 22px bold) → **rótulo** (`text-body-md` / 14px) → **detalhe** (`text-body-sm` / 12px, opcional). Sem faixa lateral. Sempre `w-full` (preenche a coluna; não encolhe ao conteúdo). Grid típico **4 colunas** no desktop. |
@@ -29,9 +32,9 @@ Importar sempre de `@/components/...`. Não recriar markup ou estilos locais equ
 | `Skeleton`, `SkeletonListPage`, `SkeletonTable`, `SkeletonMetrics`, `SkeletonDashboard`, `SkeletonSidebarNav`, `SkeletonAppHeader`, … | `skeleton.tsx` | Loading padrão: blocos com pulse (`motion-safe:animate-pulse`). Não usar spinner/`Loader2` nem texto “Carregando…” em tela cheia. Shell usa `SkeletonSidebarNav` + `SkeletonAppHeader` (`headerCarregando`) durante a sessão. |
 | `Icon` | `icon.tsx` | Ícones Lucide com tamanhos `sm`, `md`, `lg` e traço padronizado. |
 | `Alert` | `alert.tsx` | Feedback inline. Variantes: `info`, `success`, `warning`, `error` (ícone Lucide por variante). |
-| `Dialog`, `DialogContent`, `DialogHeader`, `DialogTitle`, … | `dialog.tsx` | Modal controlado (`open`, `onOpenChange`). Elemento nativo `<dialog>`. |
+| `Dialog`, `DialogContent`, `DialogHeader`, `DialogTitle`, … | `dialog.tsx` | Modal controlado (`open`, `onOpenChange`). Painel centralizado com backdrop, sem `<dialog>` nativo. |
 | `ConfirmDialog` | `confirm-dialog.tsx` | Confirmação com título, descrição, cancelar e confirmar. Usa `Dialog`. |
-| `Sheet`, `SheetContent`, `SheetHeader`, `SheetTitle`, `SheetBody`, `SheetFooter`, `SheetClose`, … | `sheet.tsx` | Painel lateral para cadastro (`open`, `onOpenChange`). `<dialog>` ancorado à direita, largura máx. padrão `max-w-sheet` (`calc(32rem + 150px)` em `@theme`); `SheetContent size="wide"` → 52rem e `size="xl"` → `min(96vw, 80rem)` somente quando documentado para a tela. Use `SheetForm`, `SheetHeaderLead`, `SheetHeaderIcon`, `SheetPanel`, `SheetToggleRow`, `SheetHelpText` e `SheetFooterForm` como padrão de formulário. |
+| `Sheet`, `SheetContent`, `SheetHeader`, `SheetTitle`, `SheetBody`, `SheetFooter`, `SheetClose`, … | `sheet.tsx` | Painel lateral para cadastro (`open`, `onOpenChange`). Ancorado à direita, largura máx. padrão `max-w-sheet` (`calc(32rem + 150px)` em `@theme`); `SheetContent size="wide"` → 52rem e `size="xl"` → `min(96vw, 80rem)` somente quando documentado para a tela. Use `SheetForm`, `SheetHeaderLead`, `SheetHeaderIcon`, `SheetPanel`, `SheetToggleRow`, `SheetHelpText` e `SheetFooterForm` como padrão de formulário. |
 | `MatrizPermissoesCargo` | `matriz-permissoes-cargo.tsx` | Permissões do cargo no sheet `/cargos`: contador e barra de progresso, **Restaurar padrão** / **Desmarcar tudo**, cartão por área e checkboxes (Consultar, Cadastrar, Alterar, Excluir, Exportar dados). |
 | `FormSteps` | `form-steps.tsx` | Indicador das etapas de um formulário grande dentro do `Sheet`. |
 | `ToastProvider`, `useToast` | `toast.tsx` | Notificações temporárias; envolver a app com `ToastProvider` (ver `app/providers.tsx`). |
@@ -332,7 +335,7 @@ const [open, setOpen] = useState(false);
 
 ## Sheet (cadastro lateral)
 
-Painel fixo à direita, altura total da viewport, backdrop escuro e fechamento com Escape ou clique fora (comportamento nativo do `<dialog>`). **Padrão de formulário:** `SheetForm` envolvendo cabeçalho com ícone (`SheetHeaderLead` + `SheetHeaderIcon`), corpo rolável com `FormField`, blocos em `SheetPanel`, switches em `SheetToggleRow`, textos de apoio em `SheetHelpText` e rodapé com `SheetFooterForm` (Fechar + Salvar). No mobile, `SheetHeader` / `SheetBody` / `SheetFooter` usam `px-md`; a partir de 768px, `px-lg`. `SheetPanel` usa `px-sm` / `py-sm` no mobile. `SheetDescription` fica em **no máximo uma linha** (`truncate`); texto longo recebe reticências e `title` nativo para ler o completo no hover.
+Painel fixo à direita, altura total da viewport, backdrop escuro e fechamento com Escape ou clique no backdrop. **Padrão de formulário:** `SheetForm` envolvendo cabeçalho com ícone (`SheetHeaderLead` + `SheetHeaderIcon`), corpo rolável com `FormField`, blocos em `SheetPanel`, switches em `SheetToggleRow`, textos de apoio em `SheetHelpText` e rodapé com `SheetFooterForm` (Fechar + Salvar). No mobile, `SheetHeader` / `SheetBody` / `SheetFooter` usam `px-md`; a partir de 768px, `px-lg`. `SheetPanel` usa `px-sm` / `py-sm` no mobile. `SheetDescription` fica em **no máximo uma linha** (`truncate`); texto longo recebe reticências e `title` nativo para ler o completo no hover.
 
 ```tsx
 const [open, setOpen] = useState(false);

@@ -16,11 +16,8 @@ import {
   aguardandoRetornoTerceiro,
   atendimentoPendenteAcao,
 } from "@/lib/dashboard/indicadores-operacionais-atendente";
-import {
-  calcularIndicadoresInadimplencia,
-  somarValorAtualizadoSemDuplicata,
-  somarValorOriginalSemDuplicata,
-} from "@/lib/debitos/indicadores";
+import { somarValorAtualizadoSemDuplicata, somarValorOriginalSemDuplicata } from "@/lib/debitos/indicadores";
+import { percentuaisInadimplenciaCondominio } from "@/lib/debitos/percentual-inadimplencia";
 import { listarDebitos } from "@/lib/debitos/service";
 import { listarFilaCobranca } from "@/lib/fila/service";
 import { propostaContaComoNegociacaoCriada } from "@/lib/indicadores/regras-evento";
@@ -46,6 +43,9 @@ export type GraficoCondominioLinha = {
   condominioId: number;
   nome: string;
   unidadesInadimplentes: number;
+  unidadesTotal: number;
+  percentualUnidades: number | null;
+  percentualValor: number | null;
   valorOriginal: number;
   valorAtualizado: number;
 };
@@ -310,10 +310,18 @@ function inadimplenciaPorCondominioComCadastros(
   return [...idsCondominio]
     .map((condominioId) => {
       const itens = debitos.filter((item) => item.condominioId === condominioId);
+      const unidadesTotal = escopoUnidades(cadastros, userId).filter(
+        (item) => item.condominioId === condominioId && idsCarteira.has(item.id),
+      ).length;
+      const condominio = cadastros.condominios.find((item) => item.id === condominioId);
+      const pct = percentuaisInadimplenciaCondominio(itens, dataBase, condominio, unidadesTotal);
       return {
         condominioId,
-        nome: cadastros.condominios.find((item) => item.id === condominioId)?.nome ?? "—",
-        unidadesInadimplentes: new Set(itens.map((item) => item.unidadeId)).size,
+        nome: condominio?.nome ?? "—",
+        unidadesInadimplentes: pct.unidadesDevedoras,
+        unidadesTotal: pct.unidadesTotal,
+        percentualUnidades: pct.percentualUnidades,
+        percentualValor: pct.percentualValor,
         valorOriginal: somarValorOriginalSemDuplicata(itens),
         valorAtualizado: somarValorAtualizadoSemDuplicata(itens),
       };

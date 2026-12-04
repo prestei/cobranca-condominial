@@ -90,6 +90,7 @@ model Condominium {
   complement         String?  @map("complemento") @db.VarChar(255)
   notes              String?  @map("observacao") @db.Text
   delinquencyTrackingDays Int? @map("delinquency_tracking_days")
+  issuedAmountsJson     String? @map("issued_amounts_json") @db.Text
 
   units                 Unit[]
   debts                 Debt[]

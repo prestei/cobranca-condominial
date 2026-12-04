@@ -22,6 +22,7 @@ import {
   FileText,
   Receipt,
   RotateCcw,
+  Wallet,
   Trash2,
 } from "lucide-react";
 import { Badge } from "@/components/badge";
@@ -93,8 +94,10 @@ import {
   opcoesAdvogadosResponsaveis,
   rotuloAdvogadosCondominio,
   statusCondominio,
+  hojeIso,
   type Condominio,
 } from "@/data/catalogo";
+import { issuedAmountForMonth, mergeIssuedAmount, parseIssuedAmountInput } from "@/lib/condominios/issued-amounts";
 import { buscarCep, CEP_TIMEOUT_MS, digitosCep, formatarCep } from "@/lib/cep";
 import { garantirCondominiosPersistidosNoServidor } from "@/lib/condominios/ensure-server-sync";
 import {
@@ -175,6 +178,7 @@ const formularioVazio: Omit<Condominio, "id"> = {
   estado: "",
   observacao: "",
   delinquencyTrackingDays: null,
+  issuedAmountsByMonth: {},
 };
 
 export default function CondominiosPage() {
@@ -224,8 +228,10 @@ export default function CondominiosPage() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [detalheId, setDetalheId] = useState<number | null>(null);
   const [form, setForm] = useState(formularioVazio);
+  const [issuedAmountMonth, setIssuedAmountMonth] = useState(() => hojeIso().slice(0, 7));
+  const [issuedAmountInput, setIssuedAmountInput] = useState("");
   const [errors, setErrors] = useState<
-    Partial<Record<"nome" | "advogados" | "identificadorExterno" | "delinquencyTrackingDays", string>>
+    Partial<Record<"nome" | "advogados" | "identificadorExterno" | "delinquencyTrackingDays" | "issuedAmount", string>>
   >({});
   const [buscandoCep, setBuscandoCep] = useState(false);
   const [cepErro, setCepErro] = useState("");
@@ -485,6 +491,9 @@ export default function CondominiosPage() {
     setEnderecoLiberado(false);
     setEditingId(null);
     setForm(formularioVazio);
+    const mes = hojeIso().slice(0, 7);
+    setIssuedAmountMonth(mes);
+    setIssuedAmountInput("");
     setErrors({});
     setStep(0);
     setSheetOpen(true);
@@ -512,7 +521,12 @@ export default function CondominiosPage() {
       estado: item.estado,
       observacao: item.observacao,
       delinquencyTrackingDays: item.delinquencyTrackingDays,
+      issuedAmountsByMonth: { ...(item.issuedAmountsByMonth ?? {}) },
     });
+    const mes = hojeIso().slice(0, 7);
+    setIssuedAmountMonth(mes);
+    const atual = issuedAmountForMonth(item, mes);
+    setIssuedAmountInput(atual == null ? "" : atual.toFixed(2));
     setErrors({});
     setStep(0);
     setSheetOpen(true);
@@ -639,7 +653,7 @@ export default function CondominiosPage() {
     const nome = form.nome.trim();
     const identificadorExterno = form.identificadorExterno.trim();
     const nextErrors: Partial<
-      Record<"nome" | "advogados" | "identificadorExterno" | "delinquencyTrackingDays", string>
+      Record<"nome" | "advogados" | "identificadorExterno" | "delinquencyTrackingDays" | "issuedAmount", string>
     > = {};
 
     if (!nome) {
@@ -667,6 +681,11 @@ export default function CondominiosPage() {
     const prazoParsed = parseDelinquencyTrackingDaysInput(prazoInput);
     if (!prazoParsed.ok) {
       nextErrors.delinquencyTrackingDays = prazoParsed.message;
+    }
+
+    const emitidoParsed = parseIssuedAmountInput(issuedAmountInput);
+    if (!emitidoParsed.ok) {
+      nextErrors.issuedAmount = emitidoParsed.message;
     }
 
     if (step < etapasCondominio.length - 1) {
@@ -698,6 +717,9 @@ export default function CondominiosPage() {
       estado: form.estado.trim(),
       observacao: form.observacao.trim(),
       delinquencyTrackingDays: prazoParsed.ok ? prazoParsed.value : null,
+      issuedAmountsByMonth: emitidoParsed.ok
+        ? mergeIssuedAmount(form.issuedAmountsByMonth, issuedAmountMonth, emitidoParsed.value)
+        : (form.issuedAmountsByMonth ?? {}),
     };
 
     setSalvando(true);
@@ -1317,6 +1339,37 @@ export default function CondominiosPage() {
                       Opcional: vazio usa {DEFAULT_DELINQUENCY_TRACKING_DAYS} dias para o condomínio; não altera vencimentos.
                     </SheetHelpText>
                   </FormField>
+                  <FormField label="Mês do valor emitido" htmlFor={`${formId}-mes-emitido`}>
+                    <Input
+                      id={`${formId}-mes-emitido`}
+                      type="month"
+                      value={issuedAmountMonth}
+                      onChange={(event) => {
+                        const mes = event.target.value;
+                        setIssuedAmountMonth(mes);
+                        const atual = issuedAmountForMonth(form, mes);
+                        setIssuedAmountInput(atual == null ? "" : atual.toFixed(2));
+                      }}
+                    />
+                  </FormField>
+                  <FormField
+                    label="Valor total emitido no mês"
+                    htmlFor={`${formId}-valor-emitido`}
+                    error={errors.issuedAmount}
+                  >
+                    <Input
+                      id={`${formId}-valor-emitido`}
+                      icon={Wallet}
+                      inputMode="decimal"
+                      placeholder="0,00"
+                      value={issuedAmountInput}
+                      invalid={Boolean(errors.issuedAmount)}
+                      onChange={(event) => setIssuedAmountInput(event.target.value)}
+                    />
+                    <SheetHelpText>
+                      Total cobrado no mês, incluindo o que já foi pago. Denominador do % de inadimplência (valor).
+                    </SheetHelpText>
+                  </FormField>
                 </>
               ) : step === 1 ? (
                 <>
@@ -1454,6 +1507,16 @@ export default function CondominiosPage() {
                     value={`${resolveDelinquencyTrackingDays(detalhe)} dias${
                       detalhe.delinquencyTrackingDays == null ? ` (padrão ${DEFAULT_DELINQUENCY_TRACKING_DAYS})` : ""
                     }`}
+                  />
+                  <DetalheCampo
+                    label={`Valor emitido (${hojeIso().slice(5, 7)}/${hojeIso().slice(0, 4)})`}
+                    value={(() => {
+                      const mes = hojeIso().slice(0, 7);
+                      const informado = issuedAmountForMonth(detalhe, mes);
+                      return informado == null
+                        ? "—"
+                        : informado.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+                    })()}
                   />
                 </div>
                 <div className="flex flex-col gap-md border-t border-border-subtle pt-lg">

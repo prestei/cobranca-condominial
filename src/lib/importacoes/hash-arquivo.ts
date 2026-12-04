@@ -25,6 +25,8 @@ export type MetaObservacaoImportacao = {
   usuarioAprovouId?: number;
   resumoInconsistencias?: ResumoInconsistenciasImportacao;
   resultadoFinanceiro?: { valor: string; moeda: "BRL" };
+  /** Data a que se referem os valores importados (`AAAA-MM-DD`). */
+  dataBase?: string;
   acoes?: RegistroAcaoImportacao[];
   /** Cadastros auxiliares criados na prévia de inadimplência (revertidos se a importação não for confirmada). */
   provisionamentoPrevia?: ProvisionamentoPreviaImportacao;

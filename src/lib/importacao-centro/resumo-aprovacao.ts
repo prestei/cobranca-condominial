@@ -37,6 +37,8 @@ export type ResumoAprovacaoImportacao = {
   motivoBloqueio?: string;
   mensagemImpacto: string;
   contadoresConferencia: ContadoresImportacao;
+  /** Data a que se referem os valores (`AAAA-MM-DD`). */
+  dataBase?: string;
 };
 
 function errosBloqueantesArquivo(inconsistencias: InconsistenciaValidacao[]): string[] {
@@ -127,6 +129,7 @@ export function montarResumoAprovacaoImportacao(params: {
     | "arquivoJaImportado"
     | "linhas"
     | "inconsistenciasArquivo"
+    | "dataBase"
   >;
   linhasIgnoradas?: number[];
 }): ResumoAprovacaoImportacao {
@@ -206,6 +209,7 @@ export function montarResumoAprovacaoImportacao(params: {
     motivoBloqueio,
     mensagemImpacto,
     contadoresConferencia: params.preview.contadores,
+    dataBase: params.preview.dataBase,
   };
 }
 

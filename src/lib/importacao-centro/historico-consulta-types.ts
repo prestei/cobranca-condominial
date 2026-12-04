@@ -6,6 +6,8 @@ import type { ResumoInconsistenciasImportacao } from "@/lib/importacao-centro/si
 export type ImportacaoConsulta = Importacao & {
   resumoInconsistencias?: ResumoInconsistenciasImportacao;
   resultadoFinanceiro?: { valor: string; moeda: "BRL" };
+  /** Data a que se referem os valores importados (`AAAA-MM-DD`). */
+  dataBase?: string;
   processoId?: string;
   iniciadoEm?: string;
   aprovadoEm?: string | null;

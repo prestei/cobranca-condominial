@@ -109,6 +109,7 @@ Condomínio atendido.
 | complemento | VARCHAR(255) | sim | | |
 | observacao | TEXT | sim | | |
 | delinquency_tracking_days | INT | sim | ≥ 1 quando preenchido | Prazo em dias para acompanhamento da inadimplência no condomínio; `NULL` usa o padrão da aplicação (`LIMITE_AMIGAVEL_DIAS`, 60) |
+| issued_amounts_json | TEXT | sim | JSON `{ "YYYY-MM": "150000.00" }` | Valor total emitido por mês (denominador do % de inadimplência por valor); informado no cadastro ou no painel `/debitos` |
 
 ## unit
 
@@ -447,7 +448,7 @@ Histórico de importação de arquivos: débitos, unidades, responsáveis e outr
 | quantidade_importados | INT | sim | | |
 | quantidade_atualizados | INT | sim | | |
 | quantidade_erros | INT | sim | | |
-| observacao_interna | TEXT | sim | | JSON opcional: `hashArquivo`, `formato` (ex. `planilha-inadimplencia-v1`), `relatorio` com erros/ignorados |
+| observacao_interna | TEXT | sim | | JSON opcional: `hashArquivo`, `formato` (ex. `planilha-inadimplencia-v1` / `relatorio-inadimplencia-gestao-v1`), `dataBase` (`AAAA-MM-DD`, data a que se referem os valores do arquivo), `relatorio` com erros/ignorados |
 | usuario_id | INT | não | FK → user.id | Quem executou a importação |
 | data_importacao | TIMESTAMP | não | | |
 

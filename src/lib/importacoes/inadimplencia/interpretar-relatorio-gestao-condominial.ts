@@ -1,4 +1,7 @@
-import { normalizarValorMonetarioImportacao } from "@/lib/importacao-centro/normalizacao-campos";
+import {
+  normalizarDataImportacao,
+  normalizarValorMonetarioImportacao,
+} from "@/lib/importacao-centro/normalizacao-campos";
 import type { InconsistenciaValidacao } from "@/lib/importacao-centro/motor-validacao/types";
 import { criarInconsistencia } from "@/lib/importacao-centro/motor-validacao/registro";
 
@@ -56,6 +59,8 @@ export type TotaisGeraisRelatorio = {
 export type ResultadoInterpretacaoRelatorioInadimplencia = {
   formato: typeof FORMATO_IMPORTACAO_RELATORIO_INADIMPLENCIA_GESTAO_V1;
   condominioNome: string;
+  /** Data a que se referem os valores do relatório (`AAAA-MM-DD`). */
+  dataBase?: string;
   linhas: LinhaRelatorioInadimplencia[];
   subtotaisUnidade: SubtotalUnidadeRelatorio[];
   totaisGerais?: TotaisGeraisRelatorio;
@@ -66,6 +71,16 @@ export type ResultadoInterpretacaoRelatorioInadimplencia = {
 
 const REGEX_PAGINA = /Pág:\s*(\d+)\s*\/\s*(\d+)/i;
 const REGEX_CONDOMINIO = /Condomínio\s+(.+?)(?:\s+Data Base:.*)?$/i;
+const REGEX_DATA_BASE_RELATORIO = /Data\s*Base\s*:\s*(\d{1,2}\/\d{1,2}\/\d{4})/i;
+const REGEX_INADIMPLENCIA_ATE = /Inadimpl[eê]ncia\s+at[eé]\s*:\s*(\d{1,2}\/\d{1,2}\/\d{4})/i;
+
+/** Data-base do relatório: data a que se referem os valores (juros, multa, correção, proj. rec.). */
+export function extrairDataBaseRelatorioInadimplencia(texto: string): string | undefined {
+  const compacta = texto.replace(/\s+/g, " ");
+  const bruto = compacta.match(REGEX_DATA_BASE_RELATORIO)?.[1] ?? compacta.match(REGEX_INADIMPLENCIA_ATE)?.[1];
+  if (!bruto) return undefined;
+  return normalizarDataImportacao(bruto).normalizado ?? undefined;
+}
 /** Código de unidade no relatório Daniel Jorge / Gestão (ex.: MB-0102, A-0104, T1-0402). */
 const REGEX_CODIGO_UNIDADE_RELATORIO = "[A-Z][A-Z0-9]{0,3}-\\d{3,5}";
 const REGEX_UNIDADE = new RegExp(`^\\s*(${REGEX_CODIGO_UNIDADE_RELATORIO})\\s*$`, "i");
@@ -205,6 +220,20 @@ export function interpretarTextoRelatorioInadimplenciaGestao(textoBruto: string)
   const inconsistencias: InconsistenciaValidacao[] = [];
   const registros: LinhaRelatorioInadimplencia[] = [];
   const subtotais: SubtotalUnidadeRelatorio[] = [];
+  const dataBase = extrairDataBaseRelatorioInadimplencia(textoBruto);
+
+  if (!dataBase) {
+    inconsistencias.push(
+      criarInconsistencia({
+        categoria: "estrutural",
+        severidade: "atencao",
+        codigo: "estrutural.data_base_ausente",
+        mensagem:
+          "O relatório não informa a data-base. Os valores serão gravados sem a data a que se referem; dias de atraso usarão a data-base escolhida no painel.",
+        campo: "dataBase",
+      }),
+    );
+  }
 
   let paginaAtual = 1;
   let paginas = 1;
@@ -502,6 +531,7 @@ export function interpretarTextoRelatorioInadimplenciaGestao(textoBruto: string)
   return {
     formato: FORMATO_IMPORTACAO_RELATORIO_INADIMPLENCIA_GESTAO_V1,
     condominioNome,
+    dataBase,
     linhas: registros,
     subtotaisUnidade: subtotais,
     totaisGerais,

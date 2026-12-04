@@ -2,7 +2,7 @@
 # Instala o timer de deploy automático NA VPS.
 set -euo pipefail
 APP_DIR="${APP_DIR:-/opt/cobranca-condominial}"
-REMOTE_URL="${REMOTE_URL:-git@github.com-cobranca-condominial:prestei/cobranca-condominial.git}"
+REMOTE_URL="${REMOTE_URL:-https://github.com/prestei/cobranca-condominial.git}"
 BRANCH="${DEPLOY_BRANCH:-main}"
 
 if [[ ! -f "${APP_DIR}/deploy/scripts/remote-git-sync.sh" ]]; then

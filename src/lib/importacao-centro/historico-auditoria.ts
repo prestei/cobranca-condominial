@@ -18,6 +18,7 @@ import {
   type ProvisionamentoPreviaImportacao,
 } from "@/lib/importacoes/hash-arquivo";
 import type { ResultadoProvisionamentoCadastrosDebitos } from "@/lib/importacoes/inadimplencia/provisionar-cadastros-debitos";
+import { isoDataBaseValida } from "@/lib/importacoes/data-base";
 
 function mesclarIdsProvisionamento(atual: number[], novos: number[]): number[] {
   return [...new Set([...atual, ...novos])];
@@ -61,6 +62,18 @@ export type { AcaoAuditoriaImportacao, RegistroAcaoImportacao } from "@/lib/impo
 
 export type { ImportacaoConsulta } from "@/lib/importacao-centro/historico-consulta-types";
 import type { ImportacaoConsulta } from "@/lib/importacao-centro/historico-consulta-types";
+
+/** Grava a data-base editada pelo usuário na observação da importação. */
+export function aplicarDataBaseNaImportacao(importacao: Importacao, dataBase?: string): Importacao {
+  const iso = isoDataBaseValida(dataBase);
+  if (!iso) return importacao;
+  const meta = parseObservacaoImportacao(importacao.observacaoInterna);
+  if (meta.dataBase === iso) return importacao;
+  return {
+    ...importacao,
+    observacaoInterna: serializarObservacaoImportacao(mergeObservacaoImportacao(meta, { dataBase: iso })),
+  };
+}
 
 /**
  * Persiste o registro de importação no histórico (tabela `import`).
@@ -180,6 +193,7 @@ export function registrarPreviaImportacao(params: {
   contadores: ContadoresImportacao;
   resumoAprovacao?: ResumoAprovacaoImportacao;
   relatorio?: MetaObservacaoImportacao["relatorio"];
+  dataBase?: string;
 }): Importacao {
   let alvo = buscarPorProcessoId(params.processoId);
   if (!alvo) {
@@ -215,6 +229,7 @@ export function registrarPreviaImportacao(params: {
       hashArquivo: params.hashArquivo,
       resumoInconsistencias,
       resultadoFinanceiro,
+      dataBase: params.dataBase ?? metaAtual.dataBase,
       acoes: [...(metaAtual.acoes ?? []), acao],
     }),
   );
@@ -273,6 +288,7 @@ export function montarCamposHistoricoFinal(params: {
   processoId?: string;
   iniciadoEm?: string;
   usuarioIniciouId?: number;
+  dataBase?: string;
 }): Pick<
   Importacao,
   | "status"
@@ -303,6 +319,7 @@ export function montarCamposHistoricoFinal(params: {
     relatorio: params.relatorio,
     resumoInconsistencias,
     resultadoFinanceiro: params.resultadoFinanceiro,
+    dataBase: params.dataBase,
     iniciadoEm: params.iniciadoEm,
     aprovadoEm: params.aprovacao?.aprovadoEm,
     usuarioIniciouId: params.usuarioIniciouId,
@@ -406,6 +423,7 @@ export function sanitizarImportacaoParaConsulta(
     usuarioAprovacaoId: importacao.usuarioAprovacaoId ?? meta.usuarioAprovouId ?? null,
     resumoInconsistencias: meta.resumoInconsistencias,
     resultadoFinanceiro: meta.resultadoFinanceiro,
+    dataBase: meta.dataBase,
     acoes: meta.acoes,
   };
 

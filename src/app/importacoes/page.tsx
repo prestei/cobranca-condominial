@@ -60,6 +60,7 @@ import {
   moduloWizardValido,
   type ModuloWizardImportacao,
 } from "@/lib/importacoes/config-wizard-importacao";
+import { DataBaseCampo } from "@/components/data-base-campo";
 import { ImportacaoPreVisualizacao } from "@/components/importacao-pre-visualizacao/importacao-pre-visualizacao";
 import { ROTULO_MODULO_IMPORTACAO } from "@/components/importacao-pre-visualizacao/config-modulos";
 import {
@@ -138,6 +139,7 @@ function ImportacoesPage() {
   const [hashRecebimento, setHashRecebimento] = useState("");
   const [moduloWizard, setModuloWizard] = useState<ModuloWizardImportacao>("debitos");
   const [preview, setPreview] = useState<PreviewImportacaoModulo | null>(null);
+  const [dataBaseImportacao, setDataBaseImportacao] = useState("");
   const [dataHoraPrevia, setDataHoraPrevia] = useState("");
   const [resultado, setResultado] = useState<ResultadoConfirmacaoModulo | null>(null);
   const [processando, setProcessando] = useState(false);
@@ -243,6 +245,7 @@ function ImportacoesPage() {
     setProcessoId("");
     setHashRecebimento("");
     setPreview(null);
+    setDataBaseImportacao("");
     setDataHoraPrevia("");
     setResultado(null);
     setErroOrigem("");
@@ -377,6 +380,7 @@ function ImportacoesPage() {
       setProcessoId(retomadaDetalhe.processoId);
       setHashRecebimento(retomadaDetalhe.hashArquivo);
       setPreview(null);
+      setDataBaseImportacao("");
       setResultado(null);
       setConfirmacaoMarcada(false);
       setCienciaParcial(false);
@@ -406,6 +410,7 @@ function ImportacoesPage() {
         return;
       }
       setPreview(body.preview);
+      setDataBaseImportacao(body.preview.dataBase ?? "");
       setDataHoraPrevia(agoraIso());
       setStep(1);
       setSheetOpen(true);
@@ -612,6 +617,7 @@ function ImportacoesPage() {
         void refetch()
       }
       setPreview(body.preview);
+      setDataBaseImportacao(body.preview.dataBase ?? "");
       setDataHoraPrevia(agoraIso());
       setStep(1);
     } catch {
@@ -637,6 +643,7 @@ function ImportacoesPage() {
           hashArquivo: preview.hashArquivo,
           confirmacaoExplicita: true,
           cienciaImportacaoParcial: preview.resumoAprovacao.importacaoParcial ? cienciaParcial : undefined,
+          dataBase: dataBaseImportacao || undefined,
         }),
       });
       const body = (await response.json()) as {
@@ -968,6 +975,15 @@ function ImportacoesPage() {
               </div>
               <SheetClose />
             </SheetHeader>
+            {step === 1 && preview && moduloWizard === "debitos" ? (
+              <div className="shrink-0 border-b border-border-subtle px-md py-sm min-[768px]:px-lg">
+                <DataBaseCampo
+                  id="importacao-data-base"
+                  value={dataBaseImportacao}
+                  onChange={setDataBaseImportacao}
+                />
+              </div>
+            ) : null}
             <div className="relative flex min-h-0 flex-1 flex-col">
               <SheetBody aria-busy={processando || undefined}>
                 {step === 0 ? (
@@ -1014,6 +1030,7 @@ function ImportacoesPage() {
                         quantidadeRegistros: preview.quantidadeRegistros,
                         contagens: preview.contagensPrevia,
                         arquivoJaImportado: preview.arquivoJaImportado,
+                        dataBase: dataBaseImportacao || preview.dataBase,
                       }}
                       linhas={preview.linhas}
                       sessaoPreviaId={preview.sessaoPreviaId ?? processoId}
@@ -1025,7 +1042,10 @@ function ImportacoesPage() {
                     />
                     {preview.resumoAprovacao ? (
                       <ImportacaoAprovacao
-                        resumo={preview.resumoAprovacao}
+                        resumo={{
+                          ...preview.resumoAprovacao,
+                          dataBase: dataBaseImportacao || preview.resumoAprovacao.dataBase,
+                        }}
                         usuarioResponsavel={sessao?.nome ?? "—"}
                         confirmacaoMarcada={confirmacaoMarcada}
                         onConfirmacaoMarcadaChange={setConfirmacaoMarcada}
@@ -1074,7 +1094,8 @@ function ImportacoesPage() {
                     variant="secondary"
                     onClick={() => {
                       concluirWizardImportacao();
-                      router.push("/debitos");
+                      const dataBase = resultado.dataBase || dataBaseImportacao;
+                      router.push(dataBase ? `/debitos?dataBase=${dataBase}` : "/debitos");
                     }}
                   >
                     Ver débitos

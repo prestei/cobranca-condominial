@@ -6,6 +6,7 @@ import {
 import { listarAtendimentos } from "@/lib/atendimentos/service";
 import type { DebitoIndicadores } from "@/lib/debitos/indicadores";
 import { somarValorAtualizadoSemDuplicata } from "@/lib/debitos/indicadores";
+import { percentuaisInadimplenciaCondominio } from "@/lib/debitos/percentual-inadimplencia";
 import { listarDebitos, obterIndicadoresDebitos } from "@/lib/debitos/service";
 import { resumoFilaCobranca } from "@/lib/fila/service";
 import { calcularResumoAcordo } from "@/lib/acordos/resumo";
@@ -63,6 +64,8 @@ export type DashboardRankingCondominio = {
   valor: number;
   unidadesDevedoras: number;
   unidadesTotal: number;
+  percentualUnidades: number | null;
+  percentualValor: number | null;
 };
 
 export type DashboardSerieDia = {
@@ -268,12 +271,16 @@ async function rankingCondominios(
       const itens = debitos.filter((item) => item.condominioId === condominioId);
       const unidadesTotal = escopoUnidades(cadastros, userId).filter((item) => item.condominioId === condominioId)
         .length;
+      const condominio = cadastros.condominios.find((item) => item.id === condominioId);
+      const pct = percentuaisInadimplenciaCondominio(itens, dataBase, condominio, unidadesTotal);
       return {
         condominioId,
-        nome: cadastros.condominios.find((item) => item.id === condominioId)?.nome ?? "—",
+        nome: condominio?.nome ?? "—",
         valor: somarValorAtualizadoSemDuplicata(itens),
-        unidadesDevedoras: new Set(itens.map((item) => item.unidadeId)).size,
-        unidadesTotal,
+        unidadesDevedoras: pct.unidadesDevedoras,
+        unidadesTotal: pct.unidadesTotal,
+        percentualUnidades: pct.percentualUnidades,
+        percentualValor: pct.percentualValor,
       };
     })
     .sort((a, b) => b.valor - a.valor);
@@ -375,7 +382,8 @@ async function indicadoresEscopo(
   const perm = permissoesDoUsuarioId(userId, cadastros);
   if (!temPermissao(perm, "debitos", "ler")) return null;
   const unidadesCarteira = escopoUnidades(cadastros, userId).length;
-  return obterIndicadoresDebitos(userId, { dataBase, limiteDias, unidadesCarteira, filtros: {} });
+  const condominiosNoRecorte = escopoCondominios(cadastros, userId);
+  return obterIndicadoresDebitos(userId, { dataBase, limiteDias, unidadesCarteira, filtros: {}, condominiosNoRecorte });
 }
 
 async function resumoJuridico(userId: number) {

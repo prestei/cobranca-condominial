@@ -4,6 +4,7 @@ import {
   diasDeAtraso,
   persistedDebtBalanceAmount,
   type Cadastros,
+  type Condominio,
   type Debito,
 } from "@/data/catalogo";
 import {
@@ -11,6 +12,12 @@ import {
   isAboveDelinquencyTrackingLimit,
   resolveDelinquencyTrackingDays,
 } from "@/lib/inadimplencia/delinquency-tracking";
+import { yearMonthFromIso } from "@/lib/condominios/issued-amounts";
+import {
+  percentualInadimplenciaUnidades,
+  percentualInadimplenciaValor,
+  valorTotalEmitidoNoMes,
+} from "@/lib/debitos/percentual-inadimplencia";
 
 export type DebitoIndicadoresInput = {
   debitos: Debito[];
@@ -19,6 +26,8 @@ export type DebitoIndicadoresInput = {
   limiteDias?: number;
   unidadesCarteira: number;
   catalog?: Cadastros;
+  /** Condomínios do recorte (para o valor emitido do mês da data-base). */
+  condominiosNoRecorte?: Condominio[];
 };
 
 export type DebitoIndicadores = {
@@ -28,6 +37,10 @@ export type DebitoIndicadores = {
   acimaLimite: number;
   unidadesDevedoras: number;
   percentualUnidades: number | null;
+  /** % de inadimplência (valor): vencido e não pago no mês da data-base ÷ emitido no mesmo mês. */
+  percentualValor: number | null;
+  valorVencidoNaoPagoPeriodo: number;
+  valorTotalEmitidoPeriodo: number | null;
   quantidadeEmAberto: number;
 };
 
@@ -95,7 +108,22 @@ export function calcularIndicadoresInadimplencia(input: DebitoIndicadoresInput):
     debitoAbertoOperacionalNaData(item, dataBase),
   );
   const unidadesDevedoras = new Set(emAbertoOperacionalNaData.map((item) => item.unidadeId)).size;
-  const percentualUnidades = unidadesCarteira > 0 ? (unidadesDevedoras / unidadesCarteira) * 100 : null;
+  const percentualUnidades = percentualInadimplenciaUnidades(unidadesDevedoras, unidadesCarteira);
+
+  const yearMonth = yearMonthFromIso(dataBase);
+  const vencidosNoMes = yearMonth
+    ? emAbertoNaData.filter((item) => yearMonthFromIso(item.dataVencimento) === yearMonth)
+    : [];
+  const valorVencidoNaoPagoPeriodo = somarValorOriginalSemDuplicata(vencidosNoMes);
+  const condominiosNoRecorte =
+    input.condominiosNoRecorte ??
+    input.catalog?.condominios.filter((item) => emAbertoNaData.some((debito) => debito.condominioId === item.id)) ??
+    [];
+  const valorTotalEmitidoPeriodo = valorTotalEmitidoNoMes(condominiosNoRecorte, dataBase);
+  const percentualValor =
+    valorTotalEmitidoPeriodo == null
+      ? null
+      : percentualInadimplenciaValor(valorVencidoNaoPagoPeriodo, valorTotalEmitidoPeriodo);
 
   return {
     totalOriginal,
@@ -104,6 +132,9 @@ export function calcularIndicadoresInadimplencia(input: DebitoIndicadoresInput):
     acimaLimite,
     unidadesDevedoras,
     percentualUnidades,
+    percentualValor,
+    valorVencidoNaoPagoPeriodo,
+    valorTotalEmitidoPeriodo,
     quantidadeEmAberto: emAbertoNaData.length,
   };
 }

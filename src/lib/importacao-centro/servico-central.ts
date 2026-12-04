@@ -82,6 +82,7 @@ export async function previewImportacaoCentral<TPayload, TContexto>(
       quantidadeRegistros: processado.preview.quantidadeRegistros,
       contadores: processado.preview.contadores,
       resumoAprovacao: processado.preview.resumoAprovacao,
+      dataBase: processado.preview.dataBase,
     });
     if (adapter.modulo === "debitos") {
       const provisionamento = consumirProvisionamentoPendenteObservacao();

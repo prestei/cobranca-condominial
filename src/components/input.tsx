@@ -213,7 +213,7 @@ export function Select({
 
   function abrir() {
     if (disabled) return;
-    setPainelPai((botaoRef.current?.closest("dialog") as HTMLElement | null) ?? document.body);
+    setPainelPai((botaoRef.current?.closest("[role='dialog']") as HTMLElement | null) ?? document.body);
     setAberto(true);
   }
 
@@ -281,6 +281,12 @@ export function Select({
       ref={painelRef}
       id={listaId}
       className="fixed z-[200] flex min-h-0 flex-col overflow-hidden rounded-lg border border-border-subtle bg-surface-card shadow-popover"
+      onKeyDown={(event) => {
+        if (event.key !== "Escape") return;
+        event.preventDefault();
+        event.stopPropagation();
+        fechar();
+      }}
     >
       <div className="shrink-0 border-b border-border-subtle p-sm">
         <Input

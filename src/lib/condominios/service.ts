@@ -1,4 +1,9 @@
 import { escopoCondominios, opcoesAdvogadosResponsaveis, statusCondominio, type Condominio, type StatusCondominio } from "@/data/catalogo";
+import {
+  isYearMonth,
+  mergeIssuedAmount,
+  parseIssuedAmountInput,
+} from "@/lib/condominios/issued-amounts";
 import { parseDelinquencyTrackingDaysInput } from "@/lib/inadimplencia/delinquency-tracking";
 import { loadCadastrosForScope } from "@/lib/db/cadastros-scope";
 import { writeAuditLog } from "@/lib/db/repositories/audit-repository";
@@ -84,6 +89,7 @@ async function validarEntrada(input: CondominioInput, editingId: number | null):
     estado: input.estado.trim(),
     observacao: input.observacao.trim(),
     delinquencyTrackingDays: prazoParsed.value,
+    issuedAmountsByMonth: input.issuedAmountsByMonth ?? {},
   };
 }
 
@@ -119,7 +125,7 @@ export async function criarCondominio(
     action: "INSERT",
     previousData: "",
     newData: criado.nome,
-    changedFields: "nome, identificador_externo, advogados, endereco, delinquency_tracking_days",
+    changedFields: "nome, identificador_externo, advogados, endereco, delinquency_tracking_days, issued_amounts_json",
     userId,
     ip: meta?.ip,
     userAgent: meta?.userAgent,
@@ -139,7 +145,12 @@ export async function atualizarCondominio(
   }
   await condominioNoEscopo(userId, condominioId);
   const dados = await validarEntrada(input, condominioId);
-  const atualizado: Condominio = { id: condominioId, ...dados };
+  const atualizado: Condominio = {
+    id: condominioId,
+    ...dados,
+    issuedAmountsByMonth:
+      input.issuedAmountsByMonth !== undefined ? dados.issuedAmountsByMonth : (atual.issuedAmountsByMonth ?? {}),
+  };
   const salvo = await updateCondominium(atualizado);
   await writeAuditLog({
     entity: "condominium",
@@ -147,7 +158,7 @@ export async function atualizarCondominio(
     action: "UPDATE",
     previousData: atual.nome,
     newData: salvo.nome,
-    changedFields: "nome, identificador_externo, advogados, endereco, status, delinquency_tracking_days",
+    changedFields: "nome, identificador_externo, advogados, endereco, status, delinquency_tracking_days, issued_amounts_json",
     userId,
     ip: meta?.ip,
     userAgent: meta?.userAgent,
@@ -180,6 +191,42 @@ export async function alterarStatusCondominio(
     previousData: JSON.stringify({ status: atual.status }),
     newData: JSON.stringify({ status }),
     changedFields: "status",
+    userId,
+    ip: meta?.ip,
+    userAgent: meta?.userAgent,
+  });
+  return salvo;
+}
+
+export async function atualizarValorEmitidoCondominio(
+  userId: number,
+  condominioId: number,
+  yearMonth: string,
+  issuedAmountRaw: string,
+  meta?: { ip?: string; userAgent?: string },
+) {
+  if (!isYearMonth(yearMonth)) {
+    throw new CondominioServiceError("Informe o mês do valor emitido no formato AAAA-MM.", 400);
+  }
+  const parsed = parseIssuedAmountInput(issuedAmountRaw);
+  if (!parsed.ok) {
+    throw new CondominioServiceError(parsed.message, 400);
+  }
+  const atual = await findCondominiumById(condominioId);
+  if (!atual) {
+    throw new CondominioServiceError("Condomínio não encontrado.", 404);
+  }
+  await condominioNoEscopo(userId, condominioId);
+  const issuedAmountsByMonth = mergeIssuedAmount(atual.issuedAmountsByMonth, yearMonth, parsed.value);
+  const atualizado = { ...atual, issuedAmountsByMonth };
+  const salvo = await updateCondominium(atualizado);
+  await writeAuditLog({
+    entity: "condominium",
+    recordId: String(condominioId),
+    action: "UPDATE",
+    previousData: JSON.stringify({ issuedAmountsByMonth: atual.issuedAmountsByMonth ?? {} }),
+    newData: JSON.stringify({ issuedAmountsByMonth }),
+    changedFields: "issued_amounts_json",
     userId,
     ip: meta?.ip,
     userAgent: meta?.userAgent,

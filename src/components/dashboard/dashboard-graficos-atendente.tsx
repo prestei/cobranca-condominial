@@ -178,7 +178,9 @@ export function DashboardGraficosAtendente({ dados, dataBase, chaveGrafico }: Pr
                 <TableHeader>
                   <TableRow className="border-border-subtle/50 hover:bg-transparent">
                     <TableHead>Condomínio</TableHead>
-                    <TableHead>Unidades</TableHead>
+                    <TableHead>Unidades inad.</TableHead>
+                    <TableHead>% unidades</TableHead>
+                    <TableHead>% valor</TableHead>
                     <TableHead>Original</TableHead>
                     <TableHead>Atualizado</TableHead>
                   </TableRow>
@@ -191,7 +193,12 @@ export function DashboardGraficosAtendente({ dados, dataBase, chaveGrafico }: Pr
                       onClick={() => abrirCondominio(linha.condominioId)}
                     >
                       <TableCell className="font-medium">{linha.nome}</TableCell>
-                      <TableCell>{linha.unidadesInadimplentes}</TableCell>
+                      <TableCell>
+                        {linha.unidadesInadimplentes}
+                        {linha.unidadesTotal > 0 ? ` / ${linha.unidadesTotal}` : ""}
+                      </TableCell>
+                      <TableCell className="tabular-nums">{percentual(linha.percentualUnidades)}</TableCell>
+                      <TableCell className="tabular-nums">{percentual(linha.percentualValor)}</TableCell>
                       <TableCell className="tabular-nums">{dinheiro(linha.valorOriginal)}</TableCell>
                       <TableCell className="tabular-nums">{dinheiro(linha.valorAtualizado)}</TableCell>
                     </TableRow>

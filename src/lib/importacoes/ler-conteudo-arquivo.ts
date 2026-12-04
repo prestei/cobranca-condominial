@@ -17,6 +17,8 @@ export type MetadadosRelatorioInadimplenciaLido = {
   tipo: string;
   condominioNome: string;
   paginas: number;
+  /** Data a que se referem os valores do relatório (`AAAA-MM-DD`). */
+  dataBase?: string;
   inconsistencias: import("@/lib/importacao-centro/motor-validacao/types").InconsistenciaValidacao[];
 };
 
@@ -59,6 +61,7 @@ export async function lerConteudoPlanilha(
           tipo: relatorio.formato,
           condominioNome: relatorio.condominioNome,
           paginas: relatorio.paginas,
+          dataBase: relatorio.dataBase,
           inconsistencias: relatorio.inconsistencias,
         },
       };

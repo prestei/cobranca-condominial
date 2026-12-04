@@ -124,6 +124,9 @@ export function ImportacaoHistoricoDetalheSheet({
                 {linhaMetrica("Atualizados", importacao.quantidadeAtualizados || "0")}
                 {linhaMetrica("Ignorados", importacao.quantidadeIgnorados ?? "0")}
                 {linhaMetrica("Erros", importacao.quantidadeErros || "0")}
+                {importacao.dataBase
+                  ? linhaMetrica("Data-base", formatarData(importacao.dataBase))
+                  : null}
               </div>
 
               <div className="grid grid-cols-1 gap-sm border-t border-border-subtle/40 pt-md text-body-sm">
@@ -143,6 +146,16 @@ export function ImportacaoHistoricoDetalheSheet({
                     <span className="text-on-surface-variant"> — {formatarData(importacao.aprovadoEm)}</span>
                   ) : null}
                 </p>
+                {importacao.dataBase ? (
+                  <p>
+                    <span className="text-on-surface-variant">Data-base:</span>{" "}
+                    <span className="font-medium text-on-surface">{formatarData(importacao.dataBase)}</span>
+                    <span className="text-on-surface-variant">
+                      {" "}
+                      — valores atualizados até esta data; dias de atraso = data-base menos o vencimento.
+                    </span>
+                  </p>
+                ) : null}
                 {importacao.resultadoFinanceiro ? (
                   <p>
                     <span className="text-on-surface-variant">Resultado financeiro (prévia):</span>{" "}

@@ -1,7 +1,6 @@
 "use client";
 
 import { Send, Sparkles, X } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -40,11 +39,13 @@ function AvatarAssistente({ variant = "message" }: AvatarAssistenteProps) {
       }
       aria-hidden
     >
-      <Image
+      {/* WebP estático em /public — evita `next/image` (larguras < 32 px geram 400 no otimizador). */}
+      <img
         src={LOGO_ASSISTENTE}
         alt=""
-        width={isHeader ? 34 : 26}
-        height={isHeader ? 30 : 24}
+        width={isHeader ? 34 : 32}
+        height={isHeader ? 32 : 32}
+        decoding="async"
         className={
           isHeader
             ? "block h-8 w-[34px] object-contain object-left"
@@ -197,8 +198,7 @@ export function AssistenteFlutuante() {
               <LinhaAssistente>
                 <div className="rounded-lg border border-dashed border-border-subtle bg-surface-subtle px-sm py-sm">
                   <p className="text-body-sm text-on-surface-variant">
-                    Olá! Pergunte sobre esta tela e o manual do sistema. Uso só o que está no manual e no que você vê na
-                    página — sem internet nem assuntos fora do painel.
+                    Olá! Pergunte sobre esta tela e o manual do sistema.
                   </p>
                 </div>
               </LinhaAssistente>
