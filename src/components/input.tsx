@@ -20,7 +20,7 @@ const checkboxClassName = [
   "size-3.5 shrink-0 cursor-pointer appearance-none rounded-sm border border-border-strong bg-surface-card bg-center bg-no-repeat",
   "transition-[background-color,border-color,box-shadow] duration-150",
   "checked:border-primary-container checked:bg-primary-container checked:bg-[length:0.625rem]",
-  "checked:bg-[url('data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2010%2010%27%20fill%3D%27none%27%3E%3Cpath%20d%3D%27M2%205.25%204.25%207.5%208%202.75%27%20stroke%3D%27%23ffffff%27%20stroke-width%3D%271.35%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27/%3E%3C/svg%3E')]",
+  "checked:bg-[url(data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2010%2010%27%20fill%3D%27none%27%3E%3Cpath%20d%3D%27M2%205.25%204.25%207.5%208%202.75%27%20stroke%3D%27%23ffffff%27%20stroke-width%3D%271.35%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27/%3E%3C/svg%3E)]",
   "focus-visible:border-brass focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brass/20",
   "disabled:cursor-not-allowed disabled:opacity-60",
   "aria-invalid:border-status-critical aria-invalid:focus-visible:border-status-critical aria-invalid:focus-visible:ring-status-critical/20",

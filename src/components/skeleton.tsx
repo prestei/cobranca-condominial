@@ -399,7 +399,7 @@ export function SkeletonLogin({ label = "Carregando" }: { label?: string }) {
   return (
     <SkeletonStatus label={label} className="relative min-h-screen overflow-hidden">
       <div
-        className="pointer-events-none absolute inset-0 bg-[url('/images/login/bg-split.jpg')] bg-cover bg-center"
+        className="pointer-events-none absolute inset-0 bg-[url(/images/login/bg-split.jpg)] bg-cover bg-center"
         aria-hidden
       />
       <div className="relative z-10 grid min-h-screen lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
