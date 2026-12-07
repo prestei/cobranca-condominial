@@ -12,7 +12,6 @@ import { NegociacoesPainel } from "@/components/negociacoes/negociacoes-painel";
 import { PropostaNegociacaoExclusiva } from "@/components/negociacoes/proposta-negociacao-exclusiva";
 import { agruparPropostasPorCondominio } from "@/components/negociacoes/negociacoes-por-condominio-lista";
 import { type PropostaNegociacao } from "@/data/catalogo";
-import { useAuth } from "@/context/auth-context";
 import { useCadastros, useCadastrosStatus } from "@/hooks/use-cadastros";
 import { usePermissao } from "@/hooks/use-permissao";
 import { calcularResumoAcordo } from "@/lib/acordos/resumo";
@@ -23,7 +22,6 @@ import { resolverPerfilOperacional } from "@/lib/perfil-operacional";
 function NegociacoesPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { user: sessao } = useAuth();
   const cadastros = useCadastros();
   const { refetch } = useCadastrosStatus();
   const { pode, permissoes } = usePermissao();
@@ -38,7 +36,9 @@ function NegociacoesPageContent() {
 
   const statusParam = searchParams?.get("status")?.trim();
   const statusInicial =
-    !statusParam || statusParam === "todos" ? "pendentes" : statusParam;
+    !statusParam || statusParam === "todos" || statusParam === "pendentes" || statusParam === "etapas_pendentes"
+      ? "pendentes"
+      : statusParam;
   const [status, setStatus] = useState(statusInicial);
   const [page, setPage] = useState(1);
 
@@ -57,11 +57,7 @@ function NegociacoesPageContent() {
     setErro("");
     try {
       const params = new URLSearchParams();
-      if (
-        status !== "pendentes" &&
-        status !== "quitadas" &&
-        status !== "etapas_pendentes"
-      ) {
+      if (status !== "pendentes" && status !== "quitadas") {
         params.set("status", status);
       } else if (status === "quitadas") params.set("status", "Aceita");
       const qs = params.toString();
@@ -119,20 +115,12 @@ function NegociacoesPageContent() {
     [resumoPorProposta],
   );
 
-  const filtradasEscopo = useMemo(() => {
-    let lista = propostas;
-    if (perfil === "advogado" && sessao?.userId) {
-      lista = lista.filter((item) => item.advogadoResponsavelId === sessao.userId);
-    }
-    return lista;
-  }, [propostas, perfil, sessao?.userId]);
+  /** Escopo (condomínio do advogado, carteira, autor etc.) já aplicado em `GET /api/propostas`. */
+  const filtradasEscopo = propostas;
 
   const propostasVisiveis = useMemo(() => {
     if (status === "quitadas") {
       return filtradasEscopo.filter(acordoQuitado);
-    }
-    if (status === "etapas_pendentes") {
-      return filtradasEscopo.filter((item) => pendingAgreementPipelineStep(item) != null);
     }
     return filtradasEscopo.filter((item) => !acordoQuitado(item));
   }, [acordoQuitado, filtradasEscopo, status]);

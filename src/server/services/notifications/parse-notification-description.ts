@@ -29,6 +29,17 @@ export function notificationCardSummary(descricao: string, evento: NotificacaoIn
 
   const { fields, plainParts } = parseNotificationDescription(descricao);
 
+  const isRetorno =
+    evento === "retorno_agendado" || evento === "retorno_lembrete_hoje";
+
+  if (isRetorno && fields.length > 0) {
+    const byLabel = new Map(fields.map((f) => [f.label, f.value]));
+    const local = [byLabel.get("Condomínio"), byLabel.get("Unidade")].filter(Boolean).join(" · ");
+    const acao = byLabel.get("Próxima ação");
+    const quando = byLabel.get("Previsto para") ?? byLabel.get("Lembrete");
+    return [acao, quando, local].filter(Boolean).join(" · ") || descricao;
+  }
+
   if (isDelinquencyDeadline && fields.length > 0) {
     const byLabel = new Map(fields.map((f) => [f.label, f.value]));
     const local = [byLabel.get("Condomínio"), byLabel.get("Unidade")].filter(Boolean).join(" · ");

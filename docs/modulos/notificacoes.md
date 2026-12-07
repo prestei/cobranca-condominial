@@ -78,8 +78,9 @@ Por usuário, em memória: lembrete diário de retorno (`lembreteRetornoHoje`, p
 3. **Lembrete:** ao listar/contar notificações, `processarLembretesRetornoHoje` (idempotente por dia).
 4. **Prazo de inadimplência (T03):** job horário + `processarAlertasPrazoInadimplencia` ao listar/contar; deep link para `/debitos?condominio=…`.
 5. **Etapa de acordo pendente:** ao criar/confirmar proposta, ao concluir etapa e ao listar/contar notificações (`processarAlertasEtapasAcordo`); deep link `/negociacoes?proposta=…`.
-6. **UI:** clique no sino ou na lista em `/notificacoes` → sheet de detalhe marca como lida via `POST …/lida` (sem exigir escopo do registro); `GET …/abrir` permanece para deep link/push com validação de escopo antes de navegar ao registro.
-7. **Som (aba em foco):** ao chegar push Firebase ou quando a contagem de não lidas **aumenta**, o workspace toca um alerta curto (`notification-sound.ts` / `use-notification-sound.ts`). Exige pelo menos um clique ou tecla na sessão (política de autoplay do navegador). Notificação em segundo plano usa o som padrão do sistema operacional.
+6. **UI:** clique no sino ou na lista em `/notificacoes` → marca como lida (`GET …/abrir` quando possível, senão `POST …/lida`) e **navega ao registro** (retorno, débito, negociação ou fila). Sheet de detalhe só quando não houver URL; serve como reforço do lembrete, não como destino principal.
+7. **Lembretes (texto):** título e descrição estruturados (`Condomínio`, `Unidade`, `Próxima ação`, prazo etc.) para o aviso valer sozinho na lista, no push e na notificação nativa do navegador.
+8. **Som e alerta nativo (aba em foco):** push Firebase ou aumento de não lidas → som curto (`use-notification-sound.ts`); com permissão do navegador, também **notificação do SO** com o mesmo título/resumo (`use-browser-notification-reminders.ts` / FCM em primeiro plano). Em segundo plano, o push FCM usa o som do sistema.
 
 ## Conexões
 

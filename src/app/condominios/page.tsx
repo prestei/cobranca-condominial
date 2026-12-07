@@ -108,6 +108,7 @@ import {
 import { useAuth } from "@/context/auth-context";
 import { useCadastros, useCadastrosStatus } from "@/hooks/use-cadastros";
 import { usePermissao } from "@/hooks/use-permissao";
+import { contatoResponsavelDaUnidade } from "@/lib/contato-responsavel";
 
 const etapasCondominio = ["Dados", "Endereço", "Observação"] as const;
 
@@ -442,6 +443,11 @@ export default function CondominiosPage() {
   const metricValor = (n: number) => String(n).padStart(2, "0");
   const detalhe = detalheId === null ? null : (condominios.find((item) => item.id === detalheId) ?? null);
   const unidadesDoDetalhe = detalhe ? unidadesEscopo.filter((item) => item.condominioId === detalhe.id) : [];
+
+  function subtituloUnidadeNoDetalhe(unidadeId: number, tipo: string) {
+    const nomeResp = contatoResponsavelDaUnidade(cadastros, unidadeId).nome.trim();
+    return [nomeResp || "Sem responsável", tipo].filter((parte) => parte.trim()).join(" · ");
+  }
 
   function directionFor(key: SortKey): TableSortDirection {
     return sortKey === key ? sortDirection : "none";
@@ -1548,7 +1554,7 @@ export default function CondominiosPage() {
                         <div className="min-w-0">
                           <p className="text-label-lg text-on-surface">{unidade.identificacao}</p>
                           <p className="text-body-sm text-on-surface-variant">
-                            {[unidade.bloco, unidade.tipo].filter((parte) => parte.trim()).join(" · ")}
+                            {subtituloUnidadeNoDetalhe(unidade.id, unidade.tipo)}
                           </p>
                         </div>
                         <p className="shrink-0 text-body-sm text-on-surface-variant">{unidade.status}</p>

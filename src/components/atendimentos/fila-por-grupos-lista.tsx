@@ -115,7 +115,7 @@ export function agruparFilaPorAtendente(itens: FilaCobrancaItem[], cadastros: Ca
       const nome =
         atendenteId === 0
           ? "Sem responsável"
-          : [amostra?.nomeAtendente?.trim(), amostra?.codigoRe ? `RE ${amostra.codigoRe}` : null]
+          : [amostra?.nomeAtendente?.trim(), amostra?.codigoRe?.trim() || null]
               .filter(Boolean)
               .join(" · ") || `Atendente #${atendenteId}`;
       return {

@@ -788,8 +788,9 @@ export function advogadoPrincipalCondominio(item: Condominio) {
 }
 
 export function condominioAtendeAdvogado(item: Condominio, advogado: string) {
-  if (!advogado) return false;
-  return item.advogados.includes(advogado);
+  const alvo = advogado.trim();
+  if (!alvo) return false;
+  return item.advogados.some((nome) => nome.trim() === alvo);
 }
 
 export function condominioAtivo(item: Condominio) {
@@ -843,7 +844,7 @@ export function escopoCondominios(cadastros: Cadastros, usuarioId?: number): Con
     return cadastros.condominios;
   }
   if (temPermissao(perm, "condominios", "ler")) {
-    return cadastros.condominios.filter((item) => item.advogados.includes(usuario.nome));
+    return cadastros.condominios.filter((item) => condominioAtendeAdvogado(item, usuario.nome));
   }
   if (temPermissao(perm, "atendimentos", "ler")) {
     const idsCondominio = new Set(

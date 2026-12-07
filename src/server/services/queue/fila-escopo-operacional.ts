@@ -1,15 +1,11 @@
 import { escopoCondominios, type Cadastros } from "@/data/catalogo";
 import { atendimentoComRetornoAberto } from "@/shared/lib/fila-helpers";
 import { permissoesDoUsuarioId } from "@/lib/permissions/access";
-import { temPermissao } from "@/lib/permissions/check";
-
-function usuarioVeCarteiraGeral(userId: number, cadastros: Cadastros) {
-  const perm = permissoesDoUsuarioId(userId, cadastros);
-  return temPermissao(perm, "usuarios", "criar");
-}
+import { usuarioRestritoCarteiraVigente } from "@/lib/permissions/check";
 
 function unidadeIdsNaCarteira(cadastros: Cadastros, userId: number): Set<number> | null {
-  if (usuarioVeCarteiraGeral(userId, cadastros)) return null;
+  const perm = permissoesDoUsuarioId(userId, cadastros);
+  if (!usuarioRestritoCarteiraVigente(perm)) return null;
   const ids = new Set<number>();
   for (const item of cadastros.atribuicoesCobranca) {
     if (!item.encerradoEm && item.atendenteId === userId) ids.add(item.unidadeId);

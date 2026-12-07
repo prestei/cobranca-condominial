@@ -2,6 +2,8 @@
 
 import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
+import { notificationCardSummary } from "@/lib/notificacoes/parse-notification-description";
+import type { NotificacaoInterna } from "@/data/catalogo";
 import Link from "next/link";
 import {
   Bell,
@@ -502,7 +504,7 @@ function AppShellHeader({
                       key={item.id}
                       dotClassName={corDotNotificacao(item.evento)}
                       title={item.titulo}
-                      description={`${item.descricao}${item.relativo ? ` · ${item.relativo}` : ""}`}
+                      description={`${notificationCardSummary(item.descricao, item.evento as NotificacaoInterna["evento"])}${item.relativo ? ` · ${item.relativo}` : ""}`}
                       unread={!item.lida}
                       onClick={() => onAbrirNotificacao?.(item.id)}
                     />

@@ -19,6 +19,7 @@ import {
   pendingAgreementPipelineStep,
   type AgreementPipelineStepKey,
 } from "@/shared/lib/agreement-pipeline";
+import { montarDescricaoEtapaAcordoPendente } from "@/lib/notificacoes/reminder-descriptions";
 
 async function destinatarioPodeReceberAlertaAcordo(userId: number): Promise<boolean> {
   const cadastros = await loadCadastrosForScope();
@@ -28,11 +29,16 @@ async function destinatarioPodeReceberAlertaAcordo(userId: number): Promise<bool
   return temPermissao(perm, "usuarios", "criar");
 }
 
-async function rotuloUnidade(unidadeId: number): Promise<string> {
+async function rotulosUnidadeAcordo(unidadeId: number) {
   const unidade = await findUnitById(unidadeId);
-  if (!unidade) return "—";
+  if (!unidade) {
+    return { condominioNome: "—", unidadeIdentificacao: "—" };
+  }
   const condominio = await findCondominiumById(unidade.condominioId);
-  return `${condominio?.nome ?? "—"} · ${unidade.identificacao}`;
+  return {
+    condominioNome: condominio?.nome ?? "—",
+    unidadeIdentificacao: unidade.identificacao,
+  };
 }
 
 async function persistir(input: Omit<NotificacaoInterna, "id" | "criadoEm" | "lidaEm">) {
@@ -96,12 +102,12 @@ async function emitirParaDestinatarios(
 ) {
   const etapa = agreementPipelineStepByKey(step);
   const destinatarios = await destinatariosAlertaEtapaAcordo(proposta);
-  const unidade = await rotuloUnidade(proposta.unidadeId);
-  const titulo =
-    evento === "acordo_etapa_lembrete"
-      ? `Ainda pendente: ${etapa.label}`
-      : `Etapa pendente: ${etapa.label}`;
-  const descricao = `${unidade} · ${etapa.description}`;
+  const rotulos = await rotulosUnidadeAcordo(proposta.unidadeId);
+  const lembrete = evento === "acordo_etapa_lembrete";
+  const titulo = lembrete
+    ? `Lembrete: ${etapa.label} · ${rotulos.unidadeIdentificacao}`
+    : `Etapa pendente: ${etapa.label} · ${rotulos.unidadeIdentificacao}`;
+  const descricao = montarDescricaoEtapaAcordoPendente(rotulos, etapa.label, etapa.description, { lembrete });
 
   for (const destinatarioId of destinatarios) {
     await persistir({

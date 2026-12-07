@@ -5,7 +5,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { BarChart3, FileText, Home, KeyRound, Lock, Users } from "lucide-react";
 import { Button } from "@/components/button";
-import { FormField, Input } from "@/components/input";
+import { FormField, Input, PasswordInput } from "@/components/input";
 import { SkeletonLogin } from "@/components/skeleton";
 import { useAuthOptional } from "@/context/auth-context";
 import { destinoSeguroAposLogin } from "@/lib/auth/destino-pos-login";
@@ -186,9 +186,8 @@ function LoginForm() {
                 label="Senha"
                 className="gap-sm [&>label]:!text-body-md [&>label]:!font-bold [&>label]:!text-on-primary"
               >
-                <Input
+                <PasswordInput
                   icon={Lock}
-                  type="password"
                   name="password"
                   placeholder="Sua senha"
                   autoComplete="current-password"

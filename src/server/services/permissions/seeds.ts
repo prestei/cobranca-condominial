@@ -27,12 +27,13 @@ const atendente: PermissoesCargo = {
 
 const advogado: PermissoesCargo = {
   dashboard: { ler: true },
+  atendimentos: { ler: true, criar: true, editar: true },
   condominios: { ler: true },
   unidades: { ler: true },
   debitos: { ler: true },
-  juridico: { ler: true, editar: true },
+  juridico: { ler: true, criar: true, editar: true },
   relatorios: { ler: true, exportar: true },
-  negociacoes: { ler: true, editar: true, confirmar: true, recusar: true, cancelar: true },
+  negociacoes: { ler: true, criar: true, editar: true, confirmar: true, recusar: true, cancelar: true },
 };
 
 export const PERMISSAO_JSON_ADMIN = serializarPermissoes(admin);

@@ -5,8 +5,11 @@ import {
 } from "@/shared/lib/agreement-pipeline";
 
 export function rotuloEtapaDeTituloNotificacaoAcordo(titulo: string): string | null {
-  const match = titulo.match(/^(?:Ainda pendente|Etapa pendente): (.+)$/);
-  return match?.[1]?.trim() ?? null;
+  const match = titulo.match(/^(?:Lembrete|Ainda pendente|Etapa pendente): (.+)$/);
+  const trecho = match?.[1]?.trim();
+  if (!trecho) return null;
+  const [etapa] = trecho.split(/\s*·\s*/);
+  return etapa?.trim() ?? null;
 }
 
 function eventoEtapaAcordo(evento: NotificacaoInterna["evento"]): boolean {

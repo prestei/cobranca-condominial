@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/badge";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/button";
 import { Icon } from "@/components/icon";
 import { notificationEventVisual } from "@/components/notificacoes/notification-event-visual";
@@ -38,6 +39,7 @@ export function NotificationDetailSheet({
   onConsultar,
   onAtualizado,
 }: NotificationDetailSheetProps) {
+  const router = useRouter();
   const [detalhe, setDetalhe] = useState<NotificacaoUi | null>(null);
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -137,8 +139,21 @@ export function NotificationDetailSheet({
           </SheetPanel>
         </SheetBody>
 
-        <SheetFooter>
-          <Button type="button" variant="primary" size="md" onClick={() => onOpenChange(false)}>
+        <SheetFooter className="flex flex-wrap gap-sm sm:justify-end">
+          {atual.urlRegistro ? (
+            <Button
+              type="button"
+              variant="primary"
+              size="md"
+              onClick={() => {
+                router.push(atual.urlRegistro!);
+                onOpenChange(false);
+              }}
+            >
+              Ir para o registro
+            </Button>
+          ) : null}
+          <Button type="button" variant={atual.urlRegistro ? "secondary" : "primary"} size="md" onClick={() => onOpenChange(false)}>
             Fechar
           </Button>
         </SheetFooter>

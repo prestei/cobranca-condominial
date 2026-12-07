@@ -23,17 +23,22 @@ import { PageHeader } from "@/components/page-header";
 import { useToast } from "@/components/toast";
 import { WorkspaceShell } from "@/components/workspace-shell";
 import { canaisAtendimento, montarMotivoPendencia, type Atendimento } from "@/data/catalogo";
+import { useAuth } from "@/context/auth-context";
 import { useCadastros, useCadastrosStatus } from "@/hooks/use-cadastros";
 import { usePermissao } from "@/hooks/use-permissao";
-import { ClipboardList, Network } from "lucide-react";
+import { useVisaoAtendimentosOperacao } from "@/hooks/use-visao-atendimentos";
+import { ClipboardList, Network, Scale } from "lucide-react";
 function AtendimentosPage() {
+  const { refresh: refreshSessao } = useAuth();
   const { toast } = useToast();
   const router = useRouter();
   const searchParams = useSearchParams();
   const cadastros = useCadastros();
   const { refetch, loading: cadastrosCarregando } = useCadastrosStatus();
   const { pode } = usePermissao();
+  const { visao, copy } = useVisaoAtendimentosOperacao();
   const visaoGestao = pode("usuarios", "criar");
+  const visaoAdvogado = visao === "advogado";
   const [sheetOpen, setSheetOpen] = useState(false);
   const [distribuicaoSheetOpen, setDistribuicaoSheetOpen] = useState(false);
   const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
@@ -91,6 +96,10 @@ function AtendimentosPage() {
     const qs = params.toString();
     router.replace(qs ? `/atendimentos?${qs}` : "/atendimentos");
   }, [router, searchParams, cadastros, cadastrosCarregando]);
+
+  useEffect(() => {
+    void refreshSessao();
+  }, [refreshSessao]);
 
   useEffect(() => {
     const abaLegada = searchParams?.get("aba");
@@ -202,6 +211,16 @@ function AtendimentosPage() {
                 Configurar Distribuição
               </Button>
             }
+          />
+          {corpoFila}
+        </div>
+      ) : visaoAdvogado ? (
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-surface-card">
+          <PageHeader
+            icon={Scale}
+            title={copy.tituloPagina}
+            description={copy.descricaoPagina}
+            className="shrink-0 border-b border-border-subtle bg-secondary-fixed/15 max-md:py-sm max-md:[&_h1]:leading-tight max-md:[&_p]:leading-snug"
           />
           {corpoFila}
         </div>

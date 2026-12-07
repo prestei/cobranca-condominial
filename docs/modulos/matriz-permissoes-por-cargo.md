@@ -78,7 +78,8 @@ A matriz na tela lista **todas** as ações possíveis por módulo (incluindo CR
 | Módulo | Consultar | Cadastrar | Alterar | Excluir | Exportar |
 | --- | :---: | :---: | :---: | :---: | :---: |
 | Início | ✓ | — | — | — | — |
-| Jurídico | ✓ | — | ✓ | — | — |
+| Atendimentos | ✓ | ✓ | ✓ | — | — |
+| Jurídico | ✓ | ✓ | ✓ | — | — |
 | Negociações | ✓ | — | ✓ | — | — |
 | Inadimplência | ✓ | — | — | — | — |
 | Condomínios | ✓ | — | — | — | — |
@@ -90,7 +91,7 @@ A matriz na tela lista **todas** as ações possíveis por módulo (incluindo CR
 
 **Início:** `DashboardAdvogadoView` — condomínios no escopo, indicadores, ranking, resumo jurídico e negociações.
 
-**Menu:** Rotina (Início, Jurídico, Negociações, Notificações), Carteira (consulta), Análise (relatórios), Ajuda.
+**Menu:** Rotina (Início, Atendimentos, Jurídico, Negociações, Notificações), Carteira (consulta), Análise (relatórios), Ajuda.
 
 ## Sincronização código ↔ banco
 

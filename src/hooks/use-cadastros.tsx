@@ -100,3 +100,8 @@ export function useCadastrosStatus() {
   }
   return ctx;
 }
+
+/** Fora do provider (ex.: design-system) — retorna `null`. */
+export function useCadastrosContextOptional() {
+  return useContext(CadastrosContext);
+}

@@ -9,12 +9,15 @@ import type {
 } from "react";
 import { forwardRef, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, isValidElement, Children } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, type LucideIcon } from "lucide-react";
+import { ChevronDown, Eye, EyeOff, type LucideIcon } from "lucide-react";
 import { Icon } from "@/components/icon";
 
 const iconeEsquerdaClassName =
   "pointer-events-none absolute top-1/2 left-md z-[1] -translate-y-1/2 text-on-surface-variant";
 const paddingComIcone = "pl-[calc(var(--spacing-md)+1rem+var(--spacing-sm))]";
+const paddingComToggleSenha = "pr-[calc(var(--spacing-md)+1rem+var(--spacing-sm))]";
+const botaoToggleSenhaClassName =
+  "absolute top-1/2 right-md z-[2] -translate-y-1/2 text-on-surface-variant transition-colors hover:text-on-surface focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brass/20 disabled:pointer-events-none disabled:opacity-60";
 
 const checkboxClassName = [
   "size-3.5 shrink-0 cursor-pointer appearance-none rounded-sm border border-border-strong bg-surface-card bg-center bg-no-repeat",
@@ -88,6 +91,40 @@ export function Input({ className, invalid, icon, ...props }: InputProps) {
     <span className="relative block w-full">
       <Icon icon={icon} size="sm" className={iconeEsquerdaClassName} />
       {campo}
+    </span>
+  );
+}
+
+type PasswordInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & {
+  invalid?: boolean;
+  icon?: LucideIcon;
+};
+
+export function PasswordInput({ className, invalid, icon, disabled, ...props }: PasswordInputProps) {
+  const [visivel, setVisivel] = useState(false);
+  const campo = (
+    <input
+      className={`${formControlBaseClassName} ${paddingComToggleSenha} ${icon ? paddingComIcone : paddingCampo} ${controlStateClass(invalid)} ${className ?? ""}`}
+      type={visivel ? "text" : "password"}
+      aria-invalid={invalid || undefined}
+      disabled={disabled}
+      {...props}
+    />
+  );
+  return (
+    <span className="relative block w-full">
+      {icon ? <Icon icon={icon} size="sm" className={iconeEsquerdaClassName} /> : null}
+      {campo}
+      <button
+        type="button"
+        className={botaoToggleSenhaClassName}
+        disabled={disabled}
+        aria-label={visivel ? "Ocultar senha" : "Mostrar senha"}
+        aria-pressed={visivel}
+        onClick={() => setVisivel((atual) => !atual)}
+      >
+        <Icon icon={visivel ? EyeOff : Eye} size="sm" aria-hidden />
+      </button>
     </span>
   );
 }

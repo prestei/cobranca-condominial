@@ -111,9 +111,11 @@ else
   npx prisma migrate deploy
 fi
 
-if [[ -f catalogo-operacional.import.json ]]; then
+if [[ "${SKIP_CATALOG_IMPORT:-}" != "1" && -f catalogo-operacional.import.json ]]; then
   echo "==> Importando catálogo operacional para o PostgreSQL"
   node deploy/scripts/importar-catalogo-json.mjs catalogo-operacional.import.json
+elif [[ "${SKIP_CATALOG_IMPORT:-}" == "1" ]]; then
+  echo "==> SKIP_CATALOG_IMPORT=1 — sem importação de catálogo demo"
 fi
 
 # VPS típica (~1,5 GiB RAM): webpack evita pico de memória do Turbopack; swap reduz OOM no npm ci/build.

@@ -23,6 +23,13 @@ import { nomeCondominio } from "@/data/catalogo";
 import { useAuth } from "@/context/auth-context";
 import { useCadastros, useCadastrosStatus } from "@/hooks/use-cadastros";
 import { usePermissao } from "@/hooks/use-permissao";
+import { useVisaoAtendimentosOperacao } from "@/hooks/use-visao-atendimentos";
+import {
+  podeNovaPropostaNaFila,
+  podeRegistrarPalitagemNaFila,
+  podeSolicitarJuridicoNaFila,
+  temPermissao,
+} from "@/lib/permissions/check";
 import type { FilaCobrancaItem, FilaCobrancaResumo, FilaOrdenacaoCampo } from "@/shared/types/fila";
 import { rotuloIdentificacaoUnidade } from "@/shared/lib/fila-helpers";
 
@@ -53,8 +60,12 @@ function FilaCobrancasOperacaoPanel({
   const { user } = useAuth();
   const cadastros = useCadastros();
   const { refetch } = useCadastrosStatus();
-  const { pode } = usePermissao();
+  const { visao, copy } = useVisaoAtendimentosOperacao();
+  const { permissoes, pode } = usePermissao();
   const podeImportar = pode("importacoes", "criar");
+  const podePropostaFila = podeNovaPropostaNaFila(permissoes);
+  const podeJuridicoFila = podeSolicitarJuridicoNaFila(permissoes);
+  const podeEditarAtendimento = temPermissao(permissoes, "atendimentos", "editar");
   const importacaoWizardRef = useRef<ImportacaoWizardHandle>(null);
   const atribuicoesKey = cadastros.atribuicoesCobranca
     .map((item) => `${item.id}:${item.encerradoEm ?? ""}:${item.atendenteId}`)
@@ -203,7 +214,7 @@ function FilaCobrancasOperacaoPanel({
   }
 
   function solicitarConcluirRetorno(item: FilaCobrancaItem) {
-    if (!pode("atendimentos", "editar") || !item.proximoRetornoAtendimentoId) return;
+    if (!podeEditarAtendimento || !item.proximoRetornoAtendimentoId) return;
     setConcluirAtendimentoId(item.proximoRetornoAtendimentoId);
   }
 
@@ -251,15 +262,17 @@ function FilaCobrancasOperacaoPanel({
         carregando={carregando}
         itens={itens}
         destaqueUnidadeId={destaqueUnidadeId}
+        visao={visao}
+        copy={copy}
         headerActions={topoAcoes}
         recorteFila={appliedRecorteFila}
         onRecorteFilaChange={setAppliedRecorteFila}
         onLimparFiltros={limparFiltros}
-        onNovaProposta={pode("atendimentos", "criar") ? abrirProposta : undefined}
-        onEncaminharJuridico={pode("juridico", "criar") ? abrirJuridico : undefined}
-        onConcluirRetorno={pode("atendimentos", "editar") ? solicitarConcluirRetorno : undefined}
+        onNovaProposta={podePropostaFila ? abrirProposta : undefined}
+        onEncaminharJuridico={podeJuridicoFila ? abrirJuridico : undefined}
+        onConcluirRetorno={podeEditarAtendimento ? solicitarConcluirRetorno : undefined}
+        onRegistrarCompleto={podeRegistrarPalitagemNaFila(permissoes) ? registrarAtendimento : undefined}
         onSalvoAtendimento={() => void recarregar()}
-        onRegistrarCompleto={registrarAtendimento}
       />
 
       <HistoricoUnidadeSheet

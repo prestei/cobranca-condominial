@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Bell } from "lucide-react";
 import { Button } from "@/components/button";
 import { EmptyState } from "@/components/empty-state";
@@ -11,11 +12,15 @@ import { PageContent, PageHeader } from "@/components/page-header";
 import { SkeletonCardList } from "@/components/skeleton";
 import { useToast } from "@/components/toast";
 import { WorkspaceShell } from "@/components/workspace-shell";
+import { useNotificationAction } from "@/hooks/use-notification-action";
 import { useNotificacoes, type NotificacaoUi } from "@/hooks/use-notificacoes";
 
 export default function NotificacoesPage() {
   const { toast } = useToast();
-  const { itens, naoLidas, carregando, recarregar, marcarTodasLidas, lerNotificacao } = useNotificacoes();
+  const router = useRouter();
+  const { itens, naoLidas, carregando, recarregar, marcarTodasLidas, lerNotificacao, abrirNotificacao } =
+    useNotificacoes();
+  const seguirNotificacao = useNotificationAction({ abrirNotificacao, lerNotificacao, router });
   const [listaCompleta, setListaCompleta] = useState<NotificacaoUi[]>([]);
   const [selecionada, setSelecionada] = useState<NotificacaoUi | null>(null);
   const [sheetAberto, setSheetAberto] = useState(false);
@@ -32,8 +37,23 @@ export default function NotificacoesPage() {
   }, [carregarLista, itens.length, naoLidas]);
 
   function handleSelecionar(item: NotificacaoUi) {
-    setSelecionada(item);
-    setSheetAberto(true);
+    void (async () => {
+      const resultado = await seguirNotificacao(item);
+      if (resultado.erro) {
+        toast({ variant: "error", title: "Notificação", description: resultado.erro });
+      }
+      if (resultado.sheet) {
+        setSelecionada(resultado.sheet);
+        setSheetAberto(true);
+      } else if (resultado.sheet === null && !resultado.erro) {
+        setListaCompleta((lista) =>
+          lista.map((entrada) =>
+            entrada.id === item.id ? { ...entrada, lidaEm: entrada.lidaEm ?? new Date().toISOString() } : entrada,
+          ),
+        );
+        void recarregar();
+      }
+    })();
   }
 
   const consultarNotificacao = useCallback(

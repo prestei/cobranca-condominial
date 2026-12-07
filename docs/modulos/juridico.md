@@ -30,7 +30,7 @@ Módulo **`juridico`** (`src/lib/permissions/modulos.ts`):
 | Ação | Administradora | Advogado | Atendente |
 | --- | --- | --- | --- |
 | Ver listagem / detalhe / documentos | Sim | Sim (condomínios vinculados; sem pendentes) | Não (consulta só no sheet da fila) |
-| Solicitar encaminhamento | Sim (direto como **Encaminhado**) | Não | Sim (**Aguardando aprovação**) |
+| Solicitar encaminhamento | Sim (direto como **Encaminhado**) | Sim (direto como **Encaminhado**, condomínios vinculados) | Sim (**Aguardando aprovação**) |
 | Aprovar ou rejeitar solicitação | Sim | Não | Não |
 | Atualizar status, observações, documentos | Sim | Sim (escopo; após aprovação) | Não |
 

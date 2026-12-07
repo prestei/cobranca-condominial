@@ -161,7 +161,7 @@ async function buscarCobrancas(userId: number, termo: string, cadastros: Cadastr
     id: `cobranca:${item.unidadeId}`,
     categoria: "cobrancas" as const,
     titulo: `${labelUnidade(item)} — ${nomeCondominio(item.condominioId, cadastros)}`,
-    subtitulo: [item.situacao, item.codigoRe ? `RE ${item.codigoRe}` : "Sem RE", item.valorInadimplencia ?? ""]
+    subtitulo: [item.situacao, item.codigoRe?.trim() || "Sem RE", item.valorInadimplencia ?? ""]
       .filter(Boolean)
       .join(" · "),
     href: `/atendimentos?unidade=${item.unidadeId}`,

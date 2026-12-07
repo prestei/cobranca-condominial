@@ -145,20 +145,16 @@ export function NegociacoesPainel({
       title={
         status === "quitadas"
           ? "Nenhuma negociação quitada"
-          : status === "etapas_pendentes"
-            ? "Nenhuma etapa pendente"
-            : status === "pendentes"
-              ? "Nenhuma negociação pendente"
-              : "Nenhuma proposta"
+          : status === "pendentes"
+            ? "Nenhuma negociação pendente"
+            : "Nenhuma proposta"
       }
       description={
         status === "quitadas"
           ? "Acordos com saldo zerado por pagamentos confirmados aparecem aqui."
-          : status === "etapas_pendentes"
-            ? "Todos os acordos do escopo estão com o passo a passo em dia."
-            : status === "pendentes"
-              ? "Não há propostas em aberto no seu escopo."
-              : "Altere o status no topo ou registre uma nova tratativa."
+          : status === "pendentes"
+            ? "Não há propostas em aberto no seu escopo."
+            : "Altere o status no topo ou registre uma nova tratativa."
       }
     />
   );
@@ -241,14 +237,6 @@ export function NegociacoesPainel({
               onClick={() => selecionarChip("quitadas")}
             >
               Quitadas
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={status === "etapas_pendentes" ? "primary" : "secondary"}
-              onClick={() => selecionarChip("etapas_pendentes")}
-            >
-              Etapas pendentes
             </Button>
           </div>
         </div>

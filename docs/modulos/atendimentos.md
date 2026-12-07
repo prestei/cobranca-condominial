@@ -30,8 +30,8 @@ Arquivos: `src/app/atendimentos/page.tsx`; roteamento por perfil em `fila-cobran
 
 | Ação | Administradora | Atendente | Advogado |
 | --- | --- | --- | --- |
-| Ver fila (`atendimentos.ler`) | Carteira geral no escopo; abas Por condomínio / Por atendente / Geral; distribuição e filtros por RE | Somente unidades da carteira vigente; layout operação **master–detail** (fila + painel do caso) | Sem acesso (sem `atendimentos.ler` no seed) |
-| Registrar atendimento | Sim | Sim (autor = sessão) | Não |
+| Ver fila (`atendimentos.ler`) | Carteira geral no escopo; abas Por condomínio / Por atendente / Geral; distribuição e filtros por RE | Somente unidades da carteira vigente; layout operação **master–detail** (fila + painel do caso) | Unidades em cobrança dos **condomínios vinculados**; UI **Casos em cobrança** (`atendimentos-visao-operacao-copy.ts`): recortes **Carteira** / **Decisão pendente**, RE da equipe na lista, tom jurídico nos botões e faixa secundária |
+| Registrar atendimento | Sim | Sim (autor = sessão) | Sim (unidade no escopo do condomínio; não exige carteira RE) |
 | Filtro por RE | Sim | Não |
 | Distribuir / redistribuir cobranças | Sim (`usuarios.criar`) | Não | Não |
 

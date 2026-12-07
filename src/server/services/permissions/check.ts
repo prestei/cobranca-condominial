@@ -9,6 +9,41 @@ export function ehAdministradora(permissoes: PermissoesCargo): boolean {
   return temPermissao(permissoes, "usuarios", "criar");
 }
 
+/**
+ * Atendente de cobrança: fila e palitagem restritas à carteira RE vigente.
+ * Advogado e gestão não usam esse recorte (escopo por condomínio ou carteira completa).
+ */
+export function usuarioRestritoCarteiraVigente(permissoes: PermissoesCargo): boolean {
+  if (ehAdministradora(permissoes)) return false;
+  if (temPermissao(permissoes, "condominios", "ler")) return false;
+  return temPermissao(permissoes, "atendimentos", "ler");
+}
+
+/** Palitagem e nova proposta a partir da fila de atendimentos. */
+export function podeRegistrarPalitagemNaFila(permissoes: PermissoesCargo): boolean {
+  return temPermissao(permissoes, "atendimentos", "criar");
+}
+
+export function podeNovaPropostaNaFila(permissoes: PermissoesCargo): boolean {
+  return (
+    temPermissao(permissoes, "atendimentos", "criar") || temPermissao(permissoes, "negociacoes", "criar")
+  );
+}
+
+export function podeSolicitarJuridicoNaFila(permissoes: PermissoesCargo): boolean {
+  return temPermissao(permissoes, "juridico", "criar");
+}
+
+/** Encaminhamento jurídico nasce como Encaminhado (sem aguardar aprovação da gestão). */
+export function encaminhamentoJuridicoImediato(permissoes: PermissoesCargo): boolean {
+  if (ehAdministradora(permissoes)) return true;
+  return (
+    temPermissao(permissoes, "juridico", "criar") &&
+    temPermissao(permissoes, "juridico", "editar") &&
+    temPermissao(permissoes, "condominios", "ler")
+  );
+}
+
 /** Mesma regra da API de propostas e da página `/negociacoes`. */
 export function podeLerNegociacoes(permissoes: PermissoesCargo): boolean {
   return (

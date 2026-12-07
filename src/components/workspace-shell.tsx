@@ -37,7 +37,9 @@ import { useToast } from "@/components/toast";
 import { useAuth } from "@/context/auth-context";
 import { retornoPendente, usuarioSessaoApp } from "@/data/catalogo";
 import { useCadastros } from "@/hooks/use-cadastros";
+import { useBrowserNotificationReminders } from "@/hooks/use-browser-notification-reminders";
 import { useFirebasePush } from "@/hooks/use-firebase-push";
+import { useNotificationAction } from "@/hooks/use-notification-action";
 import { useNotificationSound } from "@/hooks/use-notification-sound";
 import { useNotificacoes, type NotificacaoUi } from "@/hooks/use-notificacoes";
 import { usePermissao } from "@/hooks/use-permissao";
@@ -62,6 +64,13 @@ const secoesAdvogado: Array<{ title: string; links: NavLink[] }> = [
     title: "Rotina",
     links: [
       { href: "/", label: "Início", icon: LayoutDashboard, modulo: "dashboard" },
+      {
+        href: "/atendimentos",
+        label: "Casos em cobrança",
+        icon: ClipboardList,
+        modulo: "atendimentos",
+        atendimentosSemRetorno: true,
+      },
       { href: "/juridico", label: "Jurídico", icon: Scale, modulo: "juridico" },
       { href: "/negociacoes", label: "Negociações", icon: Handshake, modulo: "negociacoes" },
       { href: "/notificacoes", label: "Notificações", icon: Bell, modulo: "dashboard", count: "notificacoes" },
@@ -212,26 +221,40 @@ function WorkspaceShellInner({ children }: { children: ReactNode }) {
     sessaoCarregando || !sessao?.userId
       ? undefined
       : usuarioSessaoApp(cadastros, sessao.userId, sessao);
-  const { itens, naoLidas, carregando, marcarTodasLidas, lerNotificacao, recarregar } = useNotificacoes();
+  const { itens, naoLidas, carregando, marcarTodasLidas, lerNotificacao, abrirNotificacao, recarregar } =
+    useNotificacoes();
   const [notificacaoSelecionada, setNotificacaoSelecionada] = useState<NotificacaoUi | null>(null);
   const [sheetNotificacaoAberto, setSheetNotificacaoAberto] = useState(false);
   useNotificationSound(naoLidas, carregando);
+  useBrowserNotificationReminders(itens, carregando);
   const recarregarNotificacoes = useCallback(() => {
     void recarregar();
   }, [recarregar]);
   useFirebasePush(recarregarNotificacoes);
+  const seguirNotificacao = useNotificationAction({ abrirNotificacao, lerNotificacao, router });
 
   const rotaAtendimentos =
     pathname === "/atendimentos" || (pathname?.startsWith("/atendimentos/") ?? false);
   /** Fila operacional (admin e atendente): viewport fixa para rolagem só no conteúdo. */
   const layoutViewportFilaAtendimentos = rotaAtendimentos;
 
-  const handleAbrirNotificacao = useCallback((id: number) => {
-    const item = itens.find((entrada) => entrada.id === id);
-    if (!item) return;
-    setNotificacaoSelecionada(item);
-    setSheetNotificacaoAberto(true);
-  }, [itens]);
+  const handleAbrirNotificacao = useCallback(
+    (id: number) => {
+      const item = itens.find((entrada) => entrada.id === id);
+      if (!item) return;
+      void (async () => {
+        const resultado = await seguirNotificacao(item);
+        if (resultado.erro) {
+          toast({ variant: "error", title: "Notificação", description: resultado.erro });
+        }
+        if (resultado.sheet) {
+          setNotificacaoSelecionada(resultado.sheet);
+          setSheetNotificacaoAberto(true);
+        }
+      })();
+    },
+    [itens, seguirNotificacao, toast],
+  );
 
   const consultarNotificacaoHeader = useCallback(
     async (id: number) => {

@@ -55,9 +55,13 @@ function codigoDuplicado(codigo: string, editingId: number | null, usuarios: Usu
 }
 
 function emailDuplicado(email: string, editingId: number | null, usuarios: Usuario[]) {
+  const normalizado = email.trim();
+  if (!normalizado) return false;
   return usuarios.some(
     (item) =>
-      item.id !== editingId && item.email.localeCompare(email, "pt-BR", { sensitivity: "base" }) === 0,
+      item.id !== editingId &&
+      item.email.trim() !== "" &&
+      item.email.localeCompare(normalizado, "pt-BR", { sensitivity: "base" }) === 0,
   );
 }
 
@@ -92,23 +96,32 @@ async function validarEntrada(
     throw new UsuarioServiceError("Informe o nome.", 400);
   }
 
+  const anterior = editingId !== null ? usuarios.find((item) => item.id === editingId) : undefined;
   const email = input.email.trim();
+
   let codigo = normalizarCodigoUsuario(input.codigo);
-  if (!codigo) {
+  if (!codigo && email) {
     const local = email.split("@")[0]?.trim() ?? "";
     codigo = normalizarCodigoUsuario(local);
   }
-  if (!codigo) {
-    throw new UsuarioServiceError("Informe o e-mail de acesso para gerar o login.", 400);
+  if (!codigo && anterior) {
+    codigo = normalizarCodigoUsuario(anterior.codigo);
   }
-  if (!codigoUsuarioValido(codigo)) {
-    throw new UsuarioServiceError(
-      "O login derivado do e-mail é inválido. Use letras, números, ponto, hífen ou sublinhado no e-mail.",
-      400,
-    );
-  }
-  if (codigoDuplicado(codigo, editingId, usuarios)) {
-    throw new UsuarioServiceError("Já existe um colaborador com este código de acesso.", 409);
+
+  const loginReservadoPorRe = editingId === null && !codigo;
+  if (!loginReservadoPorRe) {
+    if (!codigo) {
+      throw new UsuarioServiceError("Informe o e-mail para derivar o login ou um código de acesso.", 400);
+    }
+    if (!codigoUsuarioValido(codigo)) {
+      throw new UsuarioServiceError(
+        "O login derivado do e-mail é inválido. Use letras, números, ponto, hífen ou sublinhado no e-mail.",
+        400,
+      );
+    }
+    if (codigoDuplicado(codigo, editingId, usuarios)) {
+      throw new UsuarioServiceError("Já existe um colaborador com este código de acesso.", 409);
+    }
   }
 
   const cargoId = input.cargoId;
@@ -119,18 +132,16 @@ async function validarEntrada(
     throw new UsuarioServiceError("Cargo inválido.", 400);
   }
 
-  if (!email) {
-    throw new UsuarioServiceError("Informe o e-mail de acesso.", 400);
-  }
-  if (!emailValido(email)) {
-    throw new UsuarioServiceError("Informe um e-mail válido.", 400);
-  }
-  if (emailDuplicado(email, editingId, usuarios)) {
-    throw new UsuarioServiceError("Já existe um colaborador com este e-mail.", 409);
+  if (email) {
+    if (!emailValido(email)) {
+      throw new UsuarioServiceError("Informe um e-mail válido.", 400);
+    }
+    if (emailDuplicado(email, editingId, usuarios)) {
+      throw new UsuarioServiceError("Já existe um colaborador com este e-mail.", 409);
+    }
   }
 
   const senhaPlain = input.senha?.trim() ?? "";
-  const anterior = editingId !== null ? usuarios.find((item) => item.id === editingId) : undefined;
 
   let senha = anterior?.senha ?? "";
   if (editingId === null) {
@@ -147,7 +158,7 @@ async function validarEntrada(
   const ativo = input.ativo !== undefined ? Boolean(input.ativo) : (anterior?.ativo ?? true);
 
   return {
-    codigo,
+    codigo: codigo || anterior?.codigo || "",
     cargoId,
     nome,
     telefone: input.telefone.trim(),

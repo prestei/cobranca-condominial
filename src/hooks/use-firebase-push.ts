@@ -1,6 +1,7 @@
 "use client";
 
 import { useAuth } from "@/context/auth-context";
+import { exibirLembreteSistemaDePayload } from "@/hooks/use-browser-notification-reminders";
 import { playNotificationSound } from "@/lib/notificacoes/notification-sound";
 import { useEffect, useRef } from "react";
 
@@ -85,8 +86,16 @@ export function useFirebasePush(onForeground?: () => void) {
       tokenAtivo = token;
       iniciado.current = true;
 
-      onMessage(messaging, () => {
+      onMessage(messaging, (payload) => {
         playNotificationSound();
+        const titulo = payload.notification?.title ?? "Cobrança condominial";
+        const corpo = payload.notification?.body ?? "Você tem um novo lembrete operacional.";
+        const url = typeof payload.data?.url === "string" ? payload.data.url : "/notificacoes";
+        const tag =
+          typeof payload.data?.notificationId === "string"
+            ? `fcm-${payload.data.notificationId}`
+            : `fcm-${Date.now()}`;
+        exibirLembreteSistemaDePayload(titulo, corpo, url, tag);
         onForeground?.();
       });
     })().catch(() => {});

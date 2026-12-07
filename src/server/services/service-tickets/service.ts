@@ -29,8 +29,8 @@ import {
 } from "@/lib/db/service-context";
 import { listUnitLinksByUnit } from "@/lib/db/repositories/unit-repository";
 import { emitirNotificacaoRetornoAgendado } from "@/lib/notificacoes/service";
-import { temPermissao } from "@/lib/permissions/check";
 import { permissoesDoUsuarioId } from "@/lib/permissions/access";
+import { temPermissao, usuarioRestritoCarteiraVigente } from "@/lib/permissions/check";
 
 function serializarAtendimentoAuditoria(atendimento: Atendimento): string {
   return JSON.stringify({
@@ -71,6 +71,8 @@ function atendimentoNaCarteira(cadastros: Cadastros, userId: number, atendimento
   const idsCondominio = new Set(escopoCondominios(cadastros, userId).map((item) => item.id));
   if (!idsCondominio.has(unidade.condominioId)) return false;
   if (usuarioVeCarteiraGeral(userId, cadastros)) return true;
+  const perm = permissoesDoUsuarioId(userId, cadastros);
+  if (!usuarioRestritoCarteiraVigente(perm)) return true;
   const vigente = cadastros.atribuicoesCobranca.find((item) => item.unidadeId === unidadeId && !item.encerradoEm);
   return Boolean(vigente && vigente.atendenteId === userId);
 }
@@ -99,6 +101,13 @@ async function assertUnidadeNoEscopo(userId: number, unidadeId: number, condomin
 async function assertCarteiraParaRegistrar(userId: number, unidadeId: number) {
   const cadastrosEscopo = await loadCadastrosForScope();
   if (usuarioVeCarteiraGeral(userId, cadastrosEscopo)) return;
+  const perm = permissoesDoUsuarioId(userId, cadastrosEscopo);
+  if (!usuarioRestritoCarteiraVigente(perm)) {
+    const unidade = cadastrosEscopo.unidades.find((item) => item.id === unidadeId);
+    const idsCondominio = new Set(escopoCondominios(cadastrosEscopo, userId).map((item) => item.id));
+    if (unidade && idsCondominio.has(unidade.condominioId)) return;
+    throw new AtendimentoServiceError("Unidade fora do seu escopo de acesso.", 403);
+  }
   const vigente = await openAssignmentForUnit(unidadeId);
   if (!vigente || vigente.atendenteId !== userId) {
     throw new AtendimentoServiceError(
@@ -193,9 +202,9 @@ export async function listarAtendimentos(userId: number, filtros?: AtendimentoFi
 
   const cadastrosEscopo = await loadCadastrosForScope();
   const idsUnidade = await scopeUnitIds(userId);
-  const geral = usuarioVeCarteiraGeral(userId, cadastrosEscopo);
+  const perm = permissoesDoUsuarioId(userId, cadastrosEscopo);
   let lista = (await listServiceTickets()).filter((item) => idsUnidade.has(Number(item.unidadeId)));
-  if (!geral) {
+  if (usuarioRestritoCarteiraVigente(perm)) {
     lista = lista.filter((item) => item.usuarioId === userId);
   }
   if (filtros?.unidadeId) {
@@ -280,8 +289,15 @@ export async function atualizarAtendimento(
 
   const dados = await validarEntrada(input);
   await assertUnidadeNoEscopo(userId, input.unidadeId, input.condominioId);
-  if (!usuarioVeCarteiraGeral(userId, cadastrosEscopo) && anterior.usuarioId !== userId) {
+  if (usuarioRestritoCarteiraVigente(perm) && anterior.usuarioId !== userId) {
     throw new AtendimentoServiceError("Só a administradora pode corrigir atendimento de outro colaborador.", 403);
+  }
+  if (
+    !usuarioVeCarteiraGeral(userId, cadastrosEscopo) &&
+    !usuarioRestritoCarteiraVigente(perm) &&
+    !atendimentoNaCarteira(cadastrosEscopo, userId, anterior)
+  ) {
+    throw new AtendimentoServiceError("Atendimento fora do seu escopo de acesso.", 403);
   }
 
   const atualizado: Atendimento = {

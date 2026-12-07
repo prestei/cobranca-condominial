@@ -21,7 +21,7 @@ import { EmptyState } from "@/components/empty-state";
 import { FilterBar } from "@/components/filter-bar";
 import { FiltrosSection } from "@/components/filtros-section";
 import { Icon } from "@/components/icon";
-import { FormField, Input, Select } from "@/components/input";
+import { FormField, Input, PasswordInput, Select } from "@/components/input";
 import { PAGE_SIZE, Pagination } from "@/components/pagination";
 import { PageContent, PageHeader } from "@/components/page-header";
 import { SkeletonListPage } from "@/components/skeleton";
@@ -103,6 +103,7 @@ const formularioVazio = {
   telefone: "",
   email: "",
   senha: "",
+  confirmarSenha: "",
   ativo: true,
   condominioIds: [] as number[],
 };
@@ -165,7 +166,9 @@ export default function UsuariosPage() {
   const [deleteTarget, setDeleteTarget] = useState<Usuario | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState(formularioVazio);
-  const [errors, setErrors] = useState<Partial<Record<"nome" | "cargoId" | "email" | "senha", string>>>({});
+  const [errors, setErrors] = useState<
+    Partial<Record<"nome" | "cargoId" | "email" | "senha" | "confirmarSenha", string>>
+  >({});
   const [salvando, setSalvando] = useState(false);
 
   const recarregarCargos = useCallback(async () => {
@@ -366,6 +369,7 @@ export default function UsuariosPage() {
       telefone: formatarTelefone(item.telefone),
       email: item.email,
       senha: "",
+      confirmarSenha: "",
       ativo: item.ativo !== false,
       condominioIds:
         nomeCargo(item.cargoId, cadastros) === "Advogado"
@@ -379,7 +383,7 @@ export default function UsuariosPage() {
   function closeSheet() {
     const preenchido =
       form.condominioIds.length > 0 ||
-      (["cargoId", "nome", "telefone", "email", "senha"] as const).some(
+      (["cargoId", "nome", "telefone", "email", "senha", "confirmarSenha"] as const).some(
         (key) => form[key].trim() !== "",
       );
     if (preenchido) {
@@ -470,20 +474,30 @@ export default function UsuariosPage() {
     const nome = form.nome.trim();
     const email = form.email.trim();
     const senha = form.senha.trim();
-    const nextErrors: Partial<Record<"nome" | "cargoId" | "email" | "senha", string>> = {};
+    const confirmarSenha = form.confirmarSenha.trim();
+    const nextErrors: Partial<Record<"nome" | "cargoId" | "email" | "senha" | "confirmarSenha", string>> =
+      {};
 
     if (!nome) nextErrors.nome = "Informe o nome.";
     if (!form.cargoId) nextErrors.cargoId = "Selecione o cargo.";
-    if (!email) nextErrors.email = "Informe o e-mail de acesso.";
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) nextErrors.email = "Informe um e-mail válido.";
-    else if (
-      usuarios.some(
-        (item) => item.id !== editingId && item.email.localeCompare(email, "pt-BR", { sensitivity: "base" }) === 0,
-      )
-    ) {
-      nextErrors.email = "Já existe um colaborador com este e-mail.";
+    if (email) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) nextErrors.email = "Informe um e-mail válido.";
+      else if (
+        usuarios.some(
+          (item) =>
+            item.id !== editingId &&
+            item.email.trim() !== "" &&
+            item.email.localeCompare(email, "pt-BR", { sensitivity: "base" }) === 0,
+        )
+      ) {
+        nextErrors.email = "Já existe um colaborador com este e-mail.";
+      }
     }
     if (editingId === null && !senha) nextErrors.senha = "Informe a senha de acesso.";
+    const precisaConfirmarSenha = editingId === null || Boolean(senha) || Boolean(confirmarSenha);
+    if (precisaConfirmarSenha && senha !== confirmarSenha) {
+      nextErrors.confirmarSenha = "As senhas não coincidem.";
+    }
 
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
@@ -528,6 +542,7 @@ export default function UsuariosPage() {
         if (msgLower.includes("e-mail") || msgLower.includes("login")) setErrors({ email: msg });
         else if (msgLower.includes("cargo")) setErrors({ cargoId: msg });
         else if (msgLower.includes("senha")) setErrors({ senha: msg });
+        else if (msgLower.includes("coincid")) setErrors({ confirmarSenha: msg });
         else if (msgLower.includes("nome")) setErrors({ nome: msg });
         return;
       }
@@ -932,7 +947,7 @@ export default function UsuariosPage() {
                     }
                   />
                 </FormField>
-                <FormField label="E-mail" htmlFor={`${formId}-email`} required error={errors.email}>
+                <FormField label="E-mail" htmlFor={`${formId}-email`} error={errors.email}>
                   <Input
                     id={`${formId}-email`}
                     icon={Mail}
@@ -943,26 +958,45 @@ export default function UsuariosPage() {
                   />
                 </FormField>
               </div>
-              <FormField
-                label={editingId === null ? "Senha" : "Nova senha"}
-                htmlFor={`${formId}-senha`}
-                required={editingId === null}
-                error={errors.senha}
-              >
-                <Input
-                  id={`${formId}-senha`}
-                  icon={Lock}
-                  type="password"
-                  autoComplete="new-password"
-                  placeholder={editingId !== null ? "Deixe em branco para manter a senha atual." : undefined}
-                  value={form.senha}
-                  invalid={Boolean(errors.senha)}
-                  onChange={(event) => setForm((current) => ({ ...current, senha: event.target.value }))}
-                />
-                {editingId !== null ? (
-                  <SheetHelpText>A administradora pode redefinir a qualquer momento.</SheetHelpText>
-                ) : null}
-              </FormField>
+              <div className="grid grid-cols-2 gap-md">
+                <FormField
+                  label={editingId === null ? "Senha" : "Nova senha"}
+                  htmlFor={`${formId}-senha`}
+                  required={editingId === null}
+                  error={errors.senha}
+                >
+                  <PasswordInput
+                    id={`${formId}-senha`}
+                    icon={Lock}
+                    autoComplete="new-password"
+                    placeholder={editingId !== null ? "Deixe em branco para manter a senha atual." : undefined}
+                    value={form.senha}
+                    invalid={Boolean(errors.senha)}
+                    onChange={(event) => setForm((current) => ({ ...current, senha: event.target.value }))}
+                  />
+                </FormField>
+                <FormField
+                  label="Confirmar senha"
+                  htmlFor={`${formId}-confirmar-senha`}
+                  required={editingId === null}
+                  error={errors.confirmarSenha}
+                >
+                  <PasswordInput
+                    id={`${formId}-confirmar-senha`}
+                    icon={Lock}
+                    autoComplete="new-password"
+                    placeholder={editingId !== null ? "Repita a nova senha." : undefined}
+                    value={form.confirmarSenha}
+                    invalid={Boolean(errors.confirmarSenha)}
+                    onChange={(event) =>
+                      setForm((current) => ({ ...current, confirmarSenha: event.target.value }))
+                    }
+                  />
+                </FormField>
+              </div>
+              {editingId !== null ? (
+                <SheetHelpText>A administradora pode redefinir a qualquer momento.</SheetHelpText>
+              ) : null}
               <FormField label="Situação" htmlFor={`${formId}-situacao`}>
                 <Select
                   id={`${formId}-situacao`}

@@ -16,8 +16,8 @@ import { unidadeElegivelFilaAtendimento } from "@/lib/fila/fila-helpers";
 import { debitoInadimplenciaAtiva } from "@/lib/debitos/operational-situation";
 import { loadFullOperationalCadastros } from "@/lib/db/cadastros-scope";
 import { codigoReDoUsuario } from "@/lib/colaboradores/re";
-import { temPermissao } from "@/lib/permissions/check";
 import { permissoesDoUsuarioId } from "@/lib/permissions/access";
+import { temPermissao, usuarioRestritoCarteiraVigente } from "@/lib/permissions/check";
 
 export class FilaServiceError extends Error {
   constructor(
@@ -134,7 +134,8 @@ function aplicarFiltros(
 ) {
   let lista = itens;
   const geral = usuarioVeCarteiraGeral(userId, cadastros);
-  if (!geral) {
+  const perm = permissoesDoUsuarioId(userId, cadastros);
+  if (!geral && usuarioRestritoCarteiraVigente(perm)) {
     lista = lista.filter((item) => item.atendenteId === userId);
   }
   if (filtros?.condominioId) lista = lista.filter((item) => item.condominioId === filtros.condominioId);

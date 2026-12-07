@@ -11,11 +11,23 @@ import { Icon } from "@/components/icon";
 import { nomeCondominio } from "@/data/catalogo";
 import { useCadastros } from "@/hooks/use-cadastros";
 import { usePermissao } from "@/hooks/use-permissao";
+import {
+  podeNovaPropostaNaFila,
+  podeRegistrarPalitagemNaFila,
+  podeSolicitarJuridicoNaFila,
+} from "@/lib/permissions/check";
 import { contatoResponsavelDaUnidade } from "@/lib/contato-responsavel";
+import {
+  copyAtendimentoOperacao,
+  type CopyAtendimentoOperacao,
+  type VisaoOperacaoAtendimentos,
+} from "@/shared/lib/atendimentos-visao-operacao-copy";
 import { formatarProximoRetorno, rotuloIdentificacaoUnidade } from "@/shared/lib/fila-helpers";
 import type { FilaCobrancaItem } from "@/shared/types/fila";
 
 type Props = {
+  visao?: VisaoOperacaoAtendimentos;
+  copy?: CopyAtendimentoOperacao;
   item: FilaCobrancaItem | null;
   onNovaProposta?: () => void;
   onEncaminharJuridico?: () => void;
@@ -35,6 +47,8 @@ function ChipSituacao({ situacao }: { situacao: string }) {
 }
 
 export function AtendimentoPainelCaso({
+  visao = "atendente",
+  copy: copyProp,
   item,
   onNovaProposta,
   onEncaminharJuridico,
@@ -44,10 +58,12 @@ export function AtendimentoPainelCaso({
   onVoltar,
 }: Props) {
   const cadastros = useCadastros();
-  const { pode } = usePermissao();
-  const podeProposta = pode("atendimentos", "criar");
-  const podeRegistrar = pode("atendimentos", "criar");
-  const podeJuridico = pode("juridico", "criar");
+  const copy = copyProp ?? copyAtendimentoOperacao(visao);
+  const visaoAdvogado = visao === "advogado";
+  const { permissoes, carregando: permissoesCarregando } = usePermissao();
+  const podeProposta = podeNovaPropostaNaFila(permissoes);
+  const podeRegistrar = podeRegistrarPalitagemNaFila(permissoes);
+  const podeJuridico = podeSolicitarJuridicoNaFila(permissoes);
   const [canalPreferido, setCanalPreferido] = useState<"WhatsApp" | "E-mail" | "Telefone">("WhatsApp");
   const [refreshLinhaTempo, setRefreshLinhaTempo] = useState(0);
 
@@ -84,9 +100,7 @@ export function AtendimentoPainelCaso({
   if (!item) {
     return (
       <div className="flex h-full min-h-0 w-full min-w-0 flex-1 flex-col items-center justify-center self-stretch bg-surface-container-low p-lg">
-        <p className="w-full max-w-md text-balance text-center text-body-md text-on-surface-variant">
-          Escolha uma unidade na fila para ver a linha do tempo e registrar contato.
-        </p>
+        <p className="w-full max-w-md text-balance text-center text-body-md text-on-surface-variant">{copy.painelVazio}</p>
       </div>
     );
   }
@@ -102,13 +116,18 @@ export function AtendimentoPainelCaso({
     condominioVisivel,
     item.valorInadimplencia?.trim() ? item.valorInadimplencia : null,
     item.diasAtrasoMax > 0 ? `${item.diasAtrasoMax}d` : null,
-    temRetorno ? `Retorno ${proximoRetorno}` : null,
+    temRetorno ? `${copy.rotuloFollowUp} ${proximoRetorno}` : null,
+    visaoAdvogado && item.codigoRe ? `Equipe ${item.codigoRe}` : null,
   ].filter((parte): parte is string => Boolean(parte));
   const partesSubtitulo = [rotulo, ...partesContexto];
 
   return (
     <article className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface-card">
-      <header className="flex shrink-0 items-center gap-sm border-b border-border-subtle bg-surface-container-low px-sm py-2 min-[1024px]:px-md">
+      <header
+        className={`flex shrink-0 items-center gap-sm border-b border-border-subtle px-sm py-2 min-[1024px]:px-md ${
+          visaoAdvogado ? "bg-secondary-fixed/20" : "bg-surface-container-low"
+        }`}
+      >
         {onVoltar ? (
           <Button
             type="button"
@@ -163,57 +182,115 @@ export function AtendimentoPainelCaso({
             <div className="mb-md flex justify-end">
               <Button type="button" size="sm" variant="outline" onClick={onConcluirRetorno}>
                 <Icon icon={Check} size="sm" aria-hidden />
-                Concluir retorno
+                {copy.concluirFollowUp}
               </Button>
             </div>
           ) : null
         }
       />
 
-      <footer className="shrink-0 border-t border-border-subtle bg-surface-container-low px-md py-sm">
+      <footer
+        className={`shrink-0 border-t border-border-subtle px-md py-sm ${
+          visaoAdvogado ? "bg-secondary-fixed/15" : "bg-surface-container-low"
+        }`}
+      >
         {podeProposta || podeJuridico || podeRegistrar ? (
-          <div className="flex flex-col gap-1.5 min-[480px]:flex-row min-[480px]:items-stretch">
-            {podeProposta ? (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="!h-10 min-w-0 w-full min-[480px]:flex-1 !px-2"
-                disabled={!onNovaProposta}
-                onClick={onNovaProposta}
-              >
-                <Icon icon={Handshake} size="sm" className="shrink-0" aria-hidden />
-                <span className="truncate">Nova proposta</span>
-              </Button>
+          <div className="flex flex-col gap-2">
+            {copy.rodapeAcoesTitulo ? (
+              <p className="text-label-sm font-semibold uppercase tracking-wide text-on-secondary-fixed-variant">
+                {copy.rodapeAcoesTitulo}
+              </p>
             ) : null}
-            {podeJuridico ? (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="!h-10 min-w-0 w-full min-[480px]:flex-1 !px-2"
-                disabled={!onEncaminharJuridico}
-                onClick={onEncaminharJuridico}
-              >
-                <Icon icon={Scale} size="sm" className="shrink-0" aria-hidden />
-                <span className="truncate">Solicitar jurídico</span>
-              </Button>
-            ) : null}
-            {podeRegistrar ? (
-              <Button
-                type="button"
-                size="sm"
-                variant="primary"
-                className="!h-10 min-w-0 w-full min-[480px]:flex-1 !px-2"
-                onClick={() => onRegistrarCompleto?.(item.unidadeId, canalPreferido)}
-              >
-                <Icon icon={ClipboardList} size="sm" className="shrink-0" aria-hidden />
-                <span className="truncate">Registrar contato</span>
-              </Button>
-            ) : null}
+            <div className="flex flex-col gap-1.5 min-[480px]:flex-row min-[480px]:items-stretch">
+              {visaoAdvogado ? (
+                <>
+                  {podeJuridico ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="primary"
+                      className="!h-10 min-w-0 w-full min-[480px]:flex-1 !px-2"
+                      disabled={!onEncaminharJuridico}
+                      onClick={onEncaminharJuridico}
+                    >
+                      <Icon icon={Scale} size="sm" className="shrink-0" aria-hidden />
+                      <span className="truncate">{copy.botaoJuridico}</span>
+                    </Button>
+                  ) : null}
+                  {podeProposta ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="!h-10 min-w-0 w-full min-[480px]:flex-1 !px-2"
+                      disabled={!onNovaProposta}
+                      onClick={onNovaProposta}
+                    >
+                      <Icon icon={Handshake} size="sm" className="shrink-0" aria-hidden />
+                      <span className="truncate">{copy.botaoNovaProposta}</span>
+                    </Button>
+                  ) : null}
+                  {podeRegistrar ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="!h-10 min-w-0 w-full min-[480px]:flex-1 !px-2"
+                      onClick={() => onRegistrarCompleto?.(item.unidadeId, canalPreferido)}
+                    >
+                      <Icon icon={ClipboardList} size="sm" className="shrink-0" aria-hidden />
+                      <span className="truncate">{copy.botaoRegistrar}</span>
+                    </Button>
+                  ) : null}
+                </>
+              ) : (
+                <>
+                  {podeProposta ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="!h-10 min-w-0 w-full min-[480px]:flex-1 !px-2"
+                      disabled={!onNovaProposta}
+                      onClick={onNovaProposta}
+                    >
+                      <Icon icon={Handshake} size="sm" className="shrink-0" aria-hidden />
+                      <span className="truncate">{copy.botaoNovaProposta}</span>
+                    </Button>
+                  ) : null}
+                  {podeJuridico ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="!h-10 min-w-0 w-full min-[480px]:flex-1 !px-2"
+                      disabled={!onEncaminharJuridico}
+                      onClick={onEncaminharJuridico}
+                    >
+                      <Icon icon={Scale} size="sm" className="shrink-0" aria-hidden />
+                      <span className="truncate">{copy.botaoJuridico}</span>
+                    </Button>
+                  ) : null}
+                  {podeRegistrar ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="primary"
+                      className="!h-10 min-w-0 w-full min-[480px]:flex-1 !px-2"
+                      onClick={() => onRegistrarCompleto?.(item.unidadeId, canalPreferido)}
+                    >
+                      <Icon icon={ClipboardList} size="sm" className="shrink-0" aria-hidden />
+                      <span className="truncate">{copy.botaoRegistrar}</span>
+                    </Button>
+                  ) : null}
+                </>
+              )}
+            </div>
           </div>
+        ) : permissoesCarregando ? (
+          <p className="text-body-sm text-on-surface-variant">Carregando ações…</p>
         ) : (
-          <p className="text-body-sm text-on-surface-variant">Sem permissão para ações nesta unidade.</p>
+          <p className="text-body-sm text-on-surface-variant">{copy.semPermissaoAcoes}</p>
         )}
       </footer>
     </article>

@@ -14,7 +14,7 @@ Gestão de colaboradores, login individual, código RE para todos os colaborador
 
 ## Rotas e telas
 
-- `/login` — `src/app/login/page.tsx` — entrada com código e senha; layout split (fundo `public/images/login/bg-split.jpg`, painel institucional à esquerda em `lg+`, card escuro com logo oficial à direita)
+- `/login` — `src/app/login/page.tsx` — entrada com código e senha (`PasswordInput` com mostrar/ocultar); layout split (fundo `public/images/login/bg-split.jpg`, painel institucional à esquerda em `lg+`, card escuro com logo oficial à direita)
 - `/usuarios` (menu **Colaboradores**) — `src/app/usuarios/page.tsx` — abas **Por cargo** / **Geral** (`ColaboradoresVisaoListagemTabs`) com importar/exportar na mesma faixa da inadimplência; abaixo delas, barra de situação **Todos** / **Ativos** / **Inativos** (`ColaboradoresSituacaoTabs`, `ListagemRecorteTabs` card); listagem por cargo em acordeão (`ColaboradoresPorCargoLista`); CRUD, RE e condomínios do advogado (sheet)
 
 ## Perfis e permissões
@@ -79,7 +79,7 @@ Sincronização cliente: `src/lib/usuarios/sync-cliente.ts` (`garantirUsuariosPe
 - Login individual com senha; autoria de atendimentos pelo colaborador logado (não escolhível manualmente).
 - Perfil com `usuarios.editar` (Administradora no seed) pode alterar nome, cargo, telefone, e-mail, situação, condomínios (advogado) e senha. Na edição, senha vazia preserva a atual; senha preenchida é rehashed no servidor (`PATCH /api/usuarios/:id`).
 - Senha inicial de demonstração: `12345` para os usuários de exemplo (hash em `catalogo.ts`).
-- Login: colaboradores usam o **código RE** (ou login legado do seed). `buscarUsuarioPorCodigoLogin` aceita `codigo` ou `codigoRe`. E-mail único no cadastro.
+- Login: colaboradores usam o **código RE** (ou login legado do seed). `buscarUsuarioPorCodigoLogin` aceita `codigo` ou `codigoRe`. **E-mail opcional** no cadastro/edição pela administradora; quando informado, deve ser válido e único entre colaboradores com e-mail preenchido.
 - RE é o login e o identificador operacional de todo colaborador; **não** é senha.
 
 ## Integrações
@@ -91,7 +91,7 @@ Nenhuma.
 - Login: carregando, erro de credencial, envio.
 - Listagem (`/usuarios`): cabeçalho (descrição + **Novo**), `FilterBar` (busca e cargo), bloco único (card) com abas **Todos** / **Ativos** / **Inativos** e **Exportar** / **Importar** no topo, tabela com colunas alinhadas à esquerda (**Nome**, **Cargo**, **Situação**, **Contato** e **Último acesso**) (avatar + `RE - …` sob o nome), badge de situação com ponto, contato (e-mail com ícone), último acesso (placeholder `—` até persistência), ações centralizadas; exportação CSV/XLS/PDF do recorte filtrado; paginação `1–n de total colaboradores` (20 por página). Listagem respeita o recorte após **Filtrar** e a aba de situação. Ao abrir, sincroniza colaboradores e cargos com a API.
 - Listagem: gestão administrativa exibe **nome** completo; RE sob o nome (todos os colaboradores). Coluna **Ação** fixa à direita (menu editar/desativar/excluir).
-- Sheet: sem campo de código de login nem edição de RE (RE é gerado no cadastro e usado como login); Contato + E-mail na mesma linha; demais campos editáveis pela administradora, inclusive **nova senha** (opcional, com `SheetHelpText`) e situação; checkboxes de condomínio para advogado; `Input`/`Select` com `icon` à esquerda.
+- Sheet: sem campo de código de login nem edição de RE (RE é gerado no cadastro e usado como login); Contato + E-mail na mesma linha; **Senha** e **Confirmar senha** na mesma linha (`PasswordInput` com alternância mostrar/ocultar); demais campos editáveis pela administradora, inclusive **nova senha** (opcional na edição, com `SheetHelpText`) e situação; checkboxes de condomínio para advogado; `Input`/`Select` com `icon` à esquerda.
 
 ## Pendências e decisões
 

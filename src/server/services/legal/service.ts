@@ -30,7 +30,7 @@ import {
 } from "@/lib/db/repositories/legal-repository";
 import { requireUnitInScope, scopeCondominiumIds } from "@/lib/db/service-context";
 import { resolverPerfilOperacional } from "@/lib/perfil-operacional";
-import { ehAdministradora, temPermissao } from "@/lib/permissions/check";
+import { ehAdministradora, encaminhamentoJuridicoImediato, temPermissao } from "@/lib/permissions/check";
 import { resolverPermissoesUsuario } from "@/lib/permissions/access";
 
 export class JuridicoServiceError extends Error {
@@ -302,7 +302,7 @@ export async function criarEncaminhamentoJuridico(
   }
 
   const perm = await assertPermissaoJuridico(userId, "criar");
-  const statusInicial = ehAdministradora(perm) ? "Encaminhado" : "Aguardando aprovação";
+  const statusInicial = encaminhamentoJuridicoImediato(perm) ? "Encaminhado" : "Aguardando aprovação";
 
   const debitoIds = await validarDebitos(input.unidadeId, input.debitoIds);
   const condominio = await findCondominiumById(input.condominioId);

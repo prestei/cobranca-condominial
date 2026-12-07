@@ -95,6 +95,7 @@ Fluxo não organizado, anotações em papéis, planilhas grandes e sem conferên
 #### Advogado
 
 - Login → resumo geral com métricas e KPIs importantes
+- Acompanhar e registrar atendimentos (palitagem) nos condomínios vinculados (`atendimentos.ler/criar/editar`)
 - Consultar relatórios e histórico dos condomínios sob sua responsabilidade
 - Em **Negociações**, analisar, ajustar e decidir propostas (**Em análise**) nos condomínios vinculados, conforme `negociacoes.ler`, `editar`, `confirmar`, `recusar` e `cancelar` no cargo
 
@@ -107,7 +108,7 @@ Fluxo não organizado, anotações em papéis, planilhas grandes e sem conferên
 - Rota `/` carrega `GET /api/dashboard` (`dashboard.ler`); layout e métricas variam por perfil (administradora, atendente, advogado), sempre com escopo validado no servidor.
 - **Administradora:** carteira completa — inadimplência (totais deduplicados, faixas, condomínios, advogados responsáveis), resumo da fila de cobranças, operação dos últimos 7 dias, retornos pendentes (identificação por RE na tabela).
 - **Atendente:** home com resumo do dia (pendentes, fila, contatos de hoje, taxa de resposta), próximos retornos com atalho **Atender** (uma linha por unidade; retornos extras da mesma unidade aparecem como contagem), ações rápidas (**Agendar atendimento**, ver agenda, abrir fila); **Minha agenda** (`/minha-agenda`) com visual de agenda do histórico de palitagens dia a dia (somente autoria do login) e CTA **Agendar** por dia vazio; fila da carteira (atribuição vigente).
-- **Advogado:** menu lateral dedicado (rotina: início, jurídico, negociações, notificações; carteira; relatórios); início com saudação, alertas de propostas em análise, parcelas vencidas e encaminhamentos; condomínios vinculados, indicadores de débitos no escopo, ranking por condomínio, resumo de encaminhamentos e negociações no escopo; em `/juridico`, lista plana dos próprios encaminhamentos (sem visão “por advogados” da gestão).
+- **Advogado:** menu lateral dedicado (rotina: início, atendimentos, jurídico, negociações, notificações; carteira; relatórios); início com saudação, alertas de propostas em análise, parcelas vencidas e encaminhamentos; condomínios vinculados, indicadores de débitos no escopo, ranking por condomínio, resumo de encaminhamentos e negociações no escopo; em `/juridico`, lista plana dos próprios encaminhamentos (sem visão “por advogados” da gestão).
 - Valores monetários formatados em pt-BR; estados de carregamento, erro e ausência de dados; sem metas ou pontuações inventadas.
 - **Busca global e exportação da carteira (T35):** busca textual na home (`GET /api/dashboard/busca`) com resultados por categoria (RE, condomínio, unidade, cobrança, atendimento), respeitando escopo e permissões; exportação CSV/XLS no servidor (`GET /api/dashboard/export`) das listagens autorizadas (fila ou atendimentos) com os **mesmos filtros** do dashboard, colunas conforme perfil (valores monetários só com `debitos.ler`), data/hora de geração, limite de volume e registro em auditoria — sem dados de carteira de outros colaboradores fora do escopo.
 
@@ -155,7 +156,7 @@ Fluxo não organizado, anotações em papéis, planilhas grandes e sem conferên
 - **Situação na fila:** coluna operacional **Novo** → **Em cobrança** (após atribuição por RE) → **Em negociação** (proposta encaminhada ou acordo formalizado / débito em negociação), calculada no servidor; filtro `situacao` aceita esses três valores.
 - **Atendente:** layout operação **master–detail** (fila lateral + painel com linha do tempo, concluir retorno e registrar contato); somente unidades com atribuição vigente ao seu RE; chips **Período**, **Sem retorno** e **Atrasados**; atalhos **WhatsApp** / **E-mail** no painel do caso.
 - **Administradora:** visão de gestão com KPIs, filtros e abas **Por condomínio** (padrão), **Por atendente** e **Geral**; painéis recolhíveis nas visões agrupadas; tabela plana e paginação no servidor na visão Geral; seleção em lote e distribuição por RE; coluna RE responsável nas tabelas.
-- **Advogado:** sem `atendimentos.ler` — não acessa a fila operacional.
+- **Advogado:** `atendimentos.ler/criar/editar` — fila e palitagem nos condomínios vinculados (sem restrição à carteira RE do atendente); pode encaminhar ao jurídico direto (`juridico.criar`, status **Encaminhado**).
 - Quitada / inativa cadastral não entra na fila; histórico permanece na aba Registros e em unidades.
 - Regra de **quando** o débito entra em cobrança: pendente de aprovação (fora do T08).
 

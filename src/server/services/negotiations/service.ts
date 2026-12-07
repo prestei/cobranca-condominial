@@ -1,5 +1,6 @@
 import {
   agoraIso,
+  condominioAtendeAdvogado,
   debitoEmAbertoOperacional,
   statusPropostaNegociacao,
   type PropostaNegociacao,
@@ -136,7 +137,7 @@ async function propostaVisivelParaUsuario(userId: number, proposta: PropostaNego
   if (proposta.advogadoResponsavelId === userId) return true;
   if (temPermissao(perm, "negociacoes", "ler") && usuario) {
     const condominio = cadastros.condominios.find((item) => item.id === proposta.condominioId);
-    if (condominio?.advogados.includes(usuario.nome)) return true;
+    if (condominio && condominioAtendeAdvogado(condominio, usuario.nome)) return true;
   }
 
   if (temPermissao(perm, "atendimentos", "ler")) {

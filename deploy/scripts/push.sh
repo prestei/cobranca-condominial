@@ -10,6 +10,12 @@ SECRETS="${DEPLOY}/secrets/vps.env"
 PY="${DEPLOY}/scripts/ssh_pty.py"
 ASSISTENTE="${DEPLOY}/scripts/subir-vps.py"
 
+RESET_PRODUCAO=0
+if [[ "${1:-}" == "--reset-producao" ]]; then
+  RESET_PRODUCAO=1
+  shift
+fi
+
 if [[ "${1:-}" == "--assistente" || "${1:-}" == "-i" || ! -f "$SECRETS" ]]; then
   exec python3 "$ASSISTENTE"
 fi
@@ -58,8 +64,13 @@ PY
 echo "==> Bootstrap remoto (idempotente)"
 python3 "$PY" ssh "DOMAIN='${DOMAIN}' APP_DIR='${APP_DIR}' INSTALL_LOCAL_POSTGRES=1 bash '${APP_DIR}/deploy/scripts/remote-bootstrap.sh'"
 
-echo "==> Deploy (migrate + build + restart)"
-python3 "$PY" ssh "APP_DIR='${APP_DIR}' bash '${APP_DIR}/deploy/scripts/ci-remote-deploy.sh'"
+if [[ "$RESET_PRODUCAO" == 1 ]]; then
+  echo "==> RESET produção: zera banco (só identidade) + deploy sem catálogo demo"
+  python3 "$PY" ssh "APP_DIR='${APP_DIR}' bash '${APP_DIR}/deploy/scripts/producao-reset-e-deploy.sh'"
+else
+  echo "==> Deploy (migrate + build + restart)"
+  python3 "$PY" ssh "APP_DIR='${APP_DIR}' bash '${APP_DIR}/deploy/scripts/ci-remote-deploy.sh'"
+fi
 
 echo
 echo "Deploy concluído"

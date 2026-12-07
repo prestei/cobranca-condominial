@@ -1,4 +1,4 @@
-import { agoraIso, escopoCondominios, escopoUnidades, formatarData, situacaoRetorno, type Atendimento, type AtribuicaoCobranca, type Cadastros, type NotificacaoFalha, type NotificacaoInterna } from "@/data/catalogo";
+import { agoraIso, escopoCondominios, escopoUnidades, situacaoRetorno, type Atendimento, type AtribuicaoCobranca, type Cadastros, type NotificacaoFalha, type NotificacaoInterna } from "@/data/catalogo";
 import { loadCadastrosForScope, loadFullOperationalCadastros } from "@/lib/db/cadastros-scope";
 import { findCondominiumById } from "@/lib/db/repositories/condominium-repository";
 import {
@@ -23,6 +23,14 @@ import { resolverUrlRegistroNotificacao } from "@/lib/notificacoes/helpers";
 import { formatRelativeNotificationTime } from "@/lib/notificacoes/relative-time";
 import { agruparNotificacoesEtapasAcordo } from "@/lib/notificacoes/agrupar-notificacoes-acordo";
 import { listNegotiationProposals } from "@/lib/db/repositories/negotiation-repository";
+import {
+  montarDescricaoCobrancaAtribuida,
+  montarDescricaoCobrancaAtribuidaLote,
+  montarDescricaoNotificacaoRetorno,
+  tituloCobrancaAtribuida,
+  tituloNotificacaoRetornoAgendado,
+  tituloNotificacaoRetornoLembreteHoje,
+} from "@/lib/notificacoes/reminder-descriptions";
 
 export class NotificacaoServiceError extends Error {
   constructor(
@@ -98,12 +106,16 @@ async function registrarFalha(entry: Omit<NotificacaoFalha, "id" | "ocorridoEm">
   await prependNotificationFailure(registro);
 }
 
-async function rotuloUnidade(unidadeId: number): Promise<string> {
+async function rotulosUnidade(unidadeId: number) {
   const unidade = await findUnitById(unidadeId);
-  if (!unidade) return "—";
+  if (!unidade) {
+    return { condominioNome: "—", unidadeIdentificacao: "—" };
+  }
   const condominio = await findCondominiumById(unidade.condominioId);
-  const nomeCondo = condominio?.nome ?? "—";
-  return `${nomeCondo} · ${unidade.identificacao}`;
+  return {
+    condominioNome: condominio?.nome ?? "—",
+    unidadeIdentificacao: unidade.identificacao,
+  };
 }
 
 async function criarNotificacao(
@@ -146,13 +158,14 @@ export async function emitirNotificacaoRetornoAgendado(atendimento: Atendimento)
   const dataRef = atendimento.dataProximaAcao.slice(0, 10);
   const chaveIdempotencia = `retorno_agendado:${atendimento.id}:${destinatarioId}:${dataRef}`;
   const unidade = await findUnitById(unidadeId);
+  const rotulos = await rotulosUnidade(unidadeId);
 
   return criarNotificacao({
     chaveIdempotencia,
     evento: "retorno_agendado",
     destinatarioId,
-    titulo: "Retorno agendado",
-    descricao: `${await rotuloUnidade(unidadeId)} · previsto para ${formatarData(atendimento.dataProximaAcao)}`,
+    titulo: tituloNotificacaoRetornoAgendado(rotulos),
+    descricao: montarDescricaoNotificacaoRetorno(rotulos, atendimento),
     entidadeTipo: "service_ticket",
     registroId: atendimento.id,
     unidadeId,
@@ -168,13 +181,14 @@ export async function emitirNotificacaoCobrancaAtribuida(atribuicao: AtribuicaoC
   const destinatarioId = atribuicao.atendenteId;
   const chaveIdempotencia = `cobranca_atribuida:${atribuicao.id}:${destinatarioId}`;
   const unidade = await findUnitById(atribuicao.unidadeId);
+  const rotulos = await rotulosUnidade(atribuicao.unidadeId);
 
   return criarNotificacao({
     chaveIdempotencia,
     evento: "cobranca_atribuida",
     destinatarioId,
-    titulo: "Cobrança atribuída à sua carteira",
-    descricao: `${await rotuloUnidade(atribuicao.unidadeId)} · ${atribuicao.motivo || "Nova atribuição"}`,
+    titulo: tituloCobrancaAtribuida(rotulos.unidadeIdentificacao),
+    descricao: montarDescricaoCobrancaAtribuida(rotulos, atribuicao.motivo),
     entidadeTipo: "collection_assignment",
     registroId: String(atribuicao.id),
     unidadeId: atribuicao.unidadeId,
@@ -204,9 +218,7 @@ export async function emitirNotificacoesCobrancaAtribuida(atribuicoes: Atribuica
     const motivo = grupo[0]?.motivo?.trim();
     const qtd = grupo.length;
     const titulo = `${qtd} cobranças atribuídas à sua carteira`;
-    const descricao = motivo
-      ? `${qtd} novas cobranças · ${motivo}`
-      : `${qtd} novas cobranças foram atribuídas à sua carteira`;
+    const descricao = montarDescricaoCobrancaAtribuidaLote(qtd, motivo);
 
     await criarNotificacao({
       chaveIdempotencia,
@@ -244,14 +256,15 @@ export async function processarLembretesRetornoHoje(referenciaIso = agoraIso()) 
 
     const unidadeId = Number(atendimento.unidadeId);
     const unidade = cadastros.unidades.find((u) => u.id === unidadeId);
+    const rotulos = await rotulosUnidade(unidadeId);
     const chaveIdempotencia = `retorno_lembrete_hoje:${atendimento.id}:${destinatarioId}:${hoje}`;
 
     await criarNotificacao({
       chaveIdempotencia,
       evento: "retorno_lembrete_hoje",
       destinatarioId,
-      titulo: "Retorno previsto para hoje",
-      descricao: `${await rotuloUnidade(unidadeId)} · ${atendimento.proximaAcao || "Retorno pendente"}`,
+      titulo: tituloNotificacaoRetornoLembreteHoje(rotulos),
+      descricao: montarDescricaoNotificacaoRetorno(rotulos, atendimento, { lembreteHoje: true }),
       entidadeTipo: "service_ticket",
       registroId: atendimento.id,
       unidadeId,
@@ -268,6 +281,11 @@ export type NotificacaoApresentacao = NotificacaoInterna & {
 export { resolverUrlRegistroNotificacao };
 
 async function usuarioAcessaRegistro(userId: number, item: NotificacaoInterna, cadastros: Cadastros): Promise<boolean> {
+  /** Caixa pessoal: quem recebeu o alerta pode abrir o deep link do lembrete. */
+  if (item.destinatarioId === userId) {
+    return true;
+  }
+
   if (cobrancaAtribuidaEmLote(item)) {
     if (item.destinatarioId !== userId) return false;
     const permLote = permissoesDoUsuarioId(userId, cadastros);
