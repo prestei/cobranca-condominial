@@ -24,7 +24,7 @@ function NegociacoesPageContent() {
   const searchParams = useSearchParams();
   const cadastros = useCadastros();
   const { refetch } = useCadastrosStatus();
-  const { pode, permissoes } = usePermissao();
+  const { pode, permissoes, carregando: permissoesCarregando } = usePermissao();
 
   const podeLer = pode("negociacoes", "ler") || pode("atendimentos", "ler");
   const podeCriar = pode("negociacoes", "criar") || pode("atendimentos", "criar");
@@ -159,6 +159,17 @@ function NegociacoesPageContent() {
     const inicio = (page - 1) * PAGE_SIZE;
     return propostasVisiveis.slice(inicio, inicio + PAGE_SIZE);
   }, [propostasVisiveis, page]);
+
+  if (permissoesCarregando) {
+    return (
+      <WorkspaceShell>
+        <PageHeader title="Negociações" description="Propostas de acordo e acompanhamento de parcelas." />
+        <PageContent>
+          <SkeletonListPage />
+        </PageContent>
+      </WorkspaceShell>
+    );
+  }
 
   if (!podeLer) {
     return (

@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      reset_producao:
+        description: Zera o PostgreSQL (cargos + PRESTEI) e faz deploy completo
+        type: boolean
+        default: false
 
 concurrency:
   group: deploy-production
@@ -52,14 +57,21 @@ jobs:
             GITHUB_DEPLOY_TOKEN='${DEPLOY_REPO_TOKEN:-}' \
             bash /tmp/cobranca-remote-git-sync.sh"
 
-      - name: Build e restart na VPS
+      - name: Deploy na VPS (reset opcional)
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
           VPS_APP_DIR: ${{ secrets.VPS_APP_DIR }}
+          RESET_PRODUCAO: ${{ github.event_name == 'workflow_dispatch' && inputs.reset_producao == true && '1' || '' }}
         run: |
           set -euo pipefail
           USER_NAME="${VPS_USER:-root}"
           APP_DIR="${VPS_APP_DIR:-/opt/cobranca-condominial}"
-          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "${USER_NAME}@${VPS_HOST}" \
-            "APP_DIR='${APP_DIR}' bash '${APP_DIR}/deploy/scripts/ci-remote-deploy.sh'"
+          if [[ "${RESET_PRODUCAO}" == "1" ]]; then
+            echo "==> Reset produção: banco identidade mínima + deploy"
+            ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "${USER_NAME}@${VPS_HOST}" \
+              "APP_DIR='${APP_DIR}' bash '${APP_DIR}/deploy/scripts/producao-reset-e-deploy.sh'"
+          else
+            ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "${USER_NAME}@${VPS_HOST}" \
+              "APP_DIR='${APP_DIR}' bash '${APP_DIR}/deploy/scripts/ci-remote-deploy.sh'"
+          fi
