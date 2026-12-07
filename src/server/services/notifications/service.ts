@@ -21,6 +21,8 @@ import { dispatchPushForInternalNotification } from "@/lib/notificacoes/push-dis
 import { pushFirebaseHabilitadoNoServidor } from "@/lib/notificacoes/firebase-config";
 import { resolverUrlRegistroNotificacao } from "@/lib/notificacoes/helpers";
 import { formatRelativeNotificationTime } from "@/lib/notificacoes/relative-time";
+import { agruparNotificacoesEtapasAcordo } from "@/lib/notificacoes/agrupar-notificacoes-acordo";
+import { listNegotiationProposals } from "@/lib/db/repositories/negotiation-repository";
 
 export class NotificacaoServiceError extends Error {
   constructor(
@@ -53,18 +55,6 @@ const preferenciasPadrao: PreferenciasNotificacaoUsuario = {
   lembreteRetornoHoje: true,
   horarioLembrete: "08:00",
 };
-
-/** Somente testes — simula falha ao persistir notificação. */
-let simularFalhaPersistencia = false;
-
-export function setSimularFalhaNotificacao(ativo: boolean) {
-  simularFalhaPersistencia = ativo;
-}
-
-export function resetPreferenciasNotificacaoTestes() {
-  preferenciasPorUsuario.clear();
-  simularFalhaPersistencia = false;
-}
 
 export function obterPreferenciasNotificacao(userId: number): PreferenciasNotificacaoUsuario {
   return { ...(preferenciasPorUsuario.get(userId) ?? preferenciasPadrao) };
@@ -128,16 +118,6 @@ async function criarNotificacao(
   const existente = await findInternalNotificationByIdempotencyKey(input.chaveIdempotencia);
   if (existente) return existente;
 
-  if (simularFalhaPersistencia) {
-    await registrarFalha({
-      chaveIdempotencia: input.chaveIdempotencia,
-      evento: input.evento,
-      destinatarioId: input.destinatarioId,
-      erro: "Falha simulada do serviço de notificação.",
-    });
-    return null;
-  }
-
   try {
     const salvo = await createInternalNotification({
       criadoEm: agoraIso(),
@@ -180,6 +160,10 @@ export async function emitirNotificacaoRetornoAgendado(atendimento: Atendimento)
   });
 }
 
+function cobrancaAtribuidaEmLote(item: Pick<NotificacaoInterna, "evento" | "registroId">): boolean {
+  return item.evento === "cobranca_atribuida" && item.registroId.startsWith("lote:");
+}
+
 export async function emitirNotificacaoCobrancaAtribuida(atribuicao: AtribuicaoCobranca): Promise<NotificacaoInterna | null> {
   const destinatarioId = atribuicao.atendenteId;
   const chaveIdempotencia = `cobranca_atribuida:${atribuicao.id}:${destinatarioId}`;
@@ -196,6 +180,46 @@ export async function emitirNotificacaoCobrancaAtribuida(atribuicao: AtribuicaoC
     unidadeId: atribuicao.unidadeId,
     condominioId: unidade?.condominioId ?? null,
   });
+}
+
+/** Uma notificação por atendente; várias unidades no mesmo lote viram um único alerta. */
+export async function emitirNotificacoesCobrancaAtribuida(atribuicoes: AtribuicaoCobranca[]): Promise<void> {
+  if (atribuicoes.length === 0) return;
+
+  const porAtendente = new Map<number, AtribuicaoCobranca[]>();
+  for (const atribuicao of atribuicoes) {
+    const grupo = porAtendente.get(atribuicao.atendenteId) ?? [];
+    grupo.push(atribuicao);
+    porAtendente.set(atribuicao.atendenteId, grupo);
+  }
+
+  for (const [destinatarioId, grupo] of porAtendente) {
+    if (grupo.length === 1) {
+      await emitirNotificacaoCobrancaAtribuida(grupo[0]!);
+      continue;
+    }
+
+    const idsOrdenados = grupo.map((item) => item.id).sort((a, b) => a - b);
+    const chaveIdempotencia = `cobranca_atribuida:lote:${destinatarioId}:${idsOrdenados.join(",")}`;
+    const motivo = grupo[0]?.motivo?.trim();
+    const qtd = grupo.length;
+    const titulo = `${qtd} cobranças atribuídas à sua carteira`;
+    const descricao = motivo
+      ? `${qtd} novas cobranças · ${motivo}`
+      : `${qtd} novas cobranças foram atribuídas à sua carteira`;
+
+    await criarNotificacao({
+      chaveIdempotencia,
+      evento: "cobranca_atribuida",
+      destinatarioId,
+      titulo,
+      descricao,
+      entidadeTipo: "collection_assignment",
+      registroId: `lote:${idsOrdenados.join("-")}`,
+      unidadeId: 0,
+      condominioId: null,
+    });
+  }
 }
 
 /** Reprocessa lembrete diário de retornos para hoje (idempotente por dia). */
@@ -244,8 +268,15 @@ export type NotificacaoApresentacao = NotificacaoInterna & {
 export { resolverUrlRegistroNotificacao };
 
 async function usuarioAcessaRegistro(userId: number, item: NotificacaoInterna, cadastros: Cadastros): Promise<boolean> {
+  if (cobrancaAtribuidaEmLote(item)) {
+    if (item.destinatarioId !== userId) return false;
+    const permLote = permissoesDoUsuarioId(userId, cadastros);
+    if (temPermissao(permLote, "usuarios", "criar")) return true;
+    return temPermissao(permLote, "atendimentos", "ler");
+  }
+
   const idsCondominio = new Set(escopoCondominios(cadastros, userId).map((c) => c.id));
-  const unidade = cadastros.unidades.find((u) => u.id === item.unidadeId);
+  const unidade = item.unidadeId ? cadastros.unidades.find((u) => u.id === item.unidadeId) : undefined;
   if (!unidade || !idsCondominio.has(unidade.condominioId)) return false;
 
   const perm = permissoesDoUsuarioId(userId, cadastros);
@@ -324,6 +355,12 @@ async function garantirEfeitosColateraisNotificacoes() {
   await efeitosColateraisEmAndamento;
 }
 
+async function notificacoesVisiveisAgrupadas(userId: number): Promise<NotificacaoInterna[]> {
+  const lista = await listInternalNotificationsByRecipient(userId);
+  const propostas = await listNegotiationProposals();
+  return agruparNotificacoesEtapasAcordo(lista, propostas);
+}
+
 export async function listarNotificacoes(
   userId: number,
   opcoes?: { limit?: number; apenasNaoLidas?: boolean },
@@ -332,7 +369,7 @@ export async function listarNotificacoes(
   await garantirEfeitosColateraisNotificacoes();
 
   const limit = Math.min(100, Math.max(1, opcoes?.limit ?? 20));
-  let lista = await listInternalNotificationsByRecipient(userId);
+  let lista = await notificacoesVisiveisAgrupadas(userId);
   if (opcoes?.apenasNaoLidas) {
     lista = lista.filter((item) => !item.lidaEm);
   }
@@ -344,7 +381,7 @@ export async function listarNotificacoes(
 
 export async function contarNotificacoesNaoLidas(userId: number) {
   await assertPodeConsultarNotificacoes(userId);
-  const lista = await listInternalNotificationsByRecipient(userId);
+  const lista = await notificacoesVisiveisAgrupadas(userId);
   return lista.filter((item) => !item.lidaEm).length;
 }
 

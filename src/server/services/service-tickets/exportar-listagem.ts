@@ -1,4 +1,5 @@
 import type { TableExportFormat } from "@/components/table";
+import { rotuloIdentificacaoUnidade } from "@/shared/lib/fila-helpers";
 import { exportarCsv, exportarExcel, exportarPdf } from "@/lib/exportar";
 
 type ToastApi = (options: {
@@ -64,7 +65,7 @@ export function linhasFilaExport(
 ) {
   return itens.map((item) => [
     nomeCondominio(item.condominioId),
-    item.bloco ? `${item.identificacao} · ${item.bloco}` : item.identificacao,
+    rotuloIdentificacaoUnidade(item.identificacao, item.bloco),
     item.valorInadimplencia ?? "—",
     item.diasAtrasoMax > 0 ? String(item.diasAtrasoMax) : "0",
     item.situacao,

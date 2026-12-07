@@ -553,36 +553,42 @@ export function PropostaNegociacaoExclusiva({ propostaId, cadastros, onVoltar, o
                 </Button>
               ) : null}
             </div>
-            <div className="rounded-lg border border-border-subtle bg-surface-card p-lg shadow-card">
+            <div className="rounded-lg border border-border-subtle bg-surface-card p-md shadow-card min-[640px]:p-lg">
               {historico.length === 0 ? (
                 <p className="text-body-md text-on-surface-variant">Sem eventos auditados ainda.</p>
               ) : (
-                <ol className="relative flex flex-col gap-lg border-l-2 border-primary-fixed/35 py-xs pl-md">
+                <ol className="relative flex flex-col gap-md" aria-label="Eventos da negociação">
+                  <span
+                    className="pointer-events-none absolute inset-y-2 left-[11px] w-px bg-border-subtle"
+                    aria-hidden
+                  />
                   {historicoVisivel.map((item, index) => (
-                    <li key={`${item.data}-${item.titulo}-${index}`} className="relative pl-sm">
+                    <li key={`${item.data}-${item.titulo}-${index}`} className="relative pl-7">
                       <span
                         className={[
-                          "absolute -left-[calc(0.5rem+7px)] top-[0.45rem] size-2.5 rounded-full",
+                          "absolute left-[11px] top-3 size-2.5 -translate-x-1/2 rounded-full ring-2 ring-surface-card",
                           item.destaque
                             ? "bg-status-settled"
-                            : "border-2 border-border-subtle bg-surface-card",
+                            : "border border-border-subtle bg-surface-container-low",
                         ].join(" ")}
                         aria-hidden
                       />
-                      <p className="text-body-md font-medium leading-snug text-on-surface">{item.titulo}</p>
-                      <p className="mt-xs text-body-md leading-snug text-on-surface-variant">
-                        <time dateTime={item.data.slice(0, 10)} className="tabular-nums">
-                          {formatarData(item.data.slice(0, 10))}
-                        </time>
-                        {item.usuario && item.usuario !== "—" ? (
-                          <>
-                            <span className="px-xs text-on-surface-variant/50" aria-hidden>
-                              ·
-                            </span>
-                            <span>{item.usuario}</span>
-                          </>
-                        ) : null}
-                      </p>
+                      <div className="min-w-0 rounded-md border border-border-subtle/80 bg-surface-container-lowest px-md py-sm">
+                        <p className="text-label-md leading-snug text-on-surface">{item.titulo}</p>
+                        <p className="mt-xs flex flex-wrap items-center gap-x-xs gap-y-0 text-body-sm leading-snug text-on-surface-variant">
+                          <time dateTime={item.data.slice(0, 10)} className="tabular-nums">
+                            {formatarData(item.data.slice(0, 10))}
+                          </time>
+                          {item.usuario && item.usuario !== "—" ? (
+                            <>
+                              <span className="text-on-surface-variant/50" aria-hidden>
+                                ·
+                              </span>
+                              <span>{item.usuario}</span>
+                            </>
+                          ) : null}
+                        </p>
+                      </div>
                     </li>
                   ))}
                 </ol>

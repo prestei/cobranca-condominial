@@ -17,6 +17,9 @@ export function resolverUrlRegistroNotificacao(item: NotificacaoInterna): string
     return `/atendimentos?retorno=todos&atendimento=${encodeURIComponent(item.registroId)}`;
   }
   if (item.entidadeTipo === "collection_assignment") {
+    if (item.registroId.startsWith("lote:") || !item.unidadeId) {
+      return "/atendimentos";
+    }
     return `/atendimentos?unidade=${item.unidadeId}`;
   }
   if (item.entidadeTipo === "debt" && item.condominioId) {

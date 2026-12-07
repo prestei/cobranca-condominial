@@ -47,8 +47,8 @@ export const ROTULO_TIPO_PENDENCIA: Record<TipoPendenciaId, string> = {
   sem_movimentacao: "Sem movimentação",
 };
 
-export const CATEGORIAS_PENDENCIA: { id: CategoriaPendenciaId | "todas"; rotulo: string }[] = [
-  { id: "todas", rotulo: "Todas" },
+export const CATEGORIAS_PENDENCIA: { id: CategoriaPendenciaId | "pendentes"; rotulo: string }[] = [
+  { id: "pendentes", rotulo: "Pendentes" },
   { id: "hoje", rotulo: "Pendências de hoje" },
   { id: "atrasadas", rotulo: "Pendências atrasadas" },
   { id: "proximos_retornos", rotulo: "Próximos retornos" },

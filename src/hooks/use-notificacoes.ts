@@ -1,7 +1,7 @@
 "use client";
 
 import { useCadastrosStatus } from "@/hooks/use-cadastros";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { useAuth } from "@/context/auth-context";
 import { NotificacaoInterna } from "@/data/catalogo";
 
@@ -9,6 +9,25 @@ export type NotificacaoUi = NotificacaoInterna & {
   urlRegistro: string | null;
   relativo: string;
 };
+
+export type ResultadoConsultaNotificacao =
+  | { ok: true; notificacao?: NotificacaoUi }
+  | { ok: false; error: string };
+
+function aplicarNotificacaoAtualizada(
+  setItens: Dispatch<SetStateAction<NotificacaoUi[]>>,
+  setNaoLidas: Dispatch<SetStateAction<number>>,
+  id: number,
+  notificacao: NotificacaoUi,
+) {
+  setItens((current) => {
+    const anterior = current.find((item) => item.id === id);
+    if (anterior && !anterior.lidaEm && notificacao.lidaEm) {
+      setNaoLidas((n) => Math.max(0, n - 1));
+    }
+    return current.map((item) => (item.id === id ? notificacao : item));
+  });
+}
 
 export function useNotificacoes() {
   const { refetch } = useCadastrosStatus();
@@ -58,37 +77,37 @@ export function useNotificacoes() {
     void recarregar();
   }, [recarregar]);
 
-  const marcarLida = useCallback(
-    async (id: number) => {
+  const lerNotificacao = useCallback(
+    async (id: number): Promise<ResultadoConsultaNotificacao> => {
       const response = await fetch(`/api/notificacoes/${id}/lida`, {
         method: "POST",
         credentials: "same-origin",
       });
-      if (!response.ok) return false;
-      const payload = (await response.json()) as { notificacao?: NotificacaoUi };
+      const payload = (await response.json()) as { error?: string; notificacao?: NotificacaoUi };
+      if (!response.ok) {
+        return { ok: false, error: payload.error ?? "Não foi possível marcar como lida." };
+      }
       if (payload.notificacao) {
-        setItens((current) => current.map((item) => (item.id === id ? payload.notificacao! : item)));
-        setNaoLidas((n) => Math.max(0, n - 1));
+        aplicarNotificacaoAtualizada(setItens, setNaoLidas, id, payload.notificacao);
         void refetch();
       }
-      return true;
+      return { ok: true, notificacao: payload.notificacao };
     },
     [refetch],
   );
 
   const abrirNotificacao = useCallback(
-    async (id: number) => {
+    async (id: number): Promise<ResultadoConsultaNotificacao> => {
       const response = await fetch(`/api/notificacoes/${id}/abrir`, { credentials: "same-origin" });
       const payload = (await response.json()) as { error?: string; notificacao?: NotificacaoUi };
       if (!response.ok) {
-        return { ok: false as const, error: payload.error ?? "Não foi possível abrir." };
+        return { ok: false, error: payload.error ?? "Não foi possível abrir." };
       }
       if (payload.notificacao) {
-        setItens((current) => current.map((item) => (item.id === id ? payload.notificacao! : item)));
-        setNaoLidas((n) => Math.max(0, n - (payload.notificacao?.lidaEm ? 1 : 0)));
+        aplicarNotificacaoAtualizada(setItens, setNaoLidas, id, payload.notificacao);
         void refetch();
       }
-      return { ok: true as const, notificacao: payload.notificacao };
+      return { ok: true, notificacao: payload.notificacao };
     },
     [refetch],
   );
@@ -99,7 +118,7 @@ export function useNotificacoes() {
     carregando,
     recarregar,
     marcarTodasLidas,
-    marcarLida,
+    lerNotificacao,
     abrirNotificacao,
   };
 }

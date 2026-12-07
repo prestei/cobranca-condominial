@@ -147,8 +147,8 @@ export function NegociacoesPainel({
           ? "Nenhuma negociação quitada"
           : status === "etapas_pendentes"
             ? "Nenhuma etapa pendente"
-            : status === "todos"
-              ? "Nenhuma negociação"
+            : status === "pendentes"
+              ? "Nenhuma negociação pendente"
               : "Nenhuma proposta"
       }
       description={
@@ -156,8 +156,8 @@ export function NegociacoesPainel({
           ? "Acordos com saldo zerado por pagamentos confirmados aparecem aqui."
           : status === "etapas_pendentes"
             ? "Todos os acordos do escopo estão com o passo a passo em dia."
-            : status === "todos"
-              ? "Não há propostas no seu escopo."
+            : status === "pendentes"
+              ? "Não há propostas em aberto no seu escopo."
               : "Altere o status no topo ou registre uma nova tratativa."
       }
     />
@@ -215,6 +215,14 @@ export function NegociacoesPainel({
             </div>
           </div>
           <div className="flex flex-wrap gap-sm">
+            <Button
+              type="button"
+              size="sm"
+              variant={status === "pendentes" ? "primary" : "secondary"}
+              onClick={() => selecionarChip("pendentes")}
+            >
+              Pendentes
+            </Button>
             {statusPropostaNegociacao.map((item) => (
               <Button
                 key={item}
@@ -241,14 +249,6 @@ export function NegociacoesPainel({
               onClick={() => selecionarChip("etapas_pendentes")}
             >
               Etapas pendentes
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={status === "todos" ? "primary" : "ghost"}
-              onClick={() => selecionarChip("todos")}
-            >
-              Todas
             </Button>
           </div>
         </div>
@@ -323,7 +323,7 @@ export function NegociacoesPainel({
             cadastros={cadastros}
             resumoPorProposta={resumoPorProposta}
             emptyState={emptyPropostas}
-            expandirTodos={status === "todos"}
+            expandirTodos={status === "pendentes"}
             onSelecionar={(id) => onSelecionar(id)}
             onEncaminharJuridico={podeEncaminharJuridico ? abrirJuridico : undefined}
           />

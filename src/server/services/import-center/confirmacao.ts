@@ -186,13 +186,18 @@ export async function executarConfirmacaoImportacaoTransacional<TPayload, TConte
       };
       const unitIds = new Set((ctx.debitosMutaveis ?? []).map((item) => item.unidadeId));
       for (const unitId of unitIds) {
-        await reavaliarQuitacaoESituacaoUnidade(unitId, {
-          userId,
-          ip: meta?.ip,
-          userAgent: meta?.userAgent,
-          source: "importacao",
-          observacao: "Reavaliação após importação de débitos (T28)",
-        });
+        try {
+          await reavaliarQuitacaoESituacaoUnidade(unitId, {
+            userId,
+            ip: meta?.ip,
+            userAgent: meta?.userAgent,
+            source: "importacao",
+            observacao: "Reavaliação após importação de débitos (T28)",
+          });
+        } catch (error) {
+          // A gravação já foi persistida; não falhar a confirmação por erro secundário de sincronização.
+          console.error("[importacao] reavaliação pós-débitos falhou para unidade", unitId, error);
+        }
       }
     }
 

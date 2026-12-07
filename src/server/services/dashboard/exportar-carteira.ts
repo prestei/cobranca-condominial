@@ -14,6 +14,7 @@ import { listarFilaCobranca, type FilaCobrancaItem } from "@/lib/fila/service";
 import { temPermissao } from "@/lib/permissions/check";
 import { permissoesDoUsuarioId } from "@/lib/permissions/access";
 import type { RelatorioExportPayload } from "@/lib/relatorios/service";
+import { rotuloIdentificacaoUnidade } from "@/shared/lib/fila-helpers";
 
 export class ExportarCarteiraError extends Error {
   constructor(
@@ -31,7 +32,7 @@ export const LIMITES_EXPORTACAO_CARTEIRA = {
 export type ListagemExportacaoCarteira = "fila" | "atendimentos";
 
 function labelUnidade(item: Pick<FilaCobrancaItem, "identificacao" | "bloco">) {
-  return item.bloco ? `${item.identificacao} · ${item.bloco}` : item.identificacao;
+  return rotuloIdentificacaoUnidade(item.identificacao, item.bloco);
 }
 
 async function filaFiltradaDashboard(
@@ -137,9 +138,7 @@ function linhasAtendimentosExport(cadastros: Cadastros, itens: Awaited<ReturnTyp
       ? cadastros.condominios.find((c) => c.id === unidade.condominioId)
       : undefined;
     const unidadeLabel = unidade
-      ? unidade.bloco
-        ? `${unidade.identificacao} · ${unidade.bloco}`
-        : unidade.identificacao
+      ? rotuloIdentificacaoUnidade(unidade.identificacao, unidade.bloco)
       : String(item.unidadeId);
     return [
       formatarData(item.dataHora),

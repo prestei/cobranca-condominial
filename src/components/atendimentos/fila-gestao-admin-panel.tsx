@@ -102,7 +102,7 @@ import {
   exportarListagem,
   linhasFilaExport,
 } from "@/lib/atendimentos/exportar-listagem";
-import { formatarProximoRetorno } from "@/shared/lib/fila-helpers";
+import { formatarProximoRetorno, rotuloIdentificacaoUnidade } from "@/shared/lib/fila-helpers";
 import type { FilaCobrancaItem, FilaCobrancaResumo, FilaOrdenacaoCampo } from "@/shared/types/fila";
 
 const retornoOpcoes = [
@@ -117,8 +117,7 @@ type VisaoListagem = "condominio" | "atendente" | "geral";
 const PAGE_SIZE_AGRUPADO = 10_000;
 
 function rotuloUnidade(item: FilaCobrancaItem) {
-  if (item.bloco) return `${item.identificacao} - ${item.bloco}`;
-  return item.identificacao;
+  return rotuloIdentificacaoUnidade(item.identificacao, item.bloco, { separador: " - " });
 }
 
 function tituloCobrancaMobile(item: FilaCobrancaItem, cadastros: Cadastros) {

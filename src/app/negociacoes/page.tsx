@@ -36,7 +36,9 @@ function NegociacoesPageContent() {
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState("");
 
-  const statusInicial = searchParams?.get("status")?.trim() || "todos";
+  const statusParam = searchParams?.get("status")?.trim();
+  const statusInicial =
+    !statusParam || statusParam === "todos" ? "pendentes" : statusParam;
   const [status, setStatus] = useState(statusInicial);
   const [page, setPage] = useState(1);
 
@@ -55,7 +57,11 @@ function NegociacoesPageContent() {
     setErro("");
     try {
       const params = new URLSearchParams();
-      if (status !== "todos" && status !== "quitadas" && status !== "etapas_pendentes") {
+      if (
+        status !== "pendentes" &&
+        status !== "quitadas" &&
+        status !== "etapas_pendentes"
+      ) {
         params.set("status", status);
       } else if (status === "quitadas") params.set("status", "Aceita");
       const qs = params.toString();
@@ -127,9 +133,6 @@ function NegociacoesPageContent() {
     }
     if (status === "etapas_pendentes") {
       return filtradasEscopo.filter((item) => pendingAgreementPipelineStep(item) != null);
-    }
-    if (status === "todos") {
-      return filtradasEscopo;
     }
     return filtradasEscopo.filter((item) => !acordoQuitado(item));
   }, [acordoQuitado, filtradasEscopo, status]);

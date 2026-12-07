@@ -15,7 +15,9 @@ import { listarPropostasNegociacao } from "@/lib/negociacoes/service";
 import { resolverPerfilOperacional } from "@/lib/perfil-operacional";
 import { temPermissao } from "@/lib/permissions/check";
 import { permissoesDoUsuarioId } from "@/lib/permissions/access";
-import type { MetaPainelIndicadores } from "@/shared/types/dashboard";
+import type { DashboardRetornoResumo, MetaPainelIndicadores } from "@/shared/types/dashboard";
+import type { RetornoAgendaItem } from "@/shared/types/retornos";
+import { agruparRetornosPorUnidade } from "@/shared/lib/agrupar-retornos-por-unidade";
 import { metaDashboard } from "@/lib/indicadores/helpers";
 import { loadFullOperationalCadastros } from "@/lib/db/cadastros-scope";
 import { listarRetornosAgenda } from "@/lib/retornos/service";
@@ -247,7 +249,10 @@ function distribuicaoAdvogados(
     .sort((a, b) => b.valor - a.valor);
 }
 
-function mapRetornoItens(itens: RetornoAgendaItem[], limite = 12): DashboardRetornoLinha[] {
+function mapRetornoItens(
+  itens: Array<RetornoAgendaItem & { retornosAdicionais?: number }>,
+  limite = 12,
+): DashboardRetornoLinha[] {
   return itens.slice(0, limite).map((item) => ({
     atendimentoId: item.atendimentoId,
     unidadeId: item.unidadeId,
@@ -256,15 +261,29 @@ function mapRetornoItens(itens: RetornoAgendaItem[], limite = 12): DashboardReto
     codigoRe: item.codigoRe,
     proximaAcao: item.proximaAcao || item.observacao || "—",
     situacaoAgenda: item.situacaoAgenda,
+    retornosAdicionais: item.retornosAdicionais,
   }));
 }
 
-async function retornosPendentesDashboard(userId: number) {
-  const resultado = await listarRetornosAgenda(userId, { estado: "pendente" }, { page: 1, pageSize: 50 });
-  const itensOrdenados = [...resultado.itens].sort((a, b) => a.dataPrevista.localeCompare(b.dataPrevista));
+function resumoRetornosPorUnidade(
+  itens: Array<RetornoAgendaItem & { retornosAdicionais?: number }>,
+): DashboardRetornoResumo {
   return {
-    resumo: resultado.resumo,
-    itens: mapRetornoItens(itensOrdenados),
+    atrasados: itens.filter((item) => item.situacaoAgenda === "atrasado").length,
+    hoje: itens.filter((item) => item.situacaoAgenda === "hoje").length,
+    proximos: itens.filter(
+      (item) => item.situacaoAgenda === "semana" || item.situacaoAgenda === "agendado",
+    ).length,
+    concluidos: 0,
+  };
+}
+
+async function retornosPendentesDashboard(userId: number) {
+  const resultado = await listarRetornosAgenda(userId, { estado: "pendente" }, { page: 1, pageSize: 100 });
+  const agrupados = agruparRetornosPorUnidade(resultado.itens);
+  return {
+    resumo: resumoRetornosPorUnidade(agrupados),
+    itens: mapRetornoItens(agrupados),
   };
 }
 

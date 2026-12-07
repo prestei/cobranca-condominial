@@ -9,7 +9,7 @@ Gestão de colaboradores, login individual, código RE para todos os colaborador
 - **Mapa:** [mapa-do-projeto.md](../mapa-do-projeto.md) — linha `usuarios`
 - **Módulos relacionados:** [cargos](cargos.md), [atendimentos](atendimentos.md), [auditoria](auditoria.md), [condominios](condominios.md)
 - **Dados:** `user` / `role` em [banco.md](../banco.md) e PostgreSQL (`src/lib/db/identity-pg.ts`); tipo `Usuario` em `src/data/catalogo.ts` (cache de processo hidratado do banco)
-- **Migração RE:** [migrations/2026-10-29-codigo-re-usuarios.md](../migrations/2026-10-29-codigo-re-usuarios.md)
+- **Migração RE (histórico):** [historico-codigo-re-usuarios.md](historico-codigo-re-usuarios.md)
 - **Stack:** [stack.md](../stack.md) — `AUTH_SECRET`, cookies de sessão
 
 ## Rotas e telas

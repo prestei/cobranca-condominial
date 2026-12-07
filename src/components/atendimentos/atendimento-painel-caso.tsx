@@ -12,7 +12,7 @@ import { nomeCondominio } from "@/data/catalogo";
 import { useCadastros } from "@/hooks/use-cadastros";
 import { usePermissao } from "@/hooks/use-permissao";
 import { contatoResponsavelDaUnidade } from "@/lib/contato-responsavel";
-import { formatarProximoRetorno } from "@/shared/lib/fila-helpers";
+import { formatarProximoRetorno, rotuloIdentificacaoUnidade } from "@/shared/lib/fila-helpers";
 import type { FilaCobrancaItem } from "@/shared/types/fila";
 
 type Props = {
@@ -25,11 +25,6 @@ type Props = {
   /** Volta para a fila no layout mobile (estilo conversa). */
   onVoltar?: () => void;
 };
-
-function rotuloUnidade(item: FilaCobrancaItem) {
-  if (item.bloco) return `${item.identificacao} · ${item.bloco}`;
-  return item.identificacao;
-}
 
 function ChipSituacao({ situacao }: { situacao: string }) {
   return (
@@ -69,6 +64,14 @@ export function AtendimentoPainelCaso({
       .join("|");
   }, [cadastros.atendimentos, item]);
 
+  const marcasPropostaUnidade = useMemo(() => {
+    if (!item) return "";
+    return cadastros.propostasNegociacao
+      .filter((registro) => registro.unidadeId === item.unidadeId)
+      .map((registro) => `${registro.id}:${registro.criadoEm}:${registro.status}`)
+      .join("|");
+  }, [cadastros.propostasNegociacao, item]);
+
   useEffect(() => {
     setCanalPreferido("WhatsApp");
   }, [item?.unidadeId]);
@@ -76,19 +79,19 @@ export function AtendimentoPainelCaso({
   useEffect(() => {
     if (!item) return;
     setRefreshLinhaTempo((n) => n + 1);
-  }, [item?.unidadeId, marcasAtendimentoUnidade]);
+  }, [item?.unidadeId, marcasAtendimentoUnidade, marcasPropostaUnidade]);
 
   if (!item) {
     return (
-      <div className="flex h-full min-h-0 w-full min-w-0 flex-1 flex-col items-center justify-center bg-surface-container-low p-lg">
-        <p className="max-w-sm text-balance text-center text-body-md text-on-surface-variant">
+      <div className="flex h-full min-h-0 w-full min-w-0 flex-1 flex-col items-center justify-center self-stretch bg-surface-container-low p-lg">
+        <p className="w-full max-w-md text-balance text-center text-body-md text-on-surface-variant">
           Escolha uma unidade na fila para ver a linha do tempo e registrar contato.
         </p>
       </div>
     );
   }
 
-  const rotulo = rotuloUnidade(item);
+  const rotulo = rotuloIdentificacaoUnidade(item.identificacao, item.bloco);
   const condominio = nomeCondominio(item.condominioId, cadastros);
   const nomeResponsavel = contato.nome.trim();
   const proximoRetorno = formatarProximoRetorno(item.proximoRetorno);

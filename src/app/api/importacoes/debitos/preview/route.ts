@@ -2,6 +2,7 @@ import { escopoCondominios } from "@/data/catalogo";
 import { loadFullOperationalCadastros } from "@/lib/db/cadastros-scope";
 import { isErrorResponse, requireSession } from "@/lib/api/require-auth";
 import { requirePermissaoAcaoImportacao } from "@/lib/importacoes/permissoes";
+import { mensagemErroSchemaDesatualizado } from "@/lib/db/repositories/prisma-errors";
 import { ImportacaoDebitosError, previewImportacaoDebitos } from "@/lib/importacoes/debitos-service";
 
 function parseBody(
@@ -57,6 +58,12 @@ export async function POST(request: Request) {
     if (error instanceof ImportacaoDebitosError) {
       return Response.json({ error: error.message }, { status: error.status });
     }
+    const schema = mensagemErroSchemaDesatualizado(error);
+    if (schema) {
+      console.error("[importacao debitos preview] schema desatualizado:", error);
+      return Response.json({ error: schema }, { status: 503 });
+    }
+    console.error("[importacao debitos preview]", error);
     return Response.json({ error: "Não foi possível validar o arquivo." }, { status: 500 });
   }
 }

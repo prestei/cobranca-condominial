@@ -31,6 +31,7 @@ import {
   SheetTitle,
 } from "@/components/sheet";
 import {
+  canaisAtendimento,
   condominioAtivo,
   debitoEmAberto,
   diasDeAtraso,
@@ -40,6 +41,7 @@ import {
   type Cadastros,
 } from "@/data/catalogo";
 import { contatoResponsavelDaUnidade } from "@/lib/contato-responsavel";
+import { rotuloIdentificacaoUnidade } from "@/shared/lib/fila-helpers";
 
 export type RegistrarContatoForm = {
   condominioId: string;
@@ -70,6 +72,31 @@ export const registrarContatoFormVazio = (): RegistrarContatoForm => ({
   dataProximaAcao: "",
   proximaAcao: "",
 });
+
+/** Pré-preenche o formulário quando a unidade já está definida (fila do atendente, deep link, etc.). */
+export function formRegistrarContatoParaUnidade(
+  cadastros: Cadastros,
+  unidadeId: number,
+  canal?: string,
+): RegistrarContatoForm | null {
+  const unidade = cadastros.unidades.find((item) => item.id === unidadeId);
+  if (!unidade) return null;
+  const vinculo =
+    cadastros.vinculos.find((item) => item.unidadeId === unidade.id && item.principal) ??
+    cadastros.vinculos.find((item) => item.unidadeId === unidade.id);
+  const canalInformado = canal?.trim() ?? "";
+  const canalValido =
+    canalInformado && (canaisAtendimento as readonly string[]).includes(canalInformado)
+      ? canalInformado
+      : "";
+  return {
+    ...registrarContatoFormVazio(),
+    condominioId: String(unidade.condominioId),
+    unidadeId: String(unidade.id),
+    responsavelId: vinculo ? String(vinculo.responsavelId) : "",
+    canais: canalValido ? [canalValido] : ["WhatsApp"],
+  };
+}
 
 type FieldErrors = Partial<
   Record<
@@ -161,11 +188,7 @@ export function RegistrarContatoSheet({
       Number.isFinite(condominioId) && condominioId > 0 ? condominioId : (unidade?.condominioId ?? 0),
       cadastros,
     );
-    const rotuloUnidade = unidade
-      ? unidade.bloco
-        ? `${unidade.identificacao} · ${unidade.bloco}`
-        : unidade.identificacao
-      : "—";
+    const rotuloUnidade = unidade ? rotuloIdentificacaoUnidade(unidade.identificacao, unidade.bloco) : "—";
     const responsavel = contatoResponsavelDaUnidade(cadastros, unidadeId).nome.trim() || "Responsável não cadastrado";
     return `Condomínio ${condominio} · Unidade ${rotuloUnidade} · ${responsavel}`;
   }, [cadastros, form.condominioId, form.unidadeId]);

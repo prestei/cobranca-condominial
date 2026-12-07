@@ -1,7 +1,6 @@
 import {
   agoraIso,
   debitoEmAbertoOperacional,
-  escopoUnidades,
   statusPropostaNegociacao,
   type PropostaNegociacao,
 } from "@/data/catalogo";
@@ -29,7 +28,9 @@ import {
   validarAlcadaNegociacao,
 } from "@/lib/negociacoes/alcada";
 import { montarDetalheProposta, type PropostaNegociacaoDetalhe } from "@/lib/negociacoes/detalhe";
+import { unidadeIdsEscopoListagemNegociacoes } from "@/lib/negociacoes/escopo-atendente-autor";
 import { gerarCronogramaParcelasPadrao } from "@/lib/negociacoes/gerar-cronograma";
+import { findUnitById } from "@/lib/db/repositories/unit-repository";
 import { encerrarCarteiraVigente } from "@/lib/atendimentos/wallet";
 import { restaurarCarteiraAposRecusaNegociacao } from "@/lib/atendimentos/wallet";
 import { formalizarFinanceiroNegociacao } from "@/lib/debitos/negotiation-financial-sync";
@@ -83,9 +84,10 @@ async function usuarioAdministradora(userId: number) {
   return temPermissao(perm, "usuarios", "criar");
 }
 
-async function idsUnidadeNoEscopo(userId: number): Promise<Set<number>> {
+async function idsUnidadeNoEscopoListagem(userId: number): Promise<Set<number>> {
   const cadastros = await loadCadastrosForScope();
-  return new Set(escopoUnidades(cadastros, userId).map((item) => item.id));
+  const perm = await permissoesUsuario(userId);
+  return unidadeIdsEscopoListagemNegociacoes(cadastros, userId, perm);
 }
 
 async function assertUnidadeNoEscopo(userId: number, unidadeId: number, condominioId: number) {
@@ -146,8 +148,22 @@ async function propostaVisivelParaUsuario(userId: number, proposta: PropostaNego
   return false;
 }
 
-export async function assertLeituraProposta(userId: number, proposta: PropostaNegociacao) {
+async function assertUnidadeLeituraProposta(userId: number, proposta: PropostaNegociacao) {
+  if (proposta.usuarioId === userId) {
+    const unidade = await findUnitById(proposta.unidadeId);
+    if (!unidade) {
+      throw new PropostaNegociacaoServiceError("Unidade não encontrada.", 404);
+    }
+    if (unidade.condominioId !== proposta.condominioId) {
+      throw new PropostaNegociacaoServiceError("A unidade não pertence ao condomínio da proposta.", 400);
+    }
+    return;
+  }
   await assertUnidadeNoEscopo(userId, proposta.unidadeId, proposta.condominioId);
+}
+
+export async function assertLeituraProposta(userId: number, proposta: PropostaNegociacao) {
+  await assertUnidadeLeituraProposta(userId, proposta);
   if (!(await propostaVisivelParaUsuario(userId, proposta))) {
     throw new PropostaNegociacaoServiceError("Proposta fora do seu escopo de acesso.", 403);
   }
@@ -253,7 +269,7 @@ export async function listarPropostasNegociacao(
   userId: number,
   filtros?: PropostaNegociacaoFiltros,
 ): Promise<PropostaNegociacao[]> {
-  const idsUnidade = await idsUnidadeNoEscopo(userId);
+  const idsUnidade = await idsUnidadeNoEscopoListagem(userId);
   let lista = (await listNegotiationProposals()).filter((item) => idsUnidade.has(item.unidadeId));
 
   const visiveis: PropostaNegociacao[] = [];

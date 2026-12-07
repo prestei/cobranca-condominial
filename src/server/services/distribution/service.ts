@@ -12,7 +12,7 @@ import {
 import { getAppSetting, setAppSetting } from "@/lib/db/repositories/app-setting-repository";
 import { invalidateServiceContextCache } from "@/lib/db/service-context";
 import { codigoReDoUsuario, listarAtendentesComRe, usuarioEhAtendente } from "@/lib/colaboradores/re";
-import { emitirNotificacaoCobrancaAtribuida } from "@/lib/notificacoes/service";
+import { emitirNotificacoesCobrancaAtribuida } from "@/lib/notificacoes/service";
 import { listarFilaCobranca } from "@/lib/fila/service";
 import { temPermissao } from "@/lib/permissions/check";
 import { resolverPermissoesUsuario } from "@/lib/permissions/access";
@@ -399,7 +399,7 @@ async function executarDistribuicaoAutomaticaCore(
         motivo: `Distribuição automática (${estrategia})`,
       },
       meta,
-      { atribuidoPorIdOverride: atribuidoPorId, ignorarEscopo: opcoes.escopoGlobal === true },
+      { atribuidoPorIdOverride: atribuidoPorId, ignorarEscopo: opcoes.escopoGlobal === true, suprimirNotificacao: true },
     );
     atribuidas += resultado.atribuidas;
     ignoradasMesmoResponsavel += resultado.ignoradasMesmoResponsavel;
@@ -413,6 +413,10 @@ async function executarDistribuicaoAutomaticaCore(
         );
       }
     }
+  }
+
+  if (atribuicoes.length > 0) {
+    await emitirNotificacoesCobrancaAtribuida(atribuicoes);
   }
 
   return {
@@ -601,6 +605,8 @@ export type DistribuirUnidadesOpcoes = {
   atribuidoPorIdOverride?: number;
   /** Permite atribuir unidades fora do escopo do gestor (disparo sistêmico pós-importação). */
   ignorarEscopo?: boolean;
+  /** Agrupa alertas fora desta chamada (ex.: distribuição automática em loop). */
+  suprimirNotificacao?: boolean;
 };
 
 export async function distribuirUnidades(
@@ -708,8 +714,8 @@ export async function distribuirUnidades(
   sincronizarAtribuicoesMemoria(atualizados);
   invalidateServiceContextCache();
 
-  for (const registro of novosRegistros) {
-    await emitirNotificacaoCobrancaAtribuida(registro);
+  if (!opcoes?.suprimirNotificacao) {
+    await emitirNotificacoesCobrancaAtribuida(novosRegistros);
   }
 
   return {

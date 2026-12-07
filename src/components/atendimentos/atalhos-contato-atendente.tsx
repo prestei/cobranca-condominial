@@ -7,6 +7,7 @@ import { WhatsappIcon } from "@/components/icons/whatsapp-icon";
 import { useToast } from "@/components/toast";
 import { nomeCondominio } from "@/data/catalogo";
 import { useCadastros } from "@/hooks/use-cadastros";
+import { rotuloIdentificacaoUnidade } from "@/shared/lib/fila-helpers";
 import {
   contatoResponsavelDaUnidade,
   hrefMailto,
@@ -27,11 +28,6 @@ type AtalhosContatoAtendenteProps = {
   onIniciar: (canal: Extract<CanalAtalhoContato, "WhatsApp" | "E-mail">) => void;
 };
 
-function rotuloUnidade(identificacao: string, bloco?: string | null) {
-  if (bloco) return `${identificacao} - ${bloco}`;
-  return identificacao;
-}
-
 export function AtalhosContatoAtendente({
   unidadeId,
   condominioId,
@@ -45,7 +41,7 @@ export function AtalhosContatoAtendente({
   const cadastros = useCadastros();
   const contato = contatoResponsavelDaUnidade(cadastros, unidadeId);
   const condominio = nomeCondominio(condominioId, cadastros);
-  const unidade = rotuloUnidade(identificacao, bloco);
+  const unidade = rotuloIdentificacaoUnidade(identificacao, bloco, { separador: " - " });
   const numeroWhats = numeroWhatsAppPreferido(contato);
   const linkWhats = numeroWhats
     ? hrefWhatsApp(

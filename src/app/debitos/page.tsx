@@ -119,6 +119,7 @@ import {
   type Debito,
   type Unidade,
 } from "@/data/catalogo";
+import { rotuloIdentificacaoUnidade } from "@/shared/lib/fila-helpers";
 import type { DebitoNegociacaoFinanceira } from "@/lib/debitos/negotiation-financial-sync";
 import { diasAtrasoDebito } from "@/lib/debitos/recorte-listagem-operacional";
 import { DelinquencyTrackingBadge } from "@/components/debitos/delinquency-tracking-badge";
@@ -230,8 +231,7 @@ function debitoParaFormulario(item: Debito) {
 }
 
 function rotuloUnidadeForm(item: Unidade) {
-  const bloco = item.bloco?.trim();
-  return bloco ? `${item.identificacao} · ${bloco}` : item.identificacao;
+  return rotuloIdentificacaoUnidade(item.identificacao, item.bloco);
 }
 
 type FormDebitoState = typeof formularioVazioBase;

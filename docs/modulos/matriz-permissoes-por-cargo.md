@@ -96,12 +96,10 @@ A matriz na tela lista **todas** as ações possíveis por módulo (incluindo CR
 
 | Artefato | Papel |
 | --- | --- |
-| `src/lib/permissions/seeds.ts` | JSON dos três cargos; **Restaurar padrão** na UI |
+| `src/server/services/permissions/seeds.ts` | JSON dos três cargos; **Restaurar padrão** na UI |
 | `garantirIdentidadeInicialPg` | Grava cargos se tabela vazia; repara JSON `{}` |
-| `docs/migrations/dump-role-user.sql` | Snapshot de referência |
-| `docs/migrations/2026-11-13-permissoes-negociacoes-demo-advogado.sql` | Negociações nos cargos 1–3 + vínculo advogada demo |
-| `docs/migrations/2026-11-26-negociacoes-decisao-proposta-permissoes.sql` | Decisão de proposta no Administrador e Advogado (`confirmar` / `recusar` / `cancelar`) |
-| `docs/migrations/2026-12-07-atendente-negociacoes-confirmar.sql` | Confirmar acordo no Atendente (`negociacoes.confirmar`) |
+| `scripts/reference/dump-role-user.sql` | Snapshot de referência (não é migration) |
+| `prisma/migrations/20261207131000_role_factory_permission_updates` | Matriz de fábrica: importações e `negociacoes.confirmar` no Atendente; `confirmar`/`recusar`/`cancelar` no Administrador e Advogado |
 
 ## Login de demonstração
 

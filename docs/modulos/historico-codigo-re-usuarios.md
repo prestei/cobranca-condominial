@@ -20,4 +20,4 @@ Atribuir códigos no padrão `RE-10000`, `RE-10001`, … a **todos** os colabora
 
 Função `migrarCodigosReUsuarios` em `src/lib/colaboradores/re-sequencia.ts`, aplicada ao montar a lista de usuários (`usuariosComSeed` em `src/data/catalogo.ts`).
 
-Quando o PostgreSQL substituir a memória, reproduzir a mesma lógica em migration SQL versionada (UPDATE ordenado + constraint UNIQUE em `codigo_re`).
+Persistência atual via PostgreSQL/Prisma (`user.codigo`). Para reprocessar a sequência RE em massa, usar migration SQL em `prisma/migrations/` (UPDATE ordenado + constraint UNIQUE em `codigo`).

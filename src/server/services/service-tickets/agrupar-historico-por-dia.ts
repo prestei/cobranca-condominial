@@ -14,6 +14,9 @@ export type HistoricoAgendaItem = {
   motivo: string;
   proximaAcao: string;
   dataProximaAcao: string;
+  /** Registros equivalentes fundidos no mesmo card do dia. */
+  quantidade?: number;
+  idsAgrupados?: string[];
 };
 
 export type HistoricoAgendaDia = {
@@ -51,7 +54,22 @@ function rotuloDiaLongo(diaIso: string) {
   const { y, m, d, date } = parseDia(diaIso);
   if (!y || !m || !d) return formatarData(diaIso);
   const semana = DIAS_SEMANA[date.getDay()] ?? "";
-  return `${semana} ${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}`;
+  const semanaFmt = semana
+    ? `${semana.charAt(0).toLocaleUpperCase("pt-BR")}${semana.slice(1)}`
+    : "";
+  return `${semanaFmt} ${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}`;
+}
+
+export function descricaoCabecalhoAgendaDia(dia: HistoricoAgendaDia): string {
+  const mes = dia.mesAno.trim();
+  const mesFmt = mes ? `${mes.charAt(0).toLocaleUpperCase("pt-BR")}${mes.slice(1)}` : "";
+  const compromissos =
+    dia.itens.length === 0
+      ? "Nenhum compromisso"
+      : dia.itens.length === 1
+        ? "1 compromisso"
+        : `${dia.itens.length} compromissos`;
+  return [dia.eHoje ? "Hoje" : null, mesFmt || null, compromissos].filter(Boolean).join(" · ");
 }
 
 function diaNumero(diaIso: string) {
@@ -97,6 +115,59 @@ export function listarDiasDoPeriodo(inicioIso: string, fimIso: string): string[]
     atual = `${yy}-${mm}-${dd}`;
   }
   return dias;
+}
+
+function chaveAgrupamentoAgenda(item: HistoricoAgendaItem): string {
+  if (item.tipo === "retorno") {
+    const quando = item.dataProximaAcao.includes("T")
+      ? item.dataProximaAcao.slice(0, 16)
+      : item.dataProximaAcao.slice(0, 10);
+    return [
+      "retorno",
+      item.unidadeId,
+      quando,
+      item.proximaAcao.trim(),
+      item.status.trim(),
+    ].join("|");
+  }
+  const hora = item.hora.trim().slice(0, 5);
+  return [
+    "realizado",
+    item.unidadeId,
+    hora,
+    item.canal.trim(),
+    item.status.trim(),
+    item.respondeu.trim(),
+    item.motivo.trim(),
+  ].join("|");
+}
+
+/** Evita listas repetitivas quando há vários atendimentos iguais no mesmo horário. */
+export function agruparItensRepetidosAgenda(itens: HistoricoAgendaItem[]): HistoricoAgendaItem[] {
+  const grupos = new Map<
+    string,
+    HistoricoAgendaItem & { quantidade: number; idsAgrupados: string[] }
+  >();
+
+  for (const item of itens) {
+    const chave = chaveAgrupamentoAgenda(item);
+    const existente = grupos.get(chave);
+    if (!existente) {
+      grupos.set(chave, { ...item, quantidade: 1, idsAgrupados: [item.id] });
+      continue;
+    }
+    existente.quantidade += 1;
+    existente.idsAgrupados.push(item.id);
+    if (item.dataHora.localeCompare(existente.dataHora) > 0) {
+      existente.dataHora = item.dataHora;
+    }
+  }
+
+  return [...grupos.values()].map((grupo) => {
+    const { quantidade, idsAgrupados, ...item } = grupo;
+    if (quantidade <= 1) return item;
+    return { ...item, quantidade, idsAgrupados };
+  });
 }
 
 function montarItem(
@@ -158,10 +229,12 @@ export function montarAgendaDoPeriodo(
     diaSemanaCurto: diaSemanaCurto(dia),
     mesAno: mesAnoRotulo(dia),
     eHoje: dia === hojeIso,
-    itens: [...itens].sort((a, b) => {
-      if (a.tipo !== b.tipo) return a.tipo === "retorno" ? -1 : 1;
-      return a.dataHora.localeCompare(b.dataHora);
-    }),
+    itens: agruparItensRepetidosAgenda(
+      [...itens].sort((a, b) => {
+        if (a.tipo !== b.tipo) return a.tipo === "retorno" ? -1 : 1;
+        return a.dataHora.localeCompare(b.dataHora);
+      }),
+    ),
   }));
 }
 

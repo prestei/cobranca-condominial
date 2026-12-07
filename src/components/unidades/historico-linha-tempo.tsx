@@ -137,7 +137,7 @@ export function HistoricoLinhaTempo({ referencia, eventos, loading, erro, secao 
         </p>
       ) : (
         <ol
-          className="relative flex flex-col gap-md pl-7"
+          className="relative flex flex-col gap-md"
           aria-label={secao === "atendimento" ? "Linha do tempo de atendimento" : "Linha do tempo de débito"}
         >
           <span
@@ -145,7 +145,7 @@ export function HistoricoLinhaTempo({ referencia, eventos, loading, erro, secao 
             aria-hidden
           />
           {eventosFiltrados.map((evento) => (
-            <li key={evento.id} className="relative">
+            <li key={evento.id} className="relative pl-7">
               <span
                 className="absolute left-[11px] top-4 size-2.5 -translate-x-1/2 rounded-full border-2 border-surface bg-primary-container"
                 aria-hidden

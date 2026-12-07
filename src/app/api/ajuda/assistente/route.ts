@@ -38,7 +38,7 @@ export async function POST(request: Request) {
     return Response.json(
       {
         error:
-          "O assistente inteligente não está configurado. Peça à administradora para definir OPENROUTER_API_KEY no servidor.",
+          "O assistente ainda não está disponível neste ambiente. Peça à administradora do escritório para habilitar esse recurso.",
       },
       { status: 503 },
     );
@@ -91,7 +91,13 @@ export async function POST(request: Request) {
   } catch (error) {
     const msg = error instanceof Error ? error.message : "Não foi possível obter resposta.";
     if (msg === "OPENROUTER_NOT_CONFIGURED") {
-      return Response.json({ error: "Assistente não configurado no servidor." }, { status: 503 });
+      return Response.json(
+        {
+          error:
+            "O assistente ainda não está disponível neste ambiente. Peça à administradora do escritório para habilitar esse recurso.",
+        },
+        { status: 503 },
+      );
     }
     return Response.json({ error: "Não foi possível consultar o assistente. Tente de novo em instantes." }, { status: 502 });
   }

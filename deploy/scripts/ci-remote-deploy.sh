@@ -102,23 +102,13 @@ db_has_app_schema() {
 }
 
 if db_has_app_schema; then
-  # Produção legada: schema veio de docs/migrations — baseline é só marcador.
-  echo "==> Banco com schema existente: migrate deploy incremental"
-  prisma_mark_applied "20261110120000_baseline"
+  # Schema legado (pré-squash): marcar migration inicial como aplicada sem recriar tabelas.
+  echo "==> Banco com schema existente: marcar migration inicial e migrate deploy"
+  prisma_mark_applied "20260307131500_initial"
   npx prisma migrate deploy
 else
-  echo "==> Banco vazio (VPS nova): prisma db push + registro das migrations"
-  if ! npx prisma db push --skip-generate; then
-    echo "ERROR: prisma db push falhou no banco vazio" >&2
-    exit 1
-  fi
-  for mig_dir in prisma/migrations/*/; do
-    mig_name="$(basename "$mig_dir")"
-    if [[ "$mig_name" == "*" ]]; then
-      continue
-    fi
-    prisma_mark_applied "$mig_name"
-  done
+  echo "==> Banco vazio (VPS nova): migrate deploy"
+  npx prisma migrate deploy
 fi
 
 if [[ -f catalogo-operacional.import.json ]]; then

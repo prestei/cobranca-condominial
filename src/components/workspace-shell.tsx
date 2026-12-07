@@ -212,7 +212,7 @@ function WorkspaceShellInner({ children }: { children: ReactNode }) {
     sessaoCarregando || !sessao?.userId
       ? undefined
       : usuarioSessaoApp(cadastros, sessao.userId, sessao);
-  const { itens, naoLidas, carregando, marcarTodasLidas, abrirNotificacao, recarregar } = useNotificacoes();
+  const { itens, naoLidas, carregando, marcarTodasLidas, lerNotificacao, recarregar } = useNotificacoes();
   const [notificacaoSelecionada, setNotificacaoSelecionada] = useState<NotificacaoUi | null>(null);
   const [sheetNotificacaoAberto, setSheetNotificacaoAberto] = useState(false);
   useNotificationSound(naoLidas, carregando);
@@ -235,13 +235,13 @@ function WorkspaceShellInner({ children }: { children: ReactNode }) {
 
   const consultarNotificacaoHeader = useCallback(
     async (id: number) => {
-      const resultado = await abrirNotificacao(id);
+      const resultado = await lerNotificacao(id);
       if (!resultado.ok) {
         toast({ variant: "error", title: "Notificação", description: resultado.error });
       }
       return resultado;
     },
-    [abrirNotificacao, toast],
+    [lerNotificacao, toast],
   );
 
   return (

@@ -45,7 +45,7 @@ import {
 } from "@/components/table";
 import { formatarData, nomeCondominio, type Cadastros } from "@/data/catalogo";
 import type { CanalAtalhoContato } from "@/lib/contato-responsavel";
-import { formatarProximoRetorno } from "@/shared/lib/fila-helpers";
+import { formatarProximoRetorno, rotuloIdentificacaoUnidade } from "@/shared/lib/fila-helpers";
 import type { FilaCobrancaItem } from "@/shared/types/fila";
 
 export type GrupoFila = {
@@ -62,8 +62,7 @@ export type FilaLinhaAcao = {
 };
 
 function rotuloUnidade(item: FilaCobrancaItem) {
-  if (item.bloco) return `${item.identificacao} - ${item.bloco}`;
-  return item.identificacao;
+  return rotuloIdentificacaoUnidade(item.identificacao, item.bloco, { separador: " - " });
 }
 
 function tituloCobrancaMobile(item: FilaCobrancaItem, modo: "condominio" | "atendente", cadastros: Cadastros) {

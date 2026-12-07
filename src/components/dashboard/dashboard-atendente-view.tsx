@@ -177,9 +177,13 @@ export function DashboardAtendenteView({ dados, nomeUsuario }: Props) {
             <ul className="flex flex-col gap-sm">
               {proximosAtendimentos.map((item) => {
                 const urgente = item.situacaoAgenda === "atrasado" || item.situacaoAgenda === "hoje";
+                const extras =
+                  item.retornosAdicionais && item.retornosAdicionais > 0
+                    ? ` · +${item.retornosAdicionais} retorno${item.retornosAdicionais === 1 ? "" : "s"} agendado${item.retornosAdicionais === 1 ? "" : "s"}`
+                    : "";
                 return (
                   <li
-                    key={item.atendimentoId}
+                    key={item.unidadeId}
                     className={`flex flex-wrap items-center justify-between gap-md rounded-xl px-md py-md ${
                       urgente
                         ? "border border-brass/35 bg-gold-subtle"
@@ -194,6 +198,7 @@ export function DashboardAtendenteView({ dados, nomeUsuario }: Props) {
                       <p className="truncate text-body-lg font-semibold text-on-surface">{item.unidadeLabel}</p>
                       <p className="mt-xs text-body-sm text-on-surface-variant">
                         {rotuloSituacaoRetorno(item.situacaoAgenda)} · {formatarData(item.dataPrevista)}
+                        {extras}
                       </p>
                     </div>
                     {urgente ? (

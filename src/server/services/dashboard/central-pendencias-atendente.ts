@@ -14,6 +14,7 @@ import {
   aguardandoRetornoTerceiro,
   atendimentoNaCarteiraVigente,
 } from "@/lib/dashboard/indicadores-operacionais-atendente";
+import { rotuloIdentificacaoUnidade } from "@/shared/lib/fila-helpers";
 
 /** Dias sem registro de atendimento para classificar como «sem movimentação» (não é atraso de retorno). */
 export const DIAS_SEM_MOVIMENTACAO = 7;
@@ -62,8 +63,7 @@ const MOTIVOS_ATENCAO = new Set([
 ]);
 
 function rotuloUnidade(item: FilaCobrancaItem) {
-  if (item.bloco) return `${item.identificacao} - ${item.bloco}`;
-  return item.identificacao;
+  return rotuloIdentificacaoUnidade(item.identificacao, item.bloco, { separador: " - " });
 }
 
 function atendimentosUnidade(cadastros: Cadastros, unidadeId: number): Atendimento[] {
@@ -258,7 +258,8 @@ export async function listarCentralPendenciasAtendente(
   const baseCadastros = cadastros ?? (await loadFullOperationalCadastros());
   const hoje = hojeEmFuso();
   const fuso = FUSO_NOTIFICACOES;
-  const categoria = filtros?.categoria ?? "todas";
+  const categoriaRaw = filtros?.categoria ?? "pendentes";
+  const categoria = categoriaRaw === "todas" ? "pendentes" : categoriaRaw;
   const tipoFiltro = filtros?.tipo;
   const ordenacao = filtros?.ordenacao ?? "prioridade";
   const ordem = filtros?.ordem ?? "asc";
@@ -267,7 +268,7 @@ export async function listarCentralPendenciasAtendente(
 
   let itens = await listarBase(userId, baseCadastros);
 
-  if (categoria !== "todas") {
+  if (categoria !== "pendentes") {
     itens = itens.filter((item) => item.tipoPendencia === categoria);
   }
   if (tipoFiltro) {

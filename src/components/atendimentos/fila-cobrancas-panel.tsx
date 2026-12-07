@@ -11,57 +11,42 @@ import { PropostaNegociacaoSheet } from "@/components/negociacoes/proposta-negoc
 import { HistoricoUnidadeSheet } from "@/components/unidades/historico-unidade-sheet";
 import {
   AtendimentoOperacaoView,
-  type FiltroRapidoFila,
+  type RecorteFilaAtendente,
 } from "@/components/atendimentos/atendimento-operacao-view";
 import { FilaGestaoAdminPanel } from "@/components/atendimentos/fila-gestao-admin-panel";
-import { type PeriodValue } from "@/components/period-input";
 import { Button } from "@/components/button";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { EmptyState } from "@/components/empty-state";
 import { type TableSortDirection } from "@/components/table";
 import { useToast } from "@/components/toast";
-import { hojeIso, nomeCondominio } from "@/data/catalogo";
+import { nomeCondominio } from "@/data/catalogo";
 import { useAuth } from "@/context/auth-context";
 import { useCadastros, useCadastrosStatus } from "@/hooks/use-cadastros";
 import { usePermissao } from "@/hooks/use-permissao";
 import type { FilaCobrancaItem, FilaCobrancaResumo, FilaOrdenacaoCampo } from "@/shared/types/fila";
+import { rotuloIdentificacaoUnidade } from "@/shared/lib/fila-helpers";
 
-const periodoTodos: PeriodValue = { preset: "todos", de: "", ate: "" };
-
-function deslocarIso(iso: string, dias: number) {
-  const data = new Date(`${iso}T00:00:00`);
-  data.setDate(data.getDate() + dias);
-  const pad = (parte: number) => String(parte).padStart(2, "0");
-  return `${data.getFullYear()}-${pad(data.getMonth() + 1)}-${pad(data.getDate())}`;
-}
-
-/** Atalhos antigos da fila (`?retorno=`) viram o período do chip. */
-function periodoDaQuery(retorno: string | null): { periodo: PeriodValue; semRetorno: boolean } | null {
+/** Atalhos legados da fila (`?retorno=`). */
+function recorteDaQuery(retorno: string | null): RecorteFilaAtendente | null {
   if (!retorno) return null;
-  if (retorno === "todos") return { periodo: periodoTodos, semRetorno: false };
-  if (retorno === "hoje") return { periodo: { preset: "hoje", de: "", ate: "" }, semRetorno: false };
-  if (retorno === "sem") return { periodo: periodoTodos, semRetorno: true };
-  const hoje = hojeIso();
-  if (retorno === "atrasado") {
-    return { periodo: { preset: "personalizado", de: "", ate: deslocarIso(hoje, -1) }, semRetorno: false };
-  }
-  if (retorno === "semana") {
-    return {
-      periodo: { preset: "personalizado", de: deslocarIso(hoje, 1), ate: deslocarIso(hoje, 7) },
-      semRetorno: false,
-    };
-  }
+  if (retorno === "sem") return "com_proposta";
+  if (retorno === "todos") return "todos";
   return null;
 }
 
 const PAGE_SIZE_AGRUPADO = 10_000;
 
-function rotuloUnidade(item: FilaCobrancaItem) {
-  if (item.bloco) return `${item.identificacao} - ${item.bloco}`;
-  return item.identificacao;
-}
+type AbrirRegistrarContato = (unidadeId: number, canal?: "WhatsApp" | "E-mail" | "Telefone") => void;
 
-function FilaCobrancasOperacaoPanel({ topoAcoes, className }: { topoAcoes?: ReactNode; className?: string }) {
+function FilaCobrancasOperacaoPanel({
+  topoAcoes,
+  className,
+  onAbrirRegistrarContato,
+}: {
+  topoAcoes?: ReactNode;
+  className?: string;
+  onAbrirRegistrarContato?: AbrirRegistrarContato;
+}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { toast } = useToast();
@@ -81,9 +66,7 @@ function FilaCobrancasOperacaoPanel({ topoAcoes, className }: { topoAcoes?: Reac
   const [total, setTotal] = useState(0);
   const [resumo, setResumo] = useState<FilaCobrancaResumo>({ emCobranca: 0, semResponsavel: 0, retornosHoje: 0 });
 
-  const [appliedPeriodo, setAppliedPeriodo] = useState<PeriodValue>(periodoTodos);
-  const [appliedSemRetorno, setAppliedSemRetorno] = useState(false);
-  const [filtroRapido, setFiltroRapido] = useState<FiltroRapidoFila>("nenhum");
+  const [appliedRecorteFila, setAppliedRecorteFila] = useState<RecorteFilaAtendente>("todos");
 
   const [sortKey, setSortKey] = useState<FilaOrdenacaoCampo | null>(null);
   const [sortDirection, setSortDirection] = useState<Exclude<TableSortDirection, "none">>("asc");
@@ -109,19 +92,9 @@ function FilaCobrancasOperacaoPanel({ topoAcoes, className }: { topoAcoes?: Reac
 
   const aplicarQueryInicial = useCallback(() => {
     const retornoQuery = searchParams?.get("retorno");
-    const periodoQuery = periodoDaQuery(retornoQuery);
-    if (periodoQuery) {
-      setAppliedPeriodo(periodoQuery.periodo);
-      setAppliedSemRetorno(periodoQuery.semRetorno);
-    }
-    if (retornoQuery === "atrasado") {
-      setFiltroRapido("atrasados");
-    }
-    const abaLegada = searchParams?.get("aba");
-    if (abaLegada === "retornos") {
-      setAppliedPeriodo({ preset: "hoje", de: "", ate: "" });
-      setAppliedSemRetorno(false);
-      setFiltroRapido("nenhum");
+    const recorteQuery = recorteDaQuery(retornoQuery);
+    if (recorteQuery) {
+      setAppliedRecorteFila(recorteQuery);
     }
     const unidadeQuery = searchParams?.get("unidade");
     const unidadeNum = Number(unidadeQuery);
@@ -129,9 +102,7 @@ function FilaCobrancasOperacaoPanel({ topoAcoes, className }: { topoAcoes?: Reac
       setDestaqueUnidadeId(unidadeNum);
       if (unidadeDeepLinkTratadoRef.current !== unidadeNum) {
         unidadeDeepLinkTratadoRef.current = unidadeNum;
-        setAppliedPeriodo(periodoTodos);
-        setAppliedSemRetorno(false);
-        setFiltroRapido("nenhum");
+        setAppliedRecorteFila("todos");
       }
     }
     const atendimentoQuery = searchParams?.get("atendimento")?.trim();
@@ -199,30 +170,14 @@ function FilaCobrancasOperacaoPanel({ topoAcoes, className }: { topoAcoes?: Reac
   }, [recarregar, user?.userId]);
 
   function limparFiltros() {
-    setAppliedPeriodo(periodoTodos);
-    setAppliedSemRetorno(false);
-    setFiltroRapido("nenhum");
-  }
-
-  function escolherPeriodo(proximo: PeriodValue) {
-    setAppliedPeriodo(proximo);
-    setAppliedSemRetorno(false);
-  }
-
-  function alternarSemRetorno(ativo: boolean) {
-    setAppliedSemRetorno(ativo);
-    if (ativo) {
-      setAppliedPeriodo(periodoTodos);
-      setFiltroRapido("nenhum");
-    }
-  }
-
-  function alternarFiltroRapido(filtro: FiltroRapidoFila) {
-    setFiltroRapido(filtro);
-    if (filtro !== "nenhum") setAppliedSemRetorno(false);
+    setAppliedRecorteFila("todos");
   }
 
   function registrarAtendimento(unidadeId: number, canal?: "WhatsApp" | "E-mail" | "Telefone") {
+    if (onAbrirRegistrarContato) {
+      onAbrirRegistrarContato(unidadeId, canal);
+      return;
+    }
     const params = new URLSearchParams({ novo: "1", unidade: String(unidadeId) });
     if (canal) params.set("canal", canal);
     router.push(`/atendimentos?${params.toString()}`);
@@ -232,7 +187,7 @@ function FilaCobrancasOperacaoPanel({ topoAcoes, className }: { topoAcoes?: Reac
     setPropostaContexto({
       unidadeId: item.unidadeId,
       condominioId: item.condominioId,
-      unidade: rotuloUnidade(item),
+      unidade: rotuloIdentificacaoUnidade(item.identificacao, item.bloco, { separador: " - " }),
       condominio: nomeCondominio(item.condominioId),
       debitoIds,
     });
@@ -242,7 +197,7 @@ function FilaCobrancasOperacaoPanel({ topoAcoes, className }: { topoAcoes?: Reac
     setJuridicoContexto({
       unidadeId: item.unidadeId,
       condominioId: item.condominioId,
-      unidade: rotuloUnidade(item),
+      unidade: rotuloIdentificacaoUnidade(item.identificacao, item.bloco, { separador: " - " }),
       condominio: nomeCondominio(item.condominioId),
     });
   }
@@ -297,12 +252,8 @@ function FilaCobrancasOperacaoPanel({ topoAcoes, className }: { topoAcoes?: Reac
         itens={itens}
         destaqueUnidadeId={destaqueUnidadeId}
         headerActions={topoAcoes}
-        periodo={appliedPeriodo}
-        onPeriodoChange={escolherPeriodo}
-        semRetorno={appliedSemRetorno}
-        onSemRetornoChange={alternarSemRetorno}
-        filtroRapido={filtroRapido}
-        onFiltroRapidoChange={alternarFiltroRapido}
+        recorteFila={appliedRecorteFila}
+        onRecorteFilaChange={setAppliedRecorteFila}
         onLimparFiltros={limparFiltros}
         onNovaProposta={pode("atendimentos", "criar") ? abrirProposta : undefined}
         onEncaminharJuridico={pode("juridico", "criar") ? abrirJuridico : undefined}
@@ -327,8 +278,8 @@ function FilaCobrancasOperacaoPanel({ topoAcoes, className }: { topoAcoes?: Reac
         tituloCondominio={propostaContexto?.condominio}
         debitoIdsIniciais={propostaContexto?.debitoIds ?? null}
         onClose={() => setPropostaContexto(null)}
-        onSalvo={() => {
-          void refetch();
+        onSalvo={async () => {
+          await refetch();
           void recarregar();
         }}
       />
@@ -365,7 +316,11 @@ function FilaCobrancasOperacaoPanel({ topoAcoes, className }: { topoAcoes?: Reac
 }
 
 /** Atendente: master–detail operacional; administradora: visão por condomínio/atendente/geral. */
-export function FilaCobrancasPanel(props: { topoAcoes?: ReactNode; className?: string }) {
+export function FilaCobrancasPanel(props: {
+  topoAcoes?: ReactNode;
+  className?: string;
+  onAbrirRegistrarContato?: AbrirRegistrarContato;
+}) {
   const { pode } = usePermissao();
   if (pode("usuarios", "criar")) {
     return <FilaGestaoAdminPanel className={props.className} />;

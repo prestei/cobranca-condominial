@@ -121,7 +121,7 @@ Relacionamentos PostgreSQL: ver diagrama completo em [banco.md](banco.md) (`serv
 
 Ações: `ler`, `criar`, `editar`, `excluir`, `exportar` (só relatórios). Módulo `importacoes`: consultar histórico (`ler`); envio e prévia (`criar`); correção e aprovação (`editar`); excluir histórico (`excluir`) — `src/lib/importacoes/permissoes.ts`.
 
-Permissões vigentes em `role.permissao_json` (migrations em `docs/migrations/`); Atendente com `importacoes.ler/criar/editar` via `2026-11-12-atendente-permissao-importacoes.sql`. Ver [regra-negocio.md](regra-negocio.md) e [cargos.md](modulos/cargos.md). Aprovação bloqueada para registros fora do escopo de condomínio do usuário.
+Permissões vigentes em `role.permissao_json` (`prisma/migrations/`, incl. `20261207131000_role_factory_permission_updates`); Atendente com `importacoes.ler/criar/editar`. Ver [regra-negocio.md](regra-negocio.md) e [cargos.md](modulos/cargos.md). Aprovação bloqueada para registros fora do escopo de condomínio do usuário.
 
 ---
 

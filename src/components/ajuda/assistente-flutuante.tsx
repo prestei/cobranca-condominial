@@ -139,13 +139,21 @@ export function AssistenteFlutuante() {
 
       const resposta = typeof record.resposta === "string" ? record.resposta.trim() : "";
       if (!resposta) {
-        toast({ variant: "error", title: "Assistente", description: "Resposta vazia do assistente." });
+        toast({
+          variant: "error",
+          title: "Assistente",
+          description: "Não recebemos uma resposta. Tente enviar sua pergunta de novo.",
+        });
         return;
       }
 
       setMensagens((prev) => [...prev, { id: novaId(), role: "assistant", content: resposta }]);
     } catch {
-      toast({ variant: "error", title: "Assistente", description: "Falha de rede ao consultar o assistente." });
+      toast({
+        variant: "error",
+        title: "Assistente",
+        description: "Não foi possível enviar sua pergunta. Verifique sua conexão e tente de novo.",
+      });
     } finally {
       setEnviando(false);
     }

@@ -342,10 +342,10 @@ export function SkeletonTimeline({
 }) {
   return (
     <SkeletonStatus label={label} className={`flex flex-col gap-md ${className}`}>
-      <div className="relative flex flex-col gap-md pl-7">
+      <div className="relative flex flex-col gap-md">
         <span className="pointer-events-none absolute inset-y-0 left-[11px] w-px bg-border-strong" aria-hidden />
         {Array.from({ length: items }, (_, index) => (
-          <div key={index} className="relative">
+          <div key={index} className="relative pl-7">
             <Skeleton className="absolute left-[11px] top-4 size-2.5 -translate-x-1/2 rounded-full bg-surface-container-highest" />
             <div className="flex flex-col gap-sm rounded-md border border-border-subtle bg-surface-card px-md py-sm shadow-sm">
               <div className="flex items-center justify-between gap-sm">

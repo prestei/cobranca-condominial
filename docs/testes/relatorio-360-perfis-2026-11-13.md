@@ -33,8 +33,8 @@ ADRYELLE: `condominios.total = 2` após vínculo `Dra. Adryelle` em `condominium
 1. **Login:** removido autofill administrador; hint com códigos demo em localhost.
 2. **Usuário confuso:** código `12345` renomeado para `USUARIOTST` (senha demo continua `12345`).
 3. **Seeds:** condomínios de teste incluem `Dra. Adryelle` em `advogados`.
-4. **PostgreSQL:** migration `docs/migrations/2026-11-13-permissoes-negociacoes-demo-advogado.sql` (negociações nos cargos + vínculo advogada + rename usuário).
-5. **Dump:** `docs/migrations/dump-role-user.sql` alinhado a `seeds.ts` (módulo `negociacoes`).
+4. **PostgreSQL:** ajuste manual pontual em ambiente de demo (negociações nos cargos + vínculo advogada + rename usuário); matriz de fábrica hoje em `prisma/migrations/20261207131000_role_factory_permission_updates`.
+5. **Dump:** `scripts/reference/dump-role-user.sql` alinhado a `seeds.ts` (módulo `negociacoes`).
 6. **Testes:** `catalogo-store` / `request-catalog-state` sem bloqueio `server-only` em Node; `test:integracao` com `env -u DATABASE_URL`.
 7. **Documentação:** [matriz-permissoes-por-cargo.md](../modulos/matriz-permissoes-por-cargo.md).
 

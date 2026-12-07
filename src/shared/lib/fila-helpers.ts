@@ -116,6 +116,26 @@ export function debitosAbertosParaProposta(cadastros: Cadastros, unidadeId: numb
   return debitosInadimplenciaAtivaUnidade(cadastros, unidadeId).filter(debitoEmAberto);
 }
 
+/** Unidade com proposta em análise (recorte «Com proposta» na fila do atendente). */
+export function unidadeComPropostaEmAnalise(
+  cadastros: Pick<Cadastros, "propostasNegociacao">,
+  unidadeId: number,
+): boolean {
+  return cadastros.propostasNegociacao.some(
+    (item) => item.unidadeId === unidadeId && item.status === "Em análise",
+  );
+}
+
+/** Sem palitagem nem proposta — destaque tipo conversa não lida na fila do atendente. */
+export function unidadeAguardandoPrimeiroContato(
+  cadastros: Pick<Cadastros, "propostasNegociacao">,
+  unidadeId: number,
+  ultimoAtendimento: string | null | undefined,
+): boolean {
+  if (ultimoAtendimento?.trim()) return false;
+  return !cadastros.propostasNegociacao.some((item) => item.unidadeId === unidadeId);
+}
+
 export function atendimentoComRetornoAberto(
   atendimento: Pick<Atendimento, "dataProximaAcao" | "retornoConcluidoEm">,
 ): boolean {
@@ -130,4 +150,25 @@ export function unidadeIdsComRetornoAberto(cadastros: Cadastros): Set<number> {
     ids.add(Number(atendimento.unidadeId));
   }
   return ids;
+}
+
+const BLOCO_PLACEHOLDER = /^[-—–]$/;
+
+/** Ignora bloco vazio ou travessão usado como placeholder em importações/planilhas. */
+export function blocoUnidadeParaRotulo(bloco?: string | null): string | null {
+  const texto = bloco?.trim() ?? "";
+  if (!texto || BLOCO_PLACEHOLDER.test(texto)) return null;
+  return texto;
+}
+
+export function rotuloIdentificacaoUnidade(
+  identificacao: string,
+  bloco?: string | null,
+  opts?: { separador?: " · " | " - " },
+): string {
+  const id = identificacao.trim();
+  const blocoRotulo = blocoUnidadeParaRotulo(bloco);
+  const separador = opts?.separador ?? " · ";
+  if (blocoRotulo) return `${id}${separador}${blocoRotulo}`;
+  return id || "—";
 }

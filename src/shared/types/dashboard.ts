@@ -43,6 +43,7 @@ export type DashboardRetornoLinha = {
   codigoRe: string | null;
   proximaAcao: string;
   situacaoAgenda: DashboardRetornoSituacaoAgenda;
+  retornosAdicionais?: number;
 };
 
 export type DashboardRankingCondominio = {
@@ -250,7 +251,7 @@ export type CentralPendenciasResultado = {
 };
 
 export type CentralPendenciasFiltros = {
-  categoria?: CategoriaPendenciaId | "todas";
+  categoria?: CategoriaPendenciaId | "pendentes";
   tipo?: TipoPendenciaId;
   ordenacao?: PendenciaOrdenacao;
   ordem?: "asc" | "desc";

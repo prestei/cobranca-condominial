@@ -12,6 +12,7 @@ import { codigoReDoUsuario, identificadorColaboradorPorId } from "@/lib/colabora
 import { listarFilaCobranca, type FilaCobrancaItem } from "@/lib/fila/service";
 import { temPermissao } from "@/lib/permissions/check";
 import { permissoesDoUsuarioId } from "@/lib/permissions/access";
+import { rotuloIdentificacaoUnidade } from "@/shared/lib/fila-helpers";
 
 export class BuscaGlobalError extends Error {
   constructor(
@@ -57,7 +58,7 @@ function normalizarTermo(termo: string) {
 }
 
 function labelUnidade(unidade: Pick<Unidade, "identificacao" | "bloco">) {
-  return unidade.bloco ? `${unidade.identificacao} · ${unidade.bloco}` : unidade.identificacao;
+  return rotuloIdentificacaoUnidade(unidade.identificacao, unidade.bloco);
 }
 
 async function atendimentosNaCarteiraBusca(userId: number, cadastros: Cadastros) {

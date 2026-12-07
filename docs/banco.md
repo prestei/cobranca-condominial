@@ -69,7 +69,7 @@ Cargo do colaborador. As permissões ficam em JSON.
 | id | INT | não | PK, autoincremento | |
 | nome | VARCHAR(255) | sim | | Nome do cargo |
 | descricao | VARCHAR(255) | sim | | |
-| permissao_json | TEXT | sim | | Permissões em JSON: por módulo e ação (`ler`, `criar`, `editar`, `excluir`, `exportar`; em **negociacoes** também `confirmar`, `recusar`, `cancelar` para decisão de proposta). Ver `src/lib/permissions/modulos.ts`. Cargos de fábrica com JSON vazio/`{}` são reparados na subida (`ensureIdentitySeed` / `unirPermissoesCargo`) e por migrations em `docs/migrations/`. |
+| permissao_json | TEXT | sim | | Permissões em JSON: por módulo e ação (`ler`, `criar`, `editar`, `excluir`, `exportar`; em **negociacoes** também `confirmar`, `recusar`, `cancelar` para decisão de proposta). Ver `src/lib/permissions/modulos.ts`. Cargos de fábrica com JSON vazio/`{}` são reparados na subida (`ensureIdentitySeed` / `unirPermissoesCargo`) e por migrations Prisma em `prisma/migrations/`. |
 | ativo | BOOLEAN | não | padrão `true` | Cargo inativo não deve ser atribuído a novos colaboradores |
 
 ## user
@@ -527,7 +527,7 @@ Tokens FCM registrados por colaborador para push web (T34). Migration `202611131
 
 ## app_setting
 
-Configurações persistidas do aplicativo (ex.: distribuição automática). Migration `20261110140000_avatar_and_app_setting` (espelho idempotente de `docs/migrations/2026-11-13-avatar-e-app-setting.sql`).
+Configurações persistidas do aplicativo (ex.: distribuição automática). Migration `20261110140000_avatar_and_app_setting`.
 
 | Coluna | Tipo | Nulo | Restrição | Descrição |
 | --- | --- | --- | --- | --- |

@@ -15,7 +15,7 @@ import { useNotificacoes, type NotificacaoUi } from "@/hooks/use-notificacoes";
 
 export default function NotificacoesPage() {
   const { toast } = useToast();
-  const { itens, naoLidas, carregando, recarregar, marcarTodasLidas, abrirNotificacao } = useNotificacoes();
+  const { itens, naoLidas, carregando, recarregar, marcarTodasLidas, lerNotificacao } = useNotificacoes();
   const [listaCompleta, setListaCompleta] = useState<NotificacaoUi[]>([]);
   const [selecionada, setSelecionada] = useState<NotificacaoUi | null>(null);
   const [sheetAberto, setSheetAberto] = useState(false);
@@ -38,13 +38,17 @@ export default function NotificacoesPage() {
 
   const consultarNotificacao = useCallback(
     async (id: number) => {
-      const resultado = await abrirNotificacao(id);
+      const resultado = await lerNotificacao(id);
       if (!resultado.ok) {
         toast({ variant: "error", title: "Notificação", description: resultado.error });
+        return resultado;
+      }
+      if (resultado.notificacao) {
+        setListaCompleta((lista) => lista.map((item) => (item.id === id ? resultado.notificacao! : item)));
       }
       return resultado;
     },
-    [abrirNotificacao, toast],
+    [lerNotificacao, toast],
   );
 
   return (

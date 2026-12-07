@@ -75,7 +75,7 @@ export function DashboardCentralPendencias() {
     [cadastros.atendimentos.length, cadastros.atribuicoesCobranca],
   );
 
-  const [categoria, setCategoria] = useState<CategoriaPendenciaId | "todas">("todas");
+  const [categoria, setCategoria] = useState<CategoriaPendenciaId | "pendentes">("pendentes");
   const [tipoFiltro, setTipoFiltro] = useState("");
   const [ordenacao, setOrdenacao] = useState<PendenciaOrdenacao>("prioridade");
   const [ordem, setOrdem] = useState<"asc" | "desc">("asc");
@@ -217,7 +217,7 @@ export function DashboardCentralPendencias() {
             {CATEGORIAS_PENDENCIA.map((cat) => {
               const ativo = categoria === cat.id;
               const contagem =
-                cat.id === "todas"
+                cat.id === "pendentes"
                   ? resumo
                     ? Object.values(resumo).reduce((s, n) => s + n, 0)
                     : null

@@ -2,7 +2,7 @@
 
 import { SkeletonAtendimentosOperacao } from "@/components/skeleton";
 
-import { useEffect, useState, Suspense } from "react";
+import { useCallback, useEffect, useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { FormEvent } from "react";
 import { DistribuicaoAutomaticaSheet } from "@/components/atendimentos/distribuicao-automatica-sheet";
@@ -10,6 +10,7 @@ import { FilaCobrancasPanel } from "@/components/atendimentos/fila-cobrancas-pan
 import { OperacionalAtendimentosPanel } from "@/components/atendimentos/operacional-atendimentos-panel";
 import {
   RegistrarContatoSheet,
+  formRegistrarContatoParaUnidade,
   registrarContatoFormVazio,
   registrarContatoTemAlteracao,
   statusRegistrarContato,
@@ -30,7 +31,7 @@ function AtendimentosPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const cadastros = useCadastros();
-  const { refetch } = useCadastrosStatus();
+  const { refetch, loading: cadastrosCarregando } = useCadastrosStatus();
   const { pode } = usePermissao();
   const visaoGestao = pode("usuarios", "criar");
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -49,44 +50,47 @@ function AtendimentosPage() {
   /** Unidade já definida ao abrir pela fila — oculta condomínio/unidade no sheet. */
   const [unidadeContextoFixo, setUnidadeContextoFixo] = useState(false);
 
+  const abrirRegistrarContato = useCallback(
+    (unidadeId: number, canal?: "WhatsApp" | "E-mail" | "Telefone") => {
+      const montado = formRegistrarContatoParaUnidade(cadastros, unidadeId, canal);
+      if (!montado) return;
+      setForm(montado);
+      setUnidadeContextoFixo(true);
+      setErrors({});
+      setSheetOpen(true);
+    },
+    [cadastros],
+  );
+
   useEffect(() => {
     if (!searchParams || searchParams.get("novo") !== "1") return;
-    const cadastrosAtuais = cadastros;
+    if (cadastrosCarregando) return;
     const unidadeQuery = searchParams.get("unidade");
     const canalQuery = searchParams.get("canal")?.trim() ?? "";
-    const canal =
-      canalQuery && (canaisAtendimento as readonly string[]).includes(canalQuery) ? canalQuery : "";
-    let condominioId = "";
-    let unidadeId = "";
-    let responsavelId = "";
-    if (unidadeQuery) {
-      const unidade = cadastrosAtuais.unidades.find((item) => String(item.id) === unidadeQuery);
-      if (unidade) {
-        unidadeId = unidadeQuery;
-        condominioId = String(unidade.condominioId);
-        const vinculo =
-          cadastrosAtuais.vinculos.find((item) => item.unidadeId === unidade.id && item.principal) ??
-          cadastrosAtuais.vinculos.find((item) => item.unidadeId === unidade.id);
-        responsavelId = vinculo ? String(vinculo.responsavelId) : "";
+    const unidadeNum = Number(unidadeQuery);
+    let formInicial = registrarContatoFormVazio();
+    let contextoFixo = false;
+    if (Number.isFinite(unidadeNum) && unidadeNum > 0) {
+      const montado = formRegistrarContatoParaUnidade(cadastros, unidadeNum, canalQuery || undefined);
+      if (montado) {
+        formInicial = montado;
+        contextoFixo = true;
       }
+    } else if (canalQuery && (canaisAtendimento as readonly string[]).includes(canalQuery)) {
+      formInicial = { ...formInicial, canais: [canalQuery] };
     }
-    setForm({
-      ...registrarContatoFormVazio(),
-      condominioId,
-      unidadeId,
-      responsavelId,
-      canais: canal ? [canal] : ["WhatsApp"],
-    });
-    setUnidadeContextoFixo(Boolean(unidadeId));
+    setForm(formInicial);
+    setUnidadeContextoFixo(contextoFixo);
     setErrors({});
     setSheetOpen(true);
     const params = new URLSearchParams(searchParams?.toString() ?? "");
     params.delete("novo");
     params.delete("canal");
+    params.delete("unidade");
     params.delete("aba");
     const qs = params.toString();
     router.replace(qs ? `/atendimentos?${qs}` : "/atendimentos");
-  }, [router, searchParams]);
+  }, [router, searchParams, cadastros, cadastrosCarregando]);
 
   useEffect(() => {
     const abaLegada = searchParams?.get("aba");
@@ -176,7 +180,10 @@ function AtendimentosPage() {
       }`}
     >
       <OperacionalAtendimentosPanel />
-      <FilaCobrancasPanel className={visaoGestao ? "w-full" : "min-h-0 w-full flex-1 overflow-hidden"} />
+      <FilaCobrancasPanel
+        className={visaoGestao ? "w-full" : "min-h-0 w-full flex-1 overflow-hidden"}
+        onAbrirRegistrarContato={abrirRegistrarContato}
+      />
     </div>
   );
 

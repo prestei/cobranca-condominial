@@ -10,6 +10,7 @@ import { resolverPerfilOperacional } from "@/lib/perfil-operacional";
 import { permissoesDoUsuarioId } from "@/lib/permissions/access";
 
 const CATEGORIAS: Set<string> = new Set([
+  "pendentes",
   "todas",
   "hoje",
   "atrasadas",
@@ -43,10 +44,11 @@ export async function GET(request: Request) {
   }
 
   const { searchParams } = new URL(request.url);
-  const categoriaRaw = searchParams.get("categoria")?.trim() ?? "todas";
-  const categoria = CATEGORIAS.has(categoriaRaw)
-    ? (categoriaRaw as CategoriaPendenciaId | "todas")
-    : "todas";
+  const categoriaRaw = searchParams.get("categoria")?.trim() ?? "pendentes";
+  const categoriaNormalizada = categoriaRaw === "todas" ? "pendentes" : categoriaRaw;
+  const categoria = CATEGORIAS.has(categoriaNormalizada)
+    ? (categoriaNormalizada as CategoriaPendenciaId | "pendentes")
+    : "pendentes";
   const tipoRaw = searchParams.get("tipo")?.trim();
   const tipo = tipoRaw && TIPOS.has(tipoRaw) ? (tipoRaw as TipoPendenciaId) : undefined;
   const ordenacaoRaw = searchParams.get("ordenacao")?.trim() ?? "prioridade";

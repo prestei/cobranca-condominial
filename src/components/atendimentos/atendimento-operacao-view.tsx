@@ -5,34 +5,32 @@ import { AtendimentoPainelCaso } from "@/components/atendimentos/atendimento-pai
 import { Button } from "@/components/button";
 import { EmptyState } from "@/components/empty-state";
 import { Icon } from "@/components/icon";
-import { PeriodInput, type PeriodValue } from "@/components/period-input";
 import { SkeletonAtendimentosOperacao } from "@/components/skeleton";
-import { hojeIso, nomeCondominio } from "@/data/catalogo";
+import { nomeCondominio } from "@/data/catalogo";
 import { useCadastros } from "@/hooks/use-cadastros";
 import { contatoResponsavelDaUnidade } from "@/lib/contato-responsavel";
-import { formatarDataHoraLista } from "@/shared/lib/fila-helpers";
+import {
+  formatarDataHoraLista,
+  rotuloIdentificacaoUnidade,
+  unidadeAguardandoPrimeiroContato,
+  unidadeComPropostaEmAnalise,
+} from "@/shared/lib/fila-helpers";
 import type { FilaCobrancaItem } from "@/shared/types/fila";
-import { resolverPeriodo } from "@/lib/periodo";
-import { CalendarClock, CalendarX2, ListOrdered } from "lucide-react";
+import { CalendarClock, CalendarX2, Handshake, ListOrdered } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-
-export type FiltroRapidoFila = "nenhum" | "atrasados";
 
 const filaChipBase =
   "inline-flex h-9 min-w-0 w-full cursor-pointer items-center justify-center gap-xs rounded-full border px-sm text-body-sm font-semibold transition-colors";
+
+export type RecorteFilaAtendente = "todos" | "com_proposta";
 
 type Props = {
   carregando: boolean;
   itens: FilaCobrancaItem[];
   destaqueUnidadeId?: number | null;
   headerActions?: ReactNode;
-  periodo: PeriodValue;
-  onPeriodoChange: (periodo: PeriodValue) => void;
-  /** Atalho legado `?retorno=sem`: unidades sem data de retorno. */
-  semRetorno?: boolean;
-  onSemRetornoChange?: (ativo: boolean) => void;
-  filtroRapido?: FiltroRapidoFila;
-  onFiltroRapidoChange?: (filtro: FiltroRapidoFila) => void;
+  recorteFila?: RecorteFilaAtendente;
+  onRecorteFilaChange?: (recorte: RecorteFilaAtendente) => void;
   onLimparFiltros?: () => void;
   onNovaProposta?: (item: FilaCobrancaItem, debitoIds?: number[]) => void;
   onEncaminharJuridico?: (item: FilaCobrancaItem) => void;
@@ -41,24 +39,9 @@ type Props = {
   onRegistrarCompleto?: (unidadeId: number, canal?: "WhatsApp" | "E-mail" | "Telefone") => void;
 };
 
-function rotuloUnidade(item: FilaCobrancaItem) {
-  if (item.bloco) return `${item.identificacao} · ${item.bloco}`;
-  return item.identificacao;
-}
 
 function temRetornoAgendado(item: FilaCobrancaItem) {
   return Boolean(item.proximoRetorno?.trim()) && item.retornoSituacao !== "concluido";
-}
-
-function itemNoPeriodo(item: FilaCobrancaItem, periodo: PeriodValue, semRetorno: boolean) {
-  if (semRetorno) return !item.proximoRetorno?.trim();
-  const { inicio, fim } = resolverPeriodo(periodo, hojeIso());
-  if (!inicio && !fim) return true;
-  const dia = item.proximoRetorno?.trim().slice(0, 10) ?? "";
-  if (!dia) return false;
-  if (inicio && dia < inicio) return false;
-  if (fim && dia > fim) return false;
-  return true;
 }
 
 type IndicadorStatusFila = {
@@ -107,12 +90,8 @@ export function AtendimentoOperacaoView({
   itens,
   destaqueUnidadeId,
   headerActions,
-  periodo,
-  onPeriodoChange,
-  semRetorno = false,
-  onSemRetornoChange,
-  filtroRapido = "nenhum",
-  onFiltroRapidoChange,
+  recorteFila = "todos",
+  onRecorteFilaChange,
   onLimparFiltros,
   onNovaProposta,
   onEncaminharJuridico,
@@ -138,10 +117,10 @@ export function AtendimentoOperacaoView({
   }, []);
 
   const itensFiltrados = useMemo(() => {
-    let lista = itens.filter((item) => itemNoPeriodo(item, periodo, semRetorno));
-    if (filtroRapido === "atrasados") {
-      lista = lista.filter((item) => item.retornoSituacao === "atrasado");
-    }
+    let lista =
+      recorteFila === "com_proposta"
+        ? itens.filter((item) => unidadeComPropostaEmAnalise(cadastros, item.unidadeId))
+        : itens;
     if (destaqueUnidadeId) {
       const alvo = itens.find((item) => item.unidadeId === destaqueUnidadeId);
       if (alvo && !lista.some((item) => item.unidadeId === destaqueUnidadeId)) {
@@ -149,7 +128,7 @@ export function AtendimentoOperacaoView({
       }
     }
     return lista;
-  }, [destaqueUnidadeId, itens, periodo, semRetorno, filtroRapido]);
+  }, [cadastros, destaqueUnidadeId, itens, recorteFila]);
 
   useEffect(() => {
     if (!destaqueUnidadeId) {
@@ -182,9 +161,24 @@ export function AtendimentoOperacaoView({
           null)
       : null;
 
-  const periodoAberto =
-    periodo.preset !== "todos" || Boolean(periodo.de || periodo.ate) || semRetorno || filtroRapido !== "nenhum";
-  const filaVazia = !carregando && itens.length === 0 && !periodoAberto;
+  const filtroAtivo = recorteFila !== "todos";
+  const filaVazia = !carregando && itens.length === 0 && !filtroAtivo;
+  const filtroSemResultados = !carregando && itens.length > 0 && itensFiltrados.length === 0;
+
+  const emptyFiltro = (
+    <EmptyState
+      icon={<Icon icon={CalendarClock} size="lg" className="text-on-surface-variant" />}
+      title="Nenhuma unidade neste filtro"
+      description="Use o chip Todos para ver toda a carteira ou ajuste o filtro Com proposta."
+      action={
+        onLimparFiltros ? (
+          <Button type="button" variant="outline" size="sm" onClick={onLimparFiltros}>
+            Limpar filtros
+          </Button>
+        ) : null
+      }
+    />
+  );
 
   return (
     <div className="flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden bg-surface-card">
@@ -210,42 +204,32 @@ export function AtendimentoOperacaoView({
             }`}
           >
             <div className="relative z-20 flex shrink-0 items-center gap-2 border-b border-border-subtle bg-surface-container-low px-2 py-2">
-              <div className="grid min-w-0 flex-1 grid-cols-3 gap-1 overflow-hidden">
-                <PeriodInput
-                  id="fila-data-retorno"
-                  appearance="chip"
-                  chipFill
-                  value={periodo}
-                  onChange={onPeriodoChange}
-                  className="justify-center"
-                />
+              <div className="grid min-w-0 flex-1 grid-cols-2 gap-1 overflow-hidden">
                 <button
                   type="button"
-                  aria-pressed={semRetorno}
+                  aria-pressed={recorteFila === "todos"}
                   className={`${filaChipBase} ${
-                    semRetorno
+                    recorteFila === "todos"
                       ? "border-primary-container bg-primary-container text-on-primary"
                       : "border-border-subtle bg-surface-card text-on-surface hover:bg-surface-subtle"
                   }`}
-                  onClick={() => onSemRetornoChange?.(!semRetorno)}
+                  onClick={() => onRecorteFilaChange?.("todos")}
                 >
-                  <Icon icon={CalendarX2} size="sm" className="shrink-0" aria-hidden />
-                  <span className="truncate">Sem retorno</span>
+                  <Icon icon={ListOrdered} size="sm" className="shrink-0" aria-hidden />
+                  <span className="truncate">Todos</span>
                 </button>
                 <button
                   type="button"
-                  aria-pressed={filtroRapido === "atrasados"}
+                  aria-pressed={recorteFila === "com_proposta"}
                   className={`${filaChipBase} ${
-                    filtroRapido === "atrasados"
-                      ? "border-error bg-error-container text-on-error-container"
+                    recorteFila === "com_proposta"
+                      ? "border-primary-container bg-primary-container text-on-primary"
                       : "border-border-subtle bg-surface-card text-on-surface hover:bg-surface-subtle"
                   }`}
-                  onClick={() =>
-                    onFiltroRapidoChange?.(filtroRapido === "atrasados" ? "nenhum" : "atrasados")
-                  }
+                  onClick={() => onRecorteFilaChange?.("com_proposta")}
                 >
-                  <Icon icon={CalendarClock} size="sm" className="shrink-0" aria-hidden />
-                  <span className="truncate">Atrasados</span>
+                  <Icon icon={Handshake} size="sm" className="shrink-0" aria-hidden />
+                  <span className="truncate">Com proposta</span>
                 </button>
               </div>
               {headerActions ? <div className="flex shrink-0 items-center gap-sm">{headerActions}</div> : null}
@@ -255,21 +239,8 @@ export function AtendimentoOperacaoView({
               role="list"
               aria-label="Fila de atendimento"
             >
-              {itensFiltrados.length === 0 ? (
-                <div className="flex h-full min-h-40 items-center justify-center p-lg">
-                  <EmptyState
-                    icon={<Icon icon={CalendarClock} size="lg" className="text-on-surface-variant" />}
-                    title="Nenhuma unidade neste filtro"
-                    description="Ajuste o período ou os chips Sem retorno e Atrasados para ver a fila."
-                    action={
-                      onLimparFiltros ? (
-                        <Button type="button" variant="outline" size="sm" onClick={onLimparFiltros}>
-                          Limpar filtros
-                        </Button>
-                      ) : null
-                    }
-                  />
-                </div>
+              {filtroSemResultados ? (
+                <div className="flex min-h-full items-center justify-center p-lg min-[1024px]:hidden">{emptyFiltro}</div>
               ) : null}
               {itensFiltrados.map((item) => {
                 const ativo = selecionadaId === item.unidadeId;
@@ -277,18 +248,25 @@ export function AtendimentoOperacaoView({
                 const nomeResponsavel = contatoResponsavelDaUnidade(cadastros, item.unidadeId).nome.trim();
                 const condominio = nomeCondominio(item.condominioId, cadastros);
                 const status = indicadorStatusFila(item);
+                const conversaNaoLida =
+                  unidadeAguardandoPrimeiroContato(cadastros, item.unidadeId, item.ultimoAtendimento) && !ativo;
                 return (
                   <button
                     key={item.unidadeId}
                     type="button"
                     role="listitem"
                     id={`fila-unidade-${item.unidadeId}`}
+                    aria-current={ativo ? "true" : undefined}
                     onClick={() => {
                       setSelecionadaId(item.unidadeId);
                       setDetalheMobileAberto(true);
                     }}
                     className={`flex w-full cursor-pointer gap-3 border-b border-border-subtle px-3 py-2.5 text-left transition-colors ${
-                      ativo ? "bg-primary-fixed-dim" : "bg-surface-container-low hover:bg-surface-container"
+                      ativo
+                        ? "bg-primary-fixed-dim"
+                        : conversaNaoLida
+                          ? "bg-surface-card hover:bg-surface-container"
+                          : "bg-surface-container-low hover:bg-surface-container"
                     }`}
                   >
                     <div
@@ -299,28 +277,69 @@ export function AtendimentoOperacaoView({
                       <Icon icon={status.icone} size="sm" aria-hidden />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-baseline justify-between gap-2">
-                        <p className="truncate text-body-md font-semibold text-on-surface">
-                          {nomeResponsavel || rotuloUnidade(item)}
+                      <div className="flex items-center justify-between gap-2">
+                        <p
+                          className={`min-w-0 truncate text-body-md ${
+                            conversaNaoLida ? "font-semibold text-on-surface" : "font-medium text-on-surface/90"
+                          }`}
+                        >
+                          {nomeResponsavel || rotuloIdentificacaoUnidade(item.identificacao, item.bloco)}
                         </p>
-                        {rotuloDataHora ? (
-                          <span className="shrink-0 text-[11px] leading-[15px] tabular-nums text-on-surface-variant">
-                            {rotuloDataHora}
-                          </span>
-                        ) : null}
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          {rotuloDataHora ? (
+                            <span
+                              className={`text-[11px] leading-[15px] tabular-nums ${
+                                conversaNaoLida
+                                  ? "font-semibold text-primary-container"
+                                  : "text-on-surface-variant"
+                              }`}
+                            >
+                              {rotuloDataHora}
+                            </span>
+                          ) : null}
+                          {conversaNaoLida ? (
+                            <span
+                              className="size-2.5 rounded-full bg-primary-container"
+                              title="Aguardando primeiro contato"
+                              aria-label="Aguardando primeiro contato"
+                            />
+                          ) : null}
+                        </div>
                       </div>
                       <p className="truncate text-body-sm">
                         {nomeResponsavel ? (
                           <>
-                            <span className="text-on-surface-variant">{rotuloUnidade(item)}</span>
+                            <span
+                              className={
+                                conversaNaoLida ? "font-medium text-on-surface-variant" : "text-on-surface-variant"
+                              }
+                            >
+                              {rotuloIdentificacaoUnidade(item.identificacao, item.bloco)}
+                            </span>
                             <span className="text-on-surface-variant" aria-hidden>
                               {" "}
                               ·{" "}
                             </span>
-                            <span className="text-body-md text-on-surface-variant/95">{condominio}</span>
+                            <span
+                              className={
+                                conversaNaoLida
+                                  ? "text-body-md font-medium text-on-surface-variant/95"
+                                  : "text-body-md text-on-surface-variant/95"
+                              }
+                            >
+                              {condominio}
+                            </span>
                           </>
                         ) : (
-                          <span className="text-body-md text-on-surface-variant/95">{condominio}</span>
+                          <span
+                            className={
+                              conversaNaoLida
+                                ? "text-body-md font-medium text-on-surface-variant/95"
+                                : "text-body-md text-on-surface-variant/95"
+                            }
+                          >
+                            {condominio}
+                          </span>
                         )}
                       </p>
                     </div>
@@ -331,30 +350,36 @@ export function AtendimentoOperacaoView({
           </aside>
 
           <div
-            className={`min-h-0 min-w-0 flex-1 flex-col overflow-hidden border-t border-border-subtle min-[1024px]:border-t-0 min-[1024px]:border-l ${
+            className={`flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden border-t border-border-subtle min-[1024px]:border-t-0 min-[1024px]:border-l ${
               detalheMobileAberto ? "max-[1023px]:flex" : "max-[1023px]:hidden"
             } min-[1024px]:flex`}
           >
-            <AtendimentoPainelCaso
-              item={selecionada}
-              onNovaProposta={
-                selecionada && onNovaProposta ? () => onNovaProposta(selecionada) : undefined
-              }
-              onEncaminharJuridico={
-                selecionada && onEncaminharJuridico ? () => onEncaminharJuridico(selecionada) : undefined
-              }
-              onConcluirRetorno={
-                selecionada &&
-                onConcluirRetorno &&
-                selecionada.proximoRetornoAtendimentoId &&
-                selecionada.retornoSituacao !== "concluido"
-                  ? () => onConcluirRetorno(selecionada)
-                  : undefined
-              }
-              onSalvo={onSalvoAtendimento}
-              onRegistrarCompleto={onRegistrarCompleto}
-              onVoltar={() => setDetalheMobileAberto(false)}
-            />
+            {filtroSemResultados ? (
+              <div className="flex min-h-0 flex-1 items-center justify-center bg-surface-container-low p-lg max-[1023px]:hidden">
+                {emptyFiltro}
+              </div>
+            ) : (
+              <AtendimentoPainelCaso
+                item={selecionada}
+                onNovaProposta={
+                  selecionada && onNovaProposta ? () => onNovaProposta(selecionada) : undefined
+                }
+                onEncaminharJuridico={
+                  selecionada && onEncaminharJuridico ? () => onEncaminharJuridico(selecionada) : undefined
+                }
+                onConcluirRetorno={
+                  selecionada &&
+                  onConcluirRetorno &&
+                  selecionada.proximoRetornoAtendimentoId &&
+                  selecionada.retornoSituacao !== "concluido"
+                    ? () => onConcluirRetorno(selecionada)
+                    : undefined
+                }
+                onSalvo={onSalvoAtendimento}
+                onRegistrarCompleto={onRegistrarCompleto}
+                onVoltar={() => setDetalheMobileAberto(false)}
+              />
+            )}
           </div>
         </div>
       )}

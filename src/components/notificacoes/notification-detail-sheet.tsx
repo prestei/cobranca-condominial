@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/badge";
 import { Button } from "@/components/button";
 import { Icon } from "@/components/icon";
@@ -41,6 +41,8 @@ export function NotificationDetailSheet({
   const [detalhe, setDetalhe] = useState<NotificacaoUi | null>(null);
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const onAtualizadoRef = useRef(onAtualizado);
+  onAtualizadoRef.current = onAtualizado;
 
   useEffect(() => {
     if (!open || !notificacao) {
@@ -58,7 +60,7 @@ export function NotificationDetailSheet({
       setCarregando(false);
       if (resultado.ok && resultado.notificacao) {
         setDetalhe(resultado.notificacao);
-        onAtualizado?.();
+        onAtualizadoRef.current?.();
       } else if (!resultado.ok) {
         setErro(resultado.error ?? "Não foi possível carregar a notificação.");
       }
@@ -66,7 +68,7 @@ export function NotificationDetailSheet({
     return () => {
       cancelado = true;
     };
-  }, [open, notificacao?.id, onConsultar, onAtualizado]);
+  }, [open, notificacao?.id, onConsultar]);
 
   useEffect(() => {
     if (open && !notificacao) {

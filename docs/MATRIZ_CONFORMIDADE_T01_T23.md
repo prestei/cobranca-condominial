@@ -92,7 +92,7 @@
 | Critério | Class. | Evidência |
 | --- | --- | --- |
 | Entidades e relações documentadas | **I** | `docs/banco.md`, tipos em `catalogo.ts` |
-| Migrations versionadas executáveis | **A** | Apenas `docs/migrations/2026-10-29-codigo-re-usuarios.md`; **sem SQL/ORM** |
+| Migrations versionadas executáveis | **A** | `prisma/schema.prisma` + `prisma/migrations/` (`prisma migrate deploy`) |
 | PostgreSQL operacional | **B** | `DATABASE_URL` em `.env.example`; app não persiste cadastros em PG |
 | RE — estratégia migração | **I+T** | `migrarCodigosReUsuarios`, doc migration RE |
 | Sem juros/multa inventados | **I+T** | `docs/DECISOES_PENDENTES.md`, serviços débitos |

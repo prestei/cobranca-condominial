@@ -209,7 +209,7 @@ type Props = {
   cadastros: Cadastros;
   resumoPorProposta: Map<string, ResumoAcordo>;
   emptyState: ReactNode;
-  /** Na visão Todas, todos os blocos de condomínio começam expandidos. */
+  /** Na visão Pendentes, todos os blocos de condomínio começam expandidos. */
   expandirTodos?: boolean;
   onSelecionar: (id: string) => void;
   onEncaminharJuridico?: (proposta: PropostaNegociacao) => void;

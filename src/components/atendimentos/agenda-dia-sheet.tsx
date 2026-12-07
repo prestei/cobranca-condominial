@@ -10,6 +10,7 @@ import {
   SheetBody,
   SheetClose,
   SheetContent,
+  SheetDescription,
   SheetFooter,
   SheetHeader,
   SheetHeaderIcon,
@@ -17,7 +18,10 @@ import {
   SheetHeaderText,
   SheetTitle,
 } from "@/components/sheet";
-import type { HistoricoAgendaDia } from "@/lib/atendimentos/agrupar-historico-por-dia";
+import {
+  descricaoCabecalhoAgendaDia,
+  type HistoricoAgendaDia,
+} from "@/lib/atendimentos/agrupar-historico-por-dia";
 
 type Props = {
   dia: HistoricoAgendaDia | null;
@@ -76,16 +80,21 @@ export function AgendaDiaSheet({
       <SheetContent aria-labelledby={tituloId}>
         {dia ? (
           <>
-            <SheetHeader>
-              <SheetHeaderLead>
-                <SheetHeaderIcon>
+            <SheetHeader className="items-center">
+              <SheetHeaderLead className="items-center">
+                <SheetHeaderIcon aria-hidden>
                   <Icon icon={CalendarClock} size="md" />
                 </SheetHeaderIcon>
-                <SheetHeaderText>
-                  <SheetTitle id={tituloId}>{dia.rotuloLongo}</SheetTitle>
+                <SheetHeaderText className="justify-center gap-0.5 py-0.5">
+                  <SheetTitle id={tituloId} className="leading-tight">
+                    {dia.rotuloLongo}
+                  </SheetTitle>
+                  <SheetDescription className="text-body-md leading-snug">
+                    {descricaoCabecalhoAgendaDia(dia)}
+                  </SheetDescription>
                 </SheetHeaderText>
               </SheetHeaderLead>
-              <SheetClose />
+              <SheetClose className="-mr-1" />
             </SheetHeader>
 
             <SheetBody className="flex flex-col gap-sm">
@@ -143,7 +152,16 @@ export function AgendaDiaSheet({
                               </Badge>
                             </span>
                             {meta ? (
-                              <span className="mt-xs block text-body-sm text-on-surface-variant">{meta}</span>
+                              <span className="mt-xs block text-body-sm text-on-surface-variant">
+                                {meta}
+                                {item.quantidade && item.quantidade > 1
+                                  ? ` · ${item.quantidade} registros no mesmo horário`
+                                  : ""}
+                              </span>
+                            ) : item.quantidade && item.quantidade > 1 ? (
+                              <span className="mt-xs block text-body-sm text-on-surface-variant">
+                                {item.quantidade} registros no mesmo horário
+                              </span>
                             ) : null}
                           </span>
                         </button>
