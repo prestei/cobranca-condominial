@@ -5,7 +5,7 @@ export function propostaContaComoNegociacaoCriada(proposta: PropostaNegociacao) 
   return proposta.status !== "Cancelada" && proposta.status !== "Recusada";
 }
 
-/** Proposta que ocupa o painel de negociação e recorte «Em negociação» (encaminhada ou aceita). */
+/** Proposta visível em `/negociacoes` e no recorte «Em negociação» (em análise na fila ou acordo aceito). */
 export function propostaAtivaPainelNegociacao(proposta: PropostaNegociacao) {
   if (!propostaContaComoNegociacaoCriada(proposta)) return false;
   if (proposta.filaNegociacaoEm?.trim()) return true;

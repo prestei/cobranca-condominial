@@ -37,6 +37,8 @@ export type DebitoImportRow = {
   dataPagamento: string;
   valorPago: string;
   identificadorExterno: string;
+  /** Honorários do relatório com composição. Entram no valor atualizado; não há coluna própria no cadastro. */
+  honorarios?: string;
   metaOrigem?: MetadadosOrigemDebitoImportacao;
 };
 
@@ -70,7 +72,8 @@ type CampoPlanilha =
   | "categoria"
   | "pagina"
   | "linhaRelatorio"
-  | "interpretacaoSegura";
+  | "interpretacaoSegura"
+  | "honorarios";
 
 const mapaCabecalho: Record<string, CampoPlanilha> = {
   unidade: "unidadeId",
@@ -123,6 +126,8 @@ const mapaCabecalho: Record<string, CampoPlanilha> = {
   "valor pago": "valorPago",
   "identificador externo": "identificadorExterno",
   id_externo: "identificadorExterno",
+  honorarios: "honorarios",
+  "honorarios advocaticios": "honorarios",
 };
 
 function parseMoeda(raw: string | undefined, obrigatorio: boolean): { valor?: string; erro?: string } {
@@ -141,7 +146,10 @@ function parseMoeda(raw: string | undefined, obrigatorio: boolean): { valor?: st
 function blocoInferidoImportacaoDebitos(identificacao: string | undefined, blocoInformado?: string): string | undefined {
   const bloco = blocoInformado?.trim().replace(/^—$/, "") ?? "";
   if (bloco) return bloco;
-  const prefixo = identificacao?.split("-")[0]?.trim();
+  const texto = identificacao?.trim() ?? "";
+  const partes = texto.split("-");
+  if (partes.length < 2) return undefined;
+  const prefixo = partes[0]?.trim();
   return prefixo || undefined;
 }
 
@@ -401,6 +409,11 @@ function montarPayload(
   }
 
   const valorPago = parseMoeda(valores.valorPago, false);
+  const honorarios =
+    valores.honorarios != null && valores.honorarios.trim() !== ""
+      ? parseMoeda(valores.honorarios, false)
+      : { valor: "" };
+  if (honorarios.erro) return { erro: honorarios.erro, camposNormalizados };
 
   const pagina = valores.pagina?.trim() ? Number(valores.pagina.trim()) : undefined;
   const linhaRelatorio = valores.linhaRelatorio?.trim() ? Number(valores.linhaRelatorio.trim()) : undefined;
@@ -428,6 +441,7 @@ function montarPayload(
       valorPago: valorPago.valor ?? "",
       identificadorExterno:
         normalizarCodigoIdentificacaoImportacao(valores.identificadorExterno).normalizado ?? "",
+      honorarios: honorarios.valor ?? "",
       metaOrigem: {
         pagina: Number.isFinite(pagina) ? pagina : undefined,
         linhaRelatorio: Number.isFinite(linhaRelatorio) ? linhaRelatorio : undefined,

@@ -303,7 +303,7 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
       if (efetivo && moduloWizardValido(efetivo) && efetivo !== moduloWizard) {
         if (moduloTravado && efetivo !== moduloInicial) {
           setErroArquivo(
-            "Este arquivo não é de inadimplência. Envie planilha ou PDF do relatório de inadimplência (Gestão Condominial / Daniel Jorge).",
+            "Este arquivo não é de inadimplência. Envie planilha ou PDF de relatório de inadimplência.",
           );
           setProcessoId("");
           setHashRecebimento("");

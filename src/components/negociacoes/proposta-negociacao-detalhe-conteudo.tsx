@@ -1,22 +1,21 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { FileText } from "lucide-react";
+import { Alert } from "@/components/alert";
 import { Badge } from "@/components/badge";
 import { Button } from "@/components/button";
-import { FormField, Input, Textarea } from "@/components/input";
 import { SkeletonCardList } from "@/components/skeleton";
 import { useToast } from "@/components/toast";
 import { formatarData, type PropostaNegociacao } from "@/data/catalogo";
 import { AcordoAcompanhamentoBlock } from "@/components/negociacoes/acordo-acompanhamento-block";
+import { AcordoEtapasBlock } from "@/components/negociacoes/acordo-etapas-block";
 import { PropostaDetalheResumo } from "@/components/negociacoes/proposta-detalhe-resumo";
-import { useCadastrosStatus } from "@/hooks/use-cadastros";
+import { PropostaEdicaoSheet } from "@/components/negociacoes/proposta-edicao-sheet";
+import { useCadastros, useCadastrosStatus } from "@/hooks/use-cadastros";
 import { usePermissao } from "@/hooks/use-permissao";
-import {
-  podeDecidirPropostaEmAnalise,
-  podeDecidirStatusProposta,
-} from "@/lib/negociacoes/helpers";
+import { podeDecidirStatusProposta } from "@/lib/negociacoes/helpers";
 import type { PropostaNegociacaoDetalhe } from "@/lib/negociacoes/detalhe";
+import { pendingAgreementPipelineStep, agreementPipelineStepByKey } from "@/shared/lib/agreement-pipeline";
 
 const badgeStatus: Record<string, "success" | "secondary" | "error" | "neutral"> = {
   "Em análise": "secondary",
@@ -40,20 +39,15 @@ export function PropostaNegociacaoDetalheConteudo({
   className,
 }: Props) {
   const { toast } = useToast();
+  const cadastros = useCadastros();
   const { refetch } = useCadastrosStatus();
   const { pode, permissoes } = usePermissao();
   const podeEditar = pode("atendimentos", "editar") || pode("negociacoes", "editar");
   const podeConfirmarAcordo = podeDecidirStatusProposta(permissoes, "Aceita");
-  const podeRecusarProposta = podeDecidirStatusProposta(permissoes, "Recusada");
-  const podeCancelarProposta = podeDecidirStatusProposta(permissoes, "Cancelada");
-  const podeDecidirEmAnalise = podeDecidirPropostaEmAnalise(permissoes);
 
   const [detalhe, setDetalhe] = useState<PropostaNegociacaoDetalhe | null>(null);
   const [loading, setLoading] = useState(false);
-  const [termos, setTermos] = useState("");
-  const [termosErro, setTermosErro] = useState("");
-  const [primeiroVencimento, setPrimeiroVencimento] = useState("");
-  const [statusSalvando, setStatusSalvando] = useState(false);
+  const [sheetAberto, setSheetAberto] = useState(false);
 
   const carregar = useCallback(async () => {
     if (!propostaId) {
@@ -74,9 +68,6 @@ export function PropostaNegociacaoDetalheConteudo({
         return;
       }
       setDetalhe(payload.detalhe);
-      setTermos("");
-      setTermosErro("");
-      setPrimeiroVencimento("");
     } finally {
       setLoading(false);
     }
@@ -90,40 +81,6 @@ export function PropostaNegociacaoDetalheConteudo({
     if (propostaId) void carregar();
     else setDetalhe(null);
   }, [ativo, propostaId, carregar]);
-
-  async function alterarStatus(status: string) {
-    if (!detalhe || !podeDecidirStatusProposta(permissoes, status)) return;
-    const termosAprovados = termos.trim();
-    if (status === "Aceita" && !termosAprovados) {
-      setTermosErro("Informe os termos aprovados do acordo.");
-      return;
-    }
-    setTermosErro("");
-    setStatusSalvando(true);
-    try {
-      const response = await fetch(`/api/propostas/${detalhe.proposta.id}`, {
-        method: "PATCH",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          status,
-          termosAprovados: status === "Aceita" ? termosAprovados : undefined,
-          primeiroVencimento: status === "Aceita" ? primeiroVencimento.trim() || undefined : undefined,
-        }),
-      });
-      const payload = (await response.json()) as { error?: string; proposta?: PropostaNegociacao };
-      if (!response.ok || !payload.proposta) {
-        toast({ variant: "error", title: "Status", description: payload.error });
-        return;
-      }
-      toast({ variant: "success", title: "Proposta atualizada" });
-      void refetch();
-      onChanged?.();
-      await carregar();
-    } finally {
-      setStatusSalvando(false);
-    }
-  }
 
   if (!ativo || !propostaId) {
     return null;
@@ -146,6 +103,8 @@ export function PropostaNegociacaoDetalheConteudo({
     );
   }
 
+  const etapaPendente = pendingAgreementPipelineStep(proposta);
+
   return (
     <div className={className}>
       <div className="flex flex-col gap-lg">
@@ -155,6 +114,27 @@ export function PropostaNegociacaoDetalheConteudo({
             Criada em {formatarData(proposta.criadoEm)}
           </time>
         </div>
+        {proposta.status === "Em análise" ? (
+          <Alert
+            variant="warning"
+            title="Confirmação pendente"
+            action={
+              podeConfirmarAcordo ? (
+                <Button type="button" size="sm" onClick={() => setSheetAberto(true)}>
+                  Confirmar proposta
+                </Button>
+              ) : undefined
+            }
+          >
+            {podeConfirmarAcordo
+              ? "Confirme a proposta para avançar no atendimento."
+              : "Esta proposta ainda aguarda confirmação do acordo."}
+          </Alert>
+        ) : proposta.status === "Aceita" && etapaPendente ? (
+          <Alert variant="warning" title="Confirmação pendente">
+            Pendente: {agreementPipelineStepByKey(etapaPendente).label}.
+          </Alert>
+        ) : null}
         <PropostaDetalheResumo
           proposta={proposta}
           condominioNome={detalhe.condominioNome}
@@ -175,6 +155,14 @@ export function PropostaNegociacaoDetalheConteudo({
             {proposta.termosAprovados}
           </p>
         ) : null}
+        <AcordoEtapasBlock
+          proposta={proposta}
+          podeRegistrar={pode("atendimentos", "criar") || pode("negociacoes", "criar") || podeEditar}
+          onChanged={() => {
+            void refetch();
+            onChanged?.();
+          }}
+        />
         {proposta.status === "Aceita" ? (
           <AcordoAcompanhamentoBlock
             propostaId={proposta.id}
@@ -187,71 +175,19 @@ export function PropostaNegociacaoDetalheConteudo({
             }}
           />
         ) : null}
-        {proposta.status === "Em análise" && podeDecidirEmAnalise ? (
-          <div className="flex flex-col gap-sm rounded-md border border-border-subtle bg-surface px-md py-md">
-            <p className="text-label-md text-on-surface">Decisão da proposta</p>
-            {podeConfirmarAcordo ? (
-              <>
-                <FormField label="1º vencimento do cronograma (opcional)">
-                  <Input
-                    type="date"
-                    value={primeiroVencimento}
-                    onChange={(event) => setPrimeiroVencimento(event.target.value)}
-                  />
-                </FormField>
-                <FormField label="Termos do acordo (obrigatório ao aceitar)" error={termosErro} required>
-                  <Textarea
-                    icon={FileText}
-                    value={termos}
-                    onChange={(event) => {
-                      const value = event.target.value;
-                      setTermos(value);
-                      if (value.trim()) setTermosErro("");
-                    }}
-                    rows={3}
-                    placeholder="Descreva o que foi aprovado."
-                    aria-invalid={termosErro ? true : undefined}
-                  />
-                </FormField>
-              </>
-            ) : null}
-            <div className="flex flex-wrap gap-sm">
-              {podeConfirmarAcordo ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={statusSalvando || !termos.trim()}
-                  onClick={() => void alterarStatus("Aceita")}
-                >
-                  {statusSalvando ? "Salvando…" : "Confirmar acordo"}
-                </Button>
-              ) : null}
-              {podeRecusarProposta ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  disabled={statusSalvando}
-                  onClick={() => void alterarStatus("Recusada")}
-                >
-                  Recusar
-                </Button>
-              ) : null}
-              {podeCancelarProposta ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  disabled={statusSalvando}
-                  onClick={() => void alterarStatus("Cancelada")}
-                >
-                  Cancelar proposta
-                </Button>
-              ) : null}
-            </div>
-          </div>
-        ) : null}
       </div>
+      <PropostaEdicaoSheet
+        open={sheetAberto}
+        onOpenChange={setSheetAberto}
+        detalhe={detalhe}
+        cadastros={cadastros}
+        intent="confirm"
+        onSalvo={() => {
+          void refetch();
+          onChanged?.();
+          void carregar();
+        }}
+      />
     </div>
   );
 }

@@ -5,6 +5,8 @@ import {
   statusPropostaNegociacao,
   type PropostaNegociacao,
 } from "@/data/catalogo";
+import { emptyAgreementPipelineFields } from "@/shared/lib/agreement-pipeline";
+import { emitirNotificacaoEtapaAcordoPendente } from "@/lib/notificacoes/agreement-pipeline-alerts";
 import { loadCadastrosForScope } from "@/lib/db/cadastros-scope";
 import { writeAuditLog } from "@/lib/db/repositories/audit-repository";
 import { findDebtById } from "@/lib/db/repositories/debt-repository";
@@ -31,7 +33,7 @@ import { gerarCronogramaParcelasPadrao } from "@/lib/negociacoes/gerar-cronogram
 import { encerrarCarteiraVigente } from "@/lib/atendimentos/wallet";
 import { restaurarCarteiraAposRecusaNegociacao } from "@/lib/atendimentos/wallet";
 import { formalizarFinanceiroNegociacao } from "@/lib/debitos/negotiation-financial-sync";
-import { sincronizarSituacaoOperacionalUnidade } from "@/lib/debitos/sync-helpers";
+import { reavaliarQuitacaoESituacaoUnidade } from "@/lib/debitos/settlement-sync";
 
 export class PropostaNegociacaoServiceError extends Error {
   constructor(
@@ -144,7 +146,7 @@ async function propostaVisivelParaUsuario(userId: number, proposta: PropostaNego
   return false;
 }
 
-async function assertLeituraProposta(userId: number, proposta: PropostaNegociacao) {
+export async function assertLeituraProposta(userId: number, proposta: PropostaNegociacao) {
   await assertUnidadeNoEscopo(userId, proposta.unidadeId, proposta.condominioId);
   if (!(await propostaVisivelParaUsuario(userId, proposta))) {
     throw new PropostaNegociacaoServiceError("Proposta fora do seu escopo de acesso.", 403);
@@ -323,15 +325,10 @@ export async function criarPropostaNegociacao(
     assuncaoJuridicaEm: "",
     assuncaoJuridicaPorId: null,
     encaminhamentoJuridicoAssuncaoId: "",
+    ...emptyAgreementPipelineFields(),
   };
 
   const criada = await createNegotiationProposal(registro);
-  await encerrarCarteiraVigente(
-    userId,
-    input.unidadeId,
-    `Proposta encaminhada para negociação (${criada.id})`,
-    meta,
-  );
   await writeAuditLog({
     entity: "negotiation_proposal",
     recordId: criada.id,
@@ -350,11 +347,12 @@ export async function criarPropostaNegociacao(
     ip: meta?.ip,
     userAgent: meta?.userAgent,
   });
-  await sincronizarSituacaoOperacionalUnidade(criada.unidadeId, {
+  await reavaliarQuitacaoESituacaoUnidade(criada.unidadeId, {
     userId,
     observacao: "Proposta de negociação criada",
     ...meta,
   });
+  await emitirNotificacaoEtapaAcordoPendente(criada).catch(() => undefined);
   return criada;
 }
 
@@ -525,11 +523,15 @@ export async function atualizarStatusPropostaNegociacao(
     await restaurarCarteiraAposRecusaNegociacao(userId, anterior, meta);
   }
 
-  await sincronizarSituacaoOperacionalUnidade(salvo.unidadeId, {
+  await reavaliarQuitacaoESituacaoUnidade(salvo.unidadeId, {
     userId,
     observacao: `Status da proposta: ${salvo.status}`,
     ...meta,
   });
+
+  if (status === "Aceita") {
+    await emitirNotificacaoEtapaAcordoPendente(salvo).catch(() => undefined);
+  }
 
   return salvo;
 }

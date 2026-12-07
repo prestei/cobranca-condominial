@@ -29,7 +29,7 @@ import {
   type DebitoIndicadores,
   type DebitoIndicadoresInput,
 } from "@/lib/debitos/indicadores";
-import { sincronizarSituacaoOperacionalAposGravarDebito } from "@/lib/debitos/sync-helpers";
+import { reavaliarQuitacaoAposGravarDebito } from "@/lib/debitos/settlement-sync";
 import { SITUACAO_OPERACIONAL_EM_ABERTO } from "@/lib/debitos/operational-situation";
 import {
   mapaNegociacaoFinanceiraPorDebito,
@@ -375,7 +375,7 @@ export async function criarDebito(
     userAgent: meta?.userAgent,
   });
   await promoverUnidadeParaCobrancaSeDebitoEmAberto(criado.unidadeId, criado, meta);
-  await sincronizarSituacaoOperacionalAposGravarDebito(criado, { userId, ...meta });
+  await reavaliarQuitacaoAposGravarDebito(criado, { userId, ...meta });
   return criado;
 }
 
@@ -425,7 +425,7 @@ export async function atualizarDebito(
     userAgent: meta?.userAgent,
   });
   await promoverUnidadeParaCobrancaSeDebitoEmAberto(salvo.unidadeId, salvo, meta);
-  await sincronizarSituacaoOperacionalAposGravarDebito(salvo, { userId, ...meta });
+  await reavaliarQuitacaoAposGravarDebito(salvo, { userId, ...meta });
   return salvo;
 }
 

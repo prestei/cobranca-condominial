@@ -6,9 +6,8 @@ import {
   type Debito,
   type PropostaNegociacao,
 } from "@/data/catalogo";
-import { propostaContaComoNegociacaoCriada } from "@/shared/lib/proposta-helpers";
-import type { VinculoObrigacaoDebito } from "@/lib/debitos/sync-helpers";
-import { debitoComObrigacoesCumpridas } from "@/lib/debitos/sync-helpers";
+import type { VinculoObrigacaoDebito } from "@/lib/debitos/settlement-rules";
+import { debitoComObrigacoesCumpridas } from "@/lib/debitos/settlement-rules";
 
 /** Situação operacional persistida do débito (distinta da situação de cobrança da unidade). */
 export const SITUACAO_OPERACIONAL_EM_ABERTO = "Em aberto" as const;
@@ -43,10 +42,11 @@ export function debitoInadimplenciaAtiva(item: Pick<Debito, "situacaoOperacional
   return ATIVAS_OPERACIONAIS.has(situacaoOperacionalDebito(item));
 }
 
+/** Débitos de acordo **Aceita** — proposta em análise não marca nem tira da fila de atendimentos. */
 export function idsDebitosEmNegociacaoAtiva(propostas: PropostaNegociacao[]): Set<number> {
   const ids = new Set<number>();
   for (const proposta of propostas) {
-    if (!propostaContaComoNegociacaoCriada(proposta)) continue;
+    if (proposta.status !== "Aceita") continue;
     for (const debtId of proposta.debitoIds ?? []) {
       if (Number.isFinite(debtId) && debtId > 0) ids.add(debtId);
     }

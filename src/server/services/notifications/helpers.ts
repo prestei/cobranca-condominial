@@ -22,6 +22,9 @@ export function resolverUrlRegistroNotificacao(item: NotificacaoInterna): string
   if (item.entidadeTipo === "debt" && item.condominioId) {
     return `/debitos?condominio=${item.condominioId}`;
   }
+  if (item.entidadeTipo === "negotiation_proposal") {
+    return `/negociacoes?proposta=${encodeURIComponent(item.registroId)}`;
+  }
   return null;
 }
 

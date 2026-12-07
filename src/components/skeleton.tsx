@@ -330,7 +330,7 @@ export function SkeletonForm({
   );
 }
 
-/** Linha do tempo / histórico. */
+/** Linha do tempo / histórico — cartões no fundo `surface-subtle` (mesmo layout dos eventos). */
 export function SkeletonTimeline({
   items = 4,
   className = "",
@@ -342,19 +342,20 @@ export function SkeletonTimeline({
 }) {
   return (
     <SkeletonStatus label={label} className={`flex flex-col gap-md ${className}`}>
-      <div className="flex flex-wrap gap-sm">
-        <Skeleton className="h-6 w-28 rounded-full" />
-        <Skeleton className="h-6 w-20 rounded-full" />
-        <Skeleton className="h-6 w-32 rounded-full" />
-      </div>
       <div className="relative flex flex-col gap-md pl-7">
-        <span className="pointer-events-none absolute inset-y-0 left-[11px] w-px bg-border-subtle" aria-hidden />
+        <span className="pointer-events-none absolute inset-y-0 left-[11px] w-px bg-border-strong" aria-hidden />
         {Array.from({ length: items }, (_, index) => (
-          <div key={index} className="relative flex flex-col gap-xs">
-            <Skeleton className="absolute left-[11px] top-1 size-2.5 -translate-x-1/2 rounded-full" />
-            <Skeleton className="h-3.5 w-40" />
-            <Skeleton className="h-3 w-full" />
-            <Skeleton className="h-3 w-[66%]" />
+          <div key={index} className="relative">
+            <Skeleton className="absolute left-[11px] top-4 size-2.5 -translate-x-1/2 rounded-full bg-surface-container-highest" />
+            <div className="flex flex-col gap-sm rounded-md border border-border-subtle bg-surface-card px-md py-sm shadow-sm">
+              <div className="flex items-center justify-between gap-sm">
+                <Skeleton className="h-5 w-28 rounded-full bg-surface-container-high" />
+                <Skeleton className="h-3 w-16 bg-surface-container-high" />
+              </div>
+              <Skeleton className="h-3.5 w-44 bg-surface-container-high" />
+              <Skeleton className="h-3 w-full bg-surface-container-high" />
+              <Skeleton className="h-3 w-[66%] bg-surface-container-high" />
+            </div>
           </div>
         ))}
       </div>

@@ -6,7 +6,9 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { createPortal } from "react-dom";
@@ -32,6 +34,24 @@ type ToastContextValue = {
 };
 
 const ToastContext = createContext<ToastContextValue | null>(null);
+
+/**
+ * Sheet e Dialog usam `<dialog>.showModal()`, que sobe para a top layer.
+ * z-index no `document` não ultrapassa essa camada — o toast precisa de
+ * `popover` para ficar na mesma pilha, acima do overlay.
+ */
+function showToastInTopLayer(el: HTMLElement, restack: boolean) {
+  if (typeof el.showPopover !== "function") return;
+  try {
+    if (el.matches(":popover-open")) {
+      if (!restack) return;
+      el.hidePopover();
+    }
+    el.showPopover();
+  } catch {
+    /* estado concorrente do popover (já aberto/fechado) */
+  }
+}
 
 /** Fundos sólidos no toast; o Alert inline usa tons com transparência. */
 const toastContainerVariants = {
@@ -87,16 +107,38 @@ function ToastViewport({
   onDismiss: (id: string) => void;
 }) {
   const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const hasToasts = toasts.length > 0;
 
   useEffect(() => {
     setPortalTarget(document.body);
   }, []);
 
-  if (toasts.length === 0 || portalTarget === null) return null;
+  useLayoutEffect(() => {
+    const el = viewportRef.current;
+    if (!el || !hasToasts) return;
+    showToastInTopLayer(el, false);
+  }, [hasToasts, toasts]);
+
+  useEffect(() => {
+    if (!hasToasts) return;
+    const onToggle = (event: Event) => {
+      const el = viewportRef.current;
+      if (!el || event.target === el) return;
+      if (!("newState" in event) || (event as ToggleEvent).newState !== "open") return;
+      showToastInTopLayer(el, true);
+    };
+    document.addEventListener("toggle", onToggle, true);
+    return () => document.removeEventListener("toggle", onToggle, true);
+  }, [hasToasts]);
+
+  if (!hasToasts || portalTarget === null) return null;
 
   return createPortal(
     <div
-      className="pointer-events-none fixed bottom-md left-1/2 z-[200] flex w-[min(24rem,calc(100vw-2rem))] -translate-x-1/2 flex-col items-stretch gap-sm"
+      ref={viewportRef}
+      popover="manual"
+      className="pointer-events-none fixed top-auto! right-auto! bottom-md! left-1/2! z-[200] m-0! flex w-[min(24rem,calc(100vw-2rem))]! -translate-x-1/2 flex-col items-stretch gap-sm overflow-visible! border-0! bg-transparent! p-0! text-inherit"
       aria-live="polite"
       aria-relevant="additions"
     >

@@ -1,0 +1,83 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import test from "node:test";
+import { FORMATO_IMPORTACAO_RELATORIO_INADIMPLENCIA_GESTAO_V1 } from "@/lib/importacoes/inadimplencia/interpretar-relatorio-gestao-condominial";
+import { interpretarPdfInadimplencia } from "@/lib/importacoes/inadimplencia/interpretar-relatorio-gestao-condominial";
+import {
+  FORMATO_IMPORTACAO_RELATORIO_INADIMPLENCIA_COMPOSICAO_V1,
+  interpretarTextoRelatorioInadimplenciaComposicao,
+} from "@/lib/importacoes/inadimplencia/interpretar-relatorio-composicao";
+
+const TEXTO_COLUNAS_FORA_DE_ORDEM = `
+CONDOMÍNIO RESIDENCIAL TESTE
+Inadimplência com composição (detalhado)
+Valores atualizados até 04/12/26
+
+12 - ANA SOUZA
+
+Venc. Comp. Descrição Valor Multa Juros Total
+05/11/26 11/2026 Cotas do Mês 100,00 2,00 1,00 103,00
+Total 100,00 2,00 1,00 103,00
+`;
+
+test("composição aceita cabeçalho reordenado, ano com dois dígitos e unidade numérica", () => {
+  const relatorio = interpretarTextoRelatorioInadimplenciaComposicao(TEXTO_COLUNAS_FORA_DE_ORDEM);
+  assert.equal(relatorio.formato, FORMATO_IMPORTACAO_RELATORIO_INADIMPLENCIA_COMPOSICAO_V1);
+  assert.equal(relatorio.condominioNome, "CONDOMÍNIO RESIDENCIAL TESTE");
+  assert.equal(relatorio.dataBase, "2026-12-04");
+  assert.equal(relatorio.linhas.length, 1);
+  assert.equal(relatorio.linhas[0]?.unidade, "12");
+  assert.equal(relatorio.linhas[0]?.responsavel, "ANA SOUZA");
+  assert.equal(relatorio.linhas[0]?.vencimento, "05/11/2026");
+  assert.equal(relatorio.linhas[0]?.referencia, "11/2026");
+  assert.equal(relatorio.linhas[0]?.valorOriginal, "100.00");
+  assert.equal(relatorio.linhas[0]?.multa, "2.00");
+  assert.equal(relatorio.linhas[0]?.juros, "1.00");
+  assert.equal(relatorio.linhas[0]?.total, "103.00");
+  assert.equal(relatorio.inconsistencias.some((item) => item.codigo === "financeira.subtotal_unidade_divergente"), false);
+});
+
+test("PDF Alameda das Flores (Superlógica) extrai unidades, honorários e subtotais", async () => {
+  const arquivo = path.join(process.cwd(), "src/test/fixtures/relatorio-inadimplencia-alameda-das-flores.pdf");
+  const relatorio = await interpretarPdfInadimplencia(readFileSync(arquivo));
+  assert.ok(relatorio);
+  assert.equal(relatorio.formato, FORMATO_IMPORTACAO_RELATORIO_INADIMPLENCIA_COMPOSICAO_V1);
+  assert.equal(relatorio.condominioNome, "ALAMEDA DAS FLORES");
+  assert.equal(relatorio.dataBase, "2026-12-04");
+  assert.equal(relatorio.paginas, 8);
+  assert.equal(relatorio.linhas.length, 283);
+  assert.equal(relatorio.subtotaisUnidade.length, 28);
+  assert.equal(new Set(relatorio.linhas.map((linha) => linha.unidade)).size, 28);
+  const primeira = relatorio.linhas[0];
+  assert.equal(primeira?.unidade, "001");
+  assert.equal(primeira?.responsavel, "MARIENE GUIMARAES RIOS COSTA");
+  assert.equal(primeira?.categoria, "Multas Infrações");
+  assert.equal(primeira?.referencia, "09/2026");
+  assert.equal(primeira?.vencimento, "22/10/2026");
+  assert.equal(primeira?.valorOriginal, "420.00");
+  assert.equal(primeira?.juros, "6.02");
+  assert.equal(primeira?.multa, "8.40");
+  assert.equal(primeira?.correcao, "0.00");
+  assert.equal((primeira as { honorarios?: string } | undefined)?.honorarios, "86.88");
+  assert.equal(primeira?.total, "521.30");
+  assert.equal(
+    relatorio.linhas.filter((linha) => linha.categoria === "Aluguel do Espaço para Eventos").length,
+    2,
+  );
+  assert.equal(relatorio.matriz[0]?.includes("Honorários"), true);
+  assert.equal(relatorio.matriz.length, 284);
+  const divergencias = relatorio.inconsistencias.filter((item) => item.codigo === "financeira.subtotal_unidade_divergente");
+  assert.deepEqual(divergencias, []);
+  assert.equal(relatorio.inconsistencias.some((item) => item.codigo === "estrutural.condominio_ausente"), false);
+  assert.equal(relatorio.inconsistencias.some((item) => item.codigo === "estrutural.data_base_ausente"), false);
+});
+
+test("PDF Gestão Condominial continua sendo lido depois do leitor de composição", async () => {
+  const arquivo = path.join(process.cwd(), "src/test/fixtures/relatorio-inadimplencia-residencial-do-mar.pdf");
+  const relatorio = await interpretarPdfInadimplencia(readFileSync(arquivo));
+  assert.ok(relatorio);
+  assert.equal(relatorio.formato, FORMATO_IMPORTACAO_RELATORIO_INADIMPLENCIA_GESTAO_V1);
+  assert.equal(relatorio.condominioNome, "Residencial do Mar");
+  assert.ok(relatorio.linhas.length > 100);
+});

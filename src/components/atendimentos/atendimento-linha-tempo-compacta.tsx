@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { SkeletonTimeline } from "@/components/skeleton";
 import { formatarData, hojeIso } from "@/data/catalogo";
 import { formatarProximoRetorno } from "@/shared/lib/fila-helpers";
@@ -28,34 +28,45 @@ function detalheEvento(evento: EventoHistoricoUnidade): string {
 
 export function AtendimentoLinhaTempoCompacta({ unidadeId }: Props) {
   const [eventos, setEventos] = useState<EventoHistoricoUnidade[]>([]);
-  const [carregando, setCarregando] = useState(false);
+  const [carregando, setCarregando] = useState(() => unidadeId !== null);
+  const [unidadeCarregada, setUnidadeCarregada] = useState<number | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const pedidoRef = useRef(0);
 
   const carregar = useCallback(async () => {
     if (unidadeId === null) return;
+    const pedido = ++pedidoRef.current;
     setCarregando(true);
     setErro(null);
     try {
       const response = await fetch(`/api/unidades/${unidadeId}/historico`, { credentials: "same-origin" });
       const payload = (await response.json()) as { error?: string; eventos?: EventoHistoricoUnidade[] };
+      if (pedido !== pedidoRef.current) return;
       if (!response.ok) {
         setEventos([]);
+        setUnidadeCarregada(unidadeId);
         setErro(payload.error ?? "Não foi possível carregar o histórico.");
         return;
       }
       setEventos((payload.eventos ?? []).slice(0, 6));
+      setUnidadeCarregada(unidadeId);
     } catch {
+      if (pedido !== pedidoRef.current) return;
       setEventos([]);
+      setUnidadeCarregada(unidadeId);
       setErro("Erro ao carregar a linha do tempo.");
     } finally {
-      setCarregando(false);
+      if (pedido === pedidoRef.current) setCarregando(false);
     }
   }, [unidadeId]);
 
   useEffect(() => {
     if (unidadeId === null) {
+      pedidoRef.current += 1;
       setEventos([]);
+      setUnidadeCarregada(null);
       setErro(null);
+      setCarregando(false);
       return;
     }
     void carregar();
@@ -65,7 +76,7 @@ export function AtendimentoLinhaTempoCompacta({ unidadeId }: Props) {
     return <p className="text-[13px] text-[#51606f]">Selecione uma unidade na fila para ver o histórico.</p>;
   }
 
-  if (carregando) {
+  if (unidadeId !== null && (carregando || unidadeCarregada !== unidadeId)) {
     return <SkeletonTimeline items={3} label="Carregando linha do tempo" />;
   }
 

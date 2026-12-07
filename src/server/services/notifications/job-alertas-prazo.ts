@@ -1,4 +1,5 @@
 import { processarAlertasPrazoInadimplencia } from "@/lib/notificacoes/alertas-prazo-inadimplencia-service";
+import { processarAlertasEtapasAcordo } from "@/lib/notificacoes/agreement-pipeline-alerts";
 
 /** Intervalo da verificação automática de prazo de inadimplência (T03). */
 export const INTERVALO_ALERTAS_PRAZO_INADIMPLENCIA_MS = 60 * 60 * 1000;
@@ -20,6 +21,7 @@ export async function executarCicloAlertasPrazoInadimplencia(): Promise<Resultad
   emExecucao = true;
   try {
     const resultado = await processarAlertasPrazoInadimplencia();
+    await processarAlertasEtapasAcordo();
     if (resultado.emitidas > 0) {
       console.info(
         `[notificacoes] alertas de prazo: ${resultado.emitidas} notificação(ões) emitida(s) (${resultado.candidatos} marcos elegíveis).`,

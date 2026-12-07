@@ -154,10 +154,10 @@ function ColgroupFilaDesktop({
       <colgroup>
         <col className="w-[4%]" />
         <col className="w-[11%]" />
-        <col className="w-[15%]" />
-        <col className="w-[13%]" />
-        <col className="w-[12%]" />
+        <col className="w-[14%]" />
         <col className="w-[16%]" />
+        <col className="w-[12%]" />
+        <col className="w-[14%]" />
         <col className="w-[14%]" />
         <col className="w-[15%]" />
       </colgroup>
@@ -169,9 +169,9 @@ function ColgroupFilaDesktop({
         <col className="w-[4%]" />
         <col className="w-[14%]" />
         <col className="w-[11%]" />
-        <col className="w-[15%]" />
-        <col className="w-[13%]" />
+        <col className="w-[14%]" />
         <col className="w-[16%]" />
+        <col className="w-[14%]" />
         <col className="w-[14%]" />
         <col className="w-[13%]" />
       </colgroup>
@@ -182,10 +182,10 @@ function ColgroupFilaDesktop({
       <colgroup>
         <col className="w-[4%]" />
         <col className="w-[11%]" />
-        <col className="w-[15%]" />
-        <col className="w-[13%]" />
-        <col className="w-[17%]" />
-        <col className="w-[15%]" />
+        <col className="w-[14%]" />
+        <col className="w-[16%]" />
+        <col className="w-[16%]" />
+        <col className="w-[14%]" />
         <col className="w-[13%]" />
         <col className="w-[9%]" />
       </colgroup>
@@ -198,10 +198,10 @@ function ColgroupFilaDesktop({
         <col className="w-[12%]" />
         <col className="w-[10%]" />
         <col className="w-[13%]" />
-        <col className="w-[11%]" />
-        <col className="w-[17%]" />
+        <col className="w-[15%]" />
+        <col className="w-[15%]" />
         <col className="w-[13%]" />
-        <col className="w-[12%]" />
+        <col className="w-[10%]" />
         <col className="w-[5%]" />
       </colgroup>
     );
@@ -211,9 +211,9 @@ function ColgroupFilaDesktop({
       <col className="w-[4%]" />
       <col className="w-[13%]" />
       <col className="w-[11%]" />
-      <col className="w-[15%]" />
-      <col className="w-[13%]" />
-      <col className="w-[15%]" />
+      <col className="w-[14%]" />
+      <col className="w-[16%]" />
+      <col className="w-[14%]" />
       <col className="w-[13%]" />
       <col className="w-[13%]" />
     </colgroup>
@@ -330,7 +330,7 @@ function TabelaDesktop({
                   <TableCell>
                     <CelulaInadimplenciaExpansivel item={item} alinhamento="start" />
                   </TableCell>
-                  <TableCell className="align-middle">
+                  <TableCell className="align-middle whitespace-nowrap">
                     <div className="flex justify-start">
                       <BadgeSituacaoFila situacao={item.situacao} />
                     </div>

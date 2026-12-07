@@ -37,18 +37,20 @@ type AlertProps = {
   variant?: AlertVariant;
   title?: string;
   children: ReactNode;
+  /** Ação à direita (ex.: botão no banner). */
+  action?: ReactNode;
   className?: string;
 };
 
-export function Alert({ variant = "info", title, children, className }: AlertProps) {
+export function Alert({ variant = "info", title, children, action, className }: AlertProps) {
   const config = variants[variant];
 
   return (
     <div
       role="alert"
-      className={`flex gap-md rounded-lg border p-md ${config.container} ${className ?? ""}`}
+      className={`flex gap-md rounded-lg border p-md ${action ? "items-center" : ""} ${config.container} ${className ?? ""}`}
     >
-      <Icon icon={config.icon} size="md" className={config.iconClass} />
+      <Icon icon={config.icon} size="md" className={`shrink-0 ${config.iconClass}`} />
       <div className="min-w-0 flex-1 text-left">
         {title ? <p className="text-label-lg text-on-surface">{title}</p> : null}
         <div
@@ -57,6 +59,7 @@ export function Alert({ variant = "info", title, children, className }: AlertPro
           {children}
         </div>
       </div>
+      {action ? <div className="shrink-0">{action}</div> : null}
     </div>
   );
 }

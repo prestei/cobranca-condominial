@@ -1206,7 +1206,7 @@ export default function DesignSystemPage() {
           <Panel className="flex flex-col gap-md">
             <p className="text-body-sm text-on-surface-variant">
               Mensagens de feedback com ícone da <code className="text-body-sm text-on-surface">lucide-react</code>{" "}
-              mapeado por variante.
+              mapeado por variante. Ação opcional à direita via <code className="text-body-sm text-on-surface">action</code>.
             </p>
             {alertSamples.map((sample) => (
               <Alert key={sample.variant} variant={sample.variant} title={sample.title}>

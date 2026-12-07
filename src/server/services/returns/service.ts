@@ -4,7 +4,7 @@ import { loadFullOperationalCadastros } from "@/lib/db/cadastros-scope";
 import { codigoReDoUsuario } from "@/lib/colaboradores/re";
 import { temPermissao } from "@/lib/permissions/check";
 import { unidadeNoEscopoRetornoOperacional } from "@/lib/fila/fila-helpers";
-import { unidadeEmNegociacaoOperacional } from "@/lib/debitos/sync-helpers";
+import { unidadeEmNegociacaoOperacional } from "@/lib/debitos/settlement-rules";
 import { permissoesDoUsuarioId } from "@/lib/permissions/access";
 
 export class RetornoServiceError extends Error {

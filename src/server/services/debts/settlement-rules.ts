@@ -9,7 +9,6 @@ import {
 } from "@/data/catalogo";
 import {
   SITUACAO_OPERACIONAL_EM_NEGOCIACAO,
-  debitoInadimplenciaAtiva,
   idsDebitosEmNegociacaoAtiva,
   situacaoOperacionalDebito,
 } from "@/lib/debitos/operational-situation";
@@ -36,16 +35,10 @@ export function unidadeEmNegociacaoOperacionalFromUnidade(cadastros: Cadastros, 
 
   for (const proposta of cadastros.propostasNegociacao) {
     if (proposta.unidadeId !== unidade.id || !propostaContaComoNegociacaoCriada(proposta)) continue;
-    if (proposta.filaNegociacaoEm?.trim()) return true;
     if (proposta.status === "Aceita") return true;
   }
 
-  return cadastros.debitos.some(
-    (debito) =>
-      debito.unidadeId === unidade.id &&
-      debitoInadimplenciaAtiva(debito) &&
-      situacaoOperacionalDebito(debito) === SITUACAO_OPERACIONAL_EM_NEGOCIACAO,
-  );
+  return false;
 }
 
 export function unidadeEmNegociacaoOperacional(cadastros: Cadastros, unidadeId: number): boolean {

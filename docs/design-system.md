@@ -30,13 +30,13 @@ Importar sempre de `@/components/...`. Não recriar markup ou estilos locais equ
 | `EmptyState` | `empty-state.tsx` | Sem dados: título, descrição, ícone e ação opcionais. |
 | `Skeleton`, `SkeletonListPage`, `SkeletonTable`, `SkeletonMetrics`, `SkeletonDashboard`, `SkeletonSidebarNav`, `SkeletonAppHeader`, … | `skeleton.tsx` | Loading padrão: blocos com pulse (`motion-safe:animate-pulse`). Não usar spinner/`Loader2` nem texto “Carregando…” em tela cheia. Shell usa `SkeletonSidebarNav` + `SkeletonAppHeader` (`headerCarregando`) durante a sessão. |
 | `Icon` | `icon.tsx` | Ícones Lucide com tamanhos `sm`, `md`, `lg` e traço padronizado. |
-| `Alert` | `alert.tsx` | Feedback inline. Variantes: `info`, `success`, `warning`, `error` (ícone Lucide por variante). |
+| `Alert` | `alert.tsx` | Feedback inline. Variantes: `info`, `success`, `warning`, `error` (ícone Lucide por variante). Ação opcional à direita (`action`). |
 | `Dialog`, `DialogContent`, `DialogHeader`, `DialogTitle`, … | `dialog.tsx` | Modal controlado (`open`, `onOpenChange`). Painel centralizado com backdrop, sem `<dialog>` nativo. |
 | `ConfirmDialog` | `confirm-dialog.tsx` | Confirmação com título, descrição, cancelar e confirmar. Usa `Dialog`. |
 | `Sheet`, `SheetContent`, `SheetHeader`, `SheetTitle`, `SheetBody`, `SheetFooter`, `SheetClose`, … | `sheet.tsx` | Painel lateral para cadastro (`open`, `onOpenChange`). Ancorado à direita, largura máx. padrão `max-w-sheet` (`calc(32rem + 150px)` em `@theme`); `SheetContent size="wide"` → 52rem e `size="xl"` → `min(96vw, 80rem)` somente quando documentado para a tela. Use `SheetForm`, `SheetHeaderLead`, `SheetHeaderIcon`, `SheetPanel`, `SheetToggleRow`, `SheetHelpText` e `SheetFooterForm` como padrão de formulário. |
 | `MatrizPermissoesCargo` | `matriz-permissoes-cargo.tsx` | Permissões do cargo no sheet `/cargos`: contador e barra de progresso, **Restaurar padrão** / **Desmarcar tudo**, cartão por área e checkboxes (Consultar, Cadastrar, Alterar, Excluir, Exportar dados). |
 | `FormSteps` | `form-steps.tsx` | Indicador das etapas de um formulário grande dentro do `Sheet`. |
-| `ToastProvider`, `useToast` | `toast.tsx` | Notificações temporárias; envolver a app com `ToastProvider` (ver `app/providers.tsx`). |
+| `ToastProvider`, `useToast` | `toast.tsx` | Notificações temporárias; envolver a app com `ToastProvider` (ver `app/providers.tsx`). O viewport usa a Popover API (top layer) para permanecer acima de `Sheet` e `Dialog` nativos (`showModal`). |
 | `AppShell`, `AppShellSidebar`, `AppShellNavLink`, … | `app-shell.tsx` | Modelo clássico: sidebar navy, top bar, drawer mobile (961px). |
 | `WorkspaceShell` | `workspace-shell.tsx` | Casca das telas internas: `AppShell` com cobrança, carteira, análise e operação. Relatórios fica em Análise. |
 | `PageHeader`, `PageContent` | `page-header.tsx` | Título com ícone Lucide opcional (`icon`) em caixa `size-9` arredondada (`bg-primary-fixed/40 text-primary-container`), descrição opcional (`text-body-sm`, bloco até `max-w-2xl`) e ações. Layout em flex: texto não encolhe com títulos curtos; ações à direita no desktop. |
@@ -158,7 +158,7 @@ Modo controlado: `value` + `onValueChange`.
 
 ## Badges
 
-Pill com `text-body-sm` e variantes de status/marca. Use `neutral` para etiquetas informativas em listagens (bom contraste). Conteúdo curto (uma ou duas palavras).
+Pill com `text-body-sm` e variantes de status/marca. Use `neutral` para etiquetas informativas em listagens (bom contraste). Conteúdo curto (uma ou duas palavras), **sem quebra de linha** (`whitespace-nowrap`).
 
 ## Tabela
 
@@ -275,7 +275,7 @@ O texto mostra o intervalo visível (`1–20 de 35`). As setas, sem rótulo, fic
 | `SkeletonDashboard` | Dashboard / produtividade (métricas + painéis). |
 | `SkeletonCardList` | Lista em cards (notificações). |
 | `SkeletonForm` | Corpo de Sheet / formulário. |
-| `SkeletonTimeline` | Histórico / linha do tempo. |
+| `SkeletonTimeline` | Histórico / linha do tempo (cartões no fundo `surface-subtle`, como os eventos). |
 | `SkeletonProfileCard` | Minha conta. |
 | `SkeletonLogin` | Login / Suspense. |
 | `SkeletonCalendar` | Agenda em calendário. |
@@ -394,7 +394,7 @@ Referência em `/design-system` → **Dialog, sheet e toast**.
 
 ## Toast
 
-Incluir `Providers` (ou `ToastProvider`) no layout. Disparar de qualquer client component:
+Incluir `Providers` (ou `ToastProvider`) no layout. Disparar de qualquer client component. O viewport é um `popover` manual: fica na top layer e permanece visível sobre sheet/dialog abertos (z-index no `document` não atravessa `<dialog>.showModal()`).
 
 ```tsx
 const { toast } = useToast();

@@ -327,7 +327,7 @@ function DebitosPage() {
   const unidadesVisiveis = escopoUnidades(cadastros, sessao?.userId);
 
   async function sincronizarCadastrosRelacionados() {
-    await garantirCondominiosPersistidosNoServidor(sessao?.userId);
+    await garantirCondominiosPersistidosNoServidor();
     const response = await fetch("/api/unidades", { credentials: "same-origin" });
     if (response.ok) {
       const payload = (await response.json()) as { unidades?: Unidade[] };

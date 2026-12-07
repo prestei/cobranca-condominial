@@ -212,7 +212,7 @@ export async function receberArquivoImportacao(input: {
   if (input.modulo === "debitos" && moduloEfetivo !== "debitos") {
     rejeitar(
       "modulo_incompativel",
-      "Este arquivo não é de inadimplência. Envie planilha ou PDF do relatório de inadimplência (Gestão Condominial / Daniel Jorge).",
+      "Este arquivo não é de inadimplência. Envie planilha ou PDF de relatório de inadimplência.",
       400,
       contextoErro,
     );

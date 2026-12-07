@@ -22,11 +22,11 @@ import { useToast } from "@/components/toast";
 import {
   condominioAtivo,
   debitoEmAberto,
-  formatarData,
-  formatarMoeda,
   nomeUnidade,
+  somaSaldosDebitosCentavos,
   type PropostaNegociacao,
 } from "@/data/catalogo";
+import { DebitoVinculadoLinha, DebitoVinculadoTotal } from "@/components/negociacoes/debito-vinculado-linha";
 import { useCadastros, useCadastrosStatus } from "@/hooks/use-cadastros";
 import { aplicarMascaraMoedaPtBr } from "@/lib/moeda-input";
 
@@ -92,6 +92,15 @@ export function NegociacaoNovaPropostaSheet({ open, onOpenChange, onSalvo }: Pro
     }
   }, [unidadeId, debitosSelecionaveis]);
 
+  const totalDebitosCentavos = useMemo(() => {
+    const selecionados = debitosSelecionaveis.filter((item) => debitoIds.includes(item.id));
+    return somaSaldosDebitosCentavos(selecionados);
+  }, [debitosSelecionaveis, debitoIds]);
+
+  useEffect(() => {
+    setValorProposto(totalDebitosCentavos > 0 ? aplicarMascaraMoedaPtBr(String(totalDebitosCentavos)) : "");
+  }, [totalDebitosCentavos]);
+
   function toggleDebito(id: number) {
     setDebitoIds((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]));
   }
@@ -133,7 +142,7 @@ export function NegociacaoNovaPropostaSheet({ open, onOpenChange, onSalvo }: Pro
       toast({
         variant: "success",
         title: "Proposta registrada",
-        description: "Acompanhe o caso em Negociações.",
+        description: "A unidade permanece em Atendimentos até a confirmação. Também aparece em Negociações.",
       });
       void refetch();
       onSalvo?.();
@@ -236,14 +245,12 @@ export function NegociacaoNovaPropostaSheet({ open, onOpenChange, onSalvo }: Pro
                           checked={debitoIds.includes(debito.id)}
                           onChange={() => toggleDebito(debito.id)}
                         />
-                        <span className="min-w-0 flex-1 text-body-sm text-on-surface">
-                          {debito.referencia} · {debito.descricao} · {formatarMoeda(debito.valorAtualizado)} · venc.{" "}
-                          {formatarData(debito.dataVencimento)}
-                        </span>
+                        <DebitoVinculadoLinha debito={debito} />
                       </label>
                     );
                   })
                 )}
+                <DebitoVinculadoTotal centavos={totalDebitosCentavos} />
               </div>
             </FormField>
           </SheetBody>

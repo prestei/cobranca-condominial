@@ -116,8 +116,12 @@ async function rotuloUnidade(unidadeId: number): Promise<string> {
   return `${nomeCondo} · ${unidade.identificacao}`;
 }
 
-async function criarNotificacao(input: Omit<NotificacaoInterna, "id" | "criadoEm" | "lidaEm">): Promise<NotificacaoInterna | null> {
-  if (!(await destinatarioPodeReceber(input.destinatarioId))) {
+async function criarNotificacao(
+  input: Omit<NotificacaoInterna, "id" | "criadoEm" | "lidaEm">,
+  opcoes?: { elegivel?: (userId: number) => Promise<boolean> },
+): Promise<NotificacaoInterna | null> {
+  const podeReceber = opcoes?.elegivel ?? destinatarioPodeReceber;
+  if (!(await podeReceber(input.destinatarioId))) {
     return null;
   }
 
@@ -270,6 +274,13 @@ async function usuarioAcessaRegistro(userId: number, item: NotificacaoInterna, c
     return veCarteiraGeral;
   }
 
+  if (item.entidadeTipo === "negotiation_proposal") {
+    if (veCarteiraGeral) return true;
+    if (temPermissao(perm, "negociacoes", "ler")) return true;
+    const vigente = await openAssignmentForUnit(item.unidadeId);
+    return vigente?.atendenteId === userId;
+  }
+
   return false;
 }
 
@@ -299,6 +310,12 @@ async function garantirEfeitosColateraisNotificacoes() {
     try {
       await processarLembretesRetornoHoje();
       await processarAlertasPrazoInadimplencia();
+      try {
+        const { processarAlertasEtapasAcordo } = await import("@/lib/notificacoes/agreement-pipeline-alerts");
+        await processarAlertasEtapasAcordo();
+      } catch (error) {
+        console.error("[notificacoes] alertas de etapa de acordo falharam:", error);
+      }
       ultimoEfeitosColateraisEm = Date.now();
     } finally {
       efeitosColateraisEmAndamento = null;

@@ -11,7 +11,7 @@ import { debitoInadimplenciaAtiva, idsDebitosEmNegociacaoAtiva } from "@/lib/deb
 import {
   debitoEmNegociacaoPainel,
   unidadeEmNegociacaoOperacional,
-} from "@/lib/debitos/sync-helpers";
+} from "@/lib/debitos/settlement-rules";
 
 export type SituacaoPainelId = "em_aberto" | "em_negociacao" | "quitadas" | "prescritas";
 

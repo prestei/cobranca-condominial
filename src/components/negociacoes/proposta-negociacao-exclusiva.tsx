@@ -8,7 +8,6 @@ import {
   Calendar,
   ChevronDown,
   DoorOpen,
-  FileText,
   Handshake,
   ListOrdered,
   Plus,
@@ -18,11 +17,11 @@ import {
   User,
   Wallet,
 } from "lucide-react";
+import { Alert } from "@/components/alert";
 import { Badge } from "@/components/badge";
 import { Button } from "@/components/button";
 import { EmptyState } from "@/components/empty-state";
 import { Icon } from "@/components/icon";
-import { FormField, Input, Textarea } from "@/components/input";
 import { PageContent, PageHeader } from "@/components/page-header";
 import { SkeletonCardList } from "@/components/skeleton";
 import {
@@ -47,6 +46,7 @@ import {
 } from "@/components/sheet";
 import { useToast } from "@/components/toast";
 import { AcordoAcompanhamentoBlock } from "@/components/negociacoes/acordo-acompanhamento-block";
+import { AcordoEtapasBlock } from "@/components/negociacoes/acordo-etapas-block";
 import { PropostaEdicaoSheet } from "@/components/negociacoes/proposta-edicao-sheet";
 import {
   formatarData,
@@ -56,14 +56,12 @@ import {
 } from "@/data/catalogo";
 import { useCadastrosStatus } from "@/hooks/use-cadastros";
 import { usePermissao } from "@/hooks/use-permissao";
-import {
-  podeDecidirPropostaEmAnalise,
-  podeDecidirStatusProposta,
-} from "@/lib/negociacoes/helpers";
+import { podeDecidirStatusProposta } from "@/lib/negociacoes/helpers";
 import { parcelasElegiveisParaPagamento, type ResumoAcordo } from "@/lib/acordos/resumo";
 import { identificadorColaboradorPorId } from "@/lib/colaboradores/re";
 import type { PropostaNegociacaoDetalhe } from "@/lib/negociacoes/detalhe";
 import type { ParcelaAcordoEnriquecida } from "@/lib/acordos/resumo";
+import { pendingAgreementPipelineStep, agreementPipelineStepByKey } from "@/shared/lib/agreement-pipeline";
 
 type Props = {
   propostaId: string;
@@ -122,9 +120,6 @@ export function PropostaNegociacaoExclusiva({ propostaId, cadastros, onVoltar, o
   const { pode, permissoes } = usePermissao();
   const podeEditar = pode("atendimentos", "editar") || pode("negociacoes", "editar");
   const podeConfirmarAcordo = podeDecidirStatusProposta(permissoes, "Aceita");
-  const podeRecusarProposta = podeDecidirStatusProposta(permissoes, "Recusada");
-  const podeCancelarProposta = podeDecidirStatusProposta(permissoes, "Cancelada");
-  const podeDecidirEmAnalise = podeDecidirPropostaEmAnalise(permissoes);
   const podeRegistrar =
     pode("atendimentos", "criar") ||
     pode("negociacoes", "criar") ||
@@ -138,12 +133,8 @@ export function PropostaNegociacaoExclusiva({ propostaId, cadastros, onVoltar, o
   const [sheetPagamentoAberto, setSheetPagamentoAberto] = useState(false);
   const [sheetParcelaAberto, setSheetParcelaAberto] = useState(false);
   const [sheetEdicaoAberto, setSheetEdicaoAberto] = useState(false);
+  const [sheetIntent, setSheetIntent] = useState<"edit" | "confirm">("edit");
   const [historicoCompleto, setHistoricoCompleto] = useState(false);
-
-  const [termos, setTermos] = useState("");
-  const [termosErro, setTermosErro] = useState("");
-  const [primeiroVencimento, setPrimeiroVencimento] = useState("");
-  const [statusSalvando, setStatusSalvando] = useState(false);
   const [confirmandoParcelaId, setConfirmandoParcelaId] = useState<string | null>(null);
 
   const carregar = useCallback(async () => {
@@ -158,8 +149,6 @@ export function PropostaNegociacaoExclusiva({ propostaId, cadastros, onVoltar, o
         return;
       }
       setDetalhe(detPayload.detalhe);
-      setTermos("");
-      setTermosErro("");
 
       if (detPayload.detalhe.proposta.status !== "Aceita") {
         setResumo(null);
@@ -283,42 +272,9 @@ export function PropostaNegociacaoExclusiva({ propostaId, cadastros, onVoltar, o
     }
   }
 
-  async function alterarStatus(status: string) {
-    if (!detalhe || !podeDecidirStatusProposta(permissoes, status)) return;
-    const termosAprovados = termos.trim();
-    if (status === "Aceita" && !termosAprovados) {
-      setTermosErro("Informe os termos aprovados do acordo.");
-      return;
-    }
-    setTermosErro("");
-    setStatusSalvando(true);
-    try {
-      const response = await fetch(`/api/propostas/${detalhe.proposta.id}`, {
-        method: "PATCH",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          status,
-          termosAprovados: status === "Aceita" ? termosAprovados : undefined,
-          primeiroVencimento: status === "Aceita" ? primeiroVencimento.trim() || undefined : undefined,
-        }),
-      });
-      const payload = (await response.json()) as { error?: string; proposta?: PropostaNegociacao };
-      if (!response.ok || !payload.proposta) {
-        toast({ variant: "error", title: "Status", description: payload.error });
-        return;
-      }
-      toast({ variant: "success", title: "Proposta atualizada" });
-      void refetch();
-      onRecarregar();
-      await carregar();
-    } finally {
-      setStatusSalvando(false);
-    }
-  }
-
-  function editarProposta() {
+  function abrirSheetProposta(intent: "edit" | "confirm") {
     if (!detalhe || detalhe.proposta.status !== "Em análise") return;
+    setSheetIntent(intent);
     setSheetEdicaoAberto(true);
   }
 
@@ -333,7 +289,7 @@ export function PropostaNegociacaoExclusiva({ propostaId, cadastros, onVoltar, o
         Imprimir
       </Button>
       {podeEditar && propostaStatus === "Em análise" ? (
-        <Button type="button" size="sm" onClick={editarProposta}>
+        <Button type="button" size="sm" onClick={() => abrirSheetProposta("edit")}>
           Editar proposta
         </Button>
       ) : null}
@@ -373,6 +329,7 @@ export function PropostaNegociacaoExclusiva({ propostaId, cadastros, onVoltar, o
   }
 
   const { proposta } = detalhe;
+  const etapaPendente = pendingAgreementPipelineStep(proposta);
   const codigo = rotuloProposta(proposta);
   const totalParcelas = resumo?.parcelas.length ?? proposta.quantidadeParcelas ?? 0;
   const metas: { icon: typeof Building2; rotulo: string; valor: string }[] = [
@@ -401,6 +358,29 @@ export function PropostaNegociacaoExclusiva({ propostaId, cadastros, onVoltar, o
 
       <PageContent className="print:text-on-surface">
         <div className="flex flex-col gap-lg">
+          {proposta.status === "Em análise" ? (
+            <Alert
+              variant="warning"
+              title="Confirmação pendente"
+              className="print:hidden"
+              action={
+                podeConfirmarAcordo ? (
+                  <Button type="button" size="sm" onClick={() => abrirSheetProposta("confirm")}>
+                    Confirmar proposta
+                  </Button>
+                ) : undefined
+              }
+            >
+              {podeConfirmarAcordo
+                ? "Confirme a proposta para avançar no atendimento."
+                : "Esta proposta ainda aguarda confirmação do acordo."}
+            </Alert>
+          ) : proposta.status === "Aceita" && etapaPendente ? (
+            <Alert variant="warning" title="Confirmação pendente" className="print:hidden">
+              Pendente: {agreementPipelineStepByKey(etapaPendente).label}.
+            </Alert>
+          ) : null}
+
           <dl className="grid gap-md min-[768px]:grid-cols-2 min-[1024px]:grid-cols-5">
             {metas.map((item) => (
               <div
@@ -542,6 +522,18 @@ export function PropostaNegociacaoExclusiva({ propostaId, cadastros, onVoltar, o
             ) : null}
           </section>
 
+          <section aria-label="Passo a passo do atendimento" className="flex min-w-0 flex-col gap-md print:hidden">
+            <AcordoEtapasBlock
+              proposta={proposta}
+              podeRegistrar={podeRegistrar}
+              onChanged={() => {
+                void refetch();
+                onRecarregar();
+                void carregar();
+              }}
+            />
+          </section>
+
           <section aria-label="Histórico da negociação" className="flex min-w-0 flex-col gap-md">
             <div className="flex items-center justify-between gap-sm">
               <h2 className="flex items-center gap-sm text-headline-sm text-on-surface">
@@ -598,52 +590,6 @@ export function PropostaNegociacaoExclusiva({ propostaId, cadastros, onVoltar, o
             </div>
           </section>
 
-          {proposta.status === "Em análise" && podeDecidirEmAnalise ? (
-            <section
-              id="decisao-proposta"
-              className="rounded-xl border border-border-subtle bg-surface-card p-lg shadow-card print:hidden"
-            >
-              <h2 className="text-headline-sm text-on-surface">Decisão da proposta</h2>
-              <div className="mt-md flex flex-col gap-sm">
-                {podeConfirmarAcordo ? (
-                  <>
-                    <FormField label="1º vencimento do cronograma (opcional)">
-                      <Input type="date" value={primeiroVencimento} onChange={(e) => setPrimeiroVencimento(e.target.value)} />
-                    </FormField>
-                    <FormField label="Termos do acordo (obrigatório ao aceitar)" error={termosErro} required>
-                      <Textarea
-                        icon={FileText}
-                        value={termos}
-                        onChange={(e) => {
-                          setTermos(e.target.value);
-                          if (e.target.value.trim()) setTermosErro("");
-                        }}
-                        rows={3}
-                      />
-                    </FormField>
-                  </>
-                ) : null}
-                <div className="flex flex-wrap gap-sm">
-                  {podeConfirmarAcordo ? (
-                    <Button type="button" disabled={statusSalvando || !termos.trim()} onClick={() => void alterarStatus("Aceita")}>
-                      Confirmar acordo
-                    </Button>
-                  ) : null}
-                  {podeRecusarProposta ? (
-                    <Button type="button" variant="secondary" disabled={statusSalvando} onClick={() => void alterarStatus("Recusada")}>
-                      Recusar
-                    </Button>
-                  ) : null}
-                  {podeCancelarProposta ? (
-                    <Button type="button" variant="ghost" disabled={statusSalvando} onClick={() => void alterarStatus("Cancelada")}>
-                      Cancelar proposta
-                    </Button>
-                  ) : null}
-                </div>
-              </div>
-            </section>
-          ) : null}
-
         </div>
       </PageContent>
 
@@ -652,6 +598,7 @@ export function PropostaNegociacaoExclusiva({ propostaId, cadastros, onVoltar, o
         onOpenChange={setSheetEdicaoAberto}
         detalhe={detalhe}
         cadastros={cadastros}
+        intent={sheetIntent}
         onSalvo={() => {
           void refetch();
           onRecarregar();

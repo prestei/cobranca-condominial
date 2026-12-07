@@ -144,7 +144,7 @@ export async function lerConteudoPlanilha(
       };
     }
     throw new LeituraArquivoImportacaoError(
-      "Não foi possível extrair o relatório de inadimplência deste PDF. Envie CSV/Excel ou o relatório Gestão Condominial com texto selecionável.",
+      "Não foi possível extrair o relatório de inadimplência deste PDF. Envie CSV/Excel ou um relatório com texto selecionável (Gestão Condominial ou Inadimplência com composição).",
       "pdf_sem_texto",
     );
   }

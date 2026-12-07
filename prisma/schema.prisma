@@ -69,6 +69,11 @@ model User {
   proposalDebtFinancialChanges NegotiationProposalDebtFinancialChange[] @relation("ProposalDebtFinancialChangeUser")
   proposalsNegotiationQueued NegotiationProposal[] @relation("ProposalNegotiationQueueBy")
   proposalsLegalAssumption   NegotiationProposal[] @relation("ProposalLegalAssumptionBy")
+  proposalsDocumentsSent     NegotiationProposal[] @relation("ProposalDocumentsSentBy")
+  proposalsConfirmation      NegotiationProposal[] @relation("ProposalConfirmationBy")
+  proposalsCondoBoletosSent  NegotiationProposal[] @relation("ProposalCondoBoletosSentBy")
+  proposalsForwarded         NegotiationProposal[] @relation("ProposalForwardedBy")
+  proposalsHomologated       NegotiationProposal[] @relation("ProposalHomologatedBy")
   negotiationNextStepDecisions NegotiationNextStepDecision[] @relation("NextStepDecisionUser")
   negotiationNextStepResponsible NegotiationNextStepDecision[] @relation("NextStepDecisionResponsible")
 
@@ -371,6 +376,16 @@ model NegotiationProposal {
   legalAssumptionAt        DateTime? @map("legal_assumption_at")
   legalAssumptionByUserId  Int?      @map("legal_assumption_by_user_id")
   legalAssumptionReferralId String?  @map("legal_assumption_referral_id") @db.VarChar(64)
+  documentsSentAt          DateTime? @map("documents_sent_at")
+  documentsSentByUserId    Int?      @map("documents_sent_by_id")
+  confirmationAt           DateTime? @map("confirmation_at")
+  confirmationByUserId     Int?      @map("confirmation_by_id")
+  condoBoletosSentAt       DateTime? @map("condo_boletos_sent_at")
+  condoBoletosSentByUserId Int?      @map("condo_boletos_sent_by_id")
+  forwardedAt              DateTime? @map("forwarded_at")
+  forwardedByUserId        Int?      @map("forwarded_by_id")
+  homologatedAt            DateTime? @map("homologated_at")
+  homologatedByUserId      Int?      @map("homologated_by_id")
 
   condominium      Condominium              @relation(fields: [condominiumId], references: [id])
   unit             Unit                     @relation(fields: [unitId], references: [id])
@@ -386,6 +401,11 @@ model NegotiationProposal {
   negotiationQueueBy User? @relation("ProposalNegotiationQueueBy", fields: [negotiationQueueByUserId], references: [id])
   legalAssumptionBy User? @relation("ProposalLegalAssumptionBy", fields: [legalAssumptionByUserId], references: [id])
   legalAssumptionReferral LegalCaseReferral? @relation("ProposalLegalAssumptionReferral", fields: [legalAssumptionReferralId], references: [id])
+  documentsSentBy User? @relation("ProposalDocumentsSentBy", fields: [documentsSentByUserId], references: [id])
+  confirmationBy User? @relation("ProposalConfirmationBy", fields: [confirmationByUserId], references: [id])
+  condoBoletosSentBy User? @relation("ProposalCondoBoletosSentBy", fields: [condoBoletosSentByUserId], references: [id])
+  forwardedBy User? @relation("ProposalForwardedBy", fields: [forwardedByUserId], references: [id])
+  homologatedBy User? @relation("ProposalHomologatedBy", fields: [homologatedByUserId], references: [id])
   nextStepDecision NegotiationNextStepDecision?
   debtSettlements  DebtSettlement[]
 

@@ -154,6 +154,7 @@ export function AtendimentoPainelCaso({
       <AtendimentoLinhaTempoOperacao
         unidadeId={item.unidadeId}
         refreshNonce={refreshLinhaTempo}
+        onSalvo={onSalvo}
         acaoTopo={
           onConcluirRetorno ? (
             <div className="mb-md flex justify-end">

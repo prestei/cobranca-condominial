@@ -8,6 +8,7 @@ export type ValoresFinanceirosImportacao = {
   multa?: string;
   juros?: string;
   correcao?: string;
+  honorarios?: string;
   valorAtualizado?: string;
   dataVencimento?: string;
   dataPagamento?: string;
@@ -45,7 +46,7 @@ function dataIsoValida(valor: string): boolean {
 
 export function validarValoresFinanceiros(row: ValoresFinanceirosImportacao): InconsistenciaValidacao[] {
   const itens: InconsistenciaValidacao[] = [];
-  const camposValor = ["valor", "valorOriginal", "multa", "juros", "correcao", "valorAtualizado", "valorPago"] as const;
+  const camposValor = ["valor", "valorOriginal", "multa", "juros", "correcao", "honorarios", "valorAtualizado", "valorPago"] as const;
 
   for (const campo of camposValor) {
     const n = valorNumericoFinanceiro(row[campo]);
@@ -76,6 +77,7 @@ export function validarValoresFinanceiros(row: ValoresFinanceirosImportacao): In
     { campo: "multa", rotulo: "Multa" },
     { campo: "juros", rotulo: "Juros" },
     { campo: "correcao", rotulo: "Correção" },
+    { campo: "honorarios", rotulo: "Honorários" },
   ];
   for (const item of negativos) {
     const n = valorNumericoFinanceiro(row[item.campo]);
@@ -96,7 +98,8 @@ export function validarValoresFinanceiros(row: ValoresFinanceirosImportacao): In
       (valorNumericoFinanceiro(row.valorOriginal) ?? valorNumericoFinanceiro(row.valor) ?? 0) +
       (valorNumericoFinanceiro(row.multa) ?? 0) +
       (valorNumericoFinanceiro(row.juros) ?? 0) +
-      (valorNumericoFinanceiro(row.correcao) ?? 0);
+      (valorNumericoFinanceiro(row.correcao) ?? 0) +
+      (valorNumericoFinanceiro(row.honorarios) ?? 0);
     if (soma > 0 && Math.abs(soma - atualizado) > 0.02) {
       itens.push(
         inconsistencia(

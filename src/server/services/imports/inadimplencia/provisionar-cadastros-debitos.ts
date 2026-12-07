@@ -39,7 +39,9 @@ import { criarUnidade, UnidadeServiceError } from "@/lib/unidades/service";
 function blocoPadrao(identificacao: string, blocoInformado?: string): string {
   const bloco = blocoInformado?.trim().replace(/^—$/, "") ?? "";
   if (bloco) return bloco;
-  const prefixo = identificacao.split("-")[0]?.trim();
+  const partes = identificacao.split("-");
+  if (partes.length < 2) return "—";
+  const prefixo = partes[0]?.trim();
   return prefixo || "—";
 }
 

@@ -59,6 +59,8 @@ const COLUNAS_RECONHECIDAS = new Set(
     "juros",
     "correcao",
     "correção",
+    "honorarios",
+    "honorários",
     "valor atualizado",
     "status",
     "situacao",

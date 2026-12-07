@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { FileText, Handshake, Wallet } from "lucide-react";
+import { Alert } from "@/components/alert";
 import { Badge } from "@/components/badge";
 import { Button } from "@/components/button";
 import { Icon } from "@/components/icon";
@@ -24,9 +25,15 @@ import {
   SheetTitle,
 } from "@/components/sheet";
 import { useToast } from "@/components/toast";
-import { debitoEmAberto, formatarData, formatarMoeda, type PropostaNegociacao } from "@/data/catalogo";
+import {
+  debitoEmAberto,
+  formatarData,
+  somaSaldosDebitosCentavos,
+  type PropostaNegociacao,
+} from "@/data/catalogo";
 import { aplicarMascaraMoedaPtBr } from "@/lib/moeda-input";
 import { AcordoAcompanhamentoBlock } from "@/components/negociacoes/acordo-acompanhamento-block";
+import { DebitoVinculadoLinha, DebitoVinculadoTotal } from "@/components/negociacoes/debito-vinculado-linha";
 import { PropostaDetalheResumo } from "@/components/negociacoes/proposta-detalhe-resumo";
 import { useCadastros, useCadastrosStatus } from "@/hooks/use-cadastros";
 import { usePermissao } from "@/hooks/use-permissao";
@@ -35,6 +42,7 @@ import {
   podeDecidirStatusProposta,
 } from "@/lib/negociacoes/helpers";
 import { montarResumoCamposProposta } from "@/lib/negociacoes/helpers";
+import { pendingAgreementPipelineStep, agreementPipelineStepByKey } from "@/shared/lib/agreement-pipeline";
 
 type Props = {
   unidadeId: number | null;
@@ -93,7 +101,10 @@ export function PropostaNegociacaoSheet({
       .sort((a, b) => b.dataVencimento.localeCompare(a.dataVencimento));
   }, [cadastros.debitos, unidadeId, propostas.length]);
 
-  const debitosSelecionaveis = debitosUnidade.filter(debitoEmAberto);
+  const debitosSelecionaveis = useMemo(
+    () => debitosUnidade.filter(debitoEmAberto),
+    [debitosUnidade],
+  );
 
   const carregar = useCallback(async () => {
     if (unidadeId === null) return;
@@ -140,6 +151,15 @@ export function PropostaNegociacaoSheet({
     aplicouDebitosIniciaisRef.current = chave;
   }, [unidadeId, chaveDebitosIniciais, debitosSelecionaveis, debitoIdsIniciais]);
 
+  const totalDebitosCentavos = useMemo(() => {
+    const selecionados = debitosSelecionaveis.filter((item) => debitoIds.includes(item.id));
+    return somaSaldosDebitosCentavos(selecionados);
+  }, [debitosSelecionaveis, debitoIds]);
+
+  useEffect(() => {
+    setValorProposto(totalDebitosCentavos > 0 ? aplicarMascaraMoedaPtBr(String(totalDebitosCentavos)) : "");
+  }, [totalDebitosCentavos]);
+
   function toggleDebito(id: number) {
     setDebitoIds((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]));
   }
@@ -171,14 +191,14 @@ export function PropostaNegociacaoSheet({
       toast({
         variant: "success",
         title: "Proposta registrada",
-        description: "A cobrança saiu da sua fila e segue em Negociações.",
+        description: "A unidade permanece em Atendimentos até a confirmação. Também aparece em Negociações.",
       });
       setValorProposto("");
       setObservacoes("");
+      setQuantidadeParcelas("");
       setDebitoIds(debitosSelecionaveis.map((item) => item.id));
       await carregar();
       onSalvo?.();
-      onClose();
     } finally {
       setSalvando(false);
     }
@@ -221,10 +241,18 @@ export function PropostaNegociacaoSheet({
         toast({ variant: "error", title: "Alteração não realizada", description: payload.error });
         return;
       }
-      void refetch()
-      toast({ variant: "success", title: `Status: ${status}` });
+      void refetch();
+      toast({
+        variant: "success",
+        title: status === "Aceita" ? "Acordo confirmado" : `Status: ${status}`,
+        description:
+          status === "Aceita"
+            ? "A unidade saiu da fila de atendimentos. Acompanhe o acordo em Negociações."
+            : undefined,
+      });
       await carregar();
       onSalvo?.();
+      if (status === "Aceita") onClose();
     } finally {
       setStatusSalvandoId(null);
     }
@@ -256,7 +284,8 @@ export function PropostaNegociacaoSheet({
           </SheetHeaderLead>
           <SheetClose />
         </SheetHeader>
-        <SheetBody className="flex flex-col gap-lg">
+        <SheetForm onSubmit={(event) => void handleSubmit(event)}>
+          <SheetBody className="flex flex-col gap-lg">
           <SheetPanel>
             <h3 className="text-label-lg text-on-surface">Propostas anteriores</h3>
             {loading ? (
@@ -269,6 +298,7 @@ export function PropostaNegociacaoSheet({
               <ul className="mt-sm flex flex-col gap-sm">
                 {propostas.map((item) => {
                   const resumo = montarResumoCamposProposta(item, cadastros);
+                  const etapaPendente = pendingAgreementPipelineStep(item);
                   return (
                   <li
                     key={item.id}
@@ -280,37 +310,19 @@ export function PropostaNegociacaoSheet({
                         {formatarData(item.criadoEm)}
                       </time>
                     </div>
-                    <PropostaDetalheResumo
-                      proposta={item}
-                      condominioNome={condominio}
-                      unidadeIdentificacao={titulo}
-                      devedorNome={resumo.devedorNome}
-                      descontoConcedido={resumo.descontoConcedido}
-                      descontoPercent={resumo.descontoPercent}
-                      valorParcelaIndicativo={resumo.valorParcelaIndicativo}
-                    />
-                    {item.observacoes ? (
-                      <p className="text-body-sm text-on-surface-variant">{item.observacoes}</p>
-                    ) : null}
-                    {item.termosAprovados ? (
-                      <p className="text-body-sm text-on-surface">
-                        <span className="text-on-surface-variant">Termos aprovados: </span>
-                        {item.termosAprovados}
-                      </p>
-                    ) : null}
-                    {item.status === "Aceita" ? (
-                      <AcordoAcompanhamentoBlock
-                        propostaId={item.id}
-                        quantidadeParcelas={item.quantidadeParcelas}
-                        podeRegistrar={podeCriar}
-                        podeCorrigir={podeEditar}
-                        onChanged={() => {
-                          onSalvo?.();
-                        }}
-                      />
+                    {item.status === "Em análise" ? (
+                      <Alert variant="warning" title="Confirmação pendente">
+                        {podeConfirmarAcordo
+                          ? "Informe os termos do acordo e confirme para avançar no atendimento."
+                          : "Esta proposta ainda aguarda confirmação do acordo."}
+                      </Alert>
+                    ) : item.status === "Aceita" && etapaPendente ? (
+                      <Alert variant="warning" title="Confirmação pendente">
+                        Pendente: {agreementPipelineStepByKey(etapaPendente).label}.
+                      </Alert>
                     ) : null}
                     {item.status === "Em análise" && podeDecidirEmAnalise ? (
-                      <div className="flex flex-col gap-sm border-t border-border-subtle pt-sm">
+                      <div className="flex flex-col gap-sm">
                         {podeConfirmarAcordo ? (
                           <>
                             <FormField label="1º vencimento do cronograma (opcional)">
@@ -388,6 +400,35 @@ export function PropostaNegociacaoSheet({
                         </div>
                       </div>
                     ) : null}
+                    <PropostaDetalheResumo
+                      proposta={item}
+                      condominioNome={condominio}
+                      unidadeIdentificacao={titulo}
+                      devedorNome={resumo.devedorNome}
+                      descontoConcedido={resumo.descontoConcedido}
+                      descontoPercent={resumo.descontoPercent}
+                      valorParcelaIndicativo={resumo.valorParcelaIndicativo}
+                    />
+                    {item.observacoes ? (
+                      <p className="text-body-sm text-on-surface-variant">{item.observacoes}</p>
+                    ) : null}
+                    {item.termosAprovados ? (
+                      <p className="text-body-sm text-on-surface">
+                        <span className="text-on-surface-variant">Termos aprovados: </span>
+                        {item.termosAprovados}
+                      </p>
+                    ) : null}
+                    {item.status === "Aceita" ? (
+                      <AcordoAcompanhamentoBlock
+                        propostaId={item.id}
+                        quantidadeParcelas={item.quantidadeParcelas}
+                        podeRegistrar={podeCriar}
+                        podeCorrigir={podeEditar}
+                        onChanged={() => {
+                          onSalvo?.();
+                        }}
+                      />
+                    ) : null}
                   </li>
                   );
                 })}
@@ -396,8 +437,7 @@ export function PropostaNegociacaoSheet({
           </SheetPanel>
 
           {podeCriar ? (
-            <SheetForm onSubmit={(event) => void handleSubmit(event)}>
-              <div className="flex flex-col gap-md">
+            <div className="flex flex-col gap-md">
                 <h3 className="text-label-lg text-on-surface">Nova proposta</h3>
                 <FormField label="Valor proposto (R$)" required>
                   <Input
@@ -409,7 +449,7 @@ export function PropostaNegociacaoSheet({
                     required
                   />
                 </FormField>
-                <FormField label="Quantidade de parcelas (limite do advogado)">
+                <FormField label="Quantidade de parcelas">
                   <Input
                     value={quantidadeParcelas}
                     onChange={(event) => setQuantidadeParcelas(event.target.value.replace(/\D/g, ""))}
@@ -451,23 +491,27 @@ export function PropostaNegociacaoSheet({
                               checked={debitoIds.includes(debito.id)}
                               onChange={() => toggleDebito(debito.id)}
                             />
-                            <span className="min-w-0 flex-1 text-body-sm text-on-surface">
-                              {debito.referencia} · {debito.descricao} · {formatarMoeda(debito.valorAtualizado)} ·
-                              venc. {formatarData(debito.dataVencimento)}
-                            </span>
+                            <DebitoVinculadoLinha debito={debito} />
                           </label>
                         );
                       })
                     )}
+                    <DebitoVinculadoTotal centavos={totalDebitosCentavos} />
                   </div>
                 </FormField>
-              </div>
-              <SheetFooterForm onClose={onClose} saveLabel={salvando ? "Salvando…" : "Registrar proposta"} saveDisabled={salvando || debitosSelecionaveis.length === 0 || debitoIds.length === 0} />
-            </SheetForm>
+            </div>
           ) : (
             <p className="text-body-sm text-on-surface-variant">Sem permissão para registrar novas propostas.</p>
           )}
-        </SheetBody>
+          </SheetBody>
+          {podeCriar ? (
+            <SheetFooterForm
+              onClose={onClose}
+              saveLabel={salvando ? "Salvando…" : "Registrar proposta"}
+              saveDisabled={salvando || debitosSelecionaveis.length === 0 || debitoIds.length === 0}
+            />
+          ) : null}
+        </SheetForm>
       </SheetContent>
     </Sheet>
   );

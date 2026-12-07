@@ -266,6 +266,16 @@ export function mapProposalToProposta(row: NegotiationProposal): PropostaNegocia
     assuncaoJuridicaEm: row.legalAssumptionAt ? isoDateTime(row.legalAssumptionAt) : "",
     assuncaoJuridicaPorId: row.legalAssumptionByUserId ?? null,
     encaminhamentoJuridicoAssuncaoId: row.legalAssumptionReferralId ?? "",
+    documentsSentAt: row.documentsSentAt ? isoDateTime(row.documentsSentAt) : "",
+    documentsSentById: row.documentsSentByUserId ?? null,
+    confirmationAt: row.confirmationAt ? isoDateTime(row.confirmationAt) : "",
+    confirmationById: row.confirmationByUserId ?? null,
+    condoBoletosSentAt: row.condoBoletosSentAt ? isoDateTime(row.condoBoletosSentAt) : "",
+    condoBoletosSentById: row.condoBoletosSentByUserId ?? null,
+    forwardedAt: row.forwardedAt ? isoDateTime(row.forwardedAt) : "",
+    forwardedById: row.forwardedByUserId ?? null,
+    homologatedAt: row.homologatedAt ? isoDateTime(row.homologatedAt) : "",
+    homologatedById: row.homologatedByUserId ?? null,
   };
 }
 

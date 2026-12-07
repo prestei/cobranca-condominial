@@ -8,6 +8,7 @@ process.env.NODE_ENV ??= "test";
 process.env.AUTH_SECRET ??= "test-auth-secret-min-32-characters!!";
 
 import { getCadastros, resetCadastrosParaTestes } from "@/data/catalogo-store";
+import { emptyAgreementPipelineFields } from "@/shared/lib/agreement-pipeline";
 import { criarAtendimento, concluirRetornoAgendado } from "@/lib/atendimentos/service";
 import { consultarReferenciaIndicador, ConferenciaIndicadoresError } from "@/lib/indicadores/conferencia";
 import { diaDentroDoPeriodo } from "@/lib/indicadores/helpers";
@@ -117,6 +118,7 @@ describe("T35 — consulta de referência e conciliação", () => {
       assuncaoJuridicaEm: "",
       assuncaoJuridicaPorId: null,
       encaminhamentoJuridicoAssuncaoId: "",
+      ...emptyAgreementPipelineFields(),
     });
     getCadastros().propostasNegociacao.push({
       id: "prop-t35-ok",
@@ -142,6 +144,7 @@ describe("T35 — consulta de referência e conciliação", () => {
       assuncaoJuridicaEm: "",
       assuncaoJuridicaPorId: null,
       encaminhamentoJuridicoAssuncaoId: "",
+      ...emptyAgreementPipelineFields(),
     });
     const filtros = { ...filtrosPadrao(), de: "2031-01-01", ate: "2031-01-31", codigoRe: "RE-10000" };
     const ref = consultarReferenciaIndicador(ADMIN_ID, "negociacoes_criadas", filtros);

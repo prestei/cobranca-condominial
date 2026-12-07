@@ -15,7 +15,7 @@ type BadgeProps = HTMLAttributes<HTMLSpanElement> & {
 export function Badge({ variant = "primary", className, ...props }: BadgeProps) {
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2 py-0.5 text-body-sm ${variants[variant]} ${className ?? ""}`}
+      className={`inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-body-sm ${variants[variant]} ${className ?? ""}`}
       {...props}
     />
   );

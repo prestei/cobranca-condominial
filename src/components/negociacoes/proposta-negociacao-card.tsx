@@ -12,6 +12,7 @@ import {
   type Cadastros,
 } from "@/data/catalogo";
 import type { ResumoAcordo } from "@/lib/acordos/resumo";
+import { pendingAgreementPipelineStep, agreementPipelineStepByKey } from "@/shared/lib/agreement-pipeline";
 
 const pillStatus: Record<
   string,
@@ -107,6 +108,8 @@ export function PropostaNegociacaoCard({
 
   const aceita = proposta.status === "Aceita";
   const emAtraso = aceita && (resumo?.parcelasVencidas ?? 0) > 0;
+  const etapaPendente = pendingAgreementPipelineStep(proposta);
+  const rotuloEtapaPendente = etapaPendente ? agreementPipelineStepByKey(etapaPendente).label : null;
   const parcelasTotal = aceita
     ? (resumo?.parcelasTotal ?? proposta.quantidadeParcelas ?? 0)
     : (proposta.quantidadeParcelas ?? 0);
@@ -153,7 +156,9 @@ export function PropostaNegociacaoCard({
           <span className={`size-1.5 shrink-0 rounded-full ${pill.ponto}`} aria-hidden />
           {pill.rotulo}
         </span>
-        {emAtraso ? (
+        {rotuloEtapaPendente ? (
+          <span className="text-body-sm font-medium text-brass">Pendente: {rotuloEtapaPendente}</span>
+        ) : emAtraso ? (
           <span className="text-body-sm font-medium text-error">Em atraso</span>
         ) : (
           <span className="size-4 shrink-0" aria-hidden />

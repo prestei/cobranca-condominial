@@ -1,5 +1,5 @@
 import type { NotificacaoInterna } from "@/data/catalogo";
-import { AlertTriangle, CalendarClock, Wallet, type LucideIcon } from "lucide-react";
+import { AlertTriangle, CalendarClock, Handshake, Wallet, type LucideIcon } from "lucide-react";
 
 export type NotificationEventVisual = {
   icon: LucideIcon;
@@ -32,6 +32,13 @@ export function notificationEventVisual(evento: NotificacaoInterna["evento"]): N
       icon: AlertTriangle,
       iconClassName: critico ? "bg-[#FDECEA] text-status-critical" : "bg-[#FFF4E5] text-brass",
       unreadAccentClassName: critico ? "border-l-status-critical" : "border-l-brass",
+    };
+  }
+  if (evento === "acordo_etapa_pendente" || evento === "acordo_etapa_lembrete") {
+    return {
+      icon: Handshake,
+      iconClassName: "bg-[#FFF4E5] text-brass",
+      unreadAccentClassName: "border-l-brass",
     };
   }
   return {

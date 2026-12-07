@@ -38,7 +38,7 @@ Ver `docs/proposta-oficial.md` Projeto 2.
 
 ## Integrações
 
-Superlógica API; relatórios PDF Gestão Condominial (Condomínio21) e planilhas CSV/XLS via [importacoes](importacoes.md).
+Superlógica API (ainda não ligada); relatórios PDF Gestão Condominial (Condomínio21) e **Inadimplência com composição (detalhado)** — leitor `relatorio-inadimplencia-composicao-v1` em [importacoes](importacoes.md) — além de planilhas CSV/XLS.
 
 ## Estados de interface
 

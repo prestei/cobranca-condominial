@@ -33,7 +33,7 @@ type Props = {
 const opcoesAcao: Array<{ id: AcaoProximoPassoNegociacao; descricao: string }> = [
   {
     id: "forward_negotiation_queue",
-    descricao: "Retira da sua fila e encaminha para acompanhamento em Negociações.",
+    descricao: "Também acompanha o caso em Negociações, sem sair da fila de Atendimentos até confirmar o acordo.",
   },
   {
     id: "continue_service",

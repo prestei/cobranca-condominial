@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { inflateSync } from "node:zlib";
+import { textoPareceRelatorioInadimplencia } from "@/lib/importacoes/inadimplencia/detectar-layout-relatorio-pdf";
 
 export type ResultadoExtracaoTextoPdf = {
   texto: string;
@@ -121,12 +122,7 @@ function extrairTextoViaFlateLayout(buffer: Buffer): string {
 }
 
 function pdftotextPareceRelatorioInadimplencia(texto: string): boolean {
-  const t = texto.trim();
-  if (!t.includes("UNIDADES INADIMPLENTES")) return false;
-  if (t.includes("Gestão Condominial") || t.includes("Condomínio21")) return true;
-  if (/Gestão\s+e\s+Cobrança\s+Condominial/i.test(t)) return true;
-  if (/Unidade:\s*[A-Z]{1,3}-\d{3,5}/i.test(t) && /Proj\.\s*Rec/i.test(t)) return true;
-  return false;
+  return textoPareceRelatorioInadimplencia(texto);
 }
 
 function extrairTextoViaPdftotext(buffer: Buffer): string | null {
@@ -187,7 +183,7 @@ async function extrairTextoViaPdfJs(buffer: Buffer): Promise<{ texto: string; pa
 }
 
 function textoRelatorioInadimplenciaReconhecivel(texto: string): boolean {
-  return texto.trim().includes("UNIDADES INADIMPLENTES");
+  return textoPareceRelatorioInadimplencia(texto);
 }
 
 export async function extrairTextoLegivelPdf(buffer: Buffer): Promise<ResultadoExtracaoTextoPdf> {

@@ -67,6 +67,8 @@ A matriz na tela lista **todas** as ações possíveis por módulo (incluindo CR
 
 **Menu:** Rotina (Início, Atendimentos, Minha agenda, Notificações) + Cobrança (Inadimplência consulta, Negociações, Importações) + Ajuda.
 
+**Negociações (decisão de proposta):** confirmar acordo (**Em análise**) — marcado no cargo Atendente. Recusar e cancelar não vêm de fábrica.
+
 **API bloqueada (ex.):** `GET/POST /api/usuarios`, `GET /api/cargos`, `GET /api/juridico` → **403** com sessão RAQUEL (validado em 2026-11-13).
 
 ## Advogado
@@ -99,6 +101,7 @@ A matriz na tela lista **todas** as ações possíveis por módulo (incluindo CR
 | `docs/migrations/dump-role-user.sql` | Snapshot de referência |
 | `docs/migrations/2026-11-13-permissoes-negociacoes-demo-advogado.sql` | Negociações nos cargos 1–3 + vínculo advogada demo |
 | `docs/migrations/2026-11-26-negociacoes-decisao-proposta-permissoes.sql` | Decisão de proposta no Administrador e Advogado (`confirmar` / `recusar` / `cancelar`) |
+| `docs/migrations/2026-12-07-atendente-negociacoes-confirmar.sql` | Confirmar acordo no Atendente (`negociacoes.confirmar`) |
 
 ## Login de demonstração
 

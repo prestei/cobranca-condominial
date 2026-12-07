@@ -330,6 +330,16 @@ Proposta de negociação (T15). Não representa pagamento recebido. Protótipo: 
 | legal_assumption_at | TIMESTAMPTZ | sim | | Data/hora da assunção jurídica pelo advogado |
 | legal_assumption_by_user_id | INT | sim | FK → user.id | Advogado que assumiu |
 | legal_assumption_referral_id | VARCHAR(64) | sim | FK → legal_case_referral.id | Encaminhamento gerado na assunção |
+| documents_sent_at | TIMESTAMPTZ | sim | | Etapa 2 — termo e boleto de honorários enviados |
+| documents_sent_by_id | INT | sim | FK → user.id | Quem confirmou o envio |
+| confirmation_at | TIMESTAMPTZ | sim | | Etapa 3 — termo assinado e honorários pagos |
+| confirmation_by_id | INT | sim | FK → user.id | Quem confirmou |
+| condo_boletos_sent_at | TIMESTAMPTZ | sim | | Etapa 4 — boletos do condomínio enviados |
+| condo_boletos_sent_by_id | INT | sim | FK → user.id | Quem confirmou |
+| forwarded_at | TIMESTAMPTZ | sim | | Etapa 5 — termo e identidade enviados ao grupo de homologações |
+| forwarded_by_id | INT | sim | FK → user.id | Quem confirmou o encaminhamento |
+| homologated_at | TIMESTAMPTZ | sim | | Etapa 6 — homologação confirmada |
+| homologated_by_id | INT | sim | FK → user.id | Quem confirmou a homologação |
 
 ## negotiation_next_step_decision
 
@@ -478,11 +488,11 @@ Alertas in-app por colaborador (T34). Protótipo em `NotificacaoInterna` (`catal
 | --- | --- | --- | --- | --- |
 | id | INT | não | PK, autoincremento | |
 | chave_idempotencia | VARCHAR | não | único | Evita duplicidade por evento |
-| evento | VARCHAR | não | | retorno_agendado, retorno_lembrete_hoje, cobranca_atribuida, inadimplencia_prazo_* (T03) |
+| evento | VARCHAR | não | | retorno_agendado, retorno_lembrete_hoje, cobranca_atribuida, inadimplencia_prazo_* (T03), acordo_etapa_pendente, acordo_etapa_lembrete |
 | destinatario_id | INT | não | FK → user.id | Caixa pessoal |
 | titulo | VARCHAR | não | | |
 | descricao | TEXT | sim | | |
-| entidade_tipo | VARCHAR | não | | service_ticket, collection_assignment, debt |
+| entidade_tipo | VARCHAR | não | | service_ticket, collection_assignment, debt, negotiation_proposal |
 | registro_id | VARCHAR | não | | ID do registro relacionado |
 | unidade_id | INT | sim | FK → unit.id | Para escopo e deep link |
 | condominio_id | INT | sim | FK → condominium.id | |

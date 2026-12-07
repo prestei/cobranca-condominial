@@ -22,6 +22,7 @@ import { listDebtOperationalSituationChangesByDebtIds } from "@/lib/db/repositor
 import { listSettlementsByUnit } from "@/lib/db/repositories/debt-settlement-repository";
 import { listNextStepDecisionsByUnit } from "@/lib/db/repositories/negotiation-next-step-repository";
 import { rotuloAcaoProximoPassoNegociacao } from "@/lib/negociacoes/helpers";
+import { agreementPipelineProgress } from "@/shared/lib/agreement-pipeline";
 import { temPermissao } from "@/lib/permissions/check";
 import { permissoesDoUsuarioId } from "@/lib/permissions/access";
 
@@ -243,6 +244,28 @@ function eventoDecisaoProximoPasso(
     proximoPasso: decisao.destinoRotulo,
     registroOrigemId: decisao.propostaId,
   };
+}
+
+function eventosEtapasAcordo(proposta: PropostaNegociacao, cadastros: Cadastros): EventoHistoricoUnidade[] {
+  const progresso = agreementPipelineProgress(proposta);
+  const eventos: EventoHistoricoUnidade[] = [];
+  for (const step of progresso.steps) {
+    if (step.key === "agreement" || !step.completed || !step.completedAt.trim()) continue;
+    const { ator, atorPerfil } = rotuloAutor(step.completedById ?? 0, cadastros);
+    eventos.push({
+      id: `acordo-etapa-${proposta.id}-${step.key}`,
+      tipo: "negociacao",
+      origem: "negotiation_proposal",
+      dataHora: step.completedAt,
+      ator,
+      atorPerfil,
+      titulo: step.label,
+      resultado: "Etapa concluída",
+      observacao: step.description,
+      registroOrigemId: proposta.id,
+    });
+  }
+  return eventos;
 }
 
 function eventoPropostaNegociacao(proposta: PropostaNegociacao, cadastros: Cadastros): EventoHistoricoUnidade {
@@ -529,6 +552,7 @@ export async function obterHistoricoUnidade(
 
   for (const proposta of propostas) {
     eventos.push(eventoPropostaNegociacao(proposta, base));
+    eventos.push(...eventosEtapasAcordo(proposta, base));
     if (proposta.status === "Aceita") {
       const parcelas = base.parcelasAcordo.filter((item) => item.propostaId === proposta.id);
       const pagamentosAcordo = base.pagamentosAcordo.filter((item) => item.propostaId === proposta.id);

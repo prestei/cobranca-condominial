@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Briefcase, CalendarX2, CircleCheck, Clock, Handshake, TriangleAlert, type LucideIcon } from "lucide-react";
+import { Briefcase, CalendarX2, CircleCheck, Clock, Handshake, ListChecks, TriangleAlert, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/button";
 import { EmptyState } from "@/components/empty-state";
 import { Icon } from "@/components/icon";
@@ -33,6 +33,7 @@ type Metricas = {
   aceitas: number;
   parcelasVencidas: number;
   acordosComDescumprimento: number;
+  etapasPendentes: number;
 };
 
 type Props = {
@@ -144,16 +145,20 @@ export function NegociacoesPainel({
       title={
         status === "quitadas"
           ? "Nenhuma negociação quitada"
-          : status === "todos"
-            ? "Nenhuma negociação"
-            : "Nenhuma proposta"
+          : status === "etapas_pendentes"
+            ? "Nenhuma etapa pendente"
+            : status === "todos"
+              ? "Nenhuma negociação"
+              : "Nenhuma proposta"
       }
       description={
         status === "quitadas"
           ? "Acordos com saldo zerado por pagamentos confirmados aparecem aqui."
-          : status === "todos"
-            ? "Não há propostas no seu escopo."
-            : "Altere o status no topo ou registre uma nova tratativa."
+          : status === "etapas_pendentes"
+            ? "Todos os acordos do escopo estão com o passo a passo em dia."
+            : status === "todos"
+              ? "Não há propostas no seu escopo."
+              : "Altere o status no topo ou registre uma nova tratativa."
       }
     />
   );
@@ -232,6 +237,14 @@ export function NegociacoesPainel({
             <Button
               type="button"
               size="sm"
+              variant={status === "etapas_pendentes" ? "primary" : "secondary"}
+              onClick={() => selecionarChip("etapas_pendentes")}
+            >
+              Etapas pendentes
+            </Button>
+            <Button
+              type="button"
+              size="sm"
               variant={status === "todos" ? "primary" : "ghost"}
               onClick={() => selecionarChip("todos")}
             >
@@ -271,6 +284,13 @@ export function NegociacoesPainel({
             destaque
             icon={TriangleAlert}
             iconClassName="bg-error-container/25 text-error"
+          />
+          <FaixaIndicador
+            rotulo="Etapas pendentes"
+            valor={metricValor(metricas.etapasPendentes)}
+            destaque={metricas.etapasPendentes > 0}
+            icon={ListChecks}
+            iconClassName="bg-[#FFF4E5] text-brass"
           />
         </div>
       </section>

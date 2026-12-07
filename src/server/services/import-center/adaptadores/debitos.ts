@@ -81,6 +81,7 @@ export function montarResumoLinhaDebitoImportacao(row: DebitoImportRow): Record<
     multa: row.multa,
     juros: row.juros,
     correcao: row.correcao,
+    honorarios: row.honorarios?.trim() || "—",
     total: row.valorAtualizado,
     valorAtualizado: row.valorAtualizado,
     identificadorExterno: row.identificadorExterno,

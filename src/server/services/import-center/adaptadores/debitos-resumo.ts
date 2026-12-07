@@ -42,6 +42,7 @@ export function montarResumoDebitoDeDadosOriginais(dados: Record<string, string>
     juros: celulaDadosOriginais(dados, "juros"),
     multa: celulaDadosOriginais(dados, "multa"),
     correcao: celulaDadosOriginais(dados, "correcao", "correção"),
+    honorarios: celulaDadosOriginais(dados, "honorarios", "honorários"),
     total: celulaDadosOriginais(dados, "total", "valor atualizado"),
     valorAtualizado: celulaDadosOriginais(dados, "total", "valor atualizado"),
   };

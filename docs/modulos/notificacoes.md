@@ -34,10 +34,12 @@ Código: `src/lib/notificacoes/service.ts`, `src/lib/notificacoes/alertas-prazo-
 | `inadimplencia_prazo_antecedencia` | Débito em acompanhamento atinge antecedência configurada (padrão 15/7/3 dias restantes) | Atendente da carteira vigente ou administração |
 | `inadimplencia_prazo_atingido` | Dias de atraso = prazo do condomínio | Idem |
 | `inadimplencia_prazo_ultrapassado` | Dias de atraso &gt; prazo do condomínio | Idem |
+| `acordo_etapa_pendente` | Proposta **Em análise** ou acordo **Aceita** com etapa operacional em aberto | Autor da proposta, advogado responsável e administração |
+| `acordo_etapa_lembrete` | Mesma etapa ainda pendente no dia (fuso operacional) | Idem |
 
 ### Idempotência
 
-Cada notificação possui `chave_idempotencia` única (`retorno_agendado:…`, `retorno_lembrete_hoje:…`, `cobranca_atribuida:…`, `inadimplencia_prazo:{debitoId}:{prazoDias}:{marco}`). Reprocessar o mesmo evento **não duplica** alertas.
+Cada notificação possui `chave_idempotencia` única (`retorno_agendado:…`, `retorno_lembrete_hoje:…`, `cobranca_atribuida:…`, `inadimplencia_prazo:{debitoId}:{prazoDias}:{marco}`, `acordo_etapa_pendente:{propostaId}:{etapa}:{destinatario}:v1`, `acordo_etapa_lembrete:{propostaId}:{etapa}:{destinatario}:{data}`). Reprocessar o mesmo evento **não duplica** alertas.
 
 ### Permissões
 
@@ -71,12 +73,14 @@ Por usuário, em memória: lembrete diário de retorno (`lembreteRetornoHoje`, p
 2. **Redistribuir (T09):** `distribuirUnidades` → `emitirNotificacaoCobrancaAtribuida` por nova atribuição.
 3. **Lembrete:** ao listar/contar notificações, `processarLembretesRetornoHoje` (idempotente por dia).
 4. **Prazo de inadimplência (T03):** job horário + `processarAlertasPrazoInadimplencia` ao listar/contar; deep link para `/debitos?condominio=…`.
-5. **UI:** clique no sino → abrir registro (`/atendimentos?…` ou débitos) ou mensagem de erro; marcar como lida atualiza contagem.
-6. **Som (aba em foco):** ao chegar push Firebase ou quando a contagem de não lidas **aumenta**, o workspace toca um alerta curto (`notification-sound.ts` / `use-notification-sound.ts`). Exige pelo menos um clique ou tecla na sessão (política de autoplay do navegador). Notificação em segundo plano usa o som padrão do sistema operacional.
+5. **Etapa de acordo pendente:** ao criar/confirmar proposta, ao concluir etapa e ao listar/contar notificações (`processarAlertasEtapasAcordo`); deep link `/negociacoes?proposta=…`.
+6. **UI:** clique no sino → abrir registro (`/atendimentos?…`, débitos ou `/negociacoes?proposta=…`) ou mensagem de erro; marcar como lida atualiza contagem.
+7. **Som (aba em foco):** ao chegar push Firebase ou quando a contagem de não lidas **aumenta**, o workspace toca um alerta curto (`notification-sound.ts` / `use-notification-sound.ts`). Exige pelo menos um clique ou tecla na sessão (política de autoplay do navegador). Notificação em segundo plano usa o som padrão do sistema operacional.
 
 ## Conexões
 
 - [atendimentos.md](atendimentos.md) — retornos e fila
+- [negociacoes.md](negociacoes.md) — etapas pendentes do acordo
 - [dashboard.md](dashboard.md) — visão de retornos (T18)
 - [regra-negocio.md](../regra-negocio.md) — regra transversal T34
 

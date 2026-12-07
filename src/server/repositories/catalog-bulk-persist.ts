@@ -567,6 +567,20 @@ async function upsertNegotiationProposals(tx: Tx, itens: PropostaNegociacao[]): 
           : null,
         legalAssumptionByUserId: item.assuncaoJuridicaPorId,
         legalAssumptionReferralId: item.encaminhamentoJuridicoAssuncaoId?.trim() || null,
+        documentsSentAt: item.documentsSentAt?.trim()
+          ? dateFromIsoDateTime(item.documentsSentAt)
+          : null,
+        documentsSentByUserId: item.documentsSentById,
+        confirmationAt: item.confirmationAt?.trim() ? dateFromIsoDateTime(item.confirmationAt) : null,
+        confirmationByUserId: item.confirmationById,
+        condoBoletosSentAt: item.condoBoletosSentAt?.trim()
+          ? dateFromIsoDateTime(item.condoBoletosSentAt)
+          : null,
+        condoBoletosSentByUserId: item.condoBoletosSentById,
+        forwardedAt: item.forwardedAt?.trim() ? dateFromIsoDateTime(item.forwardedAt) : null,
+        forwardedByUserId: item.forwardedById,
+        homologatedAt: item.homologatedAt?.trim() ? dateFromIsoDateTime(item.homologatedAt) : null,
+        homologatedByUserId: item.homologatedById,
       },
       update: {
         condominiumId: item.condominioId,
@@ -592,6 +606,20 @@ async function upsertNegotiationProposals(tx: Tx, itens: PropostaNegociacao[]): 
           : null,
         legalAssumptionByUserId: item.assuncaoJuridicaPorId,
         legalAssumptionReferralId: item.encaminhamentoJuridicoAssuncaoId?.trim() || null,
+        documentsSentAt: item.documentsSentAt?.trim()
+          ? dateFromIsoDateTime(item.documentsSentAt)
+          : null,
+        documentsSentByUserId: item.documentsSentById,
+        confirmationAt: item.confirmationAt?.trim() ? dateFromIsoDateTime(item.confirmationAt) : null,
+        confirmationByUserId: item.confirmationById,
+        condoBoletosSentAt: item.condoBoletosSentAt?.trim()
+          ? dateFromIsoDateTime(item.condoBoletosSentAt)
+          : null,
+        condoBoletosSentByUserId: item.condoBoletosSentById,
+        forwardedAt: item.forwardedAt?.trim() ? dateFromIsoDateTime(item.forwardedAt) : null,
+        forwardedByUserId: item.forwardedById,
+        homologatedAt: item.homologatedAt?.trim() ? dateFromIsoDateTime(item.homologatedAt) : null,
+        homologatedByUserId: item.homologatedById,
       },
     });
 

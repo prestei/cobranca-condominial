@@ -195,13 +195,28 @@ export type PropostaNegociacao = {
   quantidadeParcelas: number | null;
   valoresDefinidosPorId: number | null;
   valoresAprovadosPorId: number | null;
-  /** Momento em que a cobrança entrou na fila de negociação (T26). */
+  /** Momento em que a proposta passou a aparecer em `/negociacoes` (não tira da fila de atendimentos). */
   filaNegociacaoEm: string;
   filaNegociacaoPorId: number | null;
   /** Assunção jurídica pelo advogado (encaminhamento ao módulo Jurídico sem cancelar o acordo). */
   assuncaoJuridicaEm: string;
   assuncaoJuridicaPorId: number | null;
   encaminhamentoJuridicoAssuncaoId: string;
+  /** Etapa 2 — termo do acordo e boleto de honorários enviados. */
+  documentsSentAt: string;
+  documentsSentById: number | null;
+  /** Etapa 3 — termo assinado e honorários pagos. */
+  confirmationAt: string;
+  confirmationById: number | null;
+  /** Etapa 4 — boletos pagos ao condomínio enviados. */
+  condoBoletosSentAt: string;
+  condoBoletosSentById: number | null;
+  /** Etapa 5 — termo e identidade enviados ao grupo de desistências/homologações. */
+  forwardedAt: string;
+  forwardedById: number | null;
+  /** Etapa 6 — homologação confirmada. */
+  homologatedAt: string;
+  homologatedById: number | null;
 };
 
 /** Ações disponíveis após registrar proposta (T26). */
@@ -351,11 +366,13 @@ export type NotificacaoInterna = {
     | "cobranca_atribuida"
     | "inadimplencia_prazo_antecedencia"
     | "inadimplencia_prazo_atingido"
-    | "inadimplencia_prazo_ultrapassado";
+    | "inadimplencia_prazo_ultrapassado"
+    | "acordo_etapa_pendente"
+    | "acordo_etapa_lembrete";
   destinatarioId: number;
   titulo: string;
   descricao: string;
-  entidadeTipo: "service_ticket" | "collection_assignment" | "debt";
+  entidadeTipo: "service_ticket" | "collection_assignment" | "debt" | "negotiation_proposal";
   registroId: string;
   unidadeId: number;
   condominioId: number | null;
@@ -927,6 +944,11 @@ export function persistedDebtBalanceAmount(item: DebtBalanceFields): number {
   if (!canon) return 0;
   const n = Number(canon);
   return Number.isFinite(n) ? n : 0;
+}
+
+/** Soma em centavos dos saldos persistidos (valor atualizado → valor → original). */
+export function somaSaldosDebitosCentavos(debitos: readonly DebtBalanceFields[]): number {
+  return debitos.reduce((sum, item) => sum + Math.round(persistedDebtBalanceAmount(item) * 100), 0);
 }
 
 /** Unidade quitada permanece consultável, mas não entra na fila operacional de cobrança. */

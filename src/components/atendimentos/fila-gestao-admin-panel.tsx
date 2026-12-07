@@ -875,11 +875,11 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
                             <col className="w-[4%]" />
                             <col className="w-[13%]" />
                             <col className="w-[10%]" />
-                            <col className="w-[14%]" />
-                            <col className="w-[12%]" />
-                            <col className="w-[11%]" />
-                            <col className="w-[14%]" />
                             <col className="w-[13%]" />
+                            <col className="w-[16%]" />
+                            <col className="w-[11%]" />
+                            <col className="w-[12%]" />
+                            <col className="w-[12%]" />
                             <col className="w-[9%]" />
                           </colgroup>
                         ) : (
@@ -888,10 +888,10 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
                             <col className="w-[13%]" />
                             <col className="w-[10%]" />
                             <col className="w-[13%]" />
-                            <col className="w-[11%]" />
-                            <col className="w-[17%]" />
+                            <col className="w-[16%]" />
+                            <col className="w-[14%]" />
                             <col className="w-[13%]" />
-                            <col className="w-[11%]" />
+                            <col className="w-[9%]" />
                             <col className="w-[5%]" />
                           </colgroup>
                         )}
@@ -993,7 +993,7 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
                               <TableCell align="center">
                                 <CelulaInadimplenciaExpansivel item={item} />
                               </TableCell>
-                              <TableCell align="center" className="align-middle">
+                              <TableCell align="center" className="align-middle whitespace-nowrap">
                                 <div className="flex justify-center">
                                   <BadgeSituacaoFila situacao={item.situacao} />
                                 </div>

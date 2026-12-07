@@ -19,7 +19,7 @@ const admin: PermissoesCargo = {
 const atendente: PermissoesCargo = {
   dashboard: { ler: true },
   atendimentos: { ler: true, criar: true, editar: true },
-  negociacoes: { ler: true, criar: true },
+  negociacoes: { ler: true, criar: true, confirmar: true },
   debitos: { ler: true },
   importacoes: { ler: true, criar: true, editar: true },
   juridico: { criar: true },

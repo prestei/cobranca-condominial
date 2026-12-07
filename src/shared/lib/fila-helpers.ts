@@ -12,7 +12,7 @@ import {
 import { debitoInadimplenciaAtiva } from "@/lib/debitos/operational-situation";
 import { unidadeEmNegociacaoOperacionalFromUnidade } from "@/lib/debitos/settlement-rules";
 
-/** Critério de inclusão na fila operacional de `/atendimentos` (cobrança ativa, fora de negociação/acordo). */
+/** Critério de inclusão na fila operacional de `/atendimentos` (cobrança ativa, fora de acordo confirmado / Aceita). */
 export function unidadeElegivelFilaAtendimento(
   unidade: Pick<Unidade, "id" | "status" | "situacao">,
   cadastros: Pick<Cadastros, "propostasNegociacao" | "debitos">,

@@ -238,12 +238,6 @@ export async function confirmarProximoPassoNegociacao(
       filaNegociacaoPorId: userId,
     };
     await updateNegotiationProposal(atualizada);
-    await encerrarCarteiraVigente(
-      userId,
-      proposta.unidadeId,
-      `Encaminhado para fila de negociação (proposta ${proposta.id})`,
-      meta,
-    );
   }
 
   if (validacao.acao === "forward_analysis" && validacao.destinoAnalise === "lawyer_negotiation") {

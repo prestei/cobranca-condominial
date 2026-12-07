@@ -17,6 +17,7 @@ import { useCadastros, useCadastrosStatus } from "@/hooks/use-cadastros";
 import { usePermissao } from "@/hooks/use-permissao";
 import { calcularResumoAcordo } from "@/lib/acordos/resumo";
 import { propostaAcordoQuitado } from "@/lib/negociacoes/helpers";
+import { pendingAgreementPipelineStep } from "@/shared/lib/agreement-pipeline";
 import { resolverPerfilOperacional } from "@/lib/perfil-operacional";
 
 function NegociacoesPageContent() {
@@ -54,8 +55,9 @@ function NegociacoesPageContent() {
     setErro("");
     try {
       const params = new URLSearchParams();
-      if (status !== "todos" && status !== "quitadas") params.set("status", status);
-      else if (status === "quitadas") params.set("status", "Aceita");
+      if (status !== "todos" && status !== "quitadas" && status !== "etapas_pendentes") {
+        params.set("status", status);
+      } else if (status === "quitadas") params.set("status", "Aceita");
       const qs = params.toString();
       const response = await fetch(qs ? `/api/propostas?${qs}` : "/api/propostas", { credentials: "same-origin" });
       const payload = (await response.json()) as { error?: string; propostas?: PropostaNegociacao[] };
@@ -123,6 +125,9 @@ function NegociacoesPageContent() {
     if (status === "quitadas") {
       return filtradasEscopo.filter(acordoQuitado);
     }
+    if (status === "etapas_pendentes") {
+      return filtradasEscopo.filter((item) => pendingAgreementPipelineStep(item) != null);
+    }
     if (status === "todos") {
       return filtradasEscopo;
     }
@@ -146,12 +151,16 @@ function NegociacoesPageContent() {
       parcelasVencidas += resumo.parcelasVencidas;
       if (resumo.potencialDescumprimento) acordosComDescumprimento += 1;
     }
+    const etapasPendentes = filtradasEscopo.filter(
+      (item) => pendingAgreementPipelineStep(item) != null,
+    ).length;
     return {
       total: ativas.length,
       emAnalise,
       aceitas: aceitas.length,
       parcelasVencidas,
       acordosComDescumprimento,
+      etapasPendentes,
     };
   }, [acordoQuitado, filtradasEscopo, resumoPorProposta]);
 

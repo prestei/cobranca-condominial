@@ -1,12 +1,4 @@
-import type { Debito } from "@/data/catalogo";
-import {
-  reavaliarQuitacaoAposGravarDebito,
-  reavaliarQuitacaoESituacaoUnidade,
-  type SyncSettlementMeta,
-} from "@/lib/debitos/settlement-sync";
-
-export type SyncOperationalMeta = SyncSettlementMeta;
-
+/** Reexportações puras (sem Prisma) usadas no painel e na UI de inadimplência. */
 export {
   debitoComObrigacoesCumpridas,
   debitoEmNegociacaoPainel,
@@ -17,17 +9,3 @@ export {
   type VinculoComDebtId,
   type VinculoObrigacaoDebito,
 } from "@/lib/debitos/settlement-rules";
-
-export async function sincronizarSituacaoOperacionalUnidade(
-  unitId: number,
-  meta?: SyncOperationalMeta,
-): Promise<void> {
-  await reavaliarQuitacaoESituacaoUnidade(unitId, meta);
-}
-
-export async function sincronizarSituacaoOperacionalAposGravarDebito(
-  debito: Debito,
-  meta?: SyncOperationalMeta,
-): Promise<void> {
-  await reavaliarQuitacaoAposGravarDebito(debito, meta);
-}

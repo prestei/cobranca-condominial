@@ -28,6 +28,19 @@ export async function requirePropostaEditar(session: SessionUser): Promise<Respo
   return Response.json({ error: "Sem permissão para alterar propostas." }, { status: 403 });
 }
 
+/** Registrar conclusão de etapa operacional do acordo. */
+export async function requirePropostaOperarEtapa(session: SessionUser): Promise<Response | null> {
+  const perm = await resolverPermissoesUsuario(session.userId);
+  if (
+    temPermissao(perm, "atendimentos", "criar") ||
+    temPermissao(perm, "negociacoes", "criar") ||
+    temPermissao(perm, "negociacoes", "editar")
+  ) {
+    return null;
+  }
+  return Response.json({ error: "Sem permissão para registrar etapas do acordo." }, { status: 403 });
+}
+
 /** Administradora (gestão de colaboradores). */
 export async function requireAdministradora(session: SessionUser): Promise<Response | null> {
   return requirePermissao(session, "usuarios", "criar");

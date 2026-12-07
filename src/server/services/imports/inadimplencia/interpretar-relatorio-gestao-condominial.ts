@@ -2,7 +2,10 @@ import {
   normalizarDataImportacao,
   normalizarValorMonetarioImportacao,
 } from "@/lib/importacao-centro/normalizacao-campos";
+import { textoPareceRelatorioInadimplenciaGestao } from "@/lib/importacoes/inadimplencia/detectar-layout-relatorio-pdf";
 import { extrairTextoLegivelPdf } from "@/lib/importacoes/inadimplencia/extrair-texto-pdf";
+
+export { textoPareceRelatorioInadimplenciaGestao };
 import type { InconsistenciaValidacao } from "@/lib/importacao-centro/motor-validacao/types";
 import { criarInconsistencia } from "@/lib/importacao-centro/motor-validacao/registro";
 
@@ -58,7 +61,7 @@ export type TotaisGeraisRelatorio = {
 };
 
 export type ResultadoInterpretacaoRelatorioInadimplencia = {
-  formato: typeof FORMATO_IMPORTACAO_RELATORIO_INADIMPLENCIA_GESTAO_V1;
+  formato: string;
   condominioNome: string;
   /** Data a que se referem os valores do relatório (`AAAA-MM-DD`). */
   dataBase?: string;
@@ -72,13 +75,17 @@ export type ResultadoInterpretacaoRelatorioInadimplencia = {
 
 const REGEX_PAGINA = /Pág:\s*(\d+)\s*\/\s*(\d+)/i;
 const REGEX_CONDOMINIO = /Condomínio\s+(.+?)(?:\s+Data Base:.*)?$/i;
-const REGEX_DATA_BASE_RELATORIO = /Data\s*Base\s*:\s*(\d{1,2}\/\d{1,2}\/\d{4})/i;
-const REGEX_INADIMPLENCIA_ATE = /Inadimpl[eê]ncia\s+at[eé]\s*:\s*(\d{1,2}\/\d{1,2}\/\d{4})/i;
+const REGEX_DATA_BASE_RELATORIO = /Data\s*Base\s*:\s*(\d{1,2}\/\d{1,2}\/\d{2,4})/i;
+const REGEX_INADIMPLENCIA_ATE = /Inadimpl[eê]ncia\s+at[eé]\s*:\s*(\d{1,2}\/\d{1,2}\/\d{2,4})/i;
+const REGEX_ATUALIZADOS_ATE = /valores\s+atualizados\s+at[eé]\s*:?\s*(\d{1,2}\/\d{1,2}\/\d{2,4})/i;
 
-/** Data-base do relatório: data a que se referem os valores (juros, multa, correção, proj. rec.). */
+/** Data-base do relatório: data a que se referem os valores (juros, multa, correção, honorários, proj. rec.). */
 export function extrairDataBaseRelatorioInadimplencia(texto: string): string | undefined {
   const compacta = texto.replace(/\s+/g, " ");
-  const bruto = compacta.match(REGEX_DATA_BASE_RELATORIO)?.[1] ?? compacta.match(REGEX_INADIMPLENCIA_ATE)?.[1];
+  const bruto =
+    compacta.match(REGEX_DATA_BASE_RELATORIO)?.[1] ??
+    compacta.match(REGEX_INADIMPLENCIA_ATE)?.[1] ??
+    compacta.match(REGEX_ATUALIZADOS_ATE)?.[1];
   if (!bruto) return undefined;
   return normalizarDataImportacao(bruto).normalizado ?? undefined;
 }
@@ -542,23 +549,16 @@ export function interpretarTextoRelatorioInadimplenciaGestao(textoBruto: string)
   };
 }
 
-export function textoPareceRelatorioInadimplenciaGestao(texto: string): boolean {
-  const t = texto.trim();
-  if (!t.includes("UNIDADES INADIMPLENTES")) return false;
-  if (t.includes("Gestão Condominial") || t.includes("Condomínio21")) return true;
-  if (/Gestão\s+e\s+Cobrança\s+Condominial/i.test(t)) return true;
-  if (new RegExp(`Unidade:\\s*${REGEX_CODIGO_UNIDADE_RELATORIO}`, "i").test(t) && /Proj\.\s*Rec/i.test(t)) {
-    return true;
-  }
-  return false;
-}
-
 export async function interpretarPdfInadimplencia(
   buffer: Buffer,
 ): Promise<ResultadoInterpretacaoRelatorioInadimplencia | null> {
   const { texto } = await extrairTextoLegivelPdf(buffer);
-  if (!textoPareceRelatorioInadimplenciaGestao(texto)) {
-    return null;
+  if (textoPareceRelatorioInadimplenciaGestao(texto)) {
+    return interpretarTextoRelatorioInadimplenciaGestao(texto);
   }
-  return interpretarTextoRelatorioInadimplenciaGestao(texto);
+  const composicao = await import("@/lib/importacoes/inadimplencia/interpretar-relatorio-composicao");
+  if (composicao.textoPareceRelatorioInadimplenciaComposicao(texto)) {
+    return composicao.interpretarTextoRelatorioInadimplenciaComposicao(texto);
+  }
+  return null;
 }
