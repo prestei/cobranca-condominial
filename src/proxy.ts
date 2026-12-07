@@ -2,9 +2,9 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { SESSION_COOKIE_NAME } from "@/lib/auth/constants";
 import { readSessionToken } from "@/lib/auth/jwt";
+import { podeAcessarRota } from "@/lib/permissions/check";
 import { moduloDaRota } from "@/lib/permissions/modulos";
-import { podeAcessarRota } from "@/lib/permissions/permissoes";
-import { permissoesVazias } from "@/lib/permissions/permissoes";
+import { permissoesVazias } from "@/lib/permissions/parse";
 
 const PUBLIC_PREFIXES = ["/login", "/api/auth/", "/design-system", "/acesso-negado"];
 
