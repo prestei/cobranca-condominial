@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { AssistenteFlutuante } from "@/components/ajuda/assistente-flutuante";
+import { PwaBootstrap } from "@/components/pwa-bootstrap";
 import { ToastProvider } from "@/components/toast";
 import { AgendarAtendimentoProvider } from "@/context/agendar-atendimento-context";
 import { AuthProvider } from "@/context/auth-context";
@@ -15,6 +16,7 @@ export function Providers({ children }: { children: ReactNode }) {
         <ToastProvider>
           <ContaProfileProvider>
             <AgendarAtendimentoProvider>
+              <PwaBootstrap />
               {children}
               <AssistenteFlutuante />
             </AgendarAtendimentoProvider>

@@ -3,8 +3,8 @@ import type { NextRequest } from "next/server";
 import { SESSION_COOKIE_NAME } from "@/lib/auth/constants";
 import { readSessionToken } from "@/lib/auth/jwt";
 import { moduloDaRota } from "@/lib/permissions/modulos";
-import { podeAcessarRota } from "@/lib/permissions/check";
-import { permissoesVazias } from "@/lib/permissions/parse";
+import { podeAcessarRota } from "@/lib/permissions/permissoes";
+import { permissoesVazias } from "@/lib/permissions/permissoes";
 
 const PUBLIC_PREFIXES = ["/login", "/api/auth/", "/design-system", "/acesso-negado"];
 
@@ -96,5 +96,7 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
+  matcher: [
+    "/((?!_next/static|_next/image|favicon.ico|firebase-messaging-sw\\.js|manifest\\.webmanifest|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+  ],
 };

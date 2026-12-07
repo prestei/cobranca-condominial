@@ -6,8 +6,11 @@ import Link from "next/link";
 import {
   Bell,
   HelpCircle,
+  LogOut,
   Menu,
   MoreVertical,
+  Smartphone,
+  UserRound,
   X,
 } from "lucide-react";
 import {
@@ -23,6 +26,7 @@ import {
 import { Icon } from "@/components/icon";
 import { SkeletonAppHeader, SkeletonInlineList } from "@/components/skeleton";
 import { useContaProfile } from "@/context/conta-profile-context";
+import { usePwaInstall } from "@/hooks/use-pwa-install";
 
 const SIDEBAR_WIDTH = "264px";
 
@@ -396,6 +400,7 @@ function AppShellHeader({
   onToggleUser,
 }: AppShellHeaderProps) {
   const { openContaProfile } = useContaProfile();
+  const { showInstallAction, install, isPreparingInstall } = usePwaInstall();
 
   return (
     <header className="relative z-20 flex h-16 shrink-0 items-center justify-between gap-md border-b border-border-subtle bg-surface-card px-md min-[768px]:px-6">
@@ -539,25 +544,44 @@ function AppShellHeader({
                 <button
                   type="button"
                   role="menuitem"
-                  className="flex min-h-11 w-full items-center px-md text-left text-[15px] font-medium text-[#1B2A41] hover:bg-[#F3F6FA] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brass"
+                  className={accountMenuItemClassName}
                   onClick={() => {
                     onToggleUser();
                     openContaProfile();
                   }}
                 >
+                  <AppShellAccountMenuIcon icon={UserRound} />
                   Meu perfil
                 </button>
-                <AppShellMenuLink href="/ajuda">Ajuda e suporte</AppShellMenuLink>
+                <AppShellMenuLink href="/ajuda" icon={HelpCircle}>
+                  Ajuda e suporte
+                </AppShellMenuLink>
+                {showInstallAction ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className={accountMenuItemClassName}
+                    disabled={isPreparingInstall}
+                    onClick={() => {
+                      onToggleUser();
+                      void install();
+                    }}
+                  >
+                    <AppShellAccountMenuIcon icon={Smartphone} />
+                    {isPreparingInstall ? "Preparando instalação…" : "Instalar aplicativo"}
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   role="menuitem"
-                  className="flex min-h-11 w-full items-center border-t border-[#EEF1F6] px-md text-left text-[15px] font-semibold text-status-critical hover:bg-[#F3F6FA] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brass"
+                  className={`${accountMenuItemClassName} border-t border-[#EEF1F6] font-semibold text-status-critical`}
                   onClick={(event) => {
                     event.stopPropagation();
                     onToggleUser();
                     void onLogout?.();
                   }}
                 >
+                  <AppShellAccountMenuIcon icon={LogOut} className="text-status-critical" />
                   Sair
                 </button>
               </div>
@@ -601,21 +625,37 @@ function AppShellNotificationItem({
   );
 }
 
+const accountMenuItemClassName =
+  "flex min-h-11 w-full cursor-pointer items-center gap-sm px-md text-left text-[15px] font-medium text-[#1B2A41] hover:bg-[#F3F6FA] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brass";
+
+function AppShellAccountMenuIcon({
+  icon,
+  className,
+}: {
+  icon: LucideIcon;
+  className?: string;
+}) {
+  return <Icon icon={icon} size="sm" className={`text-[#52607A] ${className ?? ""}`} />;
+}
+
 function AppShellMenuLink({
   href,
   children,
+  icon,
   className,
 }: {
   href: string;
   children: ReactNode;
+  icon?: LucideIcon;
   className?: string;
 }) {
   return (
     <Link
       href={href}
-      className={`flex min-h-11 items-center px-md text-[15px] font-medium text-[#1B2A41] hover:bg-[#F3F6FA] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brass ${className ?? ""}`}
+      className={`${accountMenuItemClassName} ${className ?? ""}`}
       role="menuitem"
     >
+      {icon ? <AppShellAccountMenuIcon icon={icon} /> : null}
       {children}
     </Link>
   );
