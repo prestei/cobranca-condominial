@@ -22,7 +22,7 @@ Nesta versão o servidor de desenvolvimento usa Turbopack. A configuração fica
 
 TypeScript acrescenta tipos ao JavaScript. O compilador deste projeto é o TypeScript 7.0.2, a porta nativa estável. Arquivos com JSX usam `.tsx`; os demais, `.ts`.
 
-`tsconfig.json` segue o modelo que o Next.js gera, com `strict` ligado. O código da aplicação fica em `src/` (`src/app`, `src/components`). O alias `@/*` aponta para `src/`.
+`tsconfig.json` segue o modelo que o Next.js gera, com `strict` ligado. O código da aplicação fica em `src/`: `src/app` (rotas e API), `src/components`, `src/server` (serviços, repositórios, auth e banco), `src/shared` (`types/` só tipagem — DTOs e contratos de importação, dashboard, unidade, etc.; `lib/` e `constants/` com runtime). Catálogo operacional: tipos em `src/shared/types/catalog.ts`; funções, constantes e seed em `src/shared/lib/catalogo.ts` (alias `@/data/catalogo`). Os aliases `@/server/*` e `@/shared/*` apontam para essas pastas; imports legados `@/lib/*` e `@/data/catalogo` / `@/data/catalogo-store` ainda resolvem via `paths` no `tsconfig.json`.
 
 `any` fica de fora. Valor de formato incerto entra como `unknown` e só é usado depois de estreitar o tipo.
 
@@ -107,8 +107,8 @@ npm run db:migrate          # prisma migrate deploy
 **Fonte da verdade = PostgreSQL via Prisma (tabelas normalizadas):**
 
 - Schema e migrations: `prisma/schema.prisma` + `prisma/migrations/` (`npm run db:migrate`).
-- Leitura do catálogo para a UI: rotas `GET /api/catalog` e repositórios Prisma em `src/lib/db/repositories/`.
-- Gravação em lote (importação / flush): `saveCatalogBulkToPostgres` em `src/lib/db/repositories/catalog-bulk-persist.ts` (`$transaction` + upsert + remoção de órfãos).
+- Leitura do catálogo para a UI: rotas `GET /api/catalog` e repositórios Prisma em `src/server/repositories/`.
+- Gravação em lote (importação / flush): `saveCatalogBulkToPostgres` em `src/server/repositories/catalog-bulk-persist.ts` (`$transaction` + upsert + remoção de órfãos).
 - Catálogo em memória **somente** no pipeline de importação (AsyncLocalStorage / escopo de request); telas e APIs não dependem de módulos `*-pg` nem de `catalogo_snapshot`.
 - Identidade: tabelas `role` e `user` (CRUD e login via Prisma).
 - Config app: `app_setting` (ex.: `distribuicao_automatica` em `src/lib/distribuicao/service.ts`; `alertas_prazo_inadimplencia` em `src/lib/notificacoes/alertas-prazo-inadimplencia-service.ts`).
@@ -122,7 +122,7 @@ Rotas: `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/session`.
 
 | Script | Descrição |
 | --- | --- |
-| `npm test` | Unitários (`node --test` em `src/lib/**/*.test.mjs`) + integração T21 (`tsx` + `src/test/fluxos-permissoes.integracao.test.ts`) |
+| `npm test` | Unitários em `src/server/**` e `src/shared/**` + integração em `src/test/*.integracao.test.ts` (`tsx`) |
 | `npm run test:unit` | Somente unitários |
 | `npm run test:integracao` | Fluxos e permissões (catálogo em memória, sem HTTP) |
 

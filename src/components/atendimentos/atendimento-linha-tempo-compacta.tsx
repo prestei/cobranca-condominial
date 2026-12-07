@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { SkeletonTimeline } from "@/components/skeleton";
 import { formatarData, hojeIso } from "@/data/catalogo";
-import { formatarProximoRetorno } from "@/lib/fila/formatar-proximo-retorno";
-import type { EventoHistoricoUnidade } from "@/lib/historico-unidade/service";
+import { formatarProximoRetorno } from "@/shared/lib/fila-helpers";
+import type { EventoHistoricoUnidade } from "@/shared/types/historico-unidade";
 
 type Props = {
   unidadeId: number | null;

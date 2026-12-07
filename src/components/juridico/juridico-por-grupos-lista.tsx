@@ -38,7 +38,7 @@ import {
   type TableAction,
 } from "@/components/table";
 import { formatarData, nomeCondominio, nomeUnidade, type Cadastros } from "@/data/catalogo";
-import type { EncaminhamentoJuridicoDetalhe } from "@/lib/juridico/service";
+import type { EncaminhamentoJuridicoDetalhe } from "@/shared/types/juridico";
 
 const badgeStatus: Record<string, "success" | "secondary" | "error" | "neutral"> = {
   Encaminhado: "secondary",

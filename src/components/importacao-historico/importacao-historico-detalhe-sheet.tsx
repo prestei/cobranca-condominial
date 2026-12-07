@@ -18,14 +18,14 @@ import {
   SheetHeaderText,
   SheetTitle,
 } from "@/components/sheet";
-import type { RetomadaImportacaoHistorico } from "@/lib/importacoes/historico-service";
-import { normalizarSituacaoImportacao } from "@/lib/importacao-centro/situacao-importacao";
+import type { RetomadaImportacaoHistorico } from "@/shared/types/import-history";
 import { formatarData, nomeUsuario } from "@/data/catalogo";
-import type { ImportacaoConsulta } from "@/lib/importacao-centro/historico-consulta-types";
+import type { ImportacaoConsulta } from "@/shared/types/import-history";
 import {
   badgeVariantSituacaoImportacao,
+  normalizarSituacaoImportacao,
   rotuloSituacaoImportacao,
-} from "@/lib/importacao-centro/situacao-importacao";
+} from "@/shared/lib/importacao";
 import { ROTULO_MODULO_IMPORTACAO } from "@/components/importacao-pre-visualizacao/config-modulos";
 import { ImportacaoWizardLoading } from "@/components/importacao-wizard/importacao-wizard-loading";
 

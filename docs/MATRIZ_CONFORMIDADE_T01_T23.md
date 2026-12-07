@@ -46,7 +46,7 @@
 
 **Achado transversal (RE):** fila, distribuição, retornos, histórico, relatórios, produtividade e auditoria usam **RE** para atendentes. **Exceção:** menu/cabeçalho da aplicação (`usuarioSessaoApp`) exibe **nome** do usuário logado, inclusive atendentes — diverge de T03/T07.
 
-**Dados demonstrativos:** seed em `src/data/seed-base-teste.ts` / `catalogo.ts` (condomínios “Teste”, senha demo `12345`). UI de dashboard/relatórios consome agregados reais do catálogo, **não** números hardcoded ilustrativos.
+**Dados demonstrativos:** seed em `src/test/fixtures/seed-base-teste.ts` / `src/shared/lib/catalogo.ts` (condomínios “Teste”, senha demo `12345`). UI de dashboard/relatórios consome agregados reais do catálogo, **não** números hardcoded ilustrativos.
 
 ---
 

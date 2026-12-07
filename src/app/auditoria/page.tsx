@@ -47,7 +47,7 @@ import {
 import { useToast } from "@/components/toast";
 import { WorkspaceShell } from "@/components/workspace-shell";
 import { exportarCsv, exportarExcel, exportarPdf } from "@/lib/exportar";
-import type { UsuarioPublico } from "@/lib/usuarios/apresentacao";
+import type { UsuarioPublico } from "@/lib/usuarios/users-helpers";
 import { acoesAuditoria, formatarData, type Auditoria } from "@/data/catalogo";
 import type { PeriodValue } from "@/components/period-input";
 import { useAuth } from "@/context/auth-context";
@@ -61,7 +61,7 @@ import {
   textoAmigavelDados,
   textoTecnicoFormatado,
 } from "@/lib/auditoria/apresentacao";
-import { rotuloAutorAuditoria } from "@/lib/auditoria/autor";
+import { rotuloAutorAuditoria } from "@/lib/auditoria/utils";
 
 type SortKey = "data" | "tipo" | "acao";
 

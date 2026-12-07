@@ -1,6 +1,6 @@
 import { isErrorResponse, requireSession } from "@/lib/api/require-auth";
 import { createSession, getSession } from "@/lib/auth/session";
-import { resolverPermissoesUsuario } from "@/lib/permissions/resolver";
+import { resolverPermissoesUsuario } from "@/lib/permissions/access";
 import {
   atualizarPerfilMinhaConta,
   obterPerfilMinhaConta,

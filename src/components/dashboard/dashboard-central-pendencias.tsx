@@ -40,13 +40,13 @@ import type {
   CentralPendenciaRegistro,
   CentralPendenciasResultado,
   PendenciaOrdenacao,
-} from "@/lib/dashboard/central-pendencias-atendente";
+} from "@/shared/types/dashboard";
 import {
   CATEGORIAS_PENDENCIA,
   ROTULO_TIPO_PENDENCIA,
   type CategoriaPendenciaId,
   type TipoPendenciaId,
-} from "@/lib/dashboard/pendencias-labels";
+} from "@/lib/dashboard/labels";
 
 const TIPOS_FILTRO: { value: string; label: string }[] = [
   { value: "", label: "Todos os tipos" },

@@ -2,7 +2,7 @@ import { isErrorResponse, requirePermissao, requireSession } from "@/lib/api/req
 import { DebitoServiceError, confirmarQuitacaoUnidade, requestMeta } from "@/lib/debitos/service";
 import { loadCadastrosForScope } from "@/lib/db/cadastros-scope";
 import { temPermissao } from "@/lib/permissions/check";
-import { permissoesDoUsuarioId } from "@/lib/permissions/usuario";
+import { permissoesDoUsuarioId } from "@/lib/permissions/access";
 
 type RouteContext = { params: Promise<{ unidadeId: string }> };
 

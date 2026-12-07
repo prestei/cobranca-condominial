@@ -22,14 +22,14 @@ import type {
   DadosCabecalhoPreVisualizacao,
   LinhaPreVisualizacaoImportacaoUi,
 } from "@/components/importacao-pre-visualizacao/types";
-import type { LinhaPreVisualizacaoSerializada } from "@/lib/importacao-centro/pre-visualizacao";
+import type { LinhaPreVisualizacaoSerializada } from "@/shared/types/import-preview";
 import {
   indicadorLinhaPreVisualizacao,
   situacaoPermiteIgnorarNaPrevia,
   valoresEditadosDaLinha,
-} from "@/lib/importacao-centro/pre-visualizacao";
-import type { PreviewImportacaoModulo } from "@/lib/importacoes/preview-importacao-modulo.types";
-import type { PreviewImportacaoDebitos, ResultadoCorrecaoPreviewDebitos } from "@/lib/importacoes/debitos-service.types";
+} from "@/shared/lib/importacao";
+import type { PreviewImportacaoModulo } from "@/shared/types/preview-importacao-modulo";
+import type { PreviewImportacaoDebitos, ResultadoCorrecaoPreviewDebitos } from "@/shared/types/debitos-import-preview";
 import { FormField, Input } from "@/components/input";
 import { useToast } from "@/components/toast";
 

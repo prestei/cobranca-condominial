@@ -1,8 +1,8 @@
 import { loadFullOperationalCadastros } from "@/lib/db/cadastros-scope";
 import { isErrorResponse, requireSession } from "@/lib/api/require-auth";
 import { escopoCondominios } from "@/data/catalogo";
-import { parseCorpoPreviewConfirmarImportacao } from "@/lib/importacoes/api-corpo-importacao";
-import { ImportacaoCondominiosError, confirmarImportacaoCondominios } from "@/lib/importacoes/condominios-service";
+import { parseCorpoPreviewConfirmarImportacao } from "@/lib/importacoes/entrada-arquivo";
+import { ImportacaoCondominiosError, confirmarImportacaoCondominios } from "@/lib/importacoes/module-facades";
 import { requirePermissaoAcaoImportacao } from "@/lib/importacoes/permissoes";
 import { requestMeta } from "@/lib/unidades/service";
 

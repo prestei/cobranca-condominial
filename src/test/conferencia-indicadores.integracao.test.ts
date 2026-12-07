@@ -10,7 +10,7 @@ process.env.AUTH_SECRET ??= "test-auth-secret-min-32-characters!!";
 import { getCadastros, resetCadastrosParaTestes } from "@/data/catalogo-store";
 import { criarAtendimento, concluirRetornoAgendado } from "@/lib/atendimentos/service";
 import { consultarReferenciaIndicador, ConferenciaIndicadoresError } from "@/lib/indicadores/conferencia";
-import { diaDentroDoPeriodo } from "@/lib/indicadores/regras-evento";
+import { diaDentroDoPeriodo } from "@/lib/indicadores/helpers";
 import { distribuirUnidades } from "@/lib/distribuicao/service";
 import { montarPainelProdutividadePorRe } from "@/lib/relatorios/produtividade";
 import { montarExportRelatorio, filtrosPadrao, RelatorioServiceError } from "@/lib/relatorios/service";

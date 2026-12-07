@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { Badge } from "@/components/badge";
 import { SkeletonTimeline } from "@/components/skeleton";
 import { formatarData } from "@/data/catalogo";
-import type { EventoHistoricoUnidade } from "@/lib/historico-unidade/service";
+import type { EventoHistoricoUnidade } from "@/shared/types/historico-unidade";
 
 const rotuloTipo: Record<EventoHistoricoUnidade["tipo"], string> = {
   tentativa: "Tentativa",

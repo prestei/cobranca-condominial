@@ -77,12 +77,12 @@ import { WorkspaceShell } from "@/components/workspace-shell";
 import { iniciaisNome, nomeCargo, type Cargo, type Usuario } from "@/data/catalogo";
 import { useAuth } from "@/context/auth-context";
 import { useCadastros, useCadastrosStatus } from "@/hooks/use-cadastros";
-import type { UsuarioPublico } from "@/lib/usuarios/apresentacao";
+import type { UsuarioPublico } from "@/lib/usuarios/users-helpers";
 import { usePermissao } from "@/hooks/use-permissao";
 import { codigoReDoUsuario } from "@/lib/colaboradores/re";
 import { digitosTelefone, formatarTelefone } from "@/lib/telefone";
-import { idsCondominiosDoAdvogadoNoCadastro } from "@/lib/usuarios/advogado-condominios-client";
-import { garantirUsuariosPersistidosNoServidor } from "@/lib/usuarios/ensure-server-sync";
+import { idsCondominiosDoAdvogadoNoCadastro } from "@/lib/usuarios/users-helpers";
+import { garantirUsuariosPersistidosNoServidor } from "@/lib/usuarios/users-helpers";
 
 type SortKey = "nome" | "codigoRe" | "email" | "telefone" | "cargo" | "ativo";
 type VisaoListagem = "cargo" | "geral";

@@ -93,7 +93,7 @@ import {
 import { UnidadesVisaoListagemTabs } from "@/components/unidades/unidades-visao-listagem-tabs";
 import { useToast } from "@/components/toast";
 import { WorkspaceShell } from "@/components/workspace-shell";
-import { garantirCondominiosPersistidosNoServidor } from "@/lib/condominios/ensure-server-sync";
+import { garantirCondominiosPersistidosNoServidor } from "@/lib/condominios/issued-amounts";
 import { useAuth } from "@/context/auth-context";
 import {
   debitoEmAberto,

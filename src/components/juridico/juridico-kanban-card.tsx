@@ -4,9 +4,9 @@ import { Building2 } from "lucide-react";
 import { Button } from "@/components/button";
 import { Icon } from "@/components/icon";
 import { acaoRapidaKanban, configColunaKanban, rotuloBadgeKanban } from "@/lib/juridico/kanban-colunas";
-import { valorDebitosEncaminhamento } from "@/lib/juridico/valor-encaminhamento";
+import { valorDebitosEncaminhamento } from "@/lib/juridico/helpers";
 import { formatarMoeda, hojeIso, nomeCondominio, type Cadastros } from "@/data/catalogo";
-import type { EncaminhamentoJuridicoDetalhe } from "@/lib/juridico/service";
+import type { EncaminhamentoJuridicoDetalhe } from "@/shared/types/juridico";
 
 function formatarDataHoraCard(iso: string): string {
   const dataDia = iso.slice(0, 10);

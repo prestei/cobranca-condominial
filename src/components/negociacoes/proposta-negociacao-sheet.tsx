@@ -33,8 +33,8 @@ import { usePermissao } from "@/hooks/use-permissao";
 import {
   podeDecidirPropostaEmAnalise,
   podeDecidirStatusProposta,
-} from "@/lib/negociacoes/proposta-status-permission";
-import { montarResumoCamposProposta } from "@/lib/negociacoes/resumo-campos";
+} from "@/lib/negociacoes/helpers";
+import { montarResumoCamposProposta } from "@/lib/negociacoes/helpers";
 
 type Props = {
   unidadeId: number | null;

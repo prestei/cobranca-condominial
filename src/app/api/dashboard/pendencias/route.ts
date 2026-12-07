@@ -7,7 +7,7 @@ import {
 } from "@/lib/dashboard/central-pendencias-atendente";
 import { loadCadastrosForScope } from "@/lib/db/cadastros-scope";
 import { resolverPerfilOperacional } from "@/lib/perfil-operacional";
-import { permissoesDoUsuarioId } from "@/lib/permissions/usuario";
+import { permissoesDoUsuarioId } from "@/lib/permissions/access";
 
 const CATEGORIAS: Set<string> = new Set([
   "todas",

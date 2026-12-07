@@ -18,7 +18,7 @@ import { CardMetricRow } from "@/components/card-metric-row";
 import { EmptyState } from "@/components/empty-state";
 import { Icon } from "@/components/icon";
 import { useAgendarAtendimento } from "@/context/agendar-atendimento-context";
-import type { DashboardAtendente, DashboardRetornoLinha } from "@/lib/dashboard/service";
+import type { DashboardAtendente, DashboardRetornoLinha } from "@/shared/types/dashboard";
 import { percentual, rotuloSituacaoRetorno } from "@/components/dashboard/dashboard-shared";
 import { formatarData } from "@/data/catalogo";
 type Props = {

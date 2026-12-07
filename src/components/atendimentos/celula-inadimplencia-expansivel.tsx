@@ -2,7 +2,7 @@
 
 import { ChevronDown } from "lucide-react";
 import { Icon } from "@/components/icon";
-import type { FilaCobrancaItem } from "@/lib/fila/service";
+import type { FilaCobrancaItem } from "@/shared/types/fila";
 
 type ValorProps = {
   item: FilaCobrancaItem;

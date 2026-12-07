@@ -22,7 +22,7 @@ import {
   resetPreferenciasNotificacaoTestes,
   setSimularFalhaNotificacao,
 } from "@/lib/notificacoes/service";
-import { hojeEmFuso } from "@/lib/notificacoes/timezone";
+import { hojeEmFuso } from "@/lib/notificacoes/helpers";
 
 const ADMIN_ID = 1;
 const ATENDENTE_RAQUEL_ID = 2;

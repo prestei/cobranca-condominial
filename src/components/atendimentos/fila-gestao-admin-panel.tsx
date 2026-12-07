@@ -96,14 +96,14 @@ import { useAuth } from "@/context/auth-context";
 import { useCadastros, useCadastrosStatus } from "@/hooks/use-cadastros";
 import { usePermissao } from "@/hooks/use-permissao";
 import { listarAtendentesComRe, snapshotAtendentesComRe } from "@/lib/colaboradores/re";
-import { SITUACOES_FILA_OPERACIONAL } from "@/lib/fila/situacao-operacional";
+import { SITUACOES_FILA_OPERACIONAL } from "@/shared/lib/fila-helpers";
 import {
   colunasFilaExport,
   exportarListagem,
   linhasFilaExport,
 } from "@/lib/atendimentos/exportar-listagem";
-import { formatarProximoRetorno } from "@/lib/fila/formatar-proximo-retorno";
-import type { FilaCobrancaItem, FilaCobrancaResumo, FilaOrdenacaoCampo } from "@/lib/fila/service";
+import { formatarProximoRetorno } from "@/shared/lib/fila-helpers";
+import type { FilaCobrancaItem, FilaCobrancaResumo, FilaOrdenacaoCampo } from "@/shared/types/fila";
 
 const retornoOpcoes = [
   { value: "todos", label: "Todos" },

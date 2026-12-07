@@ -11,7 +11,7 @@ import { AtribuicaoCobranca } from "@/data/catalogo";
 import {
   descricaoEstrategiaDistribuicaoAutomatica,
   type DistribuicaoAutomaticaEstrategia,
-} from "@/lib/distribuicao/labels";
+} from "@/lib/distribuicao/automatic-strategy-labels";
 import { Alert } from "@/components/alert";
 import { SkeletonForm } from "@/components/skeleton";
 

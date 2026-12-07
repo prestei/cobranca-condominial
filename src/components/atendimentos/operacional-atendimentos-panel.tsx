@@ -18,7 +18,7 @@ import {
 } from "@/components/table";
 import { formatarData, nomeCondominio, nomeUnidade, type Atendimento } from "@/data/catalogo";
 import { useCadastros } from "@/hooks/use-cadastros";
-import type { IndicadorOperacionalAtendenteId } from "@/lib/dashboard/indicadores-operacionais-atendente";
+import type { IndicadorOperacionalAtendenteId } from "@/shared/types/dashboard";
 
 const ROTULOS: Record<IndicadorOperacionalAtendenteId, string> = {
   pendentes: "Atendimentos pendentes",

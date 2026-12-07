@@ -24,7 +24,7 @@ import { hojeIso, nomeCondominio } from "@/data/catalogo";
 import { useAuth } from "@/context/auth-context";
 import { useCadastros, useCadastrosStatus } from "@/hooks/use-cadastros";
 import { usePermissao } from "@/hooks/use-permissao";
-import type { FilaCobrancaItem, FilaCobrancaResumo, FilaOrdenacaoCampo } from "@/lib/fila/service";
+import type { FilaCobrancaItem, FilaCobrancaResumo, FilaOrdenacaoCampo } from "@/shared/types/fila";
 
 const periodoTodos: PeriodValue = { preset: "todos", de: "", ate: "" };
 

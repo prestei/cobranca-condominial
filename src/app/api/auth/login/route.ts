@@ -1,6 +1,6 @@
 import { findUsuarioPorCredenciais } from "@/lib/auth/credentials";
 import { createSession } from "@/lib/auth/session";
-import { resolverPermissoesUsuario } from "@/lib/permissions/resolver";
+import { resolverPermissoesUsuario } from "@/lib/permissions/access";
 
 export async function POST(request: Request) {
   let body: unknown;

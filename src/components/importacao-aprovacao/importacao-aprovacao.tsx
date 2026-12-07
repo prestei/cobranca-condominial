@@ -5,7 +5,7 @@ import { AlertTriangle } from "lucide-react";
 import { Alert } from "@/components/alert";
 import { Icon } from "@/components/icon";
 import { formatarData, formatarMoeda } from "@/data/catalogo";
-import type { ResumoAprovacaoImportacao } from "@/lib/importacao-centro/resumo-aprovacao";
+import type { ResumoAprovacaoImportacao } from "@/shared/types/import-approval";
 import { ROTULO_MODULO_IMPORTACAO } from "@/components/importacao-pre-visualizacao/config-modulos";
 
 export type ImportacaoAprovacaoProps = {

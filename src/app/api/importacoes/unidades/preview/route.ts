@@ -1,6 +1,6 @@
 import { isErrorResponse, requirePermissao, requireSession } from "@/lib/api/require-auth";
-import { parseCorpoPreviewImportacao } from "@/lib/importacoes/api-corpo-importacao";
-import { ImportacaoUnidadesError, previewImportacaoUnidades } from "@/lib/importacoes/unidades-service";
+import { parseCorpoPreviewImportacao } from "@/lib/importacoes/entrada-arquivo";
+import { ImportacaoUnidadesError, previewImportacaoUnidades } from "@/lib/importacoes/module-facades";
 
 export async function POST(request: Request) {
   const session = await requireSession();

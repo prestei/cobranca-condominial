@@ -54,12 +54,12 @@ import { useAuth } from "@/context/auth-context";
 import { useCadastros, useCadastrosStatus } from "@/hooks/use-cadastros";
 import { usePermissao } from "@/hooks/use-permissao";
 import { formatarData, nomeUsuario, primeiroNome, tiposImportacao, type Importacao } from "@/data/catalogo";
-import type { PreviewImportacaoModulo, ResultadoConfirmacaoModulo } from "@/lib/importacoes/preview-importacao-modulo.types";
+import type { PreviewImportacaoModulo, ResultadoConfirmacaoModulo } from "@/shared/types/preview-importacao-modulo";
 import {
   configWizardImportacao,
   moduloWizardValido,
   type ModuloWizardImportacao,
-} from "@/lib/importacoes/config-wizard-importacao";
+} from "@/lib/importacoes/wizard";
 import { ImportacaoPreVisualizacao } from "@/components/importacao-pre-visualizacao/importacao-pre-visualizacao";
 import { ROTULO_MODULO_IMPORTACAO } from "@/components/importacao-pre-visualizacao/config-modulos";
 import {
@@ -71,8 +71,8 @@ import { agoraIso } from "@/data/catalogo";
 import { ImportacaoArquivoCampo } from "@/components/importacao-wizard/importacao-arquivo-campo";
 import { ImportacaoWizardLoading } from "@/components/importacao-wizard/importacao-wizard-loading";
 import { ImportacaoHistoricoDetalheSheet } from "@/components/importacao-historico/importacao-historico-detalhe-sheet";
-import type { ImportacaoConsulta } from "@/lib/importacao-centro/historico-consulta-types";
-import type { RetomadaImportacaoHistorico } from "@/lib/importacoes/historico-service";
+import type { ImportacaoConsulta } from "@/lib/importacao-centro/historico-types";
+import type { RetomadaImportacaoHistorico } from "@/shared/types/import-history";
 import {
   SITUACOES_IMPORTACAO,
   badgeVariantSituacaoImportacao,

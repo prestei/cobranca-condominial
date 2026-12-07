@@ -7,7 +7,7 @@ import {
   requestMeta,
   type DocumentoJuridicoInput,
 } from "@/lib/juridico/service";
-import { LEGAL_DOCUMENT_MAX_BYTES } from "@/lib/juridico/document-file-limits";
+import { LEGAL_DOCUMENT_MAX_BYTES } from "@/lib/juridico/helpers";
 
 function parseDocumentoBody(body: unknown): DocumentoJuridicoInput | null {
   if (!body || typeof body !== "object") return null;

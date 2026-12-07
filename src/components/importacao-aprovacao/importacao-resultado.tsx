@@ -6,12 +6,12 @@ import { Badge } from "@/components/badge";
 import { CardMetric } from "@/components/card-metric";
 import { CardMetricRow } from "@/components/card-metric-row";
 import { Icon } from "@/components/icon";
-import type { ResultadoConfirmacaoModulo } from "@/lib/importacoes/preview-importacao-modulo.types";
+import type { ResultadoConfirmacaoModulo } from "@/shared/types/preview-importacao-modulo";
 import {
   badgeVariantSituacaoImportacao,
   importacaoConcluidaOuParcial,
   rotuloSituacaoImportacao,
-} from "@/lib/importacao-centro/situacao-importacao";
+} from "@/shared/lib/importacao";
 import { ROTULO_MODULO_IMPORTACAO } from "@/components/importacao-pre-visualizacao/config-modulos";
 import { formatarData } from "@/data/catalogo";
 

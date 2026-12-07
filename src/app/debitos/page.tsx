@@ -93,7 +93,7 @@ import { WorkspaceShell } from "@/components/workspace-shell";
 import {
   vencimentoParaFaixaDashboard,
   type FaixaAtrasoDashboardId,
-} from "@/lib/dashboard/faixas-atraso";
+} from "@/lib/dashboard/labels";
 import {
   dataCorteLimite,
   debitoAbertoNaData,
@@ -127,7 +127,7 @@ import {
   delinquencyTrackingDaysCaptionForCondominiumId,
   resolveDelinquencyTrackingDays,
 } from "@/lib/inadimplencia/delinquency-tracking";
-import { garantirCondominiosPersistidosNoServidor } from "@/lib/condominios/ensure-server-sync";
+import { garantirCondominiosPersistidosNoServidor } from "@/lib/condominios/issued-amounts";
 import { useAuth } from "@/context/auth-context";
 import { useCadastros, useCadastrosStatus } from "@/hooks/use-cadastros";
 import { usePermissao } from "@/hooks/use-permissao";

@@ -15,7 +15,7 @@ import { usePermissao } from "@/hooks/use-permissao";
 import {
   podeDecidirPropostaEmAnalise,
   podeDecidirStatusProposta,
-} from "@/lib/negociacoes/proposta-status-permission";
+} from "@/lib/negociacoes/helpers";
 import type { PropostaNegociacaoDetalhe } from "@/lib/negociacoes/detalhe";
 
 const badgeStatus: Record<string, "success" | "secondary" | "error" | "neutral"> = {

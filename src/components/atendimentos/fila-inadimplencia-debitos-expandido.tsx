@@ -20,7 +20,7 @@ import {
   type Cadastros,
   type Debito,
 } from "@/data/catalogo";
-import { debitosAbertosParaProposta, debitosInadimplenciaAtivaUnidade } from "@/lib/fila/debitos-inadimplencia-unidade";
+import { debitosAbertosParaProposta, debitosInadimplenciaAtivaUnidade } from "@/shared/lib/fila-helpers";
 
 function valorNumerico(valor: string) {
   const n = Number.parseFloat(valor);

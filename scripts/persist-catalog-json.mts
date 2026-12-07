@@ -5,9 +5,9 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { Cadastros } from "../src/data/catalogo.ts";
-import { prisma } from "../src/lib/db/prisma.ts";
-import { saveCatalogBulkToPostgres } from "../src/lib/db/repositories/catalog-bulk-persist.ts";
-import { upsertRole, upsertUser } from "../src/lib/db/repositories/identity-repository.ts";
+import { prisma } from "../src/server/repositories/prisma.ts";
+import { saveCatalogBulkToPostgres } from "../src/server/repositories/catalog-bulk-persist.ts";
+import { upsertRole, upsertUser } from "../src/server/repositories/identity-repository.ts";
 
 const jsonPath = path.resolve(process.argv[2] || "catalogo-operacional.import.json");
 const raw = JSON.parse(readFileSync(jsonPath, "utf8"));

@@ -23,9 +23,9 @@ import {
 import type { EncaminhamentoJuridicoAcaoFormHandle } from "@/components/juridico/encaminhamento-juridico-acao-form";
 import { EncaminhamentoJuridicoPainelDetalhe } from "@/components/juridico/encaminhamento-juridico-painel-detalhe";
 import { acaoRapidaKanban, indicePassoKanban, PASSOS_FLUXO_KANBAN_JURIDICO } from "@/lib/juridico/kanban-colunas";
-import { valorDebitosEncaminhamento } from "@/lib/juridico/valor-encaminhamento";
+import { valorDebitosEncaminhamento } from "@/lib/juridico/helpers";
 import { formatarMoeda, nomeCondominio, type Cadastros } from "@/data/catalogo";
-import type { EncaminhamentoJuridicoDetalhe } from "@/lib/juridico/service";
+import type { EncaminhamentoJuridicoDetalhe } from "@/shared/types/juridico";
 
 const badgeStatus: Record<string, "success" | "secondary" | "error" | "neutral"> = {
   Encaminhado: "secondary",

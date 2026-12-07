@@ -7,7 +7,7 @@ import {
   UnidadeServiceError,
   type UnidadeInput,
 } from "@/lib/unidades/service";
-import { limparCadastrosProvisionadosPreviaAbandonada } from "@/lib/importacoes/inadimplencia/reverter-provisionamento-previa-debitos";
+import { limparCadastrosProvisionadosPreviaAbandonada } from "@/lib/importacoes/inadimplencia/provisionamento-previa";
 
 function parseUnidadeBody(body: unknown): UnidadeInput | null {
   if (!body || typeof body !== "object") return null;

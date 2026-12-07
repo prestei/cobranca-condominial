@@ -1,6 +1,6 @@
 "use client";
 
-import type { MetaPainelIndicadores } from "@/lib/indicadores/meta";
+import type { MetaPainelIndicadores } from "@/lib/indicadores/helpers";
 
 export function MetaPainelIndicadores({ meta }: { meta: MetaPainelIndicadores }) {
   return (

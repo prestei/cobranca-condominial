@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "fs";
 import path from "path";
 import type { Cadastros } from "@/data/catalogo";
-import { gravarCatalogoNoPostgres } from "@/lib/catalogo/persistencia-postgres";
+import { saveCatalogBulkToPostgres } from "../src/server/repositories/catalog-bulk-persist.ts";
 
 function carregarDotEnv() {
   const envPath = path.join(process.cwd(), ".env");
@@ -33,8 +33,12 @@ async function main() {
     process.exit(1);
   }
 
-  await gravarCatalogoNoPostgres(parsed.state);
-  console.info("Catálogo importado para PostgreSQL.");
+  const ok = await saveCatalogBulkToPostgres(parsed.state);
+  if (!ok) {
+    console.error("Prisma recusou ou falhou ao importar o catálogo.");
+    process.exit(1);
+  }
+  console.info("Catálogo importado para PostgreSQL (Prisma).");
 }
 
 main().catch((error) => {

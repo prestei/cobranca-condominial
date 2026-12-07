@@ -1,0 +1,176 @@
+import {
+  formatarMoeda,
+  type AcaoProximoPassoNegociacao,
+  type Cadastros,
+  type DestinoAnaliseNegociacao,
+  type PropostaNegociacao,
+} from "@/data/catalogo";
+import type { ResumoAcordo } from "@/lib/acordos/resumo";
+import { centavosMonetarios } from "@/lib/negociacoes/parcelamento";
+import type { AcaoPermissao, PermissoesCargo } from "@/lib/permissions/modulos";
+import { temPermissao } from "@/lib/permissions/check";
+
+/** Saldo restante em centavos (mesma regra de `calcularResumoAcordo`). */
+function saldoEmCentavos(valor: string): number {
+  const n = Number(String(valor).replace(",", "."));
+  return Number.isFinite(n) ? Math.round(n * 100) : 0;
+}
+
+/**
+ * Proposta com acordo quitado: status Aceita e saldo restante zerado
+ * com base apenas em pagamentos Confirmados (T16).
+ */
+export function propostaAcordoQuitado(
+  proposta: PropostaNegociacao,
+  resumo: ResumoAcordo | undefined,
+): boolean {
+  if (proposta.status !== "Aceita") return false;
+  if (!resumo) return false;
+  return saldoEmCentavos(resumo.saldoRestante) === 0;
+}
+
+/** Indica se a negociação exige intervenção do advogado para análise jurídica. */
+export function negociacaoExigeIntervencaoAdvogado(
+  proposta: PropostaNegociacao,
+  resumo?: ResumoAcordo | null,
+): boolean {
+  if (proposta.assuncaoJuridicaEm?.trim()) return false;
+
+  if (proposta.status === "Em análise") return true;
+
+  if (proposta.status === "Aceita" && resumo) {
+    if (resumo.parcelasVencidas > 0) return true;
+    if (resumo.potencialDescumprimento) return true;
+  }
+
+  return false;
+}
+
+export function propostaJaAssumidaJuridicamente(proposta: PropostaNegociacao): boolean {
+  return Boolean(proposta.assuncaoJuridicaEm?.trim());
+}
+
+export type StatusPropostaDecisao = "Aceita" | "Recusada" | "Cancelada";
+
+const ACAO_POR_STATUS: Record<StatusPropostaDecisao, AcaoPermissao> = {
+  Aceita: "confirmar",
+  Recusada: "recusar",
+  Cancelada: "cancelar",
+};
+
+const MENSAGEM_POR_STATUS: Record<StatusPropostaDecisao, string> = {
+  Aceita: "Sem permissão para confirmar o acordo.",
+  Recusada: "Sem permissão para recusar a proposta.",
+  Cancelada: "Sem permissão para cancelar a proposta.",
+};
+
+export function acaoNegociacoesParaStatusProposta(status: string): AcaoPermissao | null {
+  if (status === "Aceita" || status === "Recusada" || status === "Cancelada") {
+    return ACAO_POR_STATUS[status];
+  }
+  return null;
+}
+
+export function podeDecidirStatusProposta(permissoes: PermissoesCargo, status: string): boolean {
+  const acao = acaoNegociacoesParaStatusProposta(status);
+  return acao != null && temPermissao(permissoes, "negociacoes", acao);
+}
+
+export function podeDecidirPropostaEmAnalise(permissoes: PermissoesCargo): boolean {
+  return (Object.values(ACAO_POR_STATUS) as AcaoPermissao[]).some((acao) =>
+    temPermissao(permissoes, "negociacoes", acao),
+  );
+}
+
+export function mensagemSemPermissaoDecisaoProposta(status: string): string {
+  if (status === "Aceita" || status === "Recusada" || status === "Cancelada") {
+    return MENSAGEM_POR_STATUS[status];
+  }
+  return "Sem permissão para alterar o status da proposta.";
+}
+
+export type PropostaNegociacaoResumoCampos = {
+  devedorNome: string;
+  descontoConcedido: string;
+  descontoPercent: string;
+  valorParcelaIndicativo: string;
+};
+
+function deCentavos(c: number): string {
+  return (c / 100).toFixed(2);
+}
+
+/** Campos derivados do resumo (cliente ou servidor), a partir dos cadastros já carregados. */
+export function montarResumoCamposProposta(
+  proposta: PropostaNegociacao,
+  cadastros: Cadastros,
+): PropostaNegociacaoResumoCampos {
+  const vinculos = cadastros.vinculos.filter((item) => item.unidadeId === proposta.unidadeId);
+  const vinculoPrincipal = vinculos.find((item) => item.principal) ?? vinculos[0];
+  const devedor = vinculoPrincipal
+    ? (cadastros.responsaveis.find((item) => item.id === vinculoPrincipal.responsavelId)?.nome ?? "—")
+    : "—";
+
+  const atualizadoCent = centavosMonetarios(proposta.valorDividaAtualizada || "0");
+  const propostoCent = centavosMonetarios(proposta.valorProposto);
+  const descontoCent = Math.max(0, atualizadoCent - propostoCent);
+  const descontoPercent =
+    atualizadoCent > 0 ? ((descontoCent / atualizadoCent) * 100).toFixed(2) : "0.00";
+
+  const qtdParcelas = proposta.quantidadeParcelas && proposta.quantidadeParcelas > 0 ? proposta.quantidadeParcelas : null;
+  const valorParcelaIndicativo =
+    qtdParcelas != null ? formatarMoeda(deCentavos(Math.floor(propostoCent / qtdParcelas))) : "—";
+
+  return {
+    devedorNome: devedor,
+    descontoConcedido: formatarMoeda(deCentavos(descontoCent)),
+    descontoPercent,
+    valorParcelaIndicativo,
+  };
+}
+
+/** Rótulo da ação para UI e histórico (pt-BR). */
+export function rotuloAcaoProximoPassoNegociacao(acao: AcaoProximoPassoNegociacao): string {
+  switch (acao) {
+    case "forward_negotiation_queue":
+      return "Encaminhar para negociação";
+    case "continue_service":
+      return "Continuar atendimento";
+    case "forward_analysis":
+      return "Encaminhar para análise";
+    default:
+      return acao;
+  }
+}
+
+export function rotuloDestinoAnalise(destino: DestinoAnaliseNegociacao): string {
+  switch (destino) {
+    case "lawyer_negotiation":
+      return "Análise do advogado responsável";
+    case "juridico":
+      return "Encaminhamento jurídico";
+    default:
+      return destino;
+  }
+}
+
+/** Valida combinação ação + destino de análise. */
+export function validarCombinacaoProximoPasso(
+  acao: string,
+  destinoAnalise?: string,
+): { ok: true; acao: AcaoProximoPassoNegociacao; destinoAnalise?: DestinoAnaliseNegociacao } | { ok: false; mensagem: string } {
+  if (acao === "forward_negotiation_queue" || acao === "continue_service") {
+    if (destinoAnalise?.trim()) {
+      return { ok: false, mensagem: "Destino de análise só se aplica à opção Encaminhar para análise." };
+    }
+    return { ok: true, acao };
+  }
+  if (acao === "forward_analysis") {
+    const destino = destinoAnalise?.trim();
+    if (destino !== "lawyer_negotiation" && destino !== "juridico") {
+      return { ok: false, mensagem: "Selecione o destino da análise." };
+    }
+    return { ok: true, acao, destinoAnalise: destino };
+  }
+  return { ok: false, mensagem: "Ação de próximo passo inválida." };
+}

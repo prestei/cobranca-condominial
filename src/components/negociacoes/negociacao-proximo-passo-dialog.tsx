@@ -18,7 +18,7 @@ import { formatarMoeda, type PropostaNegociacao } from "@/data/catalogo";
 import type { AcaoProximoPassoNegociacao, DestinoAnaliseNegociacao } from "@/data/catalogo";
 import { useCadastros } from "@/hooks/use-cadastros";
 import { usePermissao } from "@/hooks/use-permissao";
-import { rotuloAcaoProximoPassoNegociacao } from "@/lib/negociacoes/next-step-decision-labels";
+import { rotuloAcaoProximoPassoNegociacao } from "@/lib/negociacoes/helpers";
 import type { NegociacaoProximoPassoResumo } from "@/lib/negociacoes/next-step-decision";
 
 type Props = {

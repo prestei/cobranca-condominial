@@ -16,7 +16,7 @@ if (!buffer.length) {
 }
 
 const moduloUrl = pathToFileURL(
-  path.join(process.cwd(), "src/lib/importacoes/inadimplencia/extrair-texto-pdf-interno.ts"),
+  path.join(process.cwd(), "src/server/services/imports/inadimplencia/extrair-texto-pdf-interno.ts"),
 ).href;
 
 const { extrairTextoInadimplenciaPdfJsPuro } = await import(moduloUrl);

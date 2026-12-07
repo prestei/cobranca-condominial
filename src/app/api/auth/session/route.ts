@@ -1,5 +1,5 @@
 import { createSession, getSession } from "@/lib/auth/session";
-import { resolverPermissoesUsuario } from "@/lib/permissions/resolver";
+import { resolverPermissoesUsuario } from "@/lib/permissions/access";
 
 export async function GET() {
   const user = await getSession();

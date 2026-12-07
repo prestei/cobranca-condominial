@@ -1,0 +1,82 @@
+import { agoraIso, type AtribuicaoCobranca, type PropostaNegociacao } from "@/data/catalogo";
+import { codigoReDoUsuario } from "@/lib/colaboradores/re";
+import { loadCadastrosForScope } from "@/lib/db/cadastros-scope";
+import {
+  createCollectionAssignment,
+  findOpenAssignmentByUnit,
+  nextCollectionAssignmentId,
+  updateCollectionAssignment,
+} from "@/lib/db/repositories/collection-repository";
+import { writeAuditLog } from "@/lib/db/repositories/audit-repository";
+import { invalidateServiceContextCache } from "@/lib/db/service-context";
+
+/** Encerra `collection_assignment` vigente da unidade (auditoria + invalidação de cache). */
+export async function encerrarCarteiraVigente(
+  userId: number,
+  unidadeId: number,
+  motivo: string,
+  meta?: { ip?: string; userAgent?: string },
+): Promise<AtribuicaoCobranca | null> {
+  const vigente = await findOpenAssignmentByUnit(unidadeId);
+  if (!vigente) return null;
+  const agora = agoraIso();
+  const fechado = { ...vigente, encerradoEm: agora, motivo: motivo.trim() || vigente.motivo };
+  await updateCollectionAssignment(fechado);
+  const cadastros = await loadCadastrosForScope();
+  const atendenteAnterior = cadastros.usuarios.find((item) => item.id === vigente.atendenteId);
+  await writeAuditLog({
+    entity: "collection_assignment",
+    recordId: String(vigente.id),
+    action: "UPDATE",
+    previousData: atendenteAnterior ? codigoReDoUsuario(atendenteAnterior) ?? "" : "",
+    newData: "",
+    changedFields: "encerrado_em, motivo",
+    userId,
+    ip: meta?.ip,
+    userAgent: meta?.userAgent,
+  });
+  invalidateServiceContextCache();
+  return fechado;
+}
+
+/** Reabre a carteira do autor da proposta quando a negociação é recusada e não há atribuição vigente. */
+export async function restaurarCarteiraAposRecusaNegociacao(
+  userId: number,
+  proposta: PropostaNegociacao,
+  meta?: { ip?: string; userAgent?: string },
+): Promise<AtribuicaoCobranca | null> {
+  const vigente = await findOpenAssignmentByUnit(proposta.unidadeId);
+  if (vigente) return vigente;
+
+  const atendenteId = proposta.usuarioId;
+  if (!Number.isFinite(atendenteId) || atendenteId <= 0) return null;
+
+  const agora = agoraIso();
+  const novo: AtribuicaoCobranca = {
+    id: await nextCollectionAssignmentId(),
+    unidadeId: proposta.unidadeId,
+    atendenteId,
+    atribuidoPorId: userId,
+    atribuidoEm: agora,
+    encerradoEm: null,
+    motivo: `Retorno à carteira após proposta recusada (${proposta.id})`,
+    anteriorAtendenteId: null,
+  };
+  await createCollectionAssignment(novo);
+
+  const cadastros = await loadCadastrosForScope();
+  const atendente = cadastros.usuarios.find((item) => item.id === atendenteId);
+  await writeAuditLog({
+    entity: "collection_assignment",
+    recordId: String(novo.id),
+    action: "INSERT",
+    previousData: "",
+    newData: atendente ? codigoReDoUsuario(atendente) ?? "" : "",
+    changedFields: "atendente_id, motivo",
+    userId,
+    ip: meta?.ip,
+    userAgent: meta?.userAgent,
+  });
+  invalidateServiceContextCache();
+  return novo;
+}

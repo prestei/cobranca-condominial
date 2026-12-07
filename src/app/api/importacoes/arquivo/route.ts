@@ -11,8 +11,8 @@ import { criarImportacaoEmProcessamento } from "@/lib/importacao-centro/historic
 import { loadFullOperationalCadastros } from "@/lib/db/cadastros-scope";
 import { upsertImport } from "@/lib/db/repositories/import-repository";
 import { runWithCatalogAsync } from "@/lib/db/request-catalog";
-import { receberUploadImportacao } from "@/lib/importacoes/resolver-entrada-importacao";
-import { registrarErroTecnicoImportacao } from "@/lib/importacoes/log-tecnico";
+import { receberUploadImportacao } from "@/lib/importacoes/entrada-arquivo";
+import { registrarErroTecnicoImportacao } from "@/lib/importacoes/module-facades";
 
 const MODULOS_VALIDOS = new Set<ModuloImportacaoArquivo>(["debitos", "unidades", "condominios", "responsaveis"]);
 

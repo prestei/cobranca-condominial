@@ -45,8 +45,8 @@ import {
 } from "@/components/table";
 import { formatarData, nomeCondominio, type Cadastros } from "@/data/catalogo";
 import type { CanalAtalhoContato } from "@/lib/contato-responsavel";
-import { formatarProximoRetorno } from "@/lib/fila/formatar-proximo-retorno";
-import type { FilaCobrancaItem } from "@/lib/fila/service";
+import { formatarProximoRetorno } from "@/shared/lib/fila-helpers";
+import type { FilaCobrancaItem } from "@/shared/types/fila";
 
 export type GrupoFila = {
   id: number;

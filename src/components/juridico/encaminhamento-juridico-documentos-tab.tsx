@@ -14,7 +14,7 @@ import {
 } from "@/components/table";
 import { useToast } from "@/components/toast";
 import { formatarData, type DocumentoJuridico } from "@/data/catalogo";
-import { LEGAL_DOCUMENT_MAX_BYTES } from "@/lib/juridico/document-file-limits";
+import { LEGAL_DOCUMENT_MAX_BYTES } from "@/lib/juridico/helpers";
 
 type Props = {
   encaminhamentoId: string;

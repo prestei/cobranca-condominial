@@ -26,7 +26,7 @@ import { useToast } from "@/components/toast";
 import { useAuth } from "@/context/auth-context";
 import { iniciaisNome } from "@/data/catalogo";
 import { useCadastrosStatus } from "@/hooks/use-cadastros";
-import { CompressAvatarError, compressAvatarImage } from "@/lib/avatar/compress-avatar-image";
+import { CompressAvatarError, compressAvatarImage } from "@/lib/avatar";
 import { digitosTelefone, formatarTelefone } from "@/lib/telefone";
 import type { PerfilMinhaConta } from "@/lib/usuarios/service";
 

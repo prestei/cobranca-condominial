@@ -5,7 +5,7 @@ import { montarMensagensAssistente, type MensagemHistorico } from "@/lib/ajuda/a
 import { isErrorResponse, requireSession } from "@/lib/api/require-auth";
 import { resolverPerfilOperacional } from "@/lib/perfil-operacional";
 import { chatCompletion, openRouterConfigured } from "@/lib/openrouter/client";
-import { resolverPermissoesUsuario } from "@/lib/permissions/resolver";
+import { resolverPermissoesUsuario } from "@/lib/permissions/access";
 
 const MAX_PERGUNTA = 2_000;
 const MAX_CONTEXTO = 4_000;

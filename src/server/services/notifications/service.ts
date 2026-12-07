@@ -1,0 +1,382 @@
+import { agoraIso, escopoCondominios, escopoUnidades, formatarData, situacaoRetorno, type Atendimento, type AtribuicaoCobranca, type Cadastros, type NotificacaoFalha, type NotificacaoInterna } from "@/data/catalogo";
+import { loadCadastrosForScope, loadFullOperationalCadastros } from "@/lib/db/cadastros-scope";
+import { findCondominiumById } from "@/lib/db/repositories/condominium-repository";
+import {
+  createInternalNotification,
+  findInternalNotificationById,
+  findInternalNotificationByIdempotencyKey,
+  listInternalNotificationsByRecipient,
+  nextNotificationFailureId,
+  prependNotificationFailure,
+  updateInternalNotification,
+} from "@/lib/db/repositories/notification-repository";
+import { findUnitById } from "@/lib/db/repositories/unit-repository";
+import { openAssignmentForUnit } from "@/lib/db/service-context";
+import { temPermissao } from "@/lib/permissions/check";
+import { permissoesDoUsuarioId } from "@/lib/permissions/access";
+import { dataHoraPartesEmFuso, hojeEmFuso, minutosDesdeMeiaNoite, FUSO_NOTIFICACOES } from "@/lib/notificacoes/helpers";
+import { processarAlertasPrazoInadimplencia } from "@/lib/notificacoes/alertas-prazo-inadimplencia-service";
+import { destinatarioPodeReceberNotificacaoOperacional } from "@/lib/notificacoes/helpers";
+import { dispatchPushForInternalNotification } from "@/lib/notificacoes/push-dispatch";
+import { pushFirebaseHabilitadoNoServidor } from "@/lib/notificacoes/firebase-config";
+import { resolverUrlRegistroNotificacao } from "@/lib/notificacoes/helpers";
+import { formatRelativeNotificationTime } from "@/lib/notificacoes/relative-time";
+
+export class NotificacaoServiceError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
+/** Canais externos: push Firebase quando configurado; demais até aprovação de provedor (T34). */
+export const CANAIS_EXTERNOS_HABILITADOS = {
+  whatsapp: false,
+  sms: false,
+  email: false,
+  push: pushFirebaseHabilitadoNoServidor(),
+} as const;
+
+export type EventoNotificacaoInterna = NotificacaoInterna["evento"];
+
+export type PreferenciasNotificacaoUsuario = {
+  lembreteRetornoHoje: boolean;
+  /** HH:mm no fuso America/Bahia */
+  horarioLembrete: string;
+};
+
+const preferenciasPorUsuario = new Map<number, PreferenciasNotificacaoUsuario>();
+
+const preferenciasPadrao: PreferenciasNotificacaoUsuario = {
+  lembreteRetornoHoje: true,
+  horarioLembrete: "08:00",
+};
+
+/** Somente testes — simula falha ao persistir notificação. */
+let simularFalhaPersistencia = false;
+
+export function setSimularFalhaNotificacao(ativo: boolean) {
+  simularFalhaPersistencia = ativo;
+}
+
+export function resetPreferenciasNotificacaoTestes() {
+  preferenciasPorUsuario.clear();
+  simularFalhaPersistencia = false;
+}
+
+export function obterPreferenciasNotificacao(userId: number): PreferenciasNotificacaoUsuario {
+  return { ...(preferenciasPorUsuario.get(userId) ?? preferenciasPadrao) };
+}
+
+export function atualizarPreferenciasNotificacao(
+  userId: number,
+  patch: Partial<PreferenciasNotificacaoUsuario>,
+): PreferenciasNotificacaoUsuario {
+  const atual = obterPreferenciasNotificacao(userId);
+  const next = { ...atual, ...patch };
+  preferenciasPorUsuario.set(userId, next);
+  return next;
+}
+
+async function assertPodeConsultarNotificacoes(userId: number) {
+  const cadastros = await loadCadastrosForScope();
+  const perm = permissoesDoUsuarioId(userId, cadastros);
+  if (!temPermissao(perm, "dashboard", "ler")) {
+    throw new NotificacaoServiceError("Sem permissão para consultar notificações.", 403);
+  }
+}
+
+async function destinatarioPodeReceber(userId: number) {
+  return destinatarioPodeReceberNotificacaoOperacional(userId);
+}
+
+async function destinatarioRetornoAgendado(atendimento: Atendimento): Promise<number | null> {
+  const unidadeId = Number(atendimento.unidadeId);
+  const vigente = await openAssignmentForUnit(unidadeId);
+  if (vigente?.atendenteId) return vigente.atendenteId;
+  return atendimento.usuarioId;
+}
+
+async function registrarFalha(entry: Omit<NotificacaoFalha, "id" | "ocorridoEm">) {
+  const registro: NotificacaoFalha = {
+    id: await nextNotificationFailureId(),
+    ocorridoEm: agoraIso(),
+    ...entry,
+  };
+  await prependNotificationFailure(registro);
+}
+
+async function rotuloUnidade(unidadeId: number): Promise<string> {
+  const unidade = await findUnitById(unidadeId);
+  if (!unidade) return "—";
+  const condominio = await findCondominiumById(unidade.condominioId);
+  const nomeCondo = condominio?.nome ?? "—";
+  return `${nomeCondo} · ${unidade.identificacao}`;
+}
+
+async function criarNotificacao(input: Omit<NotificacaoInterna, "id" | "criadoEm" | "lidaEm">): Promise<NotificacaoInterna | null> {
+  if (!(await destinatarioPodeReceber(input.destinatarioId))) {
+    return null;
+  }
+
+  const existente = await findInternalNotificationByIdempotencyKey(input.chaveIdempotencia);
+  if (existente) return existente;
+
+  if (simularFalhaPersistencia) {
+    await registrarFalha({
+      chaveIdempotencia: input.chaveIdempotencia,
+      evento: input.evento,
+      destinatarioId: input.destinatarioId,
+      erro: "Falha simulada do serviço de notificação.",
+    });
+    return null;
+  }
+
+  try {
+    const salvo = await createInternalNotification({
+      criadoEm: agoraIso(),
+      lidaEm: null,
+      ...input,
+    });
+    void dispatchPushForInternalNotification(salvo);
+    return salvo;
+  } catch (error) {
+    await registrarFalha({
+      chaveIdempotencia: input.chaveIdempotencia,
+      evento: input.evento,
+      destinatarioId: input.destinatarioId,
+      erro: error instanceof Error ? error.message : "Erro desconhecido ao gravar notificação.",
+    });
+    return null;
+  }
+}
+
+export async function emitirNotificacaoRetornoAgendado(atendimento: Atendimento): Promise<NotificacaoInterna | null> {
+  if (!atendimento.dataProximaAcao.trim() || atendimento.retornoConcluidoEm?.trim()) return null;
+  const destinatarioId = await destinatarioRetornoAgendado(atendimento);
+  if (!destinatarioId) return null;
+
+  const unidadeId = Number(atendimento.unidadeId);
+  const dataRef = atendimento.dataProximaAcao.slice(0, 10);
+  const chaveIdempotencia = `retorno_agendado:${atendimento.id}:${destinatarioId}:${dataRef}`;
+  const unidade = await findUnitById(unidadeId);
+
+  return criarNotificacao({
+    chaveIdempotencia,
+    evento: "retorno_agendado",
+    destinatarioId,
+    titulo: "Retorno agendado",
+    descricao: `${await rotuloUnidade(unidadeId)} · previsto para ${formatarData(atendimento.dataProximaAcao)}`,
+    entidadeTipo: "service_ticket",
+    registroId: atendimento.id,
+    unidadeId,
+    condominioId: unidade?.condominioId ?? null,
+  });
+}
+
+export async function emitirNotificacaoCobrancaAtribuida(atribuicao: AtribuicaoCobranca): Promise<NotificacaoInterna | null> {
+  const destinatarioId = atribuicao.atendenteId;
+  const chaveIdempotencia = `cobranca_atribuida:${atribuicao.id}:${destinatarioId}`;
+  const unidade = await findUnitById(atribuicao.unidadeId);
+
+  return criarNotificacao({
+    chaveIdempotencia,
+    evento: "cobranca_atribuida",
+    destinatarioId,
+    titulo: "Cobrança atribuída à sua carteira",
+    descricao: `${await rotuloUnidade(atribuicao.unidadeId)} · ${atribuicao.motivo || "Nova atribuição"}`,
+    entidadeTipo: "collection_assignment",
+    registroId: String(atribuicao.id),
+    unidadeId: atribuicao.unidadeId,
+    condominioId: unidade?.condominioId ?? null,
+  });
+}
+
+/** Reprocessa lembrete diário de retornos para hoje (idempotente por dia). */
+export async function processarLembretesRetornoHoje(referenciaIso = agoraIso()) {
+  const hoje = hojeEmFuso();
+  const cadastros = await loadFullOperationalCadastros();
+
+  for (const atendimento of cadastros.atendimentos) {
+    if (!atendimento.dataProximaAcao.trim() || atendimento.retornoConcluidoEm?.trim()) continue;
+    if (situacaoRetorno(atendimento.dataProximaAcao, hoje) !== "hoje") continue;
+
+    const destinatarioId = await destinatarioRetornoAgendado(atendimento);
+    if (!destinatarioId) continue;
+
+    const prefs = obterPreferenciasNotificacao(destinatarioId);
+    if (!prefs.lembreteRetornoHoje) continue;
+
+    const partes = dataHoraPartesEmFuso(referenciaIso);
+    if (!partes) continue;
+    const limite = minutosDesdeMeiaNoite(prefs.horarioLembrete);
+    if (minutosDesdeMeiaNoite(partes.hora) < limite) continue;
+
+    const unidadeId = Number(atendimento.unidadeId);
+    const unidade = cadastros.unidades.find((u) => u.id === unidadeId);
+    const chaveIdempotencia = `retorno_lembrete_hoje:${atendimento.id}:${destinatarioId}:${hoje}`;
+
+    await criarNotificacao({
+      chaveIdempotencia,
+      evento: "retorno_lembrete_hoje",
+      destinatarioId,
+      titulo: "Retorno previsto para hoje",
+      descricao: `${await rotuloUnidade(unidadeId)} · ${atendimento.proximaAcao || "Retorno pendente"}`,
+      entidadeTipo: "service_ticket",
+      registroId: atendimento.id,
+      unidadeId,
+      condominioId: unidade?.condominioId ?? null,
+    });
+  }
+}
+
+export type NotificacaoApresentacao = NotificacaoInterna & {
+  urlRegistro: string | null;
+  relativo: string;
+};
+
+export { resolverUrlRegistroNotificacao };
+
+async function usuarioAcessaRegistro(userId: number, item: NotificacaoInterna, cadastros: Cadastros): Promise<boolean> {
+  const idsCondominio = new Set(escopoCondominios(cadastros, userId).map((c) => c.id));
+  const unidade = cadastros.unidades.find((u) => u.id === item.unidadeId);
+  if (!unidade || !idsCondominio.has(unidade.condominioId)) return false;
+
+  const perm = permissoesDoUsuarioId(userId, cadastros);
+  const veCarteiraGeral = temPermissao(perm, "usuarios", "criar");
+  if (veCarteiraGeral) return true;
+
+  const idsUnidade = new Set(escopoUnidades(cadastros, userId).map((u) => u.id));
+  if (!idsUnidade.has(item.unidadeId)) return false;
+
+  if (item.entidadeTipo === "service_ticket") {
+    const atendimento = cadastros.atendimentos.find((a) => a.id === item.registroId);
+    if (!atendimento) return false;
+    const vigente = await openAssignmentForUnit(item.unidadeId);
+    if (vigente && vigente.atendenteId === userId) return true;
+    return atendimento.usuarioId === userId;
+  }
+
+  if (item.entidadeTipo === "collection_assignment") {
+    const vigente = await openAssignmentForUnit(item.unidadeId);
+    return vigente?.atendenteId === userId;
+  }
+
+  if (item.entidadeTipo === "debt") {
+    const vigente = await openAssignmentForUnit(item.unidadeId);
+    if (vigente?.atendenteId === userId) return true;
+    return veCarteiraGeral;
+  }
+
+  return false;
+}
+
+function montarApresentacao(item: NotificacaoInterna): NotificacaoApresentacao {
+  return {
+    ...item,
+    urlRegistro: resolverUrlRegistroNotificacao(item),
+    relativo: formatRelativeNotificationTime(item.criadoEm),
+  };
+}
+
+/** Evita reprocessar catálogo inteiro a cada poll do header (listagem + contagem em paralelo). */
+const INTERVALO_EFEITOS_COLATERAIS_MS = 60_000;
+let ultimoEfeitosColateraisEm = 0;
+let efeitosColateraisEmAndamento: Promise<void> | null = null;
+
+async function garantirEfeitosColateraisNotificacoes() {
+  const agora = Date.now();
+  if (agora - ultimoEfeitosColateraisEm < INTERVALO_EFEITOS_COLATERAIS_MS) {
+    return;
+  }
+  if (efeitosColateraisEmAndamento) {
+    await efeitosColateraisEmAndamento;
+    return;
+  }
+  efeitosColateraisEmAndamento = (async () => {
+    try {
+      await processarLembretesRetornoHoje();
+      await processarAlertasPrazoInadimplencia();
+      ultimoEfeitosColateraisEm = Date.now();
+    } finally {
+      efeitosColateraisEmAndamento = null;
+    }
+  })();
+  await efeitosColateraisEmAndamento;
+}
+
+export async function listarNotificacoes(
+  userId: number,
+  opcoes?: { limit?: number; apenasNaoLidas?: boolean },
+): Promise<NotificacaoApresentacao[]> {
+  await assertPodeConsultarNotificacoes(userId);
+  await garantirEfeitosColateraisNotificacoes();
+
+  const limit = Math.min(100, Math.max(1, opcoes?.limit ?? 20));
+  let lista = await listInternalNotificationsByRecipient(userId);
+  if (opcoes?.apenasNaoLidas) {
+    lista = lista.filter((item) => !item.lidaEm);
+  }
+  return lista
+    .sort((a, b) => b.criadoEm.localeCompare(a.criadoEm))
+    .slice(0, limit)
+    .map(montarApresentacao);
+}
+
+export async function contarNotificacoesNaoLidas(userId: number) {
+  await assertPodeConsultarNotificacoes(userId);
+  const lista = await listInternalNotificationsByRecipient(userId);
+  return lista.filter((item) => !item.lidaEm).length;
+}
+
+export async function marcarNotificacaoLida(userId: number, id: number): Promise<NotificacaoApresentacao> {
+  await assertPodeConsultarNotificacoes(userId);
+  const alvo = await findInternalNotificationById(id);
+  if (!alvo || alvo.destinatarioId !== userId) {
+    throw new NotificacaoServiceError("Notificação não encontrada.", 404);
+  }
+  if (alvo.lidaEm) return montarApresentacao(alvo);
+
+  const atualizado: NotificacaoInterna = { ...alvo, lidaEm: agoraIso() };
+  const salvo = await updateInternalNotification(atualizado);
+  return montarApresentacao(salvo);
+}
+
+export async function marcarTodasNotificacoesLidas(userId: number) {
+  await assertPodeConsultarNotificacoes(userId);
+  const agora = agoraIso();
+  const lista = await listInternalNotificationsByRecipient(userId);
+  for (const item of lista) {
+    if (!item.lidaEm) {
+      await updateInternalNotification({ ...item, lidaEm: agora });
+    }
+  }
+  return contarNotificacoesNaoLidas(userId);
+}
+
+export async function obterNotificacaoParaAbrir(userId: number, id: number): Promise<NotificacaoApresentacao> {
+  await assertPodeConsultarNotificacoes(userId);
+  const alvo = await findInternalNotificationById(id);
+  if (!alvo || alvo.destinatarioId !== userId) {
+    throw new NotificacaoServiceError("Notificação não encontrada.", 404);
+  }
+  const cadastros = await loadFullOperationalCadastros();
+  if (!(await usuarioAcessaRegistro(userId, alvo, cadastros))) {
+    throw new NotificacaoServiceError("Registro relacionado fora do seu escopo.", 403);
+  }
+  return montarApresentacao(alvo);
+}
+
+/** Reprocessa evento (testes de idempotência). */
+export async function reprocessarEventoRetornoAgendado(atendimentoId: string): Promise<NotificacaoInterna | null> {
+  const cadastros = await loadFullOperationalCadastros();
+  const atendimento = cadastros.atendimentos.find((item) => item.id === atendimentoId);
+  if (!atendimento) return null;
+  return emitirNotificacaoRetornoAgendado(atendimento);
+}
+
+export function fusoOperacionalNotificacoes() {
+  return FUSO_NOTIFICACOES;
+}

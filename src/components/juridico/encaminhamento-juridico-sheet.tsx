@@ -34,8 +34,8 @@ import {
   statusEncaminhamentoJuridico,
   type EncaminhamentoJuridico,
 } from "@/data/catalogo";
-import type { EncaminhamentoJuridicoDetalhe } from "@/lib/juridico/service";
-import { valorDebitosEncaminhamento } from "@/lib/juridico/valor-encaminhamento";
+import type { EncaminhamentoJuridicoDetalhe } from "@/shared/types/juridico";
+import { valorDebitosEncaminhamento } from "@/lib/juridico/helpers";
 import { useCadastros } from "@/hooks/use-cadastros";
 import { usePermissao } from "@/hooks/use-permissao";
 

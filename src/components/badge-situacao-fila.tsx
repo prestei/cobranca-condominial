@@ -1,4 +1,4 @@
-import { SITUACOES_FILA_OPERACIONAL, type SituacaoFilaOperacional } from "@/lib/fila/situacao-operacional";
+import { SITUACOES_FILA_OPERACIONAL, type SituacaoFilaOperacional } from "@/shared/lib/fila-helpers";
 
 const estiloSituacao: Record<SituacaoFilaOperacional, string> = {
   Novo: "border border-border-subtle bg-surface-subtle text-on-surface-variant",

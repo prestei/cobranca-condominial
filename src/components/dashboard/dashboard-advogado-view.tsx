@@ -17,7 +17,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/table";
-import type { DashboardAdvogado } from "@/lib/dashboard/service";
+import type { DashboardAdvogado } from "@/shared/types/dashboard";
 import {
   DashboardLayout,
   ListaValorCompacta,

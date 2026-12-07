@@ -19,9 +19,12 @@ import { FormField, Input, Textarea } from "@/components/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/tabs";
 import { SheetPanel } from "@/components/sheet";
 import type { ColunaPreVisualizacaoImportacao, LinhaPreVisualizacaoImportacaoUi } from "@/components/importacao-pre-visualizacao/types";
-import type { CategoriaValidacaoImportacao } from "@/lib/importacao-centro/motor-validacao/types";
+import type { CategoriaValidacaoImportacao } from "@/shared/types/import-validation";
 import { mesclarResumoLinhaImportacao } from "@/lib/importacao-centro/adaptadores/debitos-resumo";
-import { mensagensLinhaPreVisualizacao, situacaoPermiteIgnorarNaPrevia } from "@/lib/importacao-centro/pre-visualizacao";
+import {
+  mensagensLinhaPreVisualizacao,
+  situacaoPermiteIgnorarNaPrevia,
+} from "@/shared/lib/importacao";
 
 const rotuloCategoria: Record<CategoriaValidacaoImportacao, string> = {
   estrutural: "Estrutural",

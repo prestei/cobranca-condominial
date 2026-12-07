@@ -26,7 +26,7 @@ import {
 import { EmptyState } from "@/components/empty-state";
 import { Icon } from "@/components/icon";
 import { formatarData } from "@/data/catalogo";
-import type { DashboardAdministradora } from "@/lib/dashboard/service";
+import type { DashboardAdministradora } from "@/shared/types/dashboard";
 import {
   SecaoBloco,
   Grade,

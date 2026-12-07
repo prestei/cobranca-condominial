@@ -44,7 +44,7 @@ import {
   exportarListagem,
   linhasRetornosExport,
 } from "@/lib/atendimentos/exportar-listagem";
-import type { RetornoAgendaItem } from "@/lib/retornos/service";
+import type { RetornoAgendaItem } from "@/shared/types/retornos";
 
 const situacaoOpcoes = [
   { value: "todos", label: "Todas as situações" },

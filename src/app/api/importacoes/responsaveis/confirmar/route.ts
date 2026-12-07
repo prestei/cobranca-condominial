@@ -1,8 +1,8 @@
 import { isErrorResponse, requireSession } from "@/lib/api/require-auth";
 import { loadFullOperationalCadastros } from "@/lib/db/cadastros-scope";
-import { parseCorpoPreviewConfirmarImportacao } from "@/lib/importacoes/api-corpo-importacao";
+import { parseCorpoPreviewConfirmarImportacao } from "@/lib/importacoes/entrada-arquivo";
 import { requirePermissaoAcaoImportacao } from "@/lib/importacoes/permissoes";
-import { ImportacaoResponsaveisError, confirmarImportacaoResponsaveis } from "@/lib/importacoes/responsaveis-service";
+import { ImportacaoResponsaveisError, confirmarImportacaoResponsaveis } from "@/lib/importacoes/module-facades";
 import { requestMeta } from "@/lib/unidades/service";
 
 export async function POST(request: Request) {

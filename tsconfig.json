@@ -25,6 +25,381 @@
     "paths": {
       "@/*": [
         "./src/*"
+      ],
+      "@/server/*": [
+        "./src/server/*"
+      ],
+      "@/shared/*": [
+        "./src/shared/*"
+      ],
+      "@/lib/db/repositories/*": [
+        "./src/server/repositories/*"
+      ],
+      "@/lib/db/*": [
+        "./src/server/repositories/*"
+      ],
+      "@/lib/auth/*": [
+        "./src/server/auth/*"
+      ],
+      "@/lib/api/*": [
+        "./src/server/middleware/*"
+      ],
+      "@/data/catalogo": [
+        "./src/shared/lib/catalogo"
+      ],
+      "@/data/catalogo-store": [
+        "./src/server/repositories/catalog-store"
+      ],
+      "@/lib/debitos/*": [
+        "./src/server/services/debts/*"
+      ],
+      "@/lib/debitos": [
+        "./src/server/services/debts/index"
+      ],
+      "@/lib/debitos/service": [
+        "./src/server/services/debts/service"
+      ],
+      "@/lib/atendimentos/*": [
+        "./src/server/services/service-tickets/*"
+      ],
+      "@/lib/atendimentos": [
+        "./src/server/services/service-tickets/index"
+      ],
+      "@/lib/atendimentos/service": [
+        "./src/server/services/service-tickets/service"
+      ],
+      "@/lib/negociacoes/*": [
+        "./src/server/services/negotiations/*"
+      ],
+      "@/lib/negociacoes": [
+        "./src/server/services/negotiations/index"
+      ],
+      "@/lib/negociacoes/service": [
+        "./src/server/services/negotiations/service"
+      ],
+      "@/lib/juridico/*": [
+        "./src/server/services/legal/*"
+      ],
+      "@/lib/juridico": [
+        "./src/server/services/legal/index"
+      ],
+      "@/lib/juridico/service": [
+        "./src/server/services/legal/service"
+      ],
+      "@/lib/condominios/*": [
+        "./src/server/services/condominiums/*"
+      ],
+      "@/lib/condominios": [
+        "./src/server/services/condominiums/index"
+      ],
+      "@/lib/condominios/service": [
+        "./src/server/services/condominiums/service"
+      ],
+      "@/lib/unidades/*": [
+        "./src/server/services/units/*"
+      ],
+      "@/lib/unidades": [
+        "./src/server/services/units/index"
+      ],
+      "@/lib/unidades/service": [
+        "./src/server/services/units/service"
+      ],
+      "@/lib/dashboard/*": [
+        "./src/server/services/dashboard/*"
+      ],
+      "@/lib/dashboard": [
+        "./src/server/services/dashboard/index"
+      ],
+      "@/lib/dashboard/service": [
+        "./src/server/services/dashboard/service"
+      ],
+      "@/lib/permissions/*": [
+        "./src/server/services/permissions/*"
+      ],
+      "@/lib/permissions": [
+        "./src/server/services/permissions/index"
+      ],
+      "@/lib/ajuda/*": [
+        "./src/server/services/help/*"
+      ],
+      "@/lib/ajuda": [
+        "./src/server/services/help/index"
+      ],
+      "@/lib/acordos/*": [
+        "./src/server/services/agreements/*"
+      ],
+      "@/lib/acordos": [
+        "./src/server/services/agreements/index"
+      ],
+      "@/lib/acordos/service": [
+        "./src/server/services/agreements/service"
+      ],
+      "@/lib/auditoria/*": [
+        "./src/server/services/audit/*"
+      ],
+      "@/lib/auditoria": [
+        "./src/server/services/audit/index"
+      ],
+      "@/lib/auditoria/service": [
+        "./src/server/services/audit/service"
+      ],
+      "@/lib/cargos/*": [
+        "./src/server/services/roles/*"
+      ],
+      "@/lib/cargos": [
+        "./src/server/services/roles/index"
+      ],
+      "@/lib/cargos/service": [
+        "./src/server/services/roles/service"
+      ],
+      "@/lib/distribuicao/*": [
+        "./src/server/services/distribution/*"
+      ],
+      "@/lib/distribuicao": [
+        "./src/server/services/distribution/index"
+      ],
+      "@/lib/distribuicao/service": [
+        "./src/server/services/distribution/service"
+      ],
+      "@/lib/fila/*": [
+        "./src/server/services/queue/*"
+      ],
+      "@/lib/fila": [
+        "./src/server/services/queue/index"
+      ],
+      "@/lib/fila/service": [
+        "./src/server/services/queue/service"
+      ],
+      "@/lib/historico-unidade/*": [
+        "./src/server/services/unit-history/*"
+      ],
+      "@/lib/historico-unidade": [
+        "./src/server/services/unit-history/index"
+      ],
+      "@/lib/historico-unidade/service": [
+        "./src/server/services/unit-history/service"
+      ],
+      "@/lib/importacao-centro/*": [
+        "./src/server/services/import-center/*"
+      ],
+      "@/lib/importacao-centro": [
+        "./src/server/services/import-center/index"
+      ],
+      "@/lib/importacoes/*": [
+        "./src/server/services/imports/*"
+      ],
+      "@/lib/importacoes": [
+        "./src/server/services/imports/index"
+      ],
+      "@/lib/inadimplencia/*": [
+        "./src/server/services/delinquency/*"
+      ],
+      "@/lib/inadimplencia": [
+        "./src/server/services/delinquency/index"
+      ],
+      "@/lib/indicadores/*": [
+        "./src/server/services/indicators/*"
+      ],
+      "@/lib/indicadores": [
+        "./src/server/services/indicators/index"
+      ],
+      "@/lib/notificacoes/*": [
+        "./src/server/services/notifications/*"
+      ],
+      "@/lib/notificacoes": [
+        "./src/server/services/notifications/index"
+      ],
+      "@/lib/notificacoes/service": [
+        "./src/server/services/notifications/service"
+      ],
+      "@/lib/openrouter/*": [
+        "./src/server/services/openrouter/*"
+      ],
+      "@/lib/openrouter": [
+        "./src/server/services/openrouter/index"
+      ],
+      "@/lib/planilha/*": [
+        "./src/server/services/spreadsheet/*"
+      ],
+      "@/lib/planilha": [
+        "./src/server/services/spreadsheet/index"
+      ],
+      "@/lib/privacidade/*": [
+        "./src/server/services/privacy/*"
+      ],
+      "@/lib/privacidade": [
+        "./src/server/services/privacy/index"
+      ],
+      "@/lib/relatorios/*": [
+        "./src/server/services/reports/*"
+      ],
+      "@/lib/relatorios": [
+        "./src/server/services/reports/index"
+      ],
+      "@/lib/relatorios/service": [
+        "./src/server/services/reports/service"
+      ],
+      "@/lib/responsaveis/*": [
+        "./src/server/services/responsible-parties/*"
+      ],
+      "@/lib/responsaveis": [
+        "./src/server/services/responsible-parties/index"
+      ],
+      "@/lib/retornos/*": [
+        "./src/server/services/returns/*"
+      ],
+      "@/lib/retornos": [
+        "./src/server/services/returns/index"
+      ],
+      "@/lib/retornos/service": [
+        "./src/server/services/returns/service"
+      ],
+      "@/lib/usuarios/*": [
+        "./src/server/services/users/*"
+      ],
+      "@/lib/usuarios": [
+        "./src/server/services/users/index"
+      ],
+      "@/lib/usuarios/service": [
+        "./src/server/services/users/service"
+      ],
+      "@/lib/colaboradores/*": [
+        "./src/server/services/collaborators/*"
+      ],
+      "@/lib/colaboradores": [
+        "./src/server/services/collaborators/index"
+      ],
+      "@/lib/colaboradores/service": [
+        "./src/server/services/collaborators/service"
+      ],
+      "@/lib/planilha/ler-planilha": [
+        "./src/server/services/spreadsheet/index"
+      ],
+      "@/lib/planilha/ler-xlsx": [
+        "./src/server/services/spreadsheet/index"
+      ],
+      "@/lib/planilha/zip-minimo": [
+        "./src/server/services/spreadsheet/index"
+      ],
+      "@/lib/importacoes/detectar-formato": [
+        "./src/server/services/importacoes/limites"
+      ],
+      "@/lib/importacoes/iso-data-base": [
+        "./src/server/services/importacoes/hash-arquivo"
+      ],
+      "@/lib/importacoes/debitos-service.types": [
+        "./src/shared/types/debitos-import-preview"
+      ],
+      "@/lib/importacoes/preview-importacao-modulo.types": [
+        "./src/shared/types/preview-importacao-modulo"
+      ],
+      "@/lib/importacoes/config-wizard-importacao": [
+        "./src/server/services/importacoes/wizard"
+      ],
+      "@/lib/importacoes/detectar-modulo-conteudo": [
+        "./src/server/services/importacoes/wizard"
+      ],
+      "@/lib/importacoes/ler-conteudo-arquivo": [
+        "./src/server/services/importacoes/entrada-arquivo"
+      ],
+      "@/lib/importacoes/resolver-entrada-importacao": [
+        "./src/server/services/importacoes/entrada-arquivo"
+      ],
+      "@/lib/importacoes/api-corpo-importacao": [
+        "./src/server/services/importacoes/entrada-arquivo"
+      ],
+      "@/lib/importacoes/inadimplencia/pdf-para-matriz-inadimplencia": [
+        "./src/server/services/importacoes/inadimplencia/interpretar-relatorio-gestao-condominial"
+      ],
+      "@/lib/importacoes/inadimplencia/provisionamento-previa-markers": [
+        "./src/server/services/importacoes/inadimplencia/provisionamento-previa"
+      ],
+      "@/lib/importacoes/inadimplencia/reverter-provisionamento-previa-debitos": [
+        "./src/server/services/importacoes/inadimplencia/provisionamento-previa"
+      ],
+      "@/lib/colaboradores/re": [
+        "./src/server/services/collaborators/service"
+      ],
+      "@/lib/colaboradores/re-server": [
+        "./src/server/services/collaborators/service"
+      ],
+      "@/lib/colaboradores/re-sequencia": [
+        "./src/server/services/collaborators/service"
+      ],
+      "@/lib/datetime": [
+        "./src/shared/lib/fuso-operacional"
+      ],
+      "@/lib/datetime/*": [
+        "./src/shared/lib/fuso-operacional"
+      ],
+      "@/lib/charts": [
+        "./src/shared/lib/axis-scale"
+      ],
+      "@/lib/charts/*": [
+        "./src/shared/lib/axis-scale"
+      ],
+      "@/lib/avatar/constants": [
+        "./src/shared/constants/avatar"
+      ],
+      "@/lib/avatar": [
+        "./src/shared/lib/avatar"
+      ],
+      "@/lib/avatar/*": [
+        "./src/shared/lib/avatar"
+      ],
+      "@/lib/download-blob": [
+        "./src/shared/lib/download-blob"
+      ],
+      "@/lib/download-blob/*": [
+        "./src/shared/lib/download-blob/*"
+      ],
+      "@/lib/moeda-input": [
+        "./src/shared/lib/moeda-input"
+      ],
+      "@/lib/moeda-input/*": [
+        "./src/shared/lib/moeda-input/*"
+      ],
+      "@/lib/cep": [
+        "./src/shared/lib/cep"
+      ],
+      "@/lib/cep/*": [
+        "./src/shared/lib/cep/*"
+      ],
+      "@/lib/telefone": [
+        "./src/shared/lib/telefone"
+      ],
+      "@/lib/telefone/*": [
+        "./src/shared/lib/telefone/*"
+      ],
+      "@/lib/periodo": [
+        "./src/shared/lib/periodo"
+      ],
+      "@/lib/periodo/*": [
+        "./src/shared/lib/periodo/*"
+      ],
+      "@/lib/perfil-operacional": [
+        "./src/shared/lib/perfil-operacional"
+      ],
+      "@/lib/perfil-operacional/*": [
+        "./src/shared/lib/perfil-operacional/*"
+      ],
+      "@/lib/contato-responsavel": [
+        "./src/shared/lib/contato-responsavel"
+      ],
+      "@/lib/contato-responsavel/*": [
+        "./src/shared/lib/contato-responsavel/*"
+      ],
+      "@/lib/exportar": [
+        "./src/shared/lib/exportar"
+      ],
+      "@/lib/exportar/*": [
+        "./src/shared/lib/exportar/*"
+      ],
+      "@/lib/fonts": [
+        "./src/shared/lib/open-sans"
+      ],
+      "@/lib/fonts/*": [
+        "./src/shared/lib/open-sans"
       ]
     }
   },

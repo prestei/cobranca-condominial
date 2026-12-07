@@ -24,7 +24,7 @@ import {
 import { useToast } from "@/components/toast";
 import { usePermissao } from "@/hooks/use-permissao";
 import type { ResumoAcordo } from "@/lib/acordos/resumo";
-import { negociacaoExigeIntervencaoAdvogado } from "@/lib/negociacoes/intervencao-advogado-juridico";
+import { negociacaoExigeIntervencaoAdvogado } from "@/lib/negociacoes/helpers";
 import { resolverPerfilOperacional } from "@/lib/perfil-operacional";
 
 type Metricas = {

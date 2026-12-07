@@ -99,7 +99,7 @@ import {
 } from "@/data/catalogo";
 import { issuedAmountForMonth, mergeIssuedAmount, parseIssuedAmountInput } from "@/lib/condominios/issued-amounts";
 import { buscarCep, CEP_TIMEOUT_MS, digitosCep, formatarCep } from "@/lib/cep";
-import { garantirCondominiosPersistidosNoServidor } from "@/lib/condominios/ensure-server-sync";
+import { garantirCondominiosPersistidosNoServidor } from "@/lib/condominios/issued-amounts";
 import {
   DEFAULT_DELINQUENCY_TRACKING_DAYS,
   parseDelinquencyTrackingDaysInput,

@@ -16,7 +16,7 @@ import { useAuth } from "@/context/auth-context";
 import { useCadastros, useCadastrosStatus } from "@/hooks/use-cadastros";
 import { usePermissao } from "@/hooks/use-permissao";
 import { calcularResumoAcordo } from "@/lib/acordos/resumo";
-import { propostaAcordoQuitado } from "@/lib/negociacoes/proposta-acordo-quitado";
+import { propostaAcordoQuitado } from "@/lib/negociacoes/helpers";
 import { resolverPerfilOperacional } from "@/lib/perfil-operacional";
 
 function NegociacoesPageContent() {

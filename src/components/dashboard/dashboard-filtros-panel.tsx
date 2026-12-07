@@ -7,8 +7,8 @@ import { Button } from "@/components/button";
 import { FilterBar } from "@/components/filter-bar";
 import { Icon } from "@/components/icon";
 import { FormField, Input } from "@/components/input";
-import { FAIXAS_ATRASO_DASHBOARD_ATENDENTE } from "@/lib/dashboard/faixas-atraso";
-import { ROTULO_TIPO_PENDENCIA, type TipoPendenciaId } from "@/lib/dashboard/pendencias-labels";
+import { FAIXAS_ATRASO_DASHBOARD_ATENDENTE } from "@/lib/dashboard/labels";
+import { ROTULO_TIPO_PENDENCIA, type TipoPendenciaId } from "@/lib/dashboard/labels";
 import {
   filtrosDashboardPadrao,
   rotulosFiltrosAtivos,

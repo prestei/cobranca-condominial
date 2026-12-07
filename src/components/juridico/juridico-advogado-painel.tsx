@@ -13,7 +13,7 @@ import {
   type ColunaKanbanJuridico,
 } from "@/lib/juridico/kanban-colunas";
 import type { Cadastros } from "@/data/catalogo";
-import type { EncaminhamentoJuridicoDetalhe } from "@/lib/juridico/service";
+import type { EncaminhamentoJuridicoDetalhe } from "@/shared/types/juridico";
 
 type Props = {
   itens: EncaminhamentoJuridicoDetalhe[];

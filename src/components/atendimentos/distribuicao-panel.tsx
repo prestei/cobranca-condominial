@@ -46,13 +46,13 @@ import {
 import { useToast } from "@/components/toast";
 import { formatarData, nomeCondominio, type AtribuicaoCobranca } from "@/data/catalogo";
 import { listarAtendentesComRe, snapshotAtendentesComRe } from "@/lib/colaboradores/re";
-import type { CarteiraReResumo, HistoricoAtribuicaoItem } from "@/lib/distribuicao/service";
+import type { CarteiraReResumo, HistoricoAtribuicaoItem } from "@/shared/types/distribuicao";
 import {
   colunasFilaExport,
   exportarListagem,
   linhasFilaExport,
 } from "@/lib/atendimentos/exportar-listagem";
-import type { FilaCobrancaItem } from "@/lib/fila/service";
+import type { FilaCobrancaItem } from "@/shared/types/fila";
 
 const PAGE_FILA = 50;
 

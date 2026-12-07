@@ -63,7 +63,7 @@ import {
 import { useAuth } from "@/context/auth-context";
 import { useCadastros } from "@/hooks/use-cadastros";
 import { usePermissao } from "@/hooks/use-permissao";
-import type { EncaminhamentoJuridicoDetalhe } from "@/lib/juridico/service";
+import type { EncaminhamentoJuridicoDetalhe } from "@/shared/types/juridico";
 
 const badgeStatus: Record<string, "success" | "secondary" | "error" | "neutral"> = {
   "Aguardando aprovação": "neutral",

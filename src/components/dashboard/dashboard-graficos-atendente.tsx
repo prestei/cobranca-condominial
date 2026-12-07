@@ -27,8 +27,11 @@ import {
   dinheiro,
   percentual,
 } from "@/components/dashboard/dashboard-shared";
-import type { DashboardGraficosAtendente } from "@/lib/dashboard/graficos-atendente";
-import type { FaixaAtrasoDashboardId, SituacaoCarteiraId } from "@/lib/dashboard/graficos-atendente";
+import type {
+  DashboardGraficosAtendente,
+  FaixaAtrasoDashboardId,
+  SituacaoCarteiraId,
+} from "@/shared/types/dashboard";
 type Props = {
   dados: DashboardGraficosAtendente;
   dataBase: string;

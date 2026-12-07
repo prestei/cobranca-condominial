@@ -11,7 +11,7 @@ import {
   TableRow,
 } from "@/components/table";
 import { formatarData } from "@/data/catalogo";
-import type { DashboardRetornoLinha } from "@/lib/dashboard/service";
+import type { DashboardRetornoLinha } from "@/shared/types/dashboard";
 import { badgeVariantRetorno, rotuloSituacaoRetorno } from "@/components/dashboard/dashboard-shared";
 
 type Props = {

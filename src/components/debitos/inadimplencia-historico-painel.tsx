@@ -15,7 +15,7 @@ import {
 } from "@/components/table";
 import { formatarData } from "@/data/catalogo";
 import { HistoricoLinhaTempo } from "@/components/unidades/historico-linha-tempo";
-import type { EventoHistoricoUnidade, HistoricoUnidadeReferencia } from "@/lib/historico-unidade/service";
+import type { EventoHistoricoUnidade, HistoricoUnidadeReferencia } from "@/shared/types/historico-unidade";
 
 type PeriodoInadimplencia = {
   id: number;

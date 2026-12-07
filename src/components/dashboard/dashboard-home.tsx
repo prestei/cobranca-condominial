@@ -11,7 +11,7 @@ import { WorkspaceShell } from "@/components/workspace-shell";
 import { tituloInicio, usuarioSessaoApp } from "@/data/catalogo";
 import { useAuth } from "@/context/auth-context";
 import { useCadastros } from "@/hooks/use-cadastros";
-import type { DashboardPayload } from "@/lib/dashboard/service";
+import type { DashboardPayload } from "@/shared/types/dashboard";
 import { DashboardAdministradoraView } from "@/components/dashboard/dashboard-administradora-view";
 import { DashboardAtendenteView } from "@/components/dashboard/dashboard-atendente-view";
 import { DashboardAdvogadoView } from "@/components/dashboard/dashboard-advogado-view";

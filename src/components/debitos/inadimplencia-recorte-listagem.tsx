@@ -35,7 +35,7 @@ import {
   type Debito,
 } from "@/data/catalogo";
 import type { DebitoNegociacaoFinanceira } from "@/lib/debitos/negotiation-financial-sync";
-import { formatarProximoRetorno } from "@/lib/fila/formatar-proximo-retorno";
+import { formatarProximoRetorno } from "@/shared/lib/fila-helpers";
 import { computeDelinquencyTrackingForDebt } from "@/lib/inadimplencia/delinquency-tracking";
 import type { RecorteListagemInadimplenciaId } from "@/lib/debitos/painel-situacao";
 import {

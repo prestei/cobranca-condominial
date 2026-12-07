@@ -34,12 +34,12 @@ import { useToast } from "@/components/toast";
 import { useAuth } from "@/context/auth-context";
 import { usePermissao } from "@/hooks/use-permissao";
 import { agoraIso, type AtribuicaoCobranca, type Debito, type Condominio, type Unidade, type Responsavel, type Vinculo } from "@/data/catalogo";
-import type { PreviewImportacaoModulo, ResultadoConfirmacaoModulo } from "@/lib/importacoes/preview-importacao-modulo.types";
+import type { PreviewImportacaoModulo, ResultadoConfirmacaoModulo } from "@/shared/types/preview-importacao-modulo";
 import {
   configWizardImportacao,
   moduloWizardValido,
   type ModuloWizardImportacao,
-} from "@/lib/importacoes/config-wizard-importacao";
+} from "@/lib/importacoes/wizard";
 import {
   LIMITES_ARQUIVO_IMPORTACAO,
   extensaoDoNome,
@@ -55,8 +55,8 @@ import {
 } from "@/components/importacao-aprovacao/importacao-aprovacao";
 import { ImportacaoResultado } from "@/components/importacao-aprovacao/importacao-resultado";
 import type { DecisaoLinhaImportacao } from "@/lib/importacao-centro/detecao-duplicidades/types";
-import { normalizarSituacaoImportacao } from "@/lib/importacao-centro/situacao-importacao";
-import type { RetomadaImportacaoHistorico } from "@/lib/importacoes/historico-service";
+import { normalizarSituacaoImportacao } from "@/shared/lib/importacao";
+import type { RetomadaImportacaoHistorico } from "@/shared/types/import-history";
 
 const etapas = ["Arquivo", "Conferência", "Resultado"] as const;
 

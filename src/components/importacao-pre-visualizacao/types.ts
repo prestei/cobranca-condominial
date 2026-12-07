@@ -1,10 +1,10 @@
-import type { SituacaoLinhaImportacao } from "@/lib/importacao-centro/types";
-import type { RegistroValidadoImportacao } from "@/lib/importacao-centro/motor-validacao/types";
+import type { SituacaoLinhaImportacao } from "@/shared/types/import-center";
+import type { RegistroValidadoImportacao } from "@/shared/types/import-validation";
 import type {
   ContagensPreVisualizacaoImportacao,
   CorrecaoPreviaSerializada,
   IndicadorPreVisualizacaoImportacao,
-} from "@/lib/importacao-centro/pre-visualizacao";
+} from "@/shared/types/import-preview";
 
 export type ColunaPreVisualizacaoImportacao = {
   id: string;

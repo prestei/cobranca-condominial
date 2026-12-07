@@ -59,7 +59,7 @@ import { usePermissao } from "@/hooks/use-permissao";
 import {
   podeDecidirPropostaEmAnalise,
   podeDecidirStatusProposta,
-} from "@/lib/negociacoes/proposta-status-permission";
+} from "@/lib/negociacoes/helpers";
 import { parcelasElegiveisParaPagamento, type ResumoAcordo } from "@/lib/acordos/resumo";
 import { identificadorColaboradorPorId } from "@/lib/colaboradores/re";
 import type { PropostaNegociacaoDetalhe } from "@/lib/negociacoes/detalhe";

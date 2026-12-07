@@ -44,7 +44,7 @@ import { nomeCondominio, tiposPessoa, tiposVinculo, type Responsavel, type Unida
 import { usePermissao } from "@/hooks/use-permissao";
 import { HistoricoLinhaTempo } from "@/components/unidades/historico-linha-tempo";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/tabs";
-import type { EventoHistoricoUnidade, HistoricoUnidadeReferencia } from "@/lib/historico-unidade/service";
+import type { EventoHistoricoUnidade, HistoricoUnidadeReferencia } from "@/shared/types/historico-unidade";
 import { podeVerDadosPessoaisResponsavel } from "@/lib/privacidade/dados-pessoais";
 import type { ResponsavelResposta } from "@/lib/privacidade/dados-pessoais";
 

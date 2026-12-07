@@ -12,8 +12,8 @@ import { nomeCondominio } from "@/data/catalogo";
 import { useCadastros } from "@/hooks/use-cadastros";
 import { usePermissao } from "@/hooks/use-permissao";
 import { contatoResponsavelDaUnidade } from "@/lib/contato-responsavel";
-import { formatarProximoRetorno } from "@/lib/fila/formatar-proximo-retorno";
-import type { FilaCobrancaItem } from "@/lib/fila/service";
+import { formatarProximoRetorno } from "@/shared/lib/fila-helpers";
+import type { FilaCobrancaItem } from "@/shared/types/fila";
 
 type Props = {
   item: FilaCobrancaItem | null;

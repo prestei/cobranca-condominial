@@ -13,7 +13,7 @@ import {
   DialogTitle,
 } from "@/components/dialog";
 import { Icon } from "@/components/icon";
-import { capturaAjudaSrc } from "@/lib/ajuda/captura-path";
+import { capturaAjudaSrc } from "@/lib/ajuda/capture-screen-context";
 
 type AjudaCapturaTelaProps = {
   /** Id do guia (nome do arquivo sem extensão). */

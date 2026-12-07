@@ -22,7 +22,7 @@ import {
   SheetTitle,
 } from "@/components/sheet";
 import { HistoricoLinhaTempo } from "@/components/unidades/historico-linha-tempo";
-import type { EventoHistoricoUnidade, HistoricoUnidadeReferencia } from "@/lib/historico-unidade/service";
+import type { EventoHistoricoUnidade, HistoricoUnidadeReferencia } from "@/shared/types/historico-unidade";
 
 type Props = {
   unidadeId: number | null;
