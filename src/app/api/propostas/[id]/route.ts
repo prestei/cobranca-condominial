@@ -36,8 +36,11 @@ function parseConteudoBody(body: unknown): PropostaNegociacaoConteudoInput | nul
     quantidadeParcelasRaw == null || quantidadeParcelasRaw === ""
       ? null
       : Number(quantidadeParcelasRaw);
+  const termosAprovados =
+    typeof record.termosAprovados === "string" ? record.termosAprovados : undefined;
+  const valorEntrada = typeof record.valorEntrada === "string" ? record.valorEntrada : undefined;
   if (!valorProposto.trim() || debitoIds.length === 0) return null;
-  return { valorProposto, observacoes, debitoIds, quantidadeParcelas };
+  return { valorProposto, valorEntrada, observacoes, debitoIds, quantidadeParcelas, termosAprovados };
 }
 
 type RouteContext = { params: Promise<{ id: string }> };

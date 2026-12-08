@@ -36,8 +36,9 @@ function parsePropostaBody(body: unknown): PropostaNegociacaoInput | null {
     quantidadeParcelasRaw == null || quantidadeParcelasRaw === ""
       ? null
       : Number(quantidadeParcelasRaw);
+  const valorEntrada = typeof record.valorEntrada === "string" ? record.valorEntrada : undefined;
   if (!Number.isFinite(condominioId) || !Number.isFinite(unidadeId)) return null;
-  return { condominioId, unidadeId, valorProposto, observacoes, debitoIds, quantidadeParcelas };
+  return { condominioId, unidadeId, valorProposto, valorEntrada, observacoes, debitoIds, quantidadeParcelas };
 }
 
 export async function GET(request: Request) {

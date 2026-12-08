@@ -87,3 +87,17 @@ export function montarDescricaoEtapaAcordoPendente(
     opts?.lembrete ? "Lembrete: etapa ainda em aberto hoje" : null,
   ]);
 }
+
+export function montarDescricaoPropostaNegociacaoAtualizada(
+  rotulos: RotulosUnidade,
+  status: string,
+  detalhe?: string,
+): string {
+  return segmentosDescricaoLembrete([
+    `Condomínio: ${rotulos.condominioNome}`,
+    `Unidade: ${rotulos.unidadeIdentificacao}`,
+    `Status: ${status}`,
+    detalhe?.trim() || "Valores ou condições do acordo foram ajustados.",
+    "Ação sugerida: revisar a proposta em Negociações",
+  ]);
+}

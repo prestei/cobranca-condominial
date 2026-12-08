@@ -250,6 +250,7 @@ export function mapProposalToProposta(row: NegotiationProposal): PropostaNegocia
     criadoEm: isoDateTime(row.createdAt),
     status: row.status,
     valorProposto: money(row.proposedAmount),
+    valorEntrada: money(row.downPaymentAmount),
     observacoes: row.notes ?? "",
     debitoIds: parseDebtIds(row.debtIdsJson),
     acordoConfirmadoEm: row.agreementConfirmedAt ? isoDateTime(row.agreementConfirmedAt) : "",

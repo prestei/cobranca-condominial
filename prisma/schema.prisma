@@ -361,6 +361,7 @@ model NegotiationProposal {
   createdAt           DateTime  @map("criado_em")
   status              String    @db.VarChar(32)
   proposedAmount      Decimal   @map("valor_proposto") @db.Decimal(12, 2)
+  downPaymentAmount   Decimal   @default(0) @map("valor_entrada") @db.Decimal(12, 2)
   notes               String?   @map("observacoes") @db.Text
   debtIdsJson         String?   @map("debito_ids_json") @db.Text
   agreementConfirmedAt DateTime? @map("acordo_confirmado_em")

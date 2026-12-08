@@ -22,6 +22,7 @@ import { useToast } from "@/components/ui/toast";
 import {
   condominioAtivo,
   debitoEmAberto,
+  formatarMoeda,
   nomeUnidade,
   somaSaldosDebitosCentavos,
   type PropostaNegociacao,
@@ -29,6 +30,14 @@ import {
 import { DebitoVinculadoLinha, DebitoVinculadoTotal } from "@/components/negociacoes/debito-vinculado-linha";
 import { useCadastros, useCadastrosStatus } from "@/context/cadastros-context";
 import { aplicarMascaraMoedaPtBr } from "@/lib/moeda-input";
+import { distribuirValorEmParcelas, valorLiquidoParaParcelamento } from "@/lib/negociacoes/parcelamento";
+
+function mascaraMoedaParaApi(valor: string): string {
+  const limpo = valor.trim().replace(/\s/g, "").replace(/\./g, "").replace(",", ".");
+  const numero = Number(limpo);
+  if (!Number.isFinite(numero) || numero < 0) return "";
+  return numero.toFixed(2);
+}
 
 type Props = {
   open: boolean;
@@ -45,6 +54,8 @@ export function NegociacaoNovaPropostaSheet({ open, onOpenChange, onSalvo }: Pro
   const [condominioId, setCondominioId] = useState("");
   const [unidadeId, setUnidadeId] = useState("");
   const [valorProposto, setValorProposto] = useState("");
+  const [valorEntrada, setValorEntrada] = useState("");
+  const [entradaErro, setEntradaErro] = useState("");
   const [quantidadeParcelas, setQuantidadeParcelas] = useState("");
   const [observacoes, setObservacoes] = useState("");
   const [debitoIds, setDebitoIds] = useState<number[]>([]);
@@ -74,6 +85,8 @@ export function NegociacaoNovaPropostaSheet({ open, onOpenChange, onSalvo }: Pro
       setCondominioId("");
       setUnidadeId("");
       setValorProposto("");
+      setValorEntrada("");
+      setEntradaErro("");
       setQuantidadeParcelas("");
       setObservacoes("");
       setDebitoIds([]);
@@ -101,6 +114,40 @@ export function NegociacaoNovaPropostaSheet({ open, onOpenChange, onSalvo }: Pro
     setValorProposto(totalDebitosCentavos > 0 ? aplicarMascaraMoedaPtBr(String(totalDebitosCentavos)) : "");
   }, [totalDebitosCentavos]);
 
+  const parcelamentoIndicativo = useMemo(() => {
+    const qtd = Number(quantidadeParcelas.replace(/\D/g, ""));
+    if (!valorProposto.trim() || !Number.isFinite(qtd) || qtd < 1) return null;
+    try {
+      const totalApi = mascaraMoedaParaApi(valorProposto);
+      const entradaApi = mascaraMoedaParaApi(valorEntrada || "0");
+      if (!totalApi) return null;
+      const liquido = valorLiquidoParaParcelamento(totalApi, entradaApi || "0");
+      const valores = distribuirValorEmParcelas(liquido, qtd);
+      return {
+        saldoParcelavel: formatarMoeda(liquido),
+        parcela: formatarMoeda(valores[0] ?? "0.00"),
+      };
+    } catch {
+      return null;
+    }
+  }, [quantidadeParcelas, valorEntrada, valorProposto]);
+
+  function validarEntradaNoFormulario(totalApi: string, entradaApi: string): boolean {
+    try {
+      const liquido = valorLiquidoParaParcelamento(totalApi, entradaApi || "0");
+      const qtd = quantidadeParcelas.trim() ? Number(quantidadeParcelas) : 0;
+      if (qtd > 0 && Number(liquido) <= 0) {
+        setEntradaErro("A entrada consome todo o valor — reduza a entrada ou ajuste o total.");
+        return false;
+      }
+      setEntradaErro("");
+      return true;
+    } catch {
+      setEntradaErro("A entrada não pode ser maior que o valor negociado.");
+      return false;
+    }
+  }
+
   function toggleDebito(id: number) {
     setDebitoIds((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]));
   }
@@ -119,6 +166,13 @@ export function NegociacaoNovaPropostaSheet({ open, onOpenChange, onSalvo }: Pro
       toast({ variant: "error", title: "Proposta", description: "Selecione ao menos um débito." });
       return;
     }
+    const totalApi = mascaraMoedaParaApi(valorProposto);
+    const entradaApi = mascaraMoedaParaApi(valorEntrada || "0") || "0.00";
+    if (!totalApi) {
+      toast({ variant: "error", title: "Proposta", description: "Informe o valor proposto." });
+      return;
+    }
+    if (!validarEntradaNoFormulario(totalApi, entradaApi)) return;
     setSalvando(true);
     try {
       const response = await fetch("/api/propostas", {
@@ -129,6 +183,7 @@ export function NegociacaoNovaPropostaSheet({ open, onOpenChange, onSalvo }: Pro
           condominioId: Number(condominioId),
           unidadeId: Number(unidadeId),
           valorProposto,
+          valorEntrada: entradaApi,
           observacoes,
           debitoIds,
           quantidadeParcelas: quantidadeParcelas ? Number(quantidadeParcelas) : undefined,
@@ -210,6 +265,22 @@ export function NegociacaoNovaPropostaSheet({ open, onOpenChange, onSalvo }: Pro
                 required
               />
             </FormField>
+            <FormField
+              label="Entrada (R$)"
+              description="Valor pago na hora. O restante será dividido nas parcelas."
+              error={entradaErro}
+            >
+              <Input
+                icon={Wallet}
+                value={valorEntrada}
+                onChange={(event) => {
+                  setValorEntrada(aplicarMascaraMoedaPtBr(event.target.value));
+                  setEntradaErro("");
+                }}
+                inputMode="numeric"
+                placeholder="0,00"
+              />
+            </FormField>
             <FormField label="Quantidade de parcelas">
               <Input
                 value={quantidadeParcelas}
@@ -218,6 +289,22 @@ export function NegociacaoNovaPropostaSheet({ open, onOpenChange, onSalvo }: Pro
                 placeholder="Ex.: 12"
               />
             </FormField>
+            {parcelamentoIndicativo ? (
+              <div className="flex flex-col gap-2xs text-body-sm text-on-surface-variant">
+                <p>
+                  Saldo a parcelar (total − entrada):{" "}
+                  <span className="font-medium tabular-nums text-on-surface">
+                    {parcelamentoIndicativo.saldoParcelavel}
+                  </span>
+                </p>
+                <p>
+                  Valor indicativo por parcela:{" "}
+                  <span className="font-medium tabular-nums text-on-surface">
+                    {parcelamentoIndicativo.parcela}
+                  </span>
+                </p>
+              </div>
+            ) : null}
             <FormField label="Observações">
               <Textarea
                 icon={FileText}
@@ -257,7 +344,9 @@ export function NegociacaoNovaPropostaSheet({ open, onOpenChange, onSalvo }: Pro
           <SheetFooterForm
             onClose={closeSheet}
             saveLabel={salvando ? "Salvando…" : "Salvar"}
-            saveDisabled={salvando || !condominioId || !unidadeId || debitoIds.length === 0}
+            saveDisabled={
+              salvando || Boolean(entradaErro) || !condominioId || !unidadeId || debitoIds.length === 0
+            }
           />
         </SheetForm>
       </SheetContent>

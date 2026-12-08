@@ -7,6 +7,7 @@ import {
 } from "@/data/catalogo";
 import { emptyAgreementPipelineFields } from "@/shared/lib/agreement-pipeline";
 import { emitirNotificacaoEtapaAcordoPendente } from "@/lib/notificacoes/agreement-pipeline-alerts";
+import { emitirNotificacaoPropostaAtualizada } from "@/lib/notificacoes/negotiation-proposal-alerts";
 import { loadCadastrosForScope } from "@/lib/db/cadastros-scope";
 import { writeAuditLog } from "@/lib/db/repositories/audit-repository";
 import { findDebtById } from "@/lib/db/repositories/debt-repository";
@@ -30,7 +31,12 @@ import {
 } from "@/lib/negociacoes/alcada";
 import { montarDetalheProposta, type PropostaNegociacaoDetalhe } from "@/lib/negociacoes/detalhe";
 import { unidadeIdsEscopoListagemNegociacoes } from "@/lib/negociacoes/escopo-atendente-autor";
-import { gerarCronogramaParcelasPadrao } from "@/lib/negociacoes/gerar-cronograma";
+import {
+  CronogramaAcordoError,
+  gerarCronogramaParcelasPadrao,
+  recalcularValoresParcelasAtivas,
+} from "@/lib/negociacoes/gerar-cronograma";
+import { centavosMonetarios, valorLiquidoParaParcelamento } from "@/lib/negociacoes/parcelamento";
 import { findUnitById } from "@/lib/db/repositories/unit-repository";
 import { encerrarCarteiraVigente } from "@/lib/atendimentos/wallet";
 import { restaurarCarteiraAposRecusaNegociacao } from "@/lib/atendimentos/wallet";
@@ -51,6 +57,7 @@ export type PropostaNegociacaoInput = {
   condominioId: number;
   unidadeId: number;
   valorProposto: string;
+  valorEntrada?: string;
   observacoes?: string;
   debitoIds: number[];
   quantidadeParcelas?: number | null;
@@ -65,9 +72,11 @@ export type PropostaNegociacaoStatusInput = {
 
 export type PropostaNegociacaoConteudoInput = {
   valorProposto: string;
+  valorEntrada?: string;
   observacoes?: string;
   debitoIds: number[];
   quantidadeParcelas?: number | null;
+  termosAprovados?: string;
 };
 
 export type PropostaNegociacaoFiltros = {
@@ -170,14 +179,31 @@ export async function assertLeituraProposta(userId: number, proposta: PropostaNe
   }
 }
 
+function parseValorMonetarioBrOuApi(raw: string): number {
+  const limpo = raw.trim().replace(/\s/g, "");
+  if (!limpo) return Number.NaN;
+  const normalizado = limpo.includes(",")
+    ? limpo.replace(/\./g, "").replace(",", ".")
+    : limpo;
+  return Number(normalizado);
+}
+
 function normalizarValorMonetario(raw: string): string {
-  const limpo = raw.trim().replace(/\s/g, "").replace(/\./g, "").replace(",", ".");
-  if (!limpo) {
-    throw new PropostaNegociacaoServiceError("Informe o valor proposto.", 400);
-  }
-  const numero = Number(limpo);
+  const numero = parseValorMonetarioBrOuApi(raw);
   if (!Number.isFinite(numero) || numero <= 0) {
-    throw new PropostaNegociacaoServiceError("Valor proposto inválido.", 400);
+    throw new PropostaNegociacaoServiceError(
+      raw.trim() ? "Valor proposto inválido." : "Informe o valor proposto.",
+      400,
+    );
+  }
+  return numero.toFixed(2);
+}
+
+function normalizarValorEntrada(raw: string | undefined): string {
+  if (!raw?.trim()) return "0.00";
+  const numero = parseValorMonetarioBrOuApi(raw);
+  if (!Number.isFinite(numero) || numero < 0) {
+    throw new PropostaNegociacaoServiceError("Valor de entrada inválido.", 400);
   }
   return numero.toFixed(2);
 }
@@ -227,7 +253,23 @@ async function validarEntrada(input: PropostaNegociacaoInput, userId: number, pu
     throw new PropostaNegociacaoServiceError("Selecione a unidade.", 400);
   }
   const valorProposto = normalizarValorMonetario(input.valorProposto);
+  const valorEntrada = normalizarValorEntrada(input.valorEntrada);
   const quantidadeParcelas = normalizarQuantidadeParcelas(input.quantidadeParcelas);
+  try {
+    const liquido = valorLiquidoParaParcelamento(valorProposto, valorEntrada);
+    if (quantidadeParcelas && centavosMonetarios(liquido) <= 0) {
+      throw new PropostaNegociacaoServiceError(
+        "Com essa entrada, não há saldo restante para distribuir nas parcelas.",
+        400,
+      );
+    }
+  } catch (error) {
+    if (error instanceof PropostaNegociacaoServiceError) throw error;
+    throw new PropostaNegociacaoServiceError(
+      "A entrada deve ser menor ou igual ao valor negociado e deixar saldo para parcelar.",
+      400,
+    );
+  }
   const { idsUnicos, debitos } = await validarDebitos(input.unidadeId, input.debitoIds);
   const totais = calcularTotaisDebitos(debitos);
   const { regra } = await carregarRegraAdvogadoResponsavel(input.condominioId);
@@ -241,6 +283,7 @@ async function validarEntrada(input: PropostaNegociacaoInput, userId: number, pu
   }
   return {
     valorProposto,
+    valorEntrada,
     observacoes: (input.observacoes ?? "").trim(),
     debitoIds: idsUnicos,
     quantidadeParcelas,
@@ -326,6 +369,7 @@ export async function criarPropostaNegociacao(
     criadoEm: criadoEm,
     status: "Em análise",
     valorProposto: dados.valorProposto,
+    valorEntrada: dados.valorEntrada,
     observacoes: dados.observacoes,
     debitoIds: dados.debitoIds,
     acordoConfirmadoEm: "",
@@ -390,8 +434,8 @@ export async function atualizarConteudoPropostaNegociacao(
   }
   await assertLeituraProposta(userId, anterior);
 
-  if (anterior.status !== "Em análise") {
-    throw new PropostaNegociacaoServiceError("Só é possível ajustar propostas em análise.", 409);
+  if (anterior.status !== "Em análise" && anterior.status !== "Aceita") {
+    throw new PropostaNegociacaoServiceError("Só é possível ajustar propostas em análise ou acordos ativos.", 409);
   }
 
   const pularAlcada = await usuarioAdministradora(userId);
@@ -399,18 +443,29 @@ export async function atualizarConteudoPropostaNegociacao(
     condominioId: anterior.condominioId,
     unidadeId: anterior.unidadeId,
     valorProposto: input.valorProposto,
+    valorEntrada: input.valorEntrada,
     observacoes: input.observacoes,
     debitoIds: input.debitoIds,
     quantidadeParcelas: input.quantidadeParcelas,
   };
   const dados = await validarEntrada(entrada, userId, pularAlcada);
 
+  const termosAprovados =
+    anterior.status === "Aceita"
+      ? (input.termosAprovados ?? anterior.termosAprovados ?? "").trim()
+      : anterior.termosAprovados;
+  if (anterior.status === "Aceita" && !termosAprovados) {
+    throw new PropostaNegociacaoServiceError("Informe os termos aprovados do acordo.", 400);
+  }
+
   const atualizado: PropostaNegociacao = {
     ...anterior,
     valorProposto: dados.valorProposto,
+    valorEntrada: dados.valorEntrada,
     observacoes: dados.observacoes,
     debitoIds: dados.debitoIds,
     quantidadeParcelas: dados.quantidadeParcelas,
+    termosAprovados,
     valorDividaOriginal: dados.totais.original,
     valorDividaAtualizada: dados.totais.atualizado,
   };
@@ -422,21 +477,39 @@ export async function atualizarConteudoPropostaNegociacao(
     action: "UPDATE",
     previousData: JSON.stringify({
       valorProposto: anterior.valorProposto,
+      valorEntrada: anterior.valorEntrada,
       observacoes: anterior.observacoes,
       debitoIds: anterior.debitoIds,
       quantidadeParcelas: anterior.quantidadeParcelas,
+      termosAprovados: anterior.termosAprovados,
     }),
     newData: JSON.stringify({
       valorProposto: salvo.valorProposto,
+      valorEntrada: salvo.valorEntrada,
       observacoes: salvo.observacoes,
       debitoIds: salvo.debitoIds,
       quantidadeParcelas: salvo.quantidadeParcelas,
+      termosAprovados: salvo.termosAprovados,
     }),
-    changedFields: "valor_proposto, observacoes, debito_ids, quantidade_parcelas, valor_divida_original, valor_divida_atualizada",
+    changedFields:
+      "valor_proposto, valor_entrada, observacoes, debito_ids, quantidade_parcelas, termos_aprovados, valor_divida_original, valor_divida_atualizada",
     userId,
     ip: meta?.ip,
     userAgent: meta?.userAgent,
   });
+
+  if (salvo.status === "Aceita") {
+    try {
+      await recalcularValoresParcelasAtivas(userId, salvo, meta);
+    } catch (error) {
+      if (error instanceof CronogramaAcordoError) {
+        throw new PropostaNegociacaoServiceError(error.message, error.status);
+      }
+      throw error;
+    }
+  }
+
+  await emitirNotificacaoPropostaAtualizada(salvo, "conteudo").catch(() => undefined);
 
   return salvo;
 }
@@ -526,6 +599,17 @@ export async function atualizarStatusPropostaNegociacao(
     }
   }
 
+  if (status === "Aceita" && salvo.quantidadeParcelas && salvo.quantidadeParcelas > 0) {
+    try {
+      await recalcularValoresParcelasAtivas(userId, salvo, meta);
+    } catch (error) {
+      if (error instanceof CronogramaAcordoError) {
+        throw new PropostaNegociacaoServiceError(error.message, error.status);
+      }
+      throw error;
+    }
+  }
+
   if (status === "Aceita") {
     await formalizarFinanceiroNegociacao(salvo, { userId, ...meta });
     await encerrarCarteiraVigente(
@@ -548,6 +632,8 @@ export async function atualizarStatusPropostaNegociacao(
 
   if (status === "Aceita") {
     await emitirNotificacaoEtapaAcordoPendente(salvo).catch(() => undefined);
+  } else if (status === "Recusada" || status === "Cancelada") {
+    await emitirNotificacaoPropostaAtualizada(salvo, "status").catch(() => undefined);
   }
 
   return salvo;

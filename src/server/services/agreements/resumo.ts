@@ -1,5 +1,6 @@
 import { confirmacaoPagamentoAcordo, statusParcelaAcordo as statusParcelaAcordoCatalogo, type PagamentoAcordo, type ParcelaAcordo, type PropostaNegociacao } from "@/data/catalogo";
 import { FUSO_OPERACIONAL } from "@/lib/datetime/fuso-operacional";
+import { valorLiquidoParaParcelamento } from "@/lib/negociacoes/parcelamento";
 
 export type StatusParcelaAcordo = (typeof statusParcelaAcordoCatalogo)[number];
 
@@ -14,6 +15,8 @@ export type ResumoAcordo = {
   propostaId: string;
   unidadeId: number;
   valorAcordado: string;
+  /** Soma alvo das parcelas ativas: valor negociado − entrada. */
+  valorParcelavel: string;
   valorPagoConfirmado: string;
   valorPagoInformado: string;
   saldoRestante: string;
@@ -88,13 +91,21 @@ export function calcularResumoAcordo(
     };
   });
 
-  const valorAcordadoCent =
-    enriquecidas.length > 0
-      ? enriquecidas.reduce((sum, item) => sum + centavos(item.valorPrevisto), 0)
-      : centavos(proposta.valorProposto);
+  const propostoCent = centavos(proposta.valorProposto);
+  const entradaCent = centavos(proposta.valorEntrada?.trim() ? proposta.valorEntrada : "0");
+  const valorAcordadoCent = propostoCent;
+  let valorParcelavelCent = propostoCent;
+  try {
+    valorParcelavelCent = centavos(valorLiquidoParaParcelamento(proposta.valorProposto, proposta.valorEntrada));
+  } catch {
+    valorParcelavelCent = propostoCent;
+  }
 
   let pagoConfirmado = 0;
   let pagoInformado = 0;
+  if (proposta.status === "Aceita" && entradaCent > 0) {
+    pagoConfirmado += entradaCent;
+  }
   for (const item of pagamentos) {
     if (item.propostaId !== proposta.id) continue;
     if (item.confirmacao === "Confirmado") pagoConfirmado += centavos(item.valor);
@@ -112,6 +123,7 @@ export function calcularResumoAcordo(
     propostaId: proposta.id,
     unidadeId: proposta.unidadeId,
     valorAcordado: deCentavos(valorAcordadoCent),
+    valorParcelavel: deCentavos(valorParcelavelCent),
     valorPagoConfirmado: deCentavos(pagoConfirmado),
     valorPagoInformado: deCentavos(pagoInformado),
     saldoRestante: deCentavos(Math.max(0, valorAcordadoCent - pagoConfirmado)),

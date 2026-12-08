@@ -1,6 +1,4 @@
-import { agoraIso, type Cadastros, type NotificacaoInterna, type PropostaNegociacao } from "@/data/catalogo";
-import { loadCadastrosForScope, loadFullOperationalCadastros } from "@/lib/db/cadastros-scope";
-import { findCondominiumById } from "@/lib/db/repositories/condominium-repository";
+import { agoraIso, type NotificacaoInterna, type PropostaNegociacao } from "@/data/catalogo";
 import { listNegotiationProposals } from "@/lib/db/repositories/negotiation-repository";
 import {
   createInternalNotification,
@@ -8,12 +6,14 @@ import {
   prependNotificationFailure,
   nextNotificationFailureId,
 } from "@/lib/db/repositories/notification-repository";
+import { findCondominiumById } from "@/lib/db/repositories/condominium-repository";
 import { findUnitById } from "@/lib/db/repositories/unit-repository";
-import { listUsers } from "@/lib/db/repositories/identity-repository";
-import { temPermissao } from "@/lib/permissions/check";
-import { permissoesDoUsuarioId } from "@/lib/permissions/access";
 import { dispatchPushForInternalNotification } from "@/lib/notificacoes/push-dispatch";
 import { hojeEmFuso } from "@/lib/notificacoes/helpers";
+import {
+  destinatarioPodeReceberAlertaNegociacao,
+  destinatariosAlertaNegociacao,
+} from "@/lib/notificacoes/negotiation-recipients";
 import {
   agreementPipelineStepByKey,
   pendingAgreementPipelineStep,
@@ -21,13 +21,8 @@ import {
 } from "@/shared/lib/agreement-pipeline";
 import { montarDescricaoEtapaAcordoPendente } from "@/lib/notificacoes/reminder-descriptions";
 
-async function destinatarioPodeReceberAlertaAcordo(userId: number): Promise<boolean> {
-  const cadastros = await loadCadastrosForScope();
-  const perm = permissoesDoUsuarioId(userId, cadastros);
-  if (temPermissao(perm, "negociacoes", "ler")) return true;
-  if (temPermissao(perm, "atendimentos", "ler")) return true;
-  return temPermissao(perm, "usuarios", "criar");
-}
+/** @deprecated Use destinatariosAlertaNegociacao */
+export const destinatariosAlertaEtapaAcordo = destinatariosAlertaNegociacao;
 
 async function rotulosUnidadeAcordo(unidadeId: number) {
   const unidade = await findUnitById(unidadeId);
@@ -42,7 +37,7 @@ async function rotulosUnidadeAcordo(unidadeId: number) {
 }
 
 async function persistir(input: Omit<NotificacaoInterna, "id" | "criadoEm" | "lidaEm">) {
-  if (!(await destinatarioPodeReceberAlertaAcordo(input.destinatarioId))) return null;
+  if (!(await destinatarioPodeReceberAlertaNegociacao(input.destinatarioId))) return null;
   const existente = await findInternalNotificationByIdempotencyKey(input.chaveIdempotencia);
   if (existente) return existente;
   try {
@@ -66,34 +61,6 @@ async function persistir(input: Omit<NotificacaoInterna, "id" | "criadoEm" | "li
   }
 }
 
-function idsAdministracao(cadastros: Cadastros): number[] {
-  return cadastros.usuarios
-    .filter((item) => item.ativo !== false)
-    .filter((item) => temPermissao(permissoesDoUsuarioId(item.id, cadastros), "usuarios", "criar"))
-    .map((item) => item.id);
-}
-
-export async function destinatariosAlertaEtapaAcordo(proposta: PropostaNegociacao): Promise<number[]> {
-  const cadastros = await loadFullOperationalCadastros();
-  const candidatos = new Set<number>();
-  if (proposta.usuarioId) candidatos.add(proposta.usuarioId);
-  if (proposta.advogadoResponsavelId) candidatos.add(proposta.advogadoResponsavelId);
-
-  const usuarios = await listUsers();
-  const ativos = new Set(usuarios.filter((item) => item.ativo !== false).map((item) => item.id));
-  const elegiveis: number[] = [];
-  for (const id of candidatos) {
-    if (!ativos.has(id)) continue;
-    if (await destinatarioPodeReceberAlertaAcordo(id)) elegiveis.push(id);
-  }
-  for (const adminId of idsAdministracao(cadastros)) {
-    if (ativos.has(adminId) && !elegiveis.includes(adminId)) {
-      elegiveis.push(adminId);
-    }
-  }
-  return elegiveis;
-}
-
 async function emitirParaDestinatarios(
   proposta: PropostaNegociacao,
   step: AgreementPipelineStepKey,
@@ -101,7 +68,7 @@ async function emitirParaDestinatarios(
   chaveSufixo: string,
 ) {
   const etapa = agreementPipelineStepByKey(step);
-  const destinatarios = await destinatariosAlertaEtapaAcordo(proposta);
+  const destinatarios = await destinatariosAlertaNegociacao(proposta);
   const rotulos = await rotulosUnidadeAcordo(proposta.unidadeId);
   const lembrete = evento === "acordo_etapa_lembrete";
   const titulo = lembrete
