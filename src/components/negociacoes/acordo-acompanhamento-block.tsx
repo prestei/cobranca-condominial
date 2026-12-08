@@ -122,7 +122,7 @@ export function AcordoAcompanhamentoBlock({
       const proximoNumero = payload.resumo.parcelas.reduce((max, item) => Math.max(max, item.numero), 0) + 1;
       setNovaNumero(String(proximoNumero));
       const ativas = parcelasAtivasDoResumo(payload.resumo);
-      const sugerido = sugerirValorProximaParcela(payload.resumo.valorAcordado, ativas, quantidadeParcelas);
+      const sugerido = sugerirValorProximaParcela(payload.resumo.valorParcelavel, ativas, quantidadeParcelas);
       setNovaValor(valorMoedaParaCampo(sugerido));
     } finally {
       setLoading(false);

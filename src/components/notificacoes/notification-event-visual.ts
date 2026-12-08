@@ -34,7 +34,11 @@ export function notificationEventVisual(evento: NotificacaoInterna["evento"]): N
       unreadAccentClassName: critico ? "border-l-status-critical" : "border-l-brass",
     };
   }
-  if (evento === "acordo_etapa_pendente" || evento === "acordo_etapa_lembrete") {
+  if (
+    evento === "acordo_etapa_pendente" ||
+    evento === "acordo_etapa_lembrete" ||
+    evento === "proposta_negociacao_atualizada"
+  ) {
     return {
       icon: Handshake,
       iconClassName: "bg-[#FFF4E5] text-brass",

@@ -180,6 +180,8 @@ export type PropostaNegociacao = {
   criadoEm: string;
   status: string;
   valorProposto: string;
+  /** Valor pago na hora (entrada), descontado do total antes de dividir as parcelas. */
+  valorEntrada: string;
   observacoes: string;
   debitoIds: number[];
   /** Preenchido quando status = Aceita (acordo confirmado). */
@@ -368,7 +370,8 @@ export type NotificacaoInterna = {
     | "inadimplencia_prazo_atingido"
     | "inadimplencia_prazo_ultrapassado"
     | "acordo_etapa_pendente"
-    | "acordo_etapa_lembrete";
+    | "acordo_etapa_lembrete"
+    | "proposta_negociacao_atualizada";
   destinatarioId: number;
   titulo: string;
   descricao: string;

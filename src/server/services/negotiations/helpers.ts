@@ -6,7 +6,11 @@ import {
   type PropostaNegociacao,
 } from "@/data/catalogo";
 import type { ResumoAcordo } from "@/lib/acordos/resumo";
-import { centavosMonetarios } from "@/lib/negociacoes/parcelamento";
+import {
+  centavosMonetarios,
+  distribuirValorEmParcelas,
+  valorLiquidoParaParcelamento,
+} from "@/lib/negociacoes/parcelamento";
 import type { AcaoPermissao, PermissoesCargo } from "@/lib/permissions/modulos";
 import { temPermissao } from "@/lib/permissions/check";
 
@@ -118,8 +122,16 @@ export function montarResumoCamposProposta(
     atualizadoCent > 0 ? ((descontoCent / atualizadoCent) * 100).toFixed(2) : "0.00";
 
   const qtdParcelas = proposta.quantidadeParcelas && proposta.quantidadeParcelas > 0 ? proposta.quantidadeParcelas : null;
-  const valorParcelaIndicativo =
-    qtdParcelas != null ? formatarMoeda(deCentavos(Math.floor(propostoCent / qtdParcelas))) : "—";
+  let valorParcelaIndicativo = "—";
+  if (qtdParcelas != null) {
+    try {
+      const liquido = valorLiquidoParaParcelamento(proposta.valorProposto, proposta.valorEntrada);
+      const parcelas = distribuirValorEmParcelas(liquido, qtdParcelas);
+      valorParcelaIndicativo = formatarMoeda(parcelas[0] ?? "0.00");
+    } catch {
+      valorParcelaIndicativo = "—";
+    }
+  }
 
   return {
     devedorNome: devedor,

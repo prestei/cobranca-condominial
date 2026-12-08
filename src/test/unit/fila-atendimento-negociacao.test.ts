@@ -27,6 +27,7 @@ function proposta(parcial: Partial<PropostaNegociacao> = {}): PropostaNegociacao
     criadoEm: "2026-12-07T10:00:00",
     status: "Em análise",
     valorProposto: "4025.31",
+    valorEntrada: "0.00",
     observacoes: "",
     debitoIds: [1],
     acordoConfirmadoEm: "",

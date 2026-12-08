@@ -34,8 +34,9 @@ Código: `src/lib/notificacoes/service.ts`, `src/lib/notificacoes/alertas-prazo-
 | `inadimplencia_prazo_antecedencia` | Débito em acompanhamento atinge antecedência configurada (padrão 15/7/3 dias restantes) | Atendente da carteira vigente ou administração |
 | `inadimplencia_prazo_atingido` | Dias de atraso = prazo do condomínio | Idem |
 | `inadimplencia_prazo_ultrapassado` | Dias de atraso &gt; prazo do condomínio | Idem |
-| `acordo_etapa_pendente` | Proposta **Em análise** ou acordo **Aceita** com etapa operacional em aberto | Autor da proposta, advogado responsável e administração |
+| `acordo_etapa_pendente` | Proposta **Em análise** ou acordo **Aceita** com etapa operacional em aberto | Autor, carteira vigente, advogados do condomínio e administração |
 | `acordo_etapa_lembrete` | Mesma etapa ainda pendente no dia (fuso operacional) | Idem |
+| `proposta_negociacao_atualizada` | Conteúdo da proposta ajustado ou status **Recusada** / **Cancelada** | Idem (inclui painel do advogado em `/negociacoes`) |
 
 ### Apresentação (lista e sino)
 
@@ -78,9 +79,10 @@ Por usuário, em memória: lembrete diário de retorno (`lembreteRetornoHoje`, p
 3. **Lembrete:** ao listar/contar notificações, `processarLembretesRetornoHoje` (idempotente por dia).
 4. **Prazo de inadimplência (T03):** job horário + `processarAlertasPrazoInadimplencia` ao listar/contar; deep link para `/debitos?condominio=…`.
 5. **Etapa de acordo pendente:** ao criar/confirmar proposta, ao concluir etapa e ao listar/contar notificações (`processarAlertasEtapasAcordo`); deep link `/negociacoes?proposta=…`.
-6. **UI:** clique no sino ou na lista em `/notificacoes` → marca como lida (`GET …/abrir` quando possível, senão `POST …/lida`) e **navega ao registro** (retorno, débito, negociação ou fila). Sheet de detalhe só quando não houver URL; serve como reforço do lembrete, não como destino principal.
-7. **Lembretes (texto):** título e descrição estruturados (`Condomínio`, `Unidade`, `Próxima ação`, prazo etc.) para o aviso valer sozinho na lista, no push e na notificação nativa do navegador.
-8. **Som e alerta nativo (aba em foco):** push Firebase ou aumento de não lidas → som curto (`use-notification-sound.ts`); com permissão do navegador, também **notificação do SO** com o mesmo título/resumo (`use-browser-notification-reminders.ts` / FCM em primeiro plano). Em segundo plano, o push FCM usa o som do sistema.
+6. **Proposta atualizada:** ao salvar alterações de conteúdo (`PATCH` corpo) ou recusar/cancelar; deep link `/negociacoes?proposta=…`.
+7. **UI:** clique no sino ou na lista em `/notificacoes` → marca como lida (`GET …/abrir` quando possível, senão `POST …/lida`) e **navega ao registro** (retorno, débito, negociação ou fila). Sheet de detalhe só quando não houver URL; serve como reforço do lembrete, não como destino principal.
+8. **Lembretes (texto):** título e descrição estruturados (`Condomínio`, `Unidade`, `Próxima ação`, prazo etc.) para o aviso valer sozinho na lista, no push e na notificação nativa do navegador.
+9. **Som e alerta nativo (aba em foco):** push Firebase ou aumento de não lidas → som curto (`use-notification-sound.ts`); com permissão do navegador, também **notificação do SO** com o mesmo título/resumo (`use-browser-notification-reminders.ts` / FCM em primeiro plano). Em segundo plano, o push FCM usa o som do sistema.
 
 ## Conexões
 

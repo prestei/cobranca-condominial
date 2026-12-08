@@ -20,8 +20,8 @@ import { resolverPermissoesUsuario } from "@/lib/permissions/access";
 import { calcularResumoAcordo, somaPagamentosParcela, type ResumoAcordo } from "@/lib/acordos/resumo";
 import {
   centavosMonetarios,
-  parcelasCoerentesComValorAcordado,
   somaParcelasAtivaNaoExcedeAcordado,
+  valorAlvoSomaParcelasAcordo,
 } from "@/lib/negociacoes/parcelamento";
 import { sincronizarFinanceiroPagamentosAcordo } from "@/lib/debitos/negotiation-financial-sync";
 
@@ -222,10 +222,15 @@ export async function registrarParcelasAcordo(
 
   const todas = [...existentes, ...novas];
   const somaCent = todas.filter((p) => !p.canceladoEm).reduce((sum, p) => sum + centavosMonetarios(p.valorPrevisto), 0);
-  const alvoCent = centavosMonetarios(proposta.valorProposto);
+  let alvoCent: number;
+  try {
+    alvoCent = centavosMonetarios(valorAlvoSomaParcelasAcordo(proposta.valorProposto, proposta.valorEntrada));
+  } catch {
+    alvoCent = centavosMonetarios(proposta.valorProposto);
+  }
   if (todas.length > 0 && !somaParcelasAtivaNaoExcedeAcordado(somaCent, alvoCent)) {
     throw new AcordoServiceError(
-      "A soma das parcelas não pode ultrapassar o valor negociado (tolerância de 1 centavo).",
+      "A soma das parcelas não pode ultrapassar o saldo parcelável (valor negociado − entrada).",
       400,
     );
   }

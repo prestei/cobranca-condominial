@@ -25,6 +25,7 @@ function propostaToData(item: PropostaNegociacao, options?: { clearQueueWhenEmpt
     createdAt: dateFromIsoDateTime(item.criadoEm) ?? new Date(),
     status: item.status,
     proposedAmount: decimalFromString(item.valorProposto) ?? 0,
+    downPaymentAmount: decimalFromString(item.valorEntrada ?? "0") ?? 0,
     notes: texto(item.observacoes),
     debtIdsJson: JSON.stringify(item.debitoIds ?? []),
     agreementConfirmedAt: item.acordoConfirmadoEm ? dateFromIsoDateTime(item.acordoConfirmadoEm) : null,
@@ -93,12 +94,23 @@ export async function createNegotiationProposal(item: PropostaNegociacao): Promi
   return mapProposalToProposta(row);
 }
 
+function propostaToUpdateData(item: PropostaNegociacao, options?: { clearQueueWhenEmpty?: boolean }) {
+  const full = propostaToData(item, options);
+  const {
+    id: _id,
+    condominiumId: _condominiumId,
+    unitId: _unitId,
+    userId: _userId,
+    createdAt: _createdAt,
+    ...updateData
+  } = full;
+  return updateData;
+}
+
 export async function updateNegotiationProposal(item: PropostaNegociacao): Promise<PropostaNegociacao> {
-  const { id: _omitId, ...data } = propostaToData(item, { clearQueueWhenEmpty: true });
-  // Campos escalares (condominiumId, legalAssumptionReferralId, …) exigem UncheckedUpdateInput no Prisma 6.
   const row = await prisma.negotiationProposal.update({
     where: { id: item.id },
-    data: data as Prisma.NegotiationProposalUncheckedUpdateInput,
+    data: propostaToUpdateData(item, { clearQueueWhenEmpty: true }),
   });
   await syncProposalDebts(item.id, item.debitoIds ?? []);
   return mapProposalToProposta(row);

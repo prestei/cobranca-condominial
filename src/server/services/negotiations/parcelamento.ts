@@ -10,6 +10,21 @@ function deCentavos(c: number): string {
 }
 
 /** Distribui o total em N parcelas; o arredondamento fica nas primeiras parcelas. */
+/** Saldo parcelável após a entrada (em reais, formato 0.00). */
+export function valorLiquidoParaParcelamento(valorTotal: string, valorEntrada?: string): string {
+  const totalCent = centavos(valorTotal);
+  const entradaCent = centavos(valorEntrada?.trim() ? valorEntrada : "0");
+  if (entradaCent < 0 || entradaCent > totalCent) {
+    throw new Error("INVALID_DOWN_PAYMENT");
+  }
+  return deCentavos(totalCent - entradaCent);
+}
+
+/** Soma máxima das parcelas ativas: valor negociado menos a entrada. */
+export function valorAlvoSomaParcelasAcordo(valorProposto: string, valorEntrada?: string): string {
+  return valorLiquidoParaParcelamento(valorProposto, valorEntrada);
+}
+
 export function distribuirValorEmParcelas(valorTotal: string, quantidade: number): string[] {
   if (!Number.isFinite(quantidade) || quantidade <= 0) {
     throw new Error("INVALID_INSTALLMENT_COUNT");
@@ -58,12 +73,13 @@ export function somaParcelasAtivaNaoExcedeAcordado(somaParcelasCent: number, val
 
 /** Valor previsto sugerido ao incluir a próxima parcela (resto ÷ parcelas faltantes, quando houver). */
 export function sugerirValorProximaParcela(
-  valorAcordado: string,
+  /** Soma alvo do cronograma (em geral valor negociado − entrada). */
+  valorBaseParcelas: string,
   parcelasAtivas: { valorPrevisto: string }[],
   quantidadeTotalEsperada: number | null | undefined,
 ): string {
   const somaCent = parcelasAtivas.reduce((sum, item) => sum + centavos(item.valorPrevisto), 0);
-  const alvoCent = centavos(valorAcordado);
+  const alvoCent = centavos(valorBaseParcelas);
   const restanteCent = Math.max(0, alvoCent - somaCent);
   if (restanteCent <= 0) return "0.00";
   const faltam =

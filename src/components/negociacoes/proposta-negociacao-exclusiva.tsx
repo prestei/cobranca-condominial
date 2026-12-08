@@ -272,8 +272,15 @@ export function PropostaNegociacaoExclusiva({ propostaId, cadastros, onVoltar, o
     }
   }
 
+  function podeEditarProposta(status: string) {
+    return podeEditar && (status === "Em análise" || status === "Aceita");
+  }
+
   function abrirSheetProposta(intent: "edit" | "confirm") {
-    if (!detalhe || detalhe.proposta.status !== "Em análise") return;
+    if (!detalhe) return;
+    const status = detalhe.proposta.status;
+    if (intent === "confirm" && status !== "Em análise") return;
+    if (intent === "edit" && !podeEditarProposta(status)) return;
     setSheetIntent(intent);
     setSheetEdicaoAberto(true);
   }
@@ -288,7 +295,7 @@ export function PropostaNegociacaoExclusiva({ propostaId, cadastros, onVoltar, o
         <Icon icon={Printer} size="sm" aria-hidden />
         Imprimir
       </Button>
-      {podeEditar && propostaStatus === "Em análise" ? (
+      {propostaStatus && podeEditarProposta(propostaStatus) ? (
         <Button type="button" size="sm" onClick={() => abrirSheetProposta("edit")}>
           Editar proposta
         </Button>
