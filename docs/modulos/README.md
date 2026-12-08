@@ -1,6 +1,6 @@
 # Módulos do sistema
 
-Documentação **por módulo funcional**. Cada implementação ou alteração relevante deve atualizar o arquivo do módulo afetado, as **conexões** com outros pontos e o [**mapa do projeto**](../mapa-do-projeto.md) (ver `.agents/skills/_shared/documentacao-modulo.md`).
+Documentação **por módulo funcional**. Cada implementação ou alteração relevante deve atualizar o arquivo do módulo afetado, as **conexões** com outros pontos e o [**mapa do projeto**](../mapa-do-projeto.md) (ver skill `dev` em `.agents/skills/dev/SKILL.md`).
 
 | Módulo | Documento | Rota |
 | --- | --- | --- |

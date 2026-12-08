@@ -1,6 +1,6 @@
 # Mapa do projeto
 
-**Hub central:** liga requisitos, módulos, telas, dados, regras e integrações. Toda implementação deve **manter este mapa e os links entre pontos atualizados** (ver `.agents/skills/_shared/documentacao-modulo.md`).
+**Hub central:** liga requisitos, módulos, telas, dados, regras e integrações. Toda implementação deve **manter este mapa e os links entre pontos atualizados** (ver skill `dev` em `.agents/skills/dev/SKILL.md`).
 
 ## Como navegar a documentação
 
@@ -112,7 +112,7 @@ Atualizar esta tabela quando criar rota, tela, tipo em `catalogo`, tabela no ban
 
 **Autenticação:** `src/proxy.ts`, `src/lib/auth/*`, `src/app/api/auth/*`, `src/context/auth-context.tsx`. Rotas da aplicação exigem cookie `lc_session`, exceto `/login` e `/api/auth/*`.
 
-**Estado em memória (protótipo):** `getCadastros` / `set*` em `src/data/catalogo.ts` — substituir por API/PostgreSQL conforme [stack.md](stack.md) e skill `make-functional`.
+**Estado em memória (protótipo):** `getCadastros` / `set*` em `src/data/catalogo.ts` — substituir por API/PostgreSQL conforme [stack.md](stack.md) e skill `dev`.
 
 ---
 
