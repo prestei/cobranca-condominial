@@ -20,5 +20,6 @@ Documentação **por módulo funcional**. Cada implementação ou alteração re
 | Notificações internas | [notificacoes.md](notificacoes.md) | `/notificacoes` (sino no header) |
 | Assistente de ajuda (IA) | [ajuda-assistente.md](ajuda-assistente.md) | botão fixo (global) + `/api/ajuda/assistente` |
 | Integração Superlógica | [integracao-superlogica.md](integracao-superlogica.md) | (backend / jobs) |
+| Integração WhatsApp | [integracao-whatsapp.md](integracao-whatsapp.md) | `/disparos-whatsapp` |
 
 Documentos marcados com link ainda podem estar em esboço — criar ou completar na primeira implementação do módulo.

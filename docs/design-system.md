@@ -1,6 +1,6 @@
 # Design system
 
-Tokens em `src/app/globals.css` (`@theme`). Tipografia: **Open Sans** self-hosted (`src/app/fonts/open-sans/`, `src/lib/fonts/open-sans.ts` + `next/font/local`; sem fetch ao Google Fonts no dev). **Componentes de UI reutilizáveis** em `src/components/ui/` (`@/components/ui/...`). **Casca da aplicação** em `src/components/layout/`. **Telas e fluxos por módulo** em subpastas (`atendimentos/`, `debitos/`, etc.). A rota `/design-system` é o arquivo `src/pages/design-system.tsx`, que só lista componentes de `ui/` e `layout/`.
+Tokens em `src/app/globals.css` (`@theme`). Tipografia: **Open Sans** self-hosted (`src/app/fonts/open-sans/`, `src/shared/lib/open-sans.ts` + alias `@/lib/fonts/open-sans`; `next/font/local`; sem fetch ao Google Fonts no dev). **Componentes de UI reutilizáveis** em `src/components/ui/` (`@/components/ui/...`). **Casca da aplicação** em `src/components/layout/`. **Telas** em `src/app/(pages)/<rota>/page.tsx`; componentes por módulo em `src/components/<modulo>/`. A rota `/design-system` é o arquivo `src/pages/design-system.tsx`, que só lista componentes de `ui/` e `layout/`.
 
 ## Componentes
 
@@ -28,7 +28,7 @@ Importar primitivos de `@/components/ui/...` e layout de `@/components/layout/..
 | `Table`, `TableHeader`, `TableBody`, `TableRow`, `TableHead`, `TableCell`, `TableEmpty`, … | `ui/table.tsx` | Listagens tabulares com scroll horizontal no container. |
 | `Pagination` | `ui/pagination.tsx` | Paginação de listagem. Padrão: 20 registros por página. |
 | `EmptyState` | `ui/empty-state.tsx` | Sem dados: título, descrição, ícone e ação opcionais. |
-| `Skeleton`, `SkeletonListPage`, `SkeletonTable`, `SkeletonMetrics`, `SkeletonDashboard`, `SkeletonSidebarNav`, `SkeletonAppHeader`, … | `ui/skeleton.tsx` | Loading padrão: blocos com pulse (`motion-safe:animate-pulse`). Não usar spinner/`Loader2` nem texto “Carregando…” em tela cheia. Shell usa `SkeletonSidebarNav` + `SkeletonAppHeader` (`headerCarregando`) durante a sessão. |
+| `Skeleton`, `SkeletonListPage`, `SkeletonTable`, `SkeletonMetrics`, `SkeletonDashboard`, `SkeletonSidebarNav`, `SkeletonAppHeader`, … | `ui/skeleton.tsx` | Loading padrão: blocos com pulse (`motion-safe:animate-pulse`). Não usar spinner/`Loader2` nem texto “Carregando…” em tela cheia. Shell usa `SkeletonAppShellBrand` + `SkeletonSidebarNav` + `SkeletonAppHeader` (`headerCarregando`) durante a sessão. |
 | `Icon` | `ui/icon.tsx` | Ícones Lucide com tamanhos `sm`, `md`, `lg` e traço padronizado. |
 | `Alert` | `ui/alert.tsx` | Feedback inline. Variantes: `info`, `success`, `warning`, `error` (ícone Lucide por variante). Ação opcional à direita (`action`). |
 | `Dialog`, `DialogContent`, `DialogHeader`, `DialogTitle`, … | `ui/dialog.tsx` | Modal controlado (`open`, `onOpenChange`). Painel centralizado com backdrop, sem `<dialog>` nativo. |
@@ -68,7 +68,7 @@ Barras de rolagem finas e discretas em todo o sistema (`globals.css`, camada `ba
 
 ### Ícone no campo
 
-- **Formulários de Sheet (cadastro/edição):** `Input`, `Textarea` e `Select` aceitam `icon?: LucideIcon`, exibido à esquerda do valor (como em `src/app/usuarios/page.tsx`). Escolha ícones coerentes com o campo (`Building2`, `Hash`, `Mail`, `Phone`, `Lock`, `MapPin`, `UserRound`, `Briefcase`, `Flag`, `Power`, `Star`, `Reply`, `Calendar`, `FileText`, `DoorOpen`, `Link2`, `LayoutGrid`, etc.). No `Select`, o `ChevronDown` à direita permanece.
+- **Formulários de Sheet (cadastro/edição):** `Input`, `Textarea` e `Select` aceitam `icon?: LucideIcon`, exibido à esquerda do valor (como em `src/app/(pages)/usuarios/page.tsx`). Escolha ícones coerentes com o campo (`Building2`, `Hash`, `Mail`, `Phone`, `Lock`, `MapPin`, `UserRound`, `Briefcase`, `Flag`, `Power`, `Star`, `Reply`, `Calendar`, `FileText`, `DoorOpen`, `Link2`, `LayoutGrid`, etc.). No `Select`, o `ChevronDown` à direita permanece.
 - **FilterBar e painéis de filtro:** busca e selects **sem** `icon` — só rótulo acima do campo.
 - **Dicas sob o campo:** use `SheetHelpText` (ícone Info + texto), não `<p className="text-body-sm…">` solto.
 
@@ -280,7 +280,7 @@ O texto mostra o intervalo visível (`1–20 de 35`). As setas, sem rótulo, fic
 | `SkeletonLogin` | Login / Suspense. |
 | `SkeletonCalendar` | Agenda em calendário. |
 | `SkeletonInlineList` | Dropdown compacto (header). |
-| `SkeletonSidebarNav` | Menu lateral do `WorkspaceShell` enquanto a sessão/permissões carregam (blocos no tom navy da sidebar). |
+| `SkeletonAppShellBrand`, `SkeletonSidebarNav` | Marca e menu do `WorkspaceShell` enquanto a sessão/permissões carregam (blocos no tom navy da sidebar). |
 | `SkeletonAppHeader` | Header do `AppShell` (avatar, nome, ações) enquanto a sessão carrega — via `headerCarregando`. |
 
 ```tsx

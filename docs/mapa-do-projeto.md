@@ -105,10 +105,13 @@ Atualizar esta tabela quando criar rota, tela, tipo em `catalogo`, tabela no ban
 | notificacoes | `/notificacoes` (sino no header) | `notificacoes/page.tsx`, `hooks/use-notificacoes.ts` | [notificacoes.md](modulos/notificacoes.md) | `NotificacaoInterna`, `NotificacaoFalha` | `internal_notification`, `notification_failure` | atendimentos (T11), distribuição (T09), dashboard (T18); API `/api/notificacoes/*` |
 | ajuda-assistente | botão fixo (global) | `assistente-flutuante.tsx`, `src/lib/ajuda/assistant-*`, OpenRouter | [ajuda-assistente.md](modulos/ajuda-assistente.md) | — | — | manual `/ajuda`, permissões (`cargos`), `docs/modulos/*`; API `POST /api/ajuda/assistente` |
 | integracao-superlogica | — | (a definir em `src/lib` / API) | [integracao-superlogica.md](modulos/integracao-superlogica.md) | `origensDebito` | `debt`, `import` | importacoes, debitos |
+| integracao-whatsapp | `/disparos-whatsapp` | `disparos-whatsapp/page.tsx` | [integracao-whatsapp.md](modulos/integracao-whatsapp.md) | lote/item disparo | `whatsapp_disparo_lote`, `whatsapp_disparo_item` | debitos, unidades, atendimentos (sem palitagem auto); API `/api/integracao-whatsapp/*`, assistente externo |
 
 **Épico central de importação (Fase 1 — auditoria T01):** [MATRIZ_AUDITORIA_IMPORTACAO_FASE1_T01.md](MATRIZ_AUDITORIA_IMPORTACAO_FASE1_T01.md).
 
 **Shell de navegação:** menu lateral em `src/components/layout/workspace-shell.tsx` (rotas acima).
+
+**Layout do App Router:** páginas em `src/app/(pages)/` (route group — **não** altera URLs); API em `src/app/api/`; globais (`layout.tsx`, `globals.css`, fontes em `fonts/`, service worker) na raiz de `src/app/`; ícones e `manifest.webmanifest` em `public/`.
 
 **Autenticação:** `src/proxy.ts`, `src/lib/auth/*`, `src/app/api/auth/*`, `src/context/auth-context.tsx`. Rotas da aplicação exigem cookie `lc_session`, exceto `/login` e `/api/auth/*`.
 

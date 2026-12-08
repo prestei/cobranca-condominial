@@ -5,9 +5,12 @@ import { Providers } from "@/app/providers";
 import { PWA_HEAD_INSTALL_SCRIPT } from "@/shared/lib/pwa/head-install-snippet";
 import { openSans } from "@/lib/fonts/open-sans";
 import {
+  PWA_APPLE_ICON_PATH,
   PWA_DISPLAY_NAME,
+  PWA_FAVICON_PATH,
   PWA_ICON_192_PATH,
   PWA_ICON_512_PATH,
+  PWA_MANIFEST_PATH,
   PWA_SHORT_NAME,
 } from "@/shared/lib/pwa/branding";
 import "./globals.css";
@@ -16,6 +19,7 @@ export const metadata: Metadata = {
   title: PWA_DISPLAY_NAME,
   description: PWA_DISPLAY_NAME,
   applicationName: PWA_DISPLAY_NAME,
+  manifest: PWA_MANIFEST_PATH,
   appleWebApp: {
     capable: true,
     title: PWA_SHORT_NAME,
@@ -26,11 +30,12 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
+      { url: PWA_FAVICON_PATH, type: "image/png" },
       { url: PWA_ICON_192_PATH, sizes: "192x192", type: "image/png" },
       { url: PWA_ICON_512_PATH, sizes: "512x512", type: "image/png" },
     ],
-    apple: PWA_ICON_192_PATH,
-    shortcut: PWA_ICON_192_PATH,
+    apple: PWA_APPLE_ICON_PATH,
+    shortcut: PWA_FAVICON_PATH,
   },
 };
 

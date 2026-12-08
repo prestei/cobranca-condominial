@@ -86,6 +86,12 @@ export const MODULOS_PERMISSAO = [
     description: "Histórico de alterações no sistema.",
     acoes: ["ler"] as const,
   },
+  {
+    id: "disparos_whatsapp",
+    label: "Disparos WhatsApp",
+    description: "Fila de envio automático pela API oficial do WhatsApp.",
+    acoes: ["ler", "editar"] as const,
+  },
 ] as const;
 
 export type ModuloPermissao = (typeof MODULOS_PERMISSAO)[number]["id"];
@@ -107,6 +113,7 @@ export const ROTAS_MODULO: Array<{ prefix: string; modulo: ModuloPermissao }> = 
   { prefix: "/usuarios", modulo: "usuarios" },
   { prefix: "/cargos", modulo: "cargos" },
   { prefix: "/auditoria", modulo: "auditoria" },
+  { prefix: "/disparos-whatsapp", modulo: "disparos_whatsapp" },
 ];
 
 export function moduloDaRota(pathname: string): ModuloPermissao {

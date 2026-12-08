@@ -20,7 +20,7 @@ Skill única do repositório. Prioridade: **menor diff correto**, **zero poluiç
 
 1. **`docs/stack.md`** — pastas, aliases, `strict`, sem `any`.
 2. **`docs/mapa-do-projeto.md`** + **`docs/modulos/<slug>.md`** do módulo.
-3. **Grep** no mesmo fluxo (`src/app/`, `src/components/`, `src/server/`).
+3. **Grep** no mesmo fluxo (`src/app/(pages)/`, `src/components/`, `src/server/`).
 4. Escopo: o que muda e o que **não** muda.
 
 Perguntar ao usuário só se a ambiguidade mudar comportamento e não estiver nos docs.
@@ -29,7 +29,7 @@ Perguntar ao usuário só se a ambiguidade mudar comportamento e não estiver no
 
 | Camada | Caminho | Regra |
 | --- | --- | --- |
-| Rotas e API | `src/app/` | Padrão do vizinho (`route.ts`, `page.tsx`). |
+| Rotas e API | `src/app/` | Páginas em `(pages)/`; API em `api/`. Padrão do vizinho (`route.ts`, `page.tsx`). |
 | UI global | `src/components/ui/` | Só se **≥2 módulos** precisarem. |
 | Layout | `src/components/layout/` | Não alterar sem impacto global. |
 | Módulo | `src/components/<modulo>/` | Telas e painéis específicos. |

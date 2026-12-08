@@ -1,10 +1,10 @@
 import { obterFirebaseWebPublicConfig, pushFirebaseHabilitadoNoServidor } from "@/lib/notificacoes/firebase-config";
-import { PWA_ICON_192_PATH, PWA_ICON_512_PATH } from "@/shared/lib/pwa/branding";
+import { PWA_ICON_192_PATH, PWA_ICON_512_PATH, PWA_MANIFEST_PATH } from "@/shared/lib/pwa/branding";
 
 const PWA_SW_BODY = `
 /* pwa-service-worker v4 */
 const CACHE_NAME = "cobranca-pwa-v1";
-const PRECACHE_URLS = ["/manifest.webmanifest", "${PWA_ICON_192_PATH}", "${PWA_ICON_512_PATH}"];
+const PRECACHE_URLS = ["${PWA_MANIFEST_PATH}", "${PWA_ICON_192_PATH}", "${PWA_ICON_512_PATH}"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

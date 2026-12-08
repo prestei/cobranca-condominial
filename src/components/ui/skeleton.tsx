@@ -4,10 +4,11 @@ type SkeletonProps = HTMLAttributes<HTMLDivElement>;
 
 /** Bloco base de loading — pulse suave, tokens de superfície. */
 export function Skeleton({ className = "", ...props }: SkeletonProps) {
+  const fundoPadrao = /\bbg-/.test(className) ? "" : "bg-surface-container";
   return (
     <div
       aria-hidden="true"
-      className={`rounded-md bg-surface-container motion-safe:animate-pulse ${className}`}
+      className={`rounded-md motion-safe:animate-pulse ${fundoPadrao} ${className}`.trim()}
       {...props}
     />
   );
@@ -496,6 +497,18 @@ export function SkeletonAppHeader({
   );
 }
 
+/** Faixa da marca no topo da sidebar (mesmas medidas de `AppShellBrand`). */
+export function SkeletonAppShellBrand({ className = "" }: { className?: string }) {
+  return (
+    <div
+      className={`sticky top-0 z-10 flex h-16 shrink-0 items-center border-b border-[#31496C] bg-primary-container px-[14px] ${className}`}
+      aria-hidden="true"
+    >
+      <Skeleton className="h-10 w-52 max-w-full rounded-md bg-[#31496C]/90" />
+    </div>
+  );
+}
+
 /** Menu lateral do AppShell (fundo navy) enquanto a sessão/permissões carregam. */
 export function SkeletonSidebarNav({
   sections = [
@@ -516,16 +529,16 @@ export function SkeletonSidebarNav({
       {sections.map((section, sectionIndex) => (
         <div key={sectionIndex} className="flex flex-col">
           <div className="px-[14px] pb-xs pt-[18px]">
-            <Skeleton className="h-3 w-16 bg-[#31496C]" />
+            <Skeleton className="h-3 w-16 bg-[#31496C]/90" />
           </div>
           {Array.from({ length: section.items }, (_, itemIndex) => (
             <div
               key={itemIndex}
               className="flex min-h-11 items-center gap-md rounded-[10px] px-[14px]"
             >
-              <Skeleton className="size-5 shrink-0 rounded-md bg-[#31496C]" />
+              <Skeleton className="size-5 shrink-0 rounded-md bg-[#31496C]/90" />
               <Skeleton
-                className={`h-3.5 rounded-md bg-[#31496C] ${
+                className={`h-3.5 rounded-md bg-[#31496C]/90 ${
                   itemIndex % 3 === 0 ? "w-28" : itemIndex % 3 === 1 ? "w-24" : "w-32"
                 }`}
               />

@@ -1,0 +1,23 @@
+import { isErrorResponse, requirePermissao, requireSession } from "@/lib/api/require-auth";
+import {
+  integracaoWhatsappConfigurada,
+  listarTemplatesIntegracaoWhatsapp,
+} from "@/lib/integracao-whatsapp/client";
+
+export async function GET() {
+  const session = await requireSession();
+  if (isErrorResponse(session)) return session;
+  const denied = await requirePermissao(session, "disparos_whatsapp", "ler");
+  if (denied) return denied;
+
+  if (!integracaoWhatsappConfigurada()) {
+    return Response.json({ templates: [], integracaoConfigurada: false });
+  }
+
+  try {
+    const templates = await listarTemplatesIntegracaoWhatsapp();
+    return Response.json({ templates, integracaoConfigurada: true });
+  } catch {
+    return Response.json({ templates: [], integracaoConfigurada: true, erro: "falha_listagem" });
+  }
+}

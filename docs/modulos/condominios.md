@@ -16,7 +16,7 @@ Cadastro e gestão dos condomínios da carteira do escritório, base compartilha
 
 Componentes de listagem: `src/components/condominios/condominios-visao-listagem-tabs.tsx`, `condominios-por-cidade-lista.tsx`.
 
-- `/condominios` — `src/app/condominios/page.tsx` — listagem com abas **Por cidade** (`CondominiosPorCidadeLista`, acordeão alinhado à inadimplência) e **Geral** (tabela completa com inadimplência e prazo), barra de visão `CondominiosVisaoListagemTabs` + importar/exportar na mesma faixa da inadimplência; filtros, métricas, CRUD em `Sheet` (etapas Dados → Endereço → Observação), detalhe em `Sheet`, importação/exportação de planilha
+- `/condominios` — `src/app/(pages)/condominios/page.tsx` — listagem com abas **Por cidade** (`CondominiosPorCidadeLista`, acordeão alinhado à inadimplência) e **Geral** (tabela completa com inadimplência e prazo), barra de visão `CondominiosVisaoListagemTabs` + importar/exportar na mesma faixa da inadimplência; filtros, métricas, CRUD em `Sheet` (etapas Dados → Endereço → Observação), detalhe em `Sheet`, importação/exportação de planilha
 - Atalhos: `/unidades?condominio={id}`, `/unidades?condominio={id}&novo=1`
 
 ## Perfis e permissões
