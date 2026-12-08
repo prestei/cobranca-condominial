@@ -15,10 +15,8 @@ ENV_FILE = ROOT / ".env"
 import argparse
 import getpass
 import os
-import pty
 import re
 import secrets as secrets_mod
-import select
 import shlex
 import shutil
 import subprocess
@@ -131,6 +129,8 @@ def run_ssh_paramiko(
 
 
 def _drain_and_wait(pid: int, fd: int) -> int:
+    import select
+
     time.sleep(0.15)
     while True:
         r, _, _ = select.select([fd], [], [], 0.2)
@@ -154,6 +154,9 @@ def _drain_and_wait(pid: int, fd: int) -> int:
 
 
 def _run_with_password(argv: list[str], password: str, timeout: int) -> int:
+    import pty
+    import select
+
     pid, fd = pty.fork()
     if pid == 0:
         os.execvp(argv[0], argv)
