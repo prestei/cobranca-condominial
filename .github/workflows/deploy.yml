@@ -20,54 +20,73 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Configurar SSH
-        env:
-          SSH_KEY: ${{ secrets.VPS_SSH_PRIVATE_KEY }}
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-        run: |
-          set -euo pipefail
-          test -n "${SSH_KEY}" || { echo "Secret VPS_SSH_PRIVATE_KEY ausente"; exit 1; }
-          test -n "${VPS_HOST}" || { echo "Secret VPS_HOST ausente"; exit 1; }
-          mkdir -p ~/.ssh
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
-
       - name: Atualizar código na VPS (git)
+        uses: appleboy/ssh-action@v1.2.5
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          password: ${{ secrets.VPS_SSH_PASSWORD }}
+          port: 22
+          command_timeout: 20m
+          envs: DEPLOY_BRANCH,REMOTE_URL,GITHUB_DEPLOY_TOKEN
+          script: |
+            set -euo pipefail
+            APP_DIR="${{ secrets.VPS_APP_DIR }}"
+            APP_DIR="${APP_DIR:-/opt/cobranca-condominial}"
+            BRANCH="${DEPLOY_BRANCH:-main}"
+            REMOTE_URL="${REMOTE_URL:-https://github.com/prestei/cobranca-condominial.git}"
+            APP_DIR="${APP_DIR}" DEPLOY_BRANCH="${BRANCH}" REMOTE_URL="${REMOTE_URL}" \
+              GITHUB_DEPLOY_TOKEN="${GITHUB_DEPLOY_TOKEN:-}" \
+              python3 "${APP_DIR}/deploy/vps.py" remote git-sync
         env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_USER: ${{ secrets.VPS_USER }}
-          VPS_APP_DIR: ${{ secrets.VPS_APP_DIR }}
-          DEPLOY_REPO_TOKEN: ${{ secrets.DEPLOY_REPO_TOKEN }}
-        run: |
-          set -euo pipefail
-          USER_NAME="${VPS_USER:-root}"
-          APP_DIR="${VPS_APP_DIR:-/opt/cobranca-condominial}"
-          BRANCH="${GITHUB_REF_NAME:-main}"
-          REMOTE_URL="https://github.com/${{ github.repository }}.git"
-          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "${USER_NAME}@${VPS_HOST}" \
-            "APP_DIR='${APP_DIR}' DEPLOY_BRANCH='${BRANCH}' REMOTE_URL='${REMOTE_URL}' \
-            GITHUB_DEPLOY_TOKEN='${DEPLOY_REPO_TOKEN:-}' \
-            python3 '${APP_DIR}/deploy/vps.py' remote git-sync"
+          DEPLOY_BRANCH: ${{ github.ref_name }}
+          REMOTE_URL: https://github.com/${{ github.repository }}.git
+          GITHUB_DEPLOY_TOKEN: ${{ secrets.DEPLOY_REPO_TOKEN }}
+
+      - name: Ajustar .env WhatsApp (produção)
+        uses: appleboy/ssh-action@v1.2.5
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          password: ${{ secrets.VPS_SSH_PASSWORD }}
+          port: 22
+          command_timeout: 5m
+          envs: WHATSAPP_ASSISTANT_API_URL,WHATSAPP_ASSISTANT_INTEGRATION_SECRET
+          script: |
+            set -euo pipefail
+            APP_DIR="${{ secrets.VPS_APP_DIR }}"
+            APP_DIR="${APP_DIR:-/opt/cobranca-condominial}"
+            ENV_FILE="${APP_DIR}/.env"
+            [ -f "${ENV_FILE}" ] || exit 0
+            ensure_env() {
+              local key="$1" val="$2"
+              [ -n "${val:-}" ] || return 0
+              if grep -qE "^${key}=" "${ENV_FILE}" 2>/dev/null; then
+                sed -i "s|^${key}=.*|${key}=${val}|" "${ENV_FILE}"
+              else
+                printf '\n%s=%s\n' "${key}" "${val}" >> "${ENV_FILE}"
+              fi
+            }
+            ensure_env WHATSAPP_ASSISTANT_API_URL "${WHATSAPP_ASSISTANT_API_URL:-https://assistente.prestei.com}"
+            ensure_env WHATSAPP_ASSISTANT_INTEGRATION_SECRET "${WHATSAPP_ASSISTANT_INTEGRATION_SECRET:-}"
+        env:
+          WHATSAPP_ASSISTANT_API_URL: https://assistente.prestei.com
+          WHATSAPP_ASSISTANT_INTEGRATION_SECRET: ${{ secrets.WHATSAPP_INTEGRATION_SECRET }}
 
       - name: Deploy na VPS (reset opcional)
-        env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_USER: ${{ secrets.VPS_USER }}
-          VPS_APP_DIR: ${{ secrets.VPS_APP_DIR }}
-          RESET_PRODUCAO: ${{ github.event_name == 'workflow_dispatch' && inputs.reset_producao == true && '1' || '' }}
-        run: |
-          set -euo pipefail
-          USER_NAME="${VPS_USER:-root}"
-          APP_DIR="${VPS_APP_DIR:-/opt/cobranca-condominial}"
-          if [[ "${RESET_PRODUCAO}" == "1" ]]; then
-            echo "==> Reset produção: banco identidade mínima + deploy"
-            ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "${USER_NAME}@${VPS_HOST}" \
-              "APP_DIR='${APP_DIR}' python3 '${APP_DIR}/deploy/vps.py' remote reset"
-          else
-            ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "${USER_NAME}@${VPS_HOST}" \
-              "APP_DIR='${APP_DIR}' python3 '${APP_DIR}/deploy/vps.py' remote deploy"
-          fi
+        uses: appleboy/ssh-action@v1.2.5
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          password: ${{ secrets.VPS_SSH_PASSWORD }}
+          port: 22
+          command_timeout: 40m
+          script: |
+            set -euo pipefail
+            APP_DIR="${{ secrets.VPS_APP_DIR }}"
+            APP_DIR="${APP_DIR:-/opt/cobranca-condominial}"
+            if [[ "${{ github.event_name == 'workflow_dispatch' && inputs.reset_producao == true && '1' || '' }}" == "1" ]]; then
+              APP_DIR="${APP_DIR}" python3 "${APP_DIR}/deploy/vps.py" remote reset
+            else
+              APP_DIR="${APP_DIR}" python3 "${APP_DIR}/deploy/vps.py" remote deploy
+            fi
