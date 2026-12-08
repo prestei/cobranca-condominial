@@ -2,10 +2,10 @@
 
 import { forwardRef, useEffect, useImperativeHandle, useState } from "react";
 import { FileText, Flag } from "lucide-react";
-import { Button } from "@/components/button";
-import { FormField, Select, Textarea } from "@/components/input";
-import { SheetHelpText } from "@/components/sheet";
-import { useToast } from "@/components/toast";
+import { Button } from "@/components/ui/button";
+import { FormField, Select, Textarea } from "@/components/ui/input";
+import { SheetHelpText } from "@/components/ui/sheet";
+import { useToast } from "@/components/ui/toast";
 import { statusEncaminhamentoJuridico } from "@/data/catalogo";
 
 const opcoesStatusAdvogado = statusEncaminhamentoJuridico.filter(

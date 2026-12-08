@@ -2,8 +2,8 @@
 
 import { useEffect, useId, useMemo, useState } from "react";
 import { ArrowRight, Handshake, Loader2 } from "lucide-react";
-import { Button } from "@/components/button";
-import { Icon } from "@/components/icon";
+import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
 import {
   Dialog,
   DialogContent,
@@ -11,12 +11,12 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/dialog";
-import { FormField, Select, Textarea } from "@/components/input";
-import { useToast } from "@/components/toast";
+} from "@/components/ui/dialog";
+import { FormField, Select, Textarea } from "@/components/ui/input";
+import { useToast } from "@/components/ui/toast";
 import { formatarMoeda, type PropostaNegociacao } from "@/data/catalogo";
 import type { AcaoProximoPassoNegociacao, DestinoAnaliseNegociacao } from "@/data/catalogo";
-import { useCadastros } from "@/hooks/use-cadastros";
+import { useCadastros } from "@/context/cadastros-context";
 import { usePermissao } from "@/hooks/use-permissao";
 import { rotuloAcaoProximoPassoNegociacao } from "@/lib/negociacoes/helpers";
 import type { NegociacaoProximoPassoResumo } from "@/lib/negociacoes/next-step-decision";

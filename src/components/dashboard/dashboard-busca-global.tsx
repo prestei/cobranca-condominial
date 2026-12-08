@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Search } from "lucide-react";
-import { Icon } from "@/components/icon";
-import { Input } from "@/components/input";
-import { Skeleton } from "@/components/skeleton";
+import { Icon } from "@/components/ui/icon";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { BuscaGlobalResultado } from "@/lib/dashboard/busca-global";
 
 type Props = {

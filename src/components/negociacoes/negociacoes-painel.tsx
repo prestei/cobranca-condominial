@@ -3,25 +3,25 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Briefcase, CalendarX2, CircleCheck, Clock, Handshake, ListChecks, TriangleAlert, type LucideIcon } from "lucide-react";
-import { Button } from "@/components/button";
-import { EmptyState } from "@/components/empty-state";
-import { Icon } from "@/components/icon";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Icon } from "@/components/ui/icon";
 import { EncaminhamentoJuridicoSheet } from "@/components/juridico/encaminhamento-juridico-sheet";
 import {
   NegociacoesPorCondominioLista,
   type GrupoPropostasCondominio,
 } from "@/components/negociacoes/negociacoes-por-condominio-lista";
-import { PAGE_SIZE, Pagination } from "@/components/pagination";
+import { PAGE_SIZE, Pagination } from "@/components/ui/pagination";
 import { PropostaNegociacaoCard } from "@/components/negociacoes/proposta-negociacao-card";
 import { NegociacoesVisaoListagemTabs } from "@/components/negociacoes/negociacoes-visao-listagem-tabs";
-import { Tabs, TabsContent } from "@/components/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import {
   nomeCondominio,
   statusPropostaNegociacao,
   type Cadastros,
   type PropostaNegociacao,
 } from "@/data/catalogo";
-import { useToast } from "@/components/toast";
+import { useToast } from "@/components/ui/toast";
 import { usePermissao } from "@/hooks/use-permissao";
 import type { ResumoAcordo } from "@/lib/acordos/resumo";
 import { negociacaoExigeIntervencaoAdvogado } from "@/lib/negociacoes/helpers";

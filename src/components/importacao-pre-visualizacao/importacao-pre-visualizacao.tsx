@@ -2,10 +2,10 @@
 
 import { Fragment, useId, useMemo, useState } from "react";
 import { Eye } from "lucide-react";
-import { Alert } from "@/components/alert";
-import { Button } from "@/components/button";
-import { Icon } from "@/components/icon";
-import { PAGE_SIZE, Pagination } from "@/components/pagination";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
+import { PAGE_SIZE, Pagination } from "@/components/ui/pagination";
 import {
   Table,
   TableBody,
@@ -14,7 +14,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/table";
+} from "@/components/ui/table";
 import { CelulaEdicaoImportacaoPrevia } from "@/components/importacao-pre-visualizacao/celula-edicao-importacao-previa";
 import { DetalheLinhaImportacao } from "@/components/importacao-pre-visualizacao/detalhe-linha-importacao";
 import { colunasPreVisualizacaoPorModulo } from "@/components/importacao-pre-visualizacao/config-modulos";
@@ -30,8 +30,8 @@ import {
 } from "@/shared/lib/importacao";
 import type { PreviewImportacaoModulo } from "@/shared/types/preview-importacao-modulo";
 import type { PreviewImportacaoDebitos, ResultadoCorrecaoPreviewDebitos } from "@/shared/types/debitos-import-preview";
-import { FormField, Input } from "@/components/input";
-import { useToast } from "@/components/toast";
+import { FormField, Input } from "@/components/ui/input";
+import { useToast } from "@/components/ui/toast";
 
 function mapLinhasUi(
   linhas: LinhaPreVisualizacaoSerializada[],

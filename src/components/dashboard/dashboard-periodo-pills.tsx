@@ -1,7 +1,7 @@
 "use client";
 
 import { CalendarDays } from "lucide-react";
-import { Icon } from "@/components/icon";
+import { Icon } from "@/components/ui/icon";
 import type { PeriodPreset, PeriodValue } from "@/lib/periodo";
 
 const ATALHOS: Array<{ id: PeriodPreset; label: string }> = [

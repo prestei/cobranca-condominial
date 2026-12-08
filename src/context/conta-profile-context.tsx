@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
-import { ContaProfileSheet } from "@/components/conta-profile-sheet";
+import { ContaProfileSheet } from "@/components/layout/conta-profile-sheet";
 
 type ContaProfileContextValue = {
   openContaProfile: () => void;

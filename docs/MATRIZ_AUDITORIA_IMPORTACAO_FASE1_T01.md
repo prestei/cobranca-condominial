@@ -8,7 +8,7 @@
 
 Não há `schema.prisma` no repositório. O contrato de dados é o modelo lógico em [banco.md](banco.md) e os tipos em `src/data/catalogo.ts`. Persistência atual: catálogo em memória (protótipo), com APIs alinhadas ao modelo PostgreSQL.
 
-Referências: menu em `src/components/workspace-shell.tsx`; mapa em [mapa-do-projeto.md](mapa-do-projeto.md); centro em `src/lib/importacao-centro/` e [modulos/importacoes.md](modulos/importacoes.md).
+Referências: menu em `src/components/layout/workspace-shell.tsx`; mapa em [mapa-do-projeto.md](mapa-do-projeto.md); centro em `src/lib/importacao-centro/` e [modulos/importacoes.md](modulos/importacoes.md).
 
 ---
 

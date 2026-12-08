@@ -1,50 +1,50 @@
 # Design system
 
-Tokens em `src/app/globals.css` (`@theme`). Tipografia: **Open Sans** self-hosted (`src/app/fonts/open-sans/`, `src/lib/fonts/open-sans.ts` + `next/font/local`; sem fetch ao Google Fonts no dev). Componentes globais em `src/components/` — importar de `@/components/...` e usar em qualquer página. A rota `/design-system` é o arquivo `src/pages/design-system.tsx`, que só lista esses componentes.
+Tokens em `src/app/globals.css` (`@theme`). Tipografia: **Open Sans** self-hosted (`src/app/fonts/open-sans/`, `src/lib/fonts/open-sans.ts` + `next/font/local`; sem fetch ao Google Fonts no dev). **Componentes de UI reutilizáveis** em `src/components/ui/` (`@/components/ui/...`). **Casca da aplicação** em `src/components/layout/`. **Telas e fluxos por módulo** em subpastas (`atendimentos/`, `debitos/`, etc.). A rota `/design-system` é o arquivo `src/pages/design-system.tsx`, que só lista componentes de `ui/` e `layout/`.
 
 ## Componentes
 
-Importar sempre de `@/components/...`. Não recriar markup ou estilos locais equivalentes.
+Importar primitivos de `@/components/ui/...` e layout de `@/components/layout/...`. Não recriar markup ou estilos locais equivalentes.
 
 | Componente | Arquivo | Uso |
 | --- | --- | --- |
-| `Button` | `button.tsx` | Ações. Variantes: `primary`, `secondary`, `surface` (toolbar: Importar, Exportar, Limpar), `outline`, `ghost`, `critical`. Tamanhos: `sm`, `md`, `lg`. Filtrar em `FilterBar` usa `primary`. |
-| `Input`, `Textarea`, `Select` | `input.tsx` | Campos de formulário compactos. Em Sheets de cadastro, `Input`, `Textarea` e `Select` aceitam `icon?: LucideIcon` à esquerda (o `Select` mantém também o `ChevronDown` à direita). **FilterBar** e painéis de filtro **sem** ícone interno. O `Select` abre com o campo Buscar. Prop `invalid` para erro. |
-| `PeriodInput` | `period-input.tsx` | Um campo de período: atalhos (hoje, ontem, 7 dias, 30 dias, este mês, todos) e intervalo personalizado no mesmo controle. |
-| `Checkbox`, `Radio`, `Switch` | `input.tsx` | Controles de seleção com estilo primário. |
-| `CheckboxField`, `RadioField`, `SwitchField` | `input.tsx` | Label ao lado do controle (e descrição opcional). |
-| `FormField` | `input.tsx` | Label, obrigatório (`required`) e mensagem de erro. Prop opcional `labelId` para `aria-labelledby` em grupos customizados. |
-| `IconChoiceGroup` | `icon-choice-group.tsx` | `layout`: `grid` (grade), `row` (ícones em uma linha), `segmented` (barra Sim/Não). |
-| `FiltrosSection` | `filtros-section.tsx` | Título **Filtros** (`text-label-lg`), espaçamento curto e seta para expandir/recolher. Envolve o `FilterBar` em todas as listagens. |
-| `FilterBar` | `filter-bar.tsx` | Barra de filtros de listagem: busca, selects, data, período, Limpar e Filtrar. Campos sem ícone interno. |
-| `PercentuaisInadimplenciaGlossario` | `percentuais-inadimplencia-glossario.tsx` | Bloco com as fórmulas **% de inadimplência (valor)** e **(unidades)** (glossário da proposta). |
-| `ValorEmitidoCampo` | `valor-emitido-campo.tsx` | Valor total emitido no mês da data-base (um condomínio filtrado em `/debitos`): denominador do % de inadimplência (valor). |
-| `Badge` | `badge.tsx` | Etiquetas. Variantes: `primary`, `secondary`, `neutral` (fundo claro, texto escuro), `success`, `error` (subtle Bootstrap: fundo claro + texto emphasis). |
-| `Tabs`, `TabsList`, `TabsTrigger`, `TabsContent` | `tabs.tsx` | Navegação por abas (client component). |
-| `CardMetric` | `card-metric.tsx` | Cartão de métrica compacto (`p-md`, ícone `size-9` em caixa `rounded-lg`). Ordem fixa: **valor** (`text-metric` / 22px bold) → **rótulo** (`text-body-md` / 14px) → **detalhe** (`text-body-sm` / 12px, opcional). Sem faixa lateral. Sempre `w-full` (preenche a coluna; não encolhe ao conteúdo). Grid típico **4 colunas** no desktop. |
-| `CardMetricRow` | `card-metric-row.tsx` | Linha de `CardMetric`: carrossel com snap no mobile (avanço automático a cada 5s e pontos de posição); grid no desktop com colunas de **largura igual** (`desktopCols`, padrão **4**). Respeita `prefers-reduced-motion` (sem autoplay). |
-| `KpiMobileCard` | `kpi-mobile-card.tsx` | Mesmo padrão visual do `CardMetric` para listagens mobile (&lt;768px). |
-| `GraficoBarras`, `GraficoColunas`, `GraficoEmpilhado`, `GraficoRosca`, `GraficoLinha`, `GraficoLinhasMultiplas`, `GraficoMisto`, `Sparkline` | `charts.tsx` | Gráficos de relatório e da home. Crescem ao entrar na tela e de novo quando `chave` muda. Sem dados, recebem o vazio da página. `GraficoMisto` combina barras (eixo esquerdo) e linha com pontos (eixo direito). `GraficoLinhasMultiplas` e `Sparkline` alimentam o painel de inadimplência por situação. |
-| `Table`, `TableHeader`, `TableBody`, `TableRow`, `TableHead`, `TableCell`, `TableEmpty`, … | `table.tsx` | Listagens tabulares com scroll horizontal no container. |
-| `Pagination` | `pagination.tsx` | Paginação de listagem. Padrão: 20 registros por página. |
-| `EmptyState` | `empty-state.tsx` | Sem dados: título, descrição, ícone e ação opcionais. |
-| `Skeleton`, `SkeletonListPage`, `SkeletonTable`, `SkeletonMetrics`, `SkeletonDashboard`, `SkeletonSidebarNav`, `SkeletonAppHeader`, … | `skeleton.tsx` | Loading padrão: blocos com pulse (`motion-safe:animate-pulse`). Não usar spinner/`Loader2` nem texto “Carregando…” em tela cheia. Shell usa `SkeletonSidebarNav` + `SkeletonAppHeader` (`headerCarregando`) durante a sessão. |
-| `Icon` | `icon.tsx` | Ícones Lucide com tamanhos `sm`, `md`, `lg` e traço padronizado. |
-| `Alert` | `alert.tsx` | Feedback inline. Variantes: `info`, `success`, `warning`, `error` (ícone Lucide por variante). Ação opcional à direita (`action`). |
-| `Dialog`, `DialogContent`, `DialogHeader`, `DialogTitle`, … | `dialog.tsx` | Modal controlado (`open`, `onOpenChange`). Painel centralizado com backdrop, sem `<dialog>` nativo. |
-| `ConfirmDialog` | `confirm-dialog.tsx` | Confirmação com título, descrição, cancelar e confirmar. Usa `Dialog`. |
-| `Sheet`, `SheetContent`, `SheetHeader`, `SheetTitle`, `SheetBody`, `SheetFooter`, `SheetClose`, … | `sheet.tsx` | Painel lateral para cadastro (`open`, `onOpenChange`). Ancorado à direita, largura máx. padrão `max-w-sheet` (`calc(32rem + 150px)` em `@theme`); `SheetContent size="wide"` → 52rem e `size="xl"` → `min(96vw, 80rem)` somente quando documentado para a tela. Use `SheetForm`, `SheetHeaderLead`, `SheetHeaderIcon`, `SheetPanel`, `SheetToggleRow`, `SheetHelpText` e `SheetFooterForm` como padrão de formulário. |
-| `MatrizPermissoesCargo` | `matriz-permissoes-cargo.tsx` | Permissões do cargo no sheet `/cargos`: contador e barra de progresso, **Restaurar padrão** / **Desmarcar tudo**, cartão por área e checkboxes (Consultar, Cadastrar, Alterar, Excluir, Exportar dados). |
-| `FormSteps` | `form-steps.tsx` | Indicador das etapas de um formulário grande dentro do `Sheet`. |
-| `ToastProvider`, `useToast` | `toast.tsx` | Notificações temporárias; envolver a app com `ToastProvider` (ver `app/providers.tsx`). O viewport usa a Popover API (top layer) para permanecer acima de `Sheet` e `Dialog` nativos (`showModal`). |
-| `AppShell`, `AppShellSidebar`, `AppShellNavLink`, … | `app-shell.tsx` | Modelo clássico: sidebar navy, top bar, drawer mobile (961px). |
-| `WorkspaceShell` | `workspace-shell.tsx` | Casca das telas internas: `AppShell` com cobrança, carteira, análise e operação. Relatórios fica em Análise. |
-| `PageHeader`, `PageContent` | `page-header.tsx` | Título com ícone Lucide opcional (`icon`) em caixa `size-9` arredondada (`bg-primary-fixed/40 text-primary-container`), descrição opcional (`text-body-sm`, bloco até `max-w-2xl`) e ações. Layout em flex: texto não encolhe com títulos curtos; ações à direita no desktop. |
+| `Button` | `ui/button.tsx` | Ações. Variantes: `primary`, `secondary`, `surface` (toolbar: Importar, Exportar, Limpar), `outline`, `ghost`, `critical`. Tamanhos: `sm`, `md`, `lg`. Filtrar em `FilterBar` usa `primary`. |
+| `Input`, `Textarea`, `Select` | `ui/input.tsx` | Campos de formulário compactos. Em Sheets de cadastro, `Input`, `Textarea` e `Select` aceitam `icon?: LucideIcon` à esquerda (o `Select` mantém também o `ChevronDown` à direita). **FilterBar** e painéis de filtro **sem** ícone interno. O `Select` abre com o campo Buscar. Prop `invalid` para erro. |
+| `PeriodInput` | `ui/period-input.tsx` | Um campo de período: atalhos (hoje, ontem, 7 dias, 30 dias, este mês, todos) e intervalo personalizado no mesmo controle. |
+| `Checkbox`, `Radio`, `Switch` | `ui/input.tsx` | Controles de seleção com estilo primário. |
+| `CheckboxField`, `RadioField`, `SwitchField` | `ui/input.tsx` | Label ao lado do controle (e descrição opcional). |
+| `FormField` | `ui/input.tsx` | Label, obrigatório (`required`) e mensagem de erro. Prop opcional `labelId` para `aria-labelledby` em grupos customizados. |
+| `IconChoiceGroup` | `ui/icon-choice-group.tsx` | `layout`: `grid` (grade), `row` (ícones em uma linha), `segmented` (barra Sim/Não). |
+| `FiltrosSection` | `ui/filtros-section.tsx` | Título **Filtros** (`text-label-lg`), espaçamento curto e seta para expandir/recolher. Envolve o `FilterBar` em todas as listagens. |
+| `FilterBar` | `ui/filter-bar.tsx` | Barra de filtros de listagem: busca, selects, data, período, Limpar e Filtrar. Campos sem ícone interno. |
+| `PercentuaisInadimplenciaGlossario` | `debitos/percentuais-inadimplencia-glossario.tsx` | Bloco com as fórmulas **% de inadimplência (valor)** e **(unidades)** (glossário da proposta). |
+| `ValorEmitidoCampo` | `debitos/valor-emitido-campo.tsx` | Valor total emitido no mês da data-base (um condomínio filtrado em `/debitos`): denominador do % de inadimplência (valor). |
+| `Badge` | `ui/badge.tsx` | Etiquetas. Variantes: `primary`, `secondary`, `neutral` (fundo claro, texto escuro), `success`, `error` (subtle Bootstrap: fundo claro + texto emphasis). |
+| `Tabs`, `TabsList`, `TabsTrigger`, `TabsContent` | `ui/tabs.tsx` | Navegação por abas (client component). |
+| `CardMetric` | `ui/card-metric.tsx` | Cartão de métrica compacto (`p-md`, ícone `size-9` em caixa `rounded-lg`). Ordem fixa: **valor** (`text-metric` / 22px bold) → **rótulo** (`text-body-md` / 14px) → **detalhe** (`text-body-sm` / 12px, opcional). Sem faixa lateral. Sempre `w-full` (preenche a coluna; não encolhe ao conteúdo). Grid típico **4 colunas** no desktop. |
+| `CardMetricRow` | `ui/card-metric-row.tsx` | Linha de `CardMetric`: carrossel com snap no mobile (avanço automático a cada 5s e pontos de posição); grid no desktop com colunas de **largura igual** (`desktopCols`, padrão **4**). Respeita `prefers-reduced-motion` (sem autoplay). |
+| `KpiMobileCard` | `ui/kpi-mobile-card.tsx` | Mesmo padrão visual do `CardMetric` para listagens mobile (&lt;768px). |
+| `GraficoBarras`, `GraficoColunas`, `GraficoEmpilhado`, `GraficoRosca`, `GraficoLinha`, `GraficoLinhasMultiplas`, `GraficoMisto`, `Sparkline` | `ui/charts.tsx` | Gráficos de relatório e da home. Crescem ao entrar na tela e de novo quando `chave` muda. Sem dados, recebem o vazio da página. `GraficoMisto` combina barras (eixo esquerdo) e linha com pontos (eixo direito). `GraficoLinhasMultiplas` e `Sparkline` alimentam o painel de inadimplência por situação. |
+| `Table`, `TableHeader`, `TableBody`, `TableRow`, `TableHead`, `TableCell`, `TableEmpty`, … | `ui/table.tsx` | Listagens tabulares com scroll horizontal no container. |
+| `Pagination` | `ui/pagination.tsx` | Paginação de listagem. Padrão: 20 registros por página. |
+| `EmptyState` | `ui/empty-state.tsx` | Sem dados: título, descrição, ícone e ação opcionais. |
+| `Skeleton`, `SkeletonListPage`, `SkeletonTable`, `SkeletonMetrics`, `SkeletonDashboard`, `SkeletonSidebarNav`, `SkeletonAppHeader`, … | `ui/skeleton.tsx` | Loading padrão: blocos com pulse (`motion-safe:animate-pulse`). Não usar spinner/`Loader2` nem texto “Carregando…” em tela cheia. Shell usa `SkeletonSidebarNav` + `SkeletonAppHeader` (`headerCarregando`) durante a sessão. |
+| `Icon` | `ui/icon.tsx` | Ícones Lucide com tamanhos `sm`, `md`, `lg` e traço padronizado. |
+| `Alert` | `ui/alert.tsx` | Feedback inline. Variantes: `info`, `success`, `warning`, `error` (ícone Lucide por variante). Ação opcional à direita (`action`). |
+| `Dialog`, `DialogContent`, `DialogHeader`, `DialogTitle`, … | `ui/dialog.tsx` | Modal controlado (`open`, `onOpenChange`). Painel centralizado com backdrop, sem `<dialog>` nativo. |
+| `ConfirmDialog` | `ui/confirm-dialog.tsx` | Confirmação com título, descrição, cancelar e confirmar. Usa `Dialog`. |
+| `Sheet`, `SheetContent`, `SheetHeader`, `SheetTitle`, `SheetBody`, `SheetFooter`, `SheetClose`, … | `ui/sheet.tsx` | Painel lateral para cadastro (`open`, `onOpenChange`). Ancorado à direita, largura máx. padrão `max-w-sheet` (`calc(32rem + 150px)` em `@theme`); `SheetContent size="wide"` → 52rem e `size="xl"` → `min(96vw, 80rem)` somente quando documentado para a tela. Use `SheetForm`, `SheetHeaderLead`, `SheetHeaderIcon`, `SheetPanel`, `SheetToggleRow`, `SheetHelpText` e `SheetFooterForm` como padrão de formulário. |
+| `MatrizPermissoesCargo` | `cargos/matriz-permissoes-cargo.tsx` | Permissões do cargo no sheet `/cargos`: contador e barra de progresso, **Restaurar padrão** / **Desmarcar tudo**, cartão por área e checkboxes (Consultar, Cadastrar, Alterar, Excluir, Exportar dados). |
+| `FormSteps` | `ui/form-steps.tsx` | Indicador das etapas de um formulário grande dentro do `Sheet`. |
+| `ToastProvider`, `useToast` | `ui/toast.tsx` | Notificações temporárias; envolver a app com `ToastProvider` (ver `app/providers.tsx`). O viewport usa a Popover API (top layer) para permanecer acima de `Sheet` e `Dialog` nativos (`showModal`). |
+| `AppShell`, `AppShellSidebar`, `AppShellNavLink`, … | `layout/app-shell.tsx` | Modelo clássico: sidebar navy, top bar, drawer mobile (961px). |
+| `WorkspaceShell` | `layout/workspace-shell.tsx` | Casca das telas internas: `AppShell` com cobrança, carteira, análise e operação. Relatórios fica em Análise. |
+| `PageHeader`, `PageContent` | `layout/page-header.tsx` | Título com ícone Lucide opcional (`icon`) em caixa `size-9` arredondada (`bg-primary-fixed/40 text-primary-container`), descrição opcional (`text-body-sm`, bloco até `max-w-2xl`) e ações. Layout em flex: texto não encolhe com títulos curtos; ações à direita no desktop. |
 | `AtalhosContatoAtendente` | `atendimentos/atalhos-contato-atendente.tsx` | Só visão **Atendente** na fila: titular + botões **WhatsApp** (secondary/brass) e **E-mail** (outline brass); `compacto` na tabela desktop. Abre `wa.me`/`mailto` e dispara o sheet de palitagem — sem envio pelo servidor. |
 
 ## Gráficos
 
-Use os componentes de `charts.tsx` dentro de um cartão da página (`rounded-xl border border-border-subtle bg-surface-card p-lg shadow-card`). Passe `chave` com o recorte dos dados: o desenho cresce de novo quando o filtro muda. `TomGrafico`: `navy`, `brass`, `settled`, `pending`, `critical`, `mist`.
+Use os componentes de `ui/charts.tsx` dentro de um cartão da página (`rounded-xl border border-border-subtle bg-surface-card p-lg shadow-card`). Passe `chave` com o recorte dos dados: o desenho cresce de novo quando o filtro muda. `TomGrafico`: `navy`, `brass`, `settled`, `pending`, `critical`, `mist`.
 
 ## Scroll
 
@@ -262,7 +262,7 @@ O texto mostra o intervalo visível (`1–20 de 35`). As setas, sem rótulo, fic
 
 ## Loading (skeleton)
 
-**Padrão obrigatório:** enquanto a tela ou o painel busca dados, use os componentes de `@/components/skeleton`.
+**Padrão obrigatório:** enquanto a tela ou o painel busca dados, use os componentes de `@/components/ui/skeleton`.
 
 **Proibido** como loading de conteúdo: spinner/`Loader2`/`animate-spin`, texto “Carregando…”, ou `EmptyState` com ícone circular. Em campos compactos (ex.: busca), use um bloco `Skeleton` pequeno no lugar do spinner.
 
@@ -458,4 +458,4 @@ Breakpoint do drawer mobile: **961px**. Catálogo de componentes em `/design-sys
 
 ## Novos componentes
 
-Só criar componente global após alinhamento com o time. Ao adicionar: implementar em `src/components/`, documentar neste arquivo e incluir o exemplo em `src/pages/design-system.tsx`.
+Só criar componente global após alinhamento com o time. Ao adicionar: implementar em `src/components/ui/`, documentar neste arquivo e incluir o exemplo em `src/pages/design-system.tsx`.

@@ -1,7 +1,7 @@
 "use client";
 
 import { CircleCheck, Clock, Gavel, Scale, type LucideIcon } from "lucide-react";
-import { Icon } from "@/components/icon";
+import { Icon } from "@/components/ui/icon";
 
 export type MetricasJuridicoAdvogado = {
   total: number;

@@ -2,7 +2,7 @@
 
 import { useId } from "react";
 import { Network } from "lucide-react";
-import { Icon } from "@/components/icon";
+import { Icon } from "@/components/ui/icon";
 import {
   Sheet,
   SheetBody,
@@ -16,7 +16,7 @@ import {
   SheetHeaderLead,
   SheetHeaderText,
   SheetTitle,
-} from "@/components/sheet";
+} from "@/components/ui/sheet";
 import {
   DistribuicaoAutomaticaConfigForm,
   useDistribuicaoAutomaticaConfig,

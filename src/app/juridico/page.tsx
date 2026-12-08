@@ -4,18 +4,18 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { resolverPerfilOperacional } from "@/lib/perfil-operacional";
 import { ehAdministradora } from "@/lib/permissions/check";
 import { Clock, FileText, Pencil, Scale, Trash2 } from "lucide-react";
-import { Badge } from "@/components/badge";
-import { Button } from "@/components/button";
-import { ConfirmDialog } from "@/components/confirm-dialog";
-import { CardMetric } from "@/components/card-metric";
-import { KpiMobileCard } from "@/components/kpi-mobile-card";
-import { EmptyState } from "@/components/empty-state";
-import { FilterBar } from "@/components/filter-bar";
-import { FiltrosSection } from "@/components/filtros-section";
-import { Icon } from "@/components/icon";
-import { PAGE_SIZE, Pagination } from "@/components/pagination";
-import { PageContent, PageHeader } from "@/components/page-header";
-import { SkeletonListPage } from "@/components/skeleton";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { CardMetric } from "@/components/ui/card-metric";
+import { KpiMobileCard } from "@/components/ui/kpi-mobile-card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { FilterBar } from "@/components/ui/filter-bar";
+import { FiltrosSection } from "@/components/ui/filtros-section";
+import { Icon } from "@/components/ui/icon";
+import { PAGE_SIZE, Pagination } from "@/components/ui/pagination";
+import { PageContent, PageHeader } from "@/components/layout/page-header";
+import { SkeletonListPage } from "@/components/ui/skeleton";
 import {
   ResponsiveTable,
   Table,
@@ -33,12 +33,12 @@ import {
   TableMobileTitle,
   TableRow,
   type TableSortDirection,
-} from "@/components/table";
-import { useToast } from "@/components/toast";
+} from "@/components/ui/table";
+import { useToast } from "@/components/ui/toast";
 import { JuridicoVisaoListagemTabs } from "@/components/juridico/juridico-visao-listagem-tabs";
-import { Tabs, TabsContent } from "@/components/tabs";
-import { inadimplenciaDebitoRowClassName } from "@/components/list-group-accordion";
-import { WorkspaceShell } from "@/components/workspace-shell";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { inadimplenciaDebitoRowClassName } from "@/components/ui/list-group-accordion";
+import { WorkspaceShell } from "@/components/layout/workspace-shell";
 import { EncaminhamentoJuridicoSheet } from "@/components/juridico/encaminhamento-juridico-sheet";
 import {
   agruparEncaminhamentosPorAdvogado,
@@ -61,7 +61,7 @@ import {
   type Cadastros,
 } from "@/data/catalogo";
 import { useAuth } from "@/context/auth-context";
-import { useCadastros } from "@/hooks/use-cadastros";
+import { useCadastros } from "@/context/cadastros-context";
 import { usePermissao } from "@/hooks/use-permissao";
 import type { EncaminhamentoJuridicoDetalhe } from "@/shared/types/juridico";
 

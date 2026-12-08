@@ -2,7 +2,7 @@
 
 import type { NotificacaoInterna } from "@/data/catalogo";
 import { notificationEventVisual } from "@/components/notificacoes/notification-event-visual";
-import { Icon } from "@/components/icon";
+import { Icon } from "@/components/ui/icon";
 import { notificationCardSummary } from "@/lib/notificacoes/parse-notification-description";
 import { formatNotificationTimeCompact } from "@/lib/notificacoes/relative-time";
 import { ChevronRight } from "lucide-react";

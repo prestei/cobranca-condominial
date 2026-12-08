@@ -5,13 +5,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Button } from "@/components/button";
-import { Icon } from "@/components/icon";
-import { Textarea } from "@/components/input";
-import { useToast } from "@/components/toast";
+import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
+import { Textarea } from "@/components/ui/input";
+import { useToast } from "@/components/ui/toast";
 import { useAuth } from "@/context/auth-context";
 import { captureScreenContext } from "@/lib/ajuda/capture-screen-context";
-import { AssistantMessageContent } from "@/components/ajuda/assistant-message-content";
+import { parseAssistantMessageSegments } from "@/lib/ajuda/format-assistant-message";
 import type { MensagemHistorico } from "@/lib/ajuda/assistant-prompt";
 
 const ROTAS_SEM_ASSISTENTE = ["/login", "/design-system"];
@@ -74,6 +74,35 @@ function LinhaAssistente({ children, className = "" }: LinhaAssistenteProps) {
 
 function novaId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+function AssistantMessageContent({
+  content,
+  onNavegar,
+}: {
+  content: string;
+  onNavegar?: () => void;
+}) {
+  const segmentos = parseAssistantMessageSegments(content);
+
+  return (
+    <>
+      {segmentos.map((parte, indice) =>
+        parte.tipo === "link" ? (
+          <Link
+            key={`link-${indice}-${parte.href}`}
+            href={parte.href}
+            className="font-semibold text-primary-container underline decoration-primary-container/40 underline-offset-2 hover:text-brass hover:decoration-brass"
+            onClick={() => onNavegar?.()}
+          >
+            {parte.rotulo}
+          </Link>
+        ) : (
+          <span key={`texto-${indice}`}>{parte.valor}</span>
+        ),
+      )}
+    </>
+  );
 }
 
 export function AssistenteFlutuante() {

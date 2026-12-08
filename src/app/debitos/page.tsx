@@ -47,10 +47,10 @@ import { InadimplenciaRecortePorCondominioLista } from "@/components/debitos/ina
 import { InadimplenciaRecorteSituacaoTabs } from "@/components/debitos/inadimplencia-recorte-situacao-tabs";
 import { InadimplenciaVisaoListagemTabs } from "@/components/debitos/inadimplencia-visao-listagem-tabs";
 import { HistoricoUnidadeSheet } from "@/components/unidades/historico-unidade-sheet";
-import { Button } from "@/components/button";
-import { CardMetric } from "@/components/card-metric";
-import { KpiMobileCard } from "@/components/kpi-mobile-card";
-import { ConfirmDialog } from "@/components/confirm-dialog";
+import { Button } from "@/components/ui/button";
+import { CardMetric } from "@/components/ui/card-metric";
+import { KpiMobileCard } from "@/components/ui/kpi-mobile-card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   Dialog,
   DialogBody,
@@ -59,19 +59,19 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/dialog";
-import { EmptyState } from "@/components/empty-state";
-import { PercentuaisInadimplenciaGlossario } from "@/components/percentuais-inadimplencia-glossario";
-import { ValorEmitidoCampo } from "@/components/valor-emitido-campo";
-import { FilterBar } from "@/components/filter-bar";
-import { FiltrosSection } from "@/components/filtros-section";
-import { FormSteps } from "@/components/form-steps";
-import { Icon } from "@/components/icon";
-import { FormField, Input, Select, Textarea } from "@/components/input";
-import { PAGE_SIZE, Pagination } from "@/components/pagination";
-import { PageContent, PageHeader } from "@/components/page-header";
-import { resolverPeriodo, type PeriodValue } from "@/components/period-input";
-import { SkeletonListPage } from "@/components/skeleton";
+} from "@/components/ui/dialog";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PercentuaisInadimplenciaGlossario } from "@/components/debitos/percentuais-inadimplencia-glossario";
+import { ValorEmitidoCampo } from "@/components/debitos/valor-emitido-campo";
+import { FilterBar } from "@/components/ui/filter-bar";
+import { FiltrosSection } from "@/components/ui/filtros-section";
+import { FormSteps } from "@/components/ui/form-steps";
+import { Icon } from "@/components/ui/icon";
+import { FormField, Input, Select, Textarea } from "@/components/ui/input";
+import { PAGE_SIZE, Pagination } from "@/components/ui/pagination";
+import { PageContent, PageHeader } from "@/components/layout/page-header";
+import { resolverPeriodo, type PeriodValue } from "@/components/ui/period-input";
+import { SkeletonListPage } from "@/components/ui/skeleton";
 import {
   Sheet,
   SheetBody,
@@ -85,11 +85,11 @@ import {
   SheetHeaderLead,
   SheetHeaderText,
   SheetTitle,
-} from "@/components/sheet";
-import { Tabs, TabsContent } from "@/components/tabs";
-import { ResponsiveTable, TableDataBar, type TableExportFormat, type TableSortDirection } from "@/components/table";
-import { useToast } from "@/components/toast";
-import { WorkspaceShell } from "@/components/workspace-shell";
+} from "@/components/ui/sheet";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { ResponsiveTable, TableDataBar, type TableExportFormat, type TableSortDirection } from "@/components/ui/table";
+import { useToast } from "@/components/ui/toast";
+import { WorkspaceShell } from "@/components/layout/workspace-shell";
 import {
   vencimentoParaFaixaDashboard,
   type FaixaAtrasoDashboardId,
@@ -130,7 +130,7 @@ import {
 } from "@/lib/inadimplencia/delinquency-tracking";
 import { garantirCondominiosPersistidosNoServidor } from "@/lib/condominios/issued-amounts";
 import { useAuth } from "@/context/auth-context";
-import { useCadastros, useCadastrosStatus } from "@/hooks/use-cadastros";
+import { useCadastros, useCadastrosStatus } from "@/context/cadastros-context";
 import { usePermissao } from "@/hooks/use-permissao";
 import { calcularIndicadoresInadimplencia } from "@/lib/debitos/indicadores";
 import { yearMonthFromIso } from "@/lib/condominios/issued-amounts";

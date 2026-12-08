@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useId, useState } from "react";
 import { CalendarClock, Handshake, History, Scale } from "lucide-react";
 import { EncaminhamentoJuridicoSheet } from "@/components/juridico/encaminhamento-juridico-sheet";
-import { Button } from "@/components/button";
+import { Button } from "@/components/ui/button";
 import { PropostaNegociacaoSheet } from "@/components/negociacoes/proposta-negociacao-sheet";
-import { Icon } from "@/components/icon";
+import { Icon } from "@/components/ui/icon";
 import { useAgendarAtendimento } from "@/context/agendar-atendimento-context";
 import { usePermissao } from "@/hooks/use-permissao";
 import {
@@ -20,7 +20,7 @@ import {
   SheetHeaderText,
   SheetPanel,
   SheetTitle,
-} from "@/components/sheet";
+} from "@/components/ui/sheet";
 import { HistoricoLinhaTempo } from "@/components/unidades/historico-linha-tempo";
 import type { EventoHistoricoUnidade, HistoricoUnidadeReferencia } from "@/shared/types/historico-unidade";
 

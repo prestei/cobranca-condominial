@@ -1,9 +1,9 @@
 "use client";
 
-import { Alert } from "@/components/alert";
-import { Badge } from "@/components/badge";
-import { FormField, Select } from "@/components/input";
-import { SheetPanel } from "@/components/sheet";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { FormField, Select } from "@/components/ui/input";
+import { SheetPanel } from "@/components/ui/sheet";
 import type { ConflitoImportacaoLinha } from "@/lib/importacao-centro/detecao-duplicidades/types";
 import type { AcaoConflitoImportacao } from "@/lib/importacao-centro/detecao-duplicidades/types";
 import {

@@ -3,17 +3,17 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarClock, Check, ClipboardList } from "lucide-react";
-import { Alert } from "@/components/alert";
-import { Badge } from "@/components/badge";
-import { Button } from "@/components/button";
-import { CardMetric } from "@/components/card-metric";
-import { ConfirmDialog } from "@/components/confirm-dialog";
-import { EmptyState } from "@/components/empty-state";
-import { FilterBar } from "@/components/filter-bar";
-import { FiltrosSection } from "@/components/filtros-section";
-import { Icon } from "@/components/icon";
-import { SkeletonTable } from "@/components/skeleton";
-import { PAGE_SIZE, Pagination } from "@/components/pagination";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { CardMetric } from "@/components/ui/card-metric";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { EmptyState } from "@/components/ui/empty-state";
+import { FilterBar } from "@/components/ui/filter-bar";
+import { FiltrosSection } from "@/components/ui/filtros-section";
+import { Icon } from "@/components/ui/icon";
+import { SkeletonTable } from "@/components/ui/skeleton";
+import { PAGE_SIZE, Pagination } from "@/components/ui/pagination";
 import {
   ResponsiveTable,
   Table,
@@ -32,11 +32,11 @@ import {
   TableRow,
   TableExport,
   type TableExportFormat,
-} from "@/components/table";
-import { useToast } from "@/components/toast";
+} from "@/components/ui/table";
+import { useToast } from "@/components/ui/toast";
 import { escopoCondominios, formatarData, type Atendimento } from "@/data/catalogo";
 import { useAuth } from "@/context/auth-context";
-import { useCadastros, useCadastrosStatus } from "@/hooks/use-cadastros";
+import { useCadastros, useCadastrosStatus } from "@/context/cadastros-context";
 import { usePermissao } from "@/hooks/use-permissao";
 import { listarAtendentesComRe, snapshotAtendentesComRe } from "@/lib/colaboradores/re";
 import {

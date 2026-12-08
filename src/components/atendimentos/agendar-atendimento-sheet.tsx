@@ -2,8 +2,8 @@
 
 import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
 import { Building2, CalendarClock, ClipboardList, DoorOpen, FileText, Phone } from "lucide-react";
-import { FormField, Input, Select, Textarea } from "@/components/input";
-import { Icon } from "@/components/icon";
+import { FormField, Input, Select, Textarea } from "@/components/ui/input";
+import { Icon } from "@/components/ui/icon";
 import {
   Sheet,
   SheetBody,
@@ -18,11 +18,11 @@ import {
   SheetHeaderText,
   SheetHelpText,
   SheetTitle,
-} from "@/components/sheet";
-import { useToast } from "@/components/toast";
+} from "@/components/ui/sheet";
+import { useToast } from "@/components/ui/toast";
 import { canaisAtendimento, condominioAtivo, escopoCondominios, escopoUnidades, nomeCondominio, type Atendimento } from "@/data/catalogo";
 import { useAuth } from "@/context/auth-context";
-import { useCadastros, useCadastrosStatus } from "@/hooks/use-cadastros";
+import { useCadastros, useCadastrosStatus } from "@/context/cadastros-context";
 import { usePermissao } from "@/hooks/use-permissao";
 import { agoraIsoOperacional } from "@/lib/datetime/fuso-operacional";
 

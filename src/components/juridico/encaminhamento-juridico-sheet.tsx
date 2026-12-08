@@ -4,12 +4,12 @@ import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { Flag, FileText, Scale, UserRound } from "lucide-react";
 import { EncaminhamentoJuridicoDocumentosTab } from "@/components/juridico/encaminhamento-juridico-documentos-tab";
-import { Alert } from "@/components/alert";
-import { Badge } from "@/components/badge";
-import { Button } from "@/components/button";
-import { Icon } from "@/components/icon";
-import { FormField, Input, Select, Switch, Textarea } from "@/components/input";
-import { SkeletonCardList } from "@/components/skeleton";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
+import { FormField, Input, Select, Switch, Textarea } from "@/components/ui/input";
+import { SkeletonCardList } from "@/components/ui/skeleton";
 import {
   Sheet,
   SheetBody,
@@ -25,8 +25,8 @@ import {
   SheetHelpText,
   SheetPanel,
   SheetTitle,
-} from "@/components/sheet";
-import { useToast } from "@/components/toast";
+} from "@/components/ui/sheet";
+import { useToast } from "@/components/ui/toast";
 import {
   debitoEmAberto,
   formatarData,
@@ -36,7 +36,7 @@ import {
 } from "@/data/catalogo";
 import type { EncaminhamentoJuridicoDetalhe } from "@/shared/types/juridico";
 import { valorDebitosEncaminhamento } from "@/lib/juridico/helpers";
-import { useCadastros } from "@/hooks/use-cadastros";
+import { useCadastros } from "@/context/cadastros-context";
 import { usePermissao } from "@/hooks/use-permissao";
 
 type Props = {

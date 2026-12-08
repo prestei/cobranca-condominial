@@ -2,8 +2,8 @@
 
 import { useId } from "react";
 import { AlertTriangle } from "lucide-react";
-import { Alert } from "@/components/alert";
-import { Icon } from "@/components/icon";
+import { Alert } from "@/components/ui/alert";
+import { Icon } from "@/components/ui/icon";
 import { formatarData, formatarMoeda } from "@/data/catalogo";
 import type { ResumoAprovacaoImportacao } from "@/shared/types/import-approval";
 import { ROTULO_MODULO_IMPORTACAO } from "@/components/importacao-pre-visualizacao/config-modulos";

@@ -1,17 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Alert } from "@/components/alert";
-import { Badge } from "@/components/badge";
-import { Button } from "@/components/button";
-import { SkeletonCardList } from "@/components/skeleton";
-import { useToast } from "@/components/toast";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { SkeletonCardList } from "@/components/ui/skeleton";
+import { useToast } from "@/components/ui/toast";
 import { formatarData, type PropostaNegociacao } from "@/data/catalogo";
 import { AcordoAcompanhamentoBlock } from "@/components/negociacoes/acordo-acompanhamento-block";
 import { AcordoEtapasBlock } from "@/components/negociacoes/acordo-etapas-block";
 import { PropostaDetalheResumo } from "@/components/negociacoes/proposta-detalhe-resumo";
 import { PropostaEdicaoSheet } from "@/components/negociacoes/proposta-edicao-sheet";
-import { useCadastros, useCadastrosStatus } from "@/hooks/use-cadastros";
+import { useCadastros, useCadastrosStatus } from "@/context/cadastros-context";
 import { usePermissao } from "@/hooks/use-permissao";
 import { podeDecidirStatusProposta } from "@/lib/negociacoes/helpers";
 import type { PropostaNegociacaoDetalhe } from "@/lib/negociacoes/detalhe";

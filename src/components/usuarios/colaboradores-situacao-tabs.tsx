@@ -4,7 +4,7 @@ import { CheckCircle2, UserX, Users } from "lucide-react";
 import {
   ListagemRecorteTabs,
   type ListagemRecorteTabItem,
-} from "@/components/listagem-recorte-tabs";
+} from "@/components/ui/listagem-recorte-tabs";
 
 export type ColaboradoresSituacaoId = "todos" | "ativos" | "inativos";
 

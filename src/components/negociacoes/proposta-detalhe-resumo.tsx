@@ -2,7 +2,7 @@
 
 import { formatarData, formatarMoeda, type PropostaNegociacao } from "@/data/catalogo";
 import { identificadorColaboradorPorId } from "@/lib/colaboradores/re";
-import { useCadastros } from "@/hooks/use-cadastros";
+import { useCadastros } from "@/context/cadastros-context";
 
 type Props = {
   proposta: PropostaNegociacao;

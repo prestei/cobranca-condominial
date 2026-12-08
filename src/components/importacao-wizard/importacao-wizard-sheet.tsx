@@ -1,6 +1,6 @@
 "use client";
 
-import { useCadastrosStatus } from "@/hooks/use-cadastros";
+import { useCadastrosStatus } from "@/context/cadastros-context";
 import {
   forwardRef,
   useCallback,
@@ -12,10 +12,10 @@ import {
   type ChangeEvent,
   type FormEvent,
 } from "react";
-import { Button } from "@/components/button";
-import { ConfirmDialog } from "@/components/confirm-dialog";
-import { FormSteps } from "@/components/form-steps";
-import { FormField, Select } from "@/components/input";
+import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { FormSteps } from "@/components/ui/form-steps";
+import { FormField, Select } from "@/components/ui/input";
 import {
   Sheet,
   SheetBody,
@@ -27,10 +27,10 @@ import {
   SheetForm,
   SheetHeader,
   SheetTitle,
-} from "@/components/sheet";
+} from "@/components/ui/sheet";
 import { ImportacaoArquivoCampo } from "@/components/importacao-wizard/importacao-arquivo-campo";
 import { ImportacaoWizardLoading } from "@/components/importacao-wizard/importacao-wizard-loading";
-import { useToast } from "@/components/toast";
+import { useToast } from "@/components/ui/toast";
 import { useAuth } from "@/context/auth-context";
 import { usePermissao } from "@/hooks/use-permissao";
 import { agoraIso, type AtribuicaoCobranca, type Debito, type Condominio, type Unidade, type Responsavel, type Vinculo } from "@/data/catalogo";

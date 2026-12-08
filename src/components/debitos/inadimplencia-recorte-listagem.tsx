@@ -2,10 +2,10 @@
 
 import { Building2, CalendarClock, History } from "lucide-react";
 import type { ReactNode } from "react";
-import { Badge } from "@/components/badge";
-import { Button } from "@/components/button";
-import { Icon } from "@/components/icon";
-import { listGroupEmbeddedTableContainerClassName } from "@/components/list-group-accordion";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
+import { listGroupEmbeddedTableContainerClassName } from "@/components/ui/list-group-accordion";
 import { DelinquencyTrackingBadge } from "@/components/debitos/delinquency-tracking-badge";
 import {
   Table,
@@ -24,7 +24,7 @@ import {
   TableMobileTitle,
   TableRow,
   type TableAction,
-} from "@/components/table";
+} from "@/components/ui/table";
 import {
   formatarData,
   formatarMoeda,

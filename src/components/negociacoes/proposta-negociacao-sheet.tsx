@@ -3,12 +3,12 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { FileText, Handshake, Wallet } from "lucide-react";
-import { Alert } from "@/components/alert";
-import { Badge } from "@/components/badge";
-import { Button } from "@/components/button";
-import { Icon } from "@/components/icon";
-import { FormField, Input, Switch, Textarea } from "@/components/input";
-import { SkeletonCardList } from "@/components/skeleton";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
+import { FormField, Input, Switch, Textarea } from "@/components/ui/input";
+import { SkeletonCardList } from "@/components/ui/skeleton";
 import {
   Sheet,
   SheetBody,
@@ -23,8 +23,8 @@ import {
   SheetHeaderText,
   SheetPanel,
   SheetTitle,
-} from "@/components/sheet";
-import { useToast } from "@/components/toast";
+} from "@/components/ui/sheet";
+import { useToast } from "@/components/ui/toast";
 import {
   debitoEmAberto,
   formatarData,
@@ -35,7 +35,7 @@ import { aplicarMascaraMoedaPtBr } from "@/lib/moeda-input";
 import { AcordoAcompanhamentoBlock } from "@/components/negociacoes/acordo-acompanhamento-block";
 import { DebitoVinculadoLinha, DebitoVinculadoTotal } from "@/components/negociacoes/debito-vinculado-linha";
 import { PropostaDetalheResumo } from "@/components/negociacoes/proposta-detalhe-resumo";
-import { useCadastros, useCadastrosStatus } from "@/hooks/use-cadastros";
+import { useCadastros, useCadastrosStatus } from "@/context/cadastros-context";
 import { usePermissao } from "@/hooks/use-permissao";
 import {
   podeDecidirPropostaEmAnalise,

@@ -4,7 +4,7 @@ import { List, MapPin } from "lucide-react";
 import {
   ListagemRecorteTabs,
   type ListagemRecorteTabItem,
-} from "@/components/listagem-recorte-tabs";
+} from "@/components/ui/listagem-recorte-tabs";
 
 export type CondominiosVisaoListagemId = "cidade" | "geral";
 

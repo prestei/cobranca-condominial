@@ -1,6 +1,6 @@
 "use client";
 
-import { SkeletonAtendimentosOperacao } from "@/components/skeleton";
+import { SkeletonAtendimentosOperacao } from "@/components/ui/skeleton";
 
 import { useCallback, useEffect, useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -16,15 +16,15 @@ import {
   statusRegistrarContato,
   validarRegistrarContato,
 } from "@/components/atendimentos/registrar-contato-sheet";
-import { Button } from "@/components/button";
-import { ConfirmDialog } from "@/components/confirm-dialog";
-import { Icon } from "@/components/icon";
-import { PageHeader } from "@/components/page-header";
-import { useToast } from "@/components/toast";
-import { WorkspaceShell } from "@/components/workspace-shell";
+import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Icon } from "@/components/ui/icon";
+import { PageHeader } from "@/components/layout/page-header";
+import { useToast } from "@/components/ui/toast";
+import { WorkspaceShell } from "@/components/layout/workspace-shell";
 import { canaisAtendimento, montarMotivoPendencia, type Atendimento } from "@/data/catalogo";
 import { useAuth } from "@/context/auth-context";
-import { useCadastros, useCadastrosStatus } from "@/hooks/use-cadastros";
+import { useCadastros, useCadastrosStatus } from "@/context/cadastros-context";
 import { usePermissao } from "@/hooks/use-permissao";
 import { useVisaoAtendimentosOperacao } from "@/hooks/use-visao-atendimentos";
 import { ClipboardList, Network, Scale } from "lucide-react";

@@ -27,6 +27,27 @@ export const SITUACOES_FILA_OPERACIONAL = ["Novo", "Em cobrança", "Em negociaç
 
 export type SituacaoFilaOperacional = (typeof SITUACOES_FILA_OPERACIONAL)[number];
 
+export function rotuloSituacaoFila(situacao: string): string {
+  return situacao.trim() || "—";
+}
+
+export function variantBadgeSituacaoFila(
+  situacao: string,
+): "primary" | "secondary" | "neutral" | "success" | "error" {
+  const label = rotuloSituacaoFila(situacao);
+  const canonico = SITUACOES_FILA_OPERACIONAL.includes(label as SituacaoFilaOperacional)
+    ? (label as SituacaoFilaOperacional)
+    : "Novo";
+  switch (canonico) {
+    case "Novo":
+      return "neutral";
+    case "Em cobrança":
+      return "secondary";
+    case "Em negociação":
+      return "success";
+  }
+}
+
 /** Prioridade: negociação → atribuído → novo na carteira. */
 export function situacaoOperacionalFila(
   cadastros: Cadastros,

@@ -12,14 +12,14 @@ import {
   Receipt,
 } from "lucide-react";
 import { AtendimentoSituacaoRetornoSheet } from "@/components/atendimentos/atendimento-situacao-retorno-sheet";
-import { Alert } from "@/components/alert";
-import { Badge } from "@/components/badge";
-import { Button } from "@/components/button";
-import { EmptyState } from "@/components/empty-state";
-import { Icon } from "@/components/icon";
-import { FormField, Select } from "@/components/input";
-import { Pagination } from "@/components/pagination";
-import { SkeletonTable } from "@/components/skeleton";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Icon } from "@/components/ui/icon";
+import { FormField, Select } from "@/components/ui/input";
+import { Pagination } from "@/components/ui/pagination";
+import { SkeletonTable } from "@/components/ui/skeleton";
 import { SecaoBloco } from "@/components/dashboard/dashboard-shared";
 import {
   Table,
@@ -29,12 +29,12 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/table";
+} from "@/components/ui/table";
 import { HistoricoUnidadeSheet } from "@/components/unidades/historico-unidade-sheet";
-import { UnidadeDetalheSheet } from "@/components/unidade-detalhe-sheet";
+import { UnidadeDetalheSheet } from "@/components/unidades/unidade-detalhe-sheet";
 import { useAgendarAtendimento } from "@/context/agendar-atendimento-context";
 import { formatarData } from "@/data/catalogo";
-import { useCadastros, useCadastrosStatus } from "@/hooks/use-cadastros";
+import { useCadastros, useCadastrosStatus } from "@/context/cadastros-context";
 import { usePermissao } from "@/hooks/use-permissao";
 import type {
   CentralPendenciaRegistro,

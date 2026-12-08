@@ -1,15 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useToast } from "@/components/toast";
+import { useToast } from "@/components/ui/toast";
 import {
   clearDeferredInstallPrompt,
   ensureInstallPromptListener,
   getDeferredInstallPrompt,
   subscribeInstallPrompt,
   waitForInstallPrompt,
-} from "@/lib/pwa/install-prompt-store";
-import { registerPwaServiceWorker } from "@/lib/pwa/register-service-worker";
+} from "@/shared/lib/pwa/install-prompt-store";
+import { registerPwaServiceWorker } from "@/shared/lib/pwa/register-service-worker";
 
 function isStandaloneDisplayMode() {
   if (typeof window === "undefined") return false;

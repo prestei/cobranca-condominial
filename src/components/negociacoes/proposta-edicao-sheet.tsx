@@ -2,9 +2,9 @@
 
 import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
 import { Building2, DoorOpen, FileText, Handshake, Wallet } from "lucide-react";
-import { Button } from "@/components/button";
-import { Icon } from "@/components/icon";
-import { FormField, Input, Switch, Textarea } from "@/components/input";
+import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
+import { FormField, Input, Switch, Textarea } from "@/components/ui/input";
 import {
   Sheet,
   SheetBody,
@@ -18,8 +18,8 @@ import {
   SheetHeaderLead,
   SheetHeaderText,
   SheetTitle,
-} from "@/components/sheet";
-import { useToast } from "@/components/toast";
+} from "@/components/ui/sheet";
+import { useToast } from "@/components/ui/toast";
 import {
   debitoEmAberto,
   formatarData,
@@ -27,7 +27,7 @@ import {
   type Cadastros,
   type PropostaNegociacao,
 } from "@/data/catalogo";
-import { useCadastrosStatus } from "@/hooks/use-cadastros";
+import { useCadastrosStatus } from "@/context/cadastros-context";
 import { usePermissao } from "@/hooks/use-permissao";
 import { aplicarMascaraMoedaPtBr } from "@/lib/moeda-input";
 import { podeDecidirStatusProposta } from "@/lib/negociacoes/helpers";

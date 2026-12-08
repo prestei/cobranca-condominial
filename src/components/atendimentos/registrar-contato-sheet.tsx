@@ -11,9 +11,9 @@ import {
   CheckCircle2,
   TriangleAlert,
 } from "lucide-react";
-import { Icon } from "@/components/icon";
-import { IconChoiceGroup } from "@/components/icon-choice-group";
-import { Checkbox, CheckboxField, FormField, Input, Select, Textarea } from "@/components/input";
+import { Icon } from "@/components/ui/icon";
+import { IconChoiceGroup } from "@/components/ui/icon-choice-group";
+import { Checkbox, CheckboxField, FormField, Input, Select, Textarea } from "@/components/ui/input";
 import { canalPalitagemOptions, respondeuPalitagemOptions } from "@/lib/atendimentos/palitagem-choice-options";
 import {
   Sheet,
@@ -29,7 +29,7 @@ import {
   SheetHeaderText,
   SheetHelpText,
   SheetTitle,
-} from "@/components/sheet";
+} from "@/components/ui/sheet";
 import {
   canaisAtendimento,
   condominioAtivo,

@@ -7,20 +7,19 @@ Sistema de cobrança condominial (Next.js 16, TypeScript, Tailwind). Documentaç
 ```bash
 npm install
 cp .env.example .env   # se ainda não existir
+npx prisma migrate dev
 npm run dev
 ```
 
-PostgreSQL opcional em desenvolvimento: configure `DATABASE_URL` no `.env` (ver [`docs/stack.md`](docs/stack.md)). Cadastros operacionais usam o catálogo em memória no servidor até a persistência completa em PostgreSQL.
+Um único **`.env`** na raiz: desenvolvimento local e deploy (`npm run vps:push` envia esse arquivo para a VPS). Modelo: `.env.example`. Ver [`docs/stack.md`](docs/stack.md).
+
+Comandos do `package.json`: **`dev`**, **`build`**, **`start`**, **`test`**, **`vps:subir`**, **`vps:push`**. Deploy: um arquivo [`deploy/vps.py`](deploy/README.md). Banco: `npx prisma …`.
 
 ## Testes
 
 Os testes **não** dependem de credenciais reais nem de serviços externos. Usam o seed fictício de `src/data/catalogo.ts` e a senha de demonstração `12345` (hash bcrypt no seed).
 
-| Comando | Escopo |
-| --- | --- |
-| `npm test` | Unitários (`.test.mjs`) + integração T21 (serviços) |
-| `npm run test:unit` | Apenas regras puras (indicadores, RE, auditoria) |
-| `npm run test:integracao` | Fluxos e permissões — `src/test/fluxos-permissoes.integracao.test.ts` |
+`npm test` — unitários + integração (fluxos, permissões, indicadores).
 
 Variáveis usadas nos testes de integração (defaults embutidos se ausentes):
 

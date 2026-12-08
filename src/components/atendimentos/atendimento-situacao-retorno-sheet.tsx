@@ -1,11 +1,11 @@
 "use client";
 
-import { useCadastrosStatus } from "@/hooks/use-cadastros";
+import { useCadastrosStatus } from "@/context/cadastros-context";
 import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
 import { Calendar, CalendarClock, FileText, Flag } from "lucide-react";
-import { Button } from "@/components/button";
-import { FormField, Input, Select, Textarea } from "@/components/input";
-import { Icon } from "@/components/icon";
+import { Button } from "@/components/ui/button";
+import { FormField, Input, Select, Textarea } from "@/components/ui/input";
+import { Icon } from "@/components/ui/icon";
 import {
   Sheet,
   SheetBody,
@@ -18,8 +18,8 @@ import {
   SheetHeaderLead,
   SheetHeaderText,
   SheetTitle,
-} from "@/components/sheet";
-import { useToast } from "@/components/toast";
+} from "@/components/ui/sheet";
+import { useToast } from "@/components/ui/toast";
 import { statusAtendimento, type Atendimento } from "@/data/catalogo";
 
 type Props = {

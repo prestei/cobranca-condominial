@@ -2,8 +2,8 @@
 
 import { useRef, useState, type ChangeEvent } from "react";
 import { Download, Upload } from "lucide-react";
-import { Button } from "@/components/button";
-import { Icon } from "@/components/icon";
+import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
 import {
   Table,
   TableBody,
@@ -11,8 +11,8 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/table";
-import { useToast } from "@/components/toast";
+} from "@/components/ui/table";
+import { useToast } from "@/components/ui/toast";
 import { formatarData, type DocumentoJuridico } from "@/data/catalogo";
 import { LEGAL_DOCUMENT_MAX_BYTES } from "@/lib/juridico/helpers";
 

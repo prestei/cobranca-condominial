@@ -1,19 +1,19 @@
 "use client";
 
-import { useCadastrosStatus } from "@/hooks/use-cadastros";
+import { useCadastrosStatus } from "@/context/cadastros-context";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Shuffle } from "lucide-react";
-import { Button } from "@/components/button";
-import { FormField, Select, Switch } from "@/components/input";
-import { SheetToggleRow } from "@/components/sheet";
-import { useToast } from "@/components/toast";
+import { Button } from "@/components/ui/button";
+import { FormField, Select, Switch } from "@/components/ui/input";
+import { SheetToggleRow } from "@/components/ui/sheet";
+import { useToast } from "@/components/ui/toast";
 import { AtribuicaoCobranca } from "@/data/catalogo";
 import {
   descricaoEstrategiaDistribuicaoAutomatica,
   type DistribuicaoAutomaticaEstrategia,
 } from "@/lib/distribuicao/automatic-strategy-labels";
-import { Alert } from "@/components/alert";
-import { SkeletonForm } from "@/components/skeleton";
+import { Alert } from "@/components/ui/alert";
+import { SkeletonForm } from "@/components/ui/skeleton";
 
 export const ordemEstrategiasDistribuicao: DistribuicaoAutomaticaEstrategia[] = [
   "carga",

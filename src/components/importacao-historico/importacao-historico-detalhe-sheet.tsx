@@ -1,10 +1,10 @@
 "use client";
 
 import { FileUp } from "lucide-react";
-import { Alert } from "@/components/alert";
-import { Badge } from "@/components/badge";
-import { Button } from "@/components/button";
-import { Icon } from "@/components/icon";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
 import {
   Sheet,
   SheetBody,
@@ -17,7 +17,7 @@ import {
   SheetHeaderLead,
   SheetHeaderText,
   SheetTitle,
-} from "@/components/sheet";
+} from "@/components/ui/sheet";
 import type { RetomadaImportacaoHistorico } from "@/shared/types/import-history";
 import { formatarData, nomeUsuario } from "@/data/catalogo";
 import type { ImportacaoConsulta } from "@/shared/types/import-history";

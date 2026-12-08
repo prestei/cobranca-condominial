@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { History } from "lucide-react";
-import { Badge } from "@/components/badge";
-import { Icon } from "@/components/icon";
-import { SkeletonListPage } from "@/components/skeleton";
+import { Badge } from "@/components/ui/badge";
+import { Icon } from "@/components/ui/icon";
+import { SkeletonListPage } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -12,7 +12,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/table";
+} from "@/components/ui/table";
 import { formatarData } from "@/data/catalogo";
 import { HistoricoLinhaTempo } from "@/components/unidades/historico-linha-tempo";
 import type { EventoHistoricoUnidade, HistoricoUnidadeReferencia } from "@/shared/types/historico-unidade";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Input } from "@/components/input";
+import { Input } from "@/components/ui/input";
 import type { ColunaPreVisualizacaoImportacao } from "@/components/importacao-pre-visualizacao/types";
 import { valorBrutoCorrecaoColunaPrevia } from "@/components/importacao-pre-visualizacao/valor-bruto-correcao-previa";
 import type { LinhaPreVisualizacaoImportacaoUi } from "@/components/importacao-pre-visualizacao/types";

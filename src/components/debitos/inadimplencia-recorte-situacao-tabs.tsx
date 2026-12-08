@@ -9,7 +9,7 @@ import {
 import {
   ListagemRecorteTabs,
   type ListagemRecorteTabItem,
-} from "@/components/listagem-recorte-tabs";
+} from "@/components/ui/listagem-recorte-tabs";
 import {
   RECORTES_LISTAGEM_INADIMPLENCIA,
   ROTULOS_RECORTE_LISTAGEM,

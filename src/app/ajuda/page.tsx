@@ -3,10 +3,10 @@
 import { useMemo } from "react";
 import Link from "next/link";
 import { ChevronRight, HelpCircle, Map } from "lucide-react";
-import { AjudaGuiaCard } from "@/components/ajuda/ajuda-guia-card";
-import { PageContent, PageHeader } from "@/components/page-header";
-import { WorkspaceShell } from "@/components/workspace-shell";
-import { Icon } from "@/components/icon";
+import { AjudaGuiaCard } from "@/components/ajuda/manual-guias";
+import { PageContent, PageHeader } from "@/components/layout/page-header";
+import { WorkspaceShell } from "@/components/layout/workspace-shell";
+import { Icon } from "@/components/ui/icon";
 import { guiasAjudaVisiveis } from "@/lib/ajuda/manual-guias";
 import { usePermissao } from "@/hooks/use-permissao";
 import { resolverPerfilOperacional } from "@/lib/perfil-operacional";

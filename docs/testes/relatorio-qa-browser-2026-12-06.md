@@ -56,7 +56,7 @@ O sistema **não está OK** para uso real da operação: **Inadimplência (`/deb
 
 ---
 
-## Roteiro T21 HTTP (`node scripts/e2e-t21-http.mjs`)
+## Roteiro T21 HTTP (`node src/test/e2e-t21-http.mjs`)
 
 **15/18 passaram.** Detalhes em [relatorio-e2e-t21-2026-12-06.md](relatorio-e2e-t21-2026-12-06.md).
 

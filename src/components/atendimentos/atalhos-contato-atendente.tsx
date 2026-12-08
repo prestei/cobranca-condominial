@@ -1,12 +1,11 @@
 "use client";
 
 import { Mail, MessageCircle, UserRound } from "lucide-react";
-import { Button } from "@/components/button";
-import { Icon } from "@/components/icon";
-import { WhatsappIcon } from "@/components/icons/whatsapp-icon";
-import { useToast } from "@/components/toast";
+import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
+import { useToast } from "@/components/ui/toast";
 import { nomeCondominio } from "@/data/catalogo";
-import { useCadastros } from "@/hooks/use-cadastros";
+import { useCadastros } from "@/context/cadastros-context";
 import { rotuloIdentificacaoUnidade } from "@/shared/lib/fila-helpers";
 import {
   contatoResponsavelDaUnidade,
@@ -110,7 +109,7 @@ export function AtalhosContatoAtendente({
             onClick={iniciarWhatsApp}
             aria-label={`Abrir WhatsApp — ${unidade}`}
           >
-            <WhatsappIcon className="size-5 shrink-0 text-[#25D366]" />
+            <Icon icon={MessageCircle} size="md" className="text-[#25D366]" aria-hidden />
           </Button>
         ) : null}
         {linkEmail ? (

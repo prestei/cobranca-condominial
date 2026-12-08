@@ -48,14 +48,10 @@ jobs:
           APP_DIR="${VPS_APP_DIR:-/opt/cobranca-condominial}"
           BRANCH="${GITHUB_REF_NAME:-main}"
           REMOTE_URL="https://github.com/${{ github.repository }}.git"
-          SCRIPT_B64="$(base64 -w0 deploy/scripts/remote-git-sync.sh)"
           ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "${USER_NAME}@${VPS_HOST}" \
-            "mkdir -p '${APP_DIR}' && \
-            echo '${SCRIPT_B64}' | base64 -d > /tmp/cobranca-remote-git-sync.sh && \
-            chmod +x /tmp/cobranca-remote-git-sync.sh && \
-            APP_DIR='${APP_DIR}' DEPLOY_BRANCH='${BRANCH}' REMOTE_URL='${REMOTE_URL}' \
+            "APP_DIR='${APP_DIR}' DEPLOY_BRANCH='${BRANCH}' REMOTE_URL='${REMOTE_URL}' \
             GITHUB_DEPLOY_TOKEN='${DEPLOY_REPO_TOKEN:-}' \
-            bash /tmp/cobranca-remote-git-sync.sh"
+            python3 '${APP_DIR}/deploy/vps.py' remote git-sync"
 
       - name: Deploy na VPS (reset opcional)
         env:
@@ -70,8 +66,8 @@ jobs:
           if [[ "${RESET_PRODUCAO}" == "1" ]]; then
             echo "==> Reset produção: banco identidade mínima + deploy"
             ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "${USER_NAME}@${VPS_HOST}" \
-              "APP_DIR='${APP_DIR}' bash '${APP_DIR}/deploy/scripts/producao-reset-e-deploy.sh'"
+              "APP_DIR='${APP_DIR}' python3 '${APP_DIR}/deploy/vps.py' remote reset"
           else
             ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "${USER_NAME}@${VPS_HOST}" \
-              "APP_DIR='${APP_DIR}' bash '${APP_DIR}/deploy/scripts/ci-remote-deploy.sh'"
+              "APP_DIR='${APP_DIR}' python3 '${APP_DIR}/deploy/vps.py' remote deploy"
           fi

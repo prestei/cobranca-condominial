@@ -1,4 +1,4 @@
-import type { TableExportFormat } from "@/components/table";
+import type { TableExportFormat } from "@/components/ui/table";
 import { rotuloIdentificacaoUnidade } from "@/shared/lib/fila-helpers";
 import { exportarCsv, exportarExcel, exportarPdf } from "@/lib/exportar";
 

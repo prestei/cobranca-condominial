@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge } from "@/components/badge";
+import { Badge } from "@/components/ui/badge";
 import {
   Table,
   TableBody,
@@ -9,7 +9,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/table";
+} from "@/components/ui/table";
 import { formatarData } from "@/data/catalogo";
 import type { DashboardRetornoLinha } from "@/shared/types/dashboard";
 import { badgeVariantRetorno, rotuloSituacaoRetorno } from "@/components/dashboard/dashboard-shared";

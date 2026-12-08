@@ -17,13 +17,13 @@ import {
   User,
   Wallet,
 } from "lucide-react";
-import { Alert } from "@/components/alert";
-import { Badge } from "@/components/badge";
-import { Button } from "@/components/button";
-import { EmptyState } from "@/components/empty-state";
-import { Icon } from "@/components/icon";
-import { PageContent, PageHeader } from "@/components/page-header";
-import { SkeletonCardList } from "@/components/skeleton";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Icon } from "@/components/ui/icon";
+import { PageContent, PageHeader } from "@/components/layout/page-header";
+import { SkeletonCardList } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -32,7 +32,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/table";
+} from "@/components/ui/table";
 import {
   Sheet,
   SheetClose,
@@ -43,8 +43,8 @@ import {
   SheetHeaderLead,
   SheetHeaderText,
   SheetTitle,
-} from "@/components/sheet";
-import { useToast } from "@/components/toast";
+} from "@/components/ui/sheet";
+import { useToast } from "@/components/ui/toast";
 import { AcordoAcompanhamentoBlock } from "@/components/negociacoes/acordo-acompanhamento-block";
 import { AcordoEtapasBlock } from "@/components/negociacoes/acordo-etapas-block";
 import { PropostaEdicaoSheet } from "@/components/negociacoes/proposta-edicao-sheet";
@@ -54,7 +54,7 @@ import {
   type Cadastros,
   type PropostaNegociacao,
 } from "@/data/catalogo";
-import { useCadastrosStatus } from "@/hooks/use-cadastros";
+import { useCadastrosStatus } from "@/context/cadastros-context";
 import { usePermissao } from "@/hooks/use-permissao";
 import { podeDecidirStatusProposta } from "@/lib/negociacoes/helpers";
 import { parcelasElegiveisParaPagamento, type ResumoAcordo } from "@/lib/acordos/resumo";

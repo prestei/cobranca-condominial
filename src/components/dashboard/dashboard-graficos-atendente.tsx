@@ -8,9 +8,9 @@ import {
   GraficoColunasAgrupadas,
   GraficoRosca,
   tomPorIndice,
-} from "@/components/charts";
-import { EmptyState } from "@/components/empty-state";
-import { Icon } from "@/components/icon";
+} from "@/components/ui/charts";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Icon } from "@/components/ui/icon";
 import {
   Table,
   TableBody,
@@ -19,7 +19,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/table";
+} from "@/components/ui/table";
 import {
   SecaoBloco,
   Grade,

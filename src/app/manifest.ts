@@ -1,5 +1,10 @@
 import type { MetadataRoute } from "next";
-import { PWA_DISPLAY_NAME, PWA_SHORT_NAME } from "@/lib/pwa/branding";
+import {
+  PWA_DISPLAY_NAME,
+  PWA_ICON_192_PATH,
+  PWA_ICON_512_PATH,
+  PWA_SHORT_NAME,
+} from "@/shared/lib/pwa/branding";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
@@ -17,19 +22,19 @@ export default function manifest(): MetadataRoute.Manifest {
     orientation: "any",
     icons: [
       {
-        src: "/pwa/icon-192.png",
+        src: PWA_ICON_192_PATH,
         sizes: "192x192",
         type: "image/png",
         purpose: "any",
       },
       {
-        src: "/pwa/icon-512.png",
+        src: PWA_ICON_512_PATH,
         sizes: "512x512",
         type: "image/png",
         purpose: "any",
       },
       {
-        src: "/pwa/icon-512.png",
+        src: PWA_ICON_512_PATH,
         sizes: "512x512",
         type: "image/png",
         purpose: "maskable",

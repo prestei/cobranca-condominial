@@ -2,17 +2,17 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { EmptyState } from "@/components/empty-state";
-import { PAGE_SIZE } from "@/components/pagination";
-import { PageContent, PageHeader } from "@/components/page-header";
-import { SkeletonListPage } from "@/components/skeleton";
-import { WorkspaceShell } from "@/components/workspace-shell";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PAGE_SIZE } from "@/components/ui/pagination";
+import { PageContent, PageHeader } from "@/components/layout/page-header";
+import { SkeletonListPage } from "@/components/ui/skeleton";
+import { WorkspaceShell } from "@/components/layout/workspace-shell";
 import { NegociacaoNovaPropostaSheet } from "@/components/negociacoes/negociacao-nova-proposta-sheet";
 import { NegociacoesPainel } from "@/components/negociacoes/negociacoes-painel";
 import { PropostaNegociacaoExclusiva } from "@/components/negociacoes/proposta-negociacao-exclusiva";
 import { agruparPropostasPorCondominio } from "@/components/negociacoes/negociacoes-por-condominio-lista";
 import { type PropostaNegociacao } from "@/data/catalogo";
-import { useCadastros, useCadastrosStatus } from "@/hooks/use-cadastros";
+import { useCadastros, useCadastrosStatus } from "@/context/cadastros-context";
 import { usePermissao } from "@/hooks/use-permissao";
 import { calcularResumoAcordo } from "@/lib/acordos/resumo";
 import { propostaAcordoQuitado } from "@/lib/negociacoes/helpers";

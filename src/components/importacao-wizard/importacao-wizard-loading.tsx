@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { FileUp } from "lucide-react";
-import { Icon } from "@/components/icon";
+import { Icon } from "@/components/ui/icon";
 
 const LABEL_POR_ETAPA = [
   "Validando arquivo",

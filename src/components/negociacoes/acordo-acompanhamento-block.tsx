@@ -1,16 +1,16 @@
 "use client";
 
-import { useCadastrosStatus } from "@/hooks/use-cadastros";
+import { useCadastrosStatus } from "@/context/cadastros-context";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { Calendar, Flag, Wallet } from "lucide-react";
-import { Badge } from "@/components/badge";
-import { Button } from "@/components/button";
-import { FormField, Input, Select } from "@/components/input";
-import { SkeletonTable } from "@/components/skeleton";
-import { SheetBody, SheetFooterForm, SheetForm } from "@/components/sheet";
-import { useToast } from "@/components/toast";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { FormField, Input, Select } from "@/components/ui/input";
+import { SkeletonTable } from "@/components/ui/skeleton";
+import { SheetBody, SheetFooterForm, SheetForm } from "@/components/ui/sheet";
+import { useToast } from "@/components/ui/toast";
 import { confirmacaoPagamentoAcordo, formatarData, formatarMoeda, type PagamentoAcordo } from "@/data/catalogo";
-import { useCadastros } from "@/hooks/use-cadastros";
+import { useCadastros } from "@/context/cadastros-context";
 import { identificadorColaboradorPorId } from "@/lib/colaboradores/re";
 import { parcelasElegiveisParaPagamento, type ResumoAcordo } from "@/lib/acordos/resumo";
 import { aplicarMascaraMoedaPtBr } from "@/lib/moeda-input";

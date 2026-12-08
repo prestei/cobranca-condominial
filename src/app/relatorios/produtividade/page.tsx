@@ -2,8 +2,8 @@
 
 import { Suspense, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { SkeletonListPage } from "@/components/skeleton";
-import { WorkspaceShell } from "@/components/workspace-shell";
+import { SkeletonListPage } from "@/components/ui/skeleton";
+import { WorkspaceShell } from "@/components/layout/workspace-shell";
 
 function RedirecionarProdutividade() {
   const router = useRouter();

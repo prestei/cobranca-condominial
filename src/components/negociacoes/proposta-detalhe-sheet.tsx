@@ -2,7 +2,7 @@
 
 import { useId } from "react";
 import { Handshake } from "lucide-react";
-import { Icon } from "@/components/icon";
+import { Icon } from "@/components/ui/icon";
 import {
   Sheet,
   SheetBody,
@@ -14,9 +14,9 @@ import {
   SheetHeaderLead,
   SheetHeaderText,
   SheetTitle,
-} from "@/components/sheet";
+} from "@/components/ui/sheet";
 import { PropostaNegociacaoDetalheConteudo } from "@/components/negociacoes/proposta-negociacao-detalhe-conteudo";
-import { useCadastros } from "@/hooks/use-cadastros";
+import { useCadastros } from "@/context/cadastros-context";
 import { nomeCondominio, nomeUnidade } from "@/data/catalogo";
 
 type Props = {

@@ -160,7 +160,7 @@ function montarLinhasPorCoordenadas(partes: ParteTextoPdfJs[], toleranciaY = 4):
 }
 
 function extrairTextoViaPdfJsWorker(buffer: Buffer): { texto: string; paginas: number } | null {
-  const script = path.join(process.cwd(), "scripts/extrair-texto-pdf-worker.mts");
+  const script = path.join(process.cwd(), "src/server/workers/extrair-texto-pdf-worker.mts");
   const resultado = spawnSync(process.execPath, ["--import", "tsx", script], {
     input: buffer,
     maxBuffer: 32 * 1024 * 1024,

@@ -6,7 +6,7 @@ export function mensagemErroSchemaDesatualizado(error: unknown): string | null {
     error instanceof Prisma.PrismaClientKnownRequestError &&
     error.code === "P2022"
   ) {
-    return "O banco de dados está desatualizado em relação ao sistema. Execute as migrations (npm run db:migrate) e tente novamente.";
+    return "O banco de dados está desatualizado em relação ao sistema. Execute npx prisma migrate deploy e tente novamente.";
   }
   return null;
 }

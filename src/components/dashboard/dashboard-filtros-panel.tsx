@@ -2,11 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Bookmark, Star, X } from "lucide-react";
-import { Badge } from "@/components/badge";
-import { Button } from "@/components/button";
-import { FilterBar } from "@/components/filter-bar";
-import { Icon } from "@/components/icon";
-import { FormField, Input } from "@/components/input";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { FilterBar } from "@/components/ui/filter-bar";
+import { Icon } from "@/components/ui/icon";
+import { FormField, Input } from "@/components/ui/input";
 import { FAIXAS_ATRASO_DASHBOARD_ATENDENTE } from "@/lib/dashboard/labels";
 import { ROTULO_TIPO_PENDENCIA, type TipoPendenciaId } from "@/lib/dashboard/labels";
 import {
@@ -24,7 +24,7 @@ import {
   type FiltroFavoritoDashboard,
 } from "@/lib/dashboard/filtros-favoritos";
 import { hojeIso, LIMITE_AMIGAVEL_DIAS, origensDebito, escopoCondominios, escopoUnidades } from "@/data/catalogo";
-import { useCadastros } from "@/hooks/use-cadastros";
+import { useCadastros } from "@/context/cadastros-context";
 import type { PeriodValue } from "@/lib/periodo";
 
 type Props = {

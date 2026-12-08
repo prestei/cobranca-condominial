@@ -19,7 +19,7 @@ import {
   AppShellNavSection,
   AppShellSidebar,
   AppShellSidebarFooter,
-} from "@/components/app-shell";
+} from "@/components/layout/app-shell";
 
 const appUser = {
   name: "Bruna Souza",

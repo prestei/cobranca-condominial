@@ -15,16 +15,16 @@ import {
   UserRound,
   UserX,
 } from "lucide-react";
-import { Button } from "@/components/button";
-import { ConfirmDialog } from "@/components/confirm-dialog";
-import { EmptyState } from "@/components/empty-state";
-import { FilterBar } from "@/components/filter-bar";
-import { FiltrosSection } from "@/components/filtros-section";
-import { Icon } from "@/components/icon";
-import { FormField, Input, PasswordInput, Select } from "@/components/input";
-import { PAGE_SIZE, Pagination } from "@/components/pagination";
-import { PageContent, PageHeader } from "@/components/page-header";
-import { SkeletonListPage } from "@/components/skeleton";
+import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { EmptyState } from "@/components/ui/empty-state";
+import { FilterBar } from "@/components/ui/filter-bar";
+import { FiltrosSection } from "@/components/ui/filtros-section";
+import { Icon } from "@/components/ui/icon";
+import { FormField, Input, PasswordInput, Select } from "@/components/ui/input";
+import { PAGE_SIZE, Pagination } from "@/components/ui/pagination";
+import { PageContent, PageHeader } from "@/components/layout/page-header";
+import { SkeletonListPage } from "@/components/ui/skeleton";
 import {
   agruparColaboradoresPorCargo,
   ColaboradoresPorCargoLista,
@@ -34,8 +34,8 @@ import {
   type ColaboradoresSituacaoId,
 } from "@/components/usuarios/colaboradores-situacao-tabs";
 import { ColaboradoresVisaoListagemTabs } from "@/components/usuarios/colaboradores-visao-listagem-tabs";
-import { inadimplenciaDebitoRowClassName, listGroupEmbeddedTableHeaderClassName } from "@/components/list-group-accordion";
-import { Tabs, TabsContent } from "@/components/tabs";
+import { inadimplenciaDebitoRowClassName, listGroupEmbeddedTableHeaderClassName } from "@/components/ui/list-group-accordion";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import {
   Sheet,
   SheetBody,
@@ -50,7 +50,7 @@ import {
   SheetHeaderText,
   SheetHelpText,
   SheetTitle,
-} from "@/components/sheet";
+} from "@/components/ui/sheet";
 import {
   ResponsiveTable,
   Table,
@@ -70,13 +70,13 @@ import {
   TableDataBar,
   type TableExportFormat,
   type TableSortDirection,
-} from "@/components/table";
+} from "@/components/ui/table";
 import { exportarCsv, exportarExcel, exportarPdf } from "@/lib/exportar";
-import { useToast } from "@/components/toast";
-import { WorkspaceShell } from "@/components/workspace-shell";
+import { useToast } from "@/components/ui/toast";
+import { WorkspaceShell } from "@/components/layout/workspace-shell";
 import { iniciaisNome, nomeCargo, type Cargo, type Usuario } from "@/data/catalogo";
 import { useAuth } from "@/context/auth-context";
-import { useCadastros, useCadastrosStatus } from "@/hooks/use-cadastros";
+import { useCadastros, useCadastrosStatus } from "@/context/cadastros-context";
 import type { UsuarioPublico } from "@/lib/usuarios/users-helpers";
 import { usePermissao } from "@/hooks/use-permissao";
 import { codigoReDoUsuario } from "@/lib/colaboradores/re";

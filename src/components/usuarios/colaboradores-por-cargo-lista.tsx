@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { Briefcase, Calendar, ChevronDown, Mail } from "lucide-react";
-import { Icon } from "@/components/icon";
+import { Icon } from "@/components/ui/icon";
 import {
   inadimplenciaDebitoRowClassName,
   listGroupAccordionActionColumn12,
@@ -17,8 +17,8 @@ import {
   listGroupEmbeddedTableContainerClassName,
   listGroupEmbeddedTableHeaderClassName,
   listGroupEmbeddedTableScrollClassName,
-} from "@/components/list-group-accordion";
-import { PAGE_SIZE, Pagination } from "@/components/pagination";
+} from "@/components/ui/list-group-accordion";
+import { PAGE_SIZE, Pagination } from "@/components/ui/pagination";
 import {
   Table,
   TableActionsCell,
@@ -29,7 +29,7 @@ import {
   TableHeader,
   TableRow,
   type TableAction,
-} from "@/components/table";
+} from "@/components/ui/table";
 import { iniciaisNome, type Cadastros, type Usuario } from "@/data/catalogo";
 
 export type GrupoColaboradoresCargo = {

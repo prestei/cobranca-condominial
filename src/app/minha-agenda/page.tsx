@@ -4,13 +4,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarClock } from "lucide-react";
 import { AgendaHistoricoVisual } from "@/components/atendimentos/agenda-historico-visual";
-import { Alert } from "@/components/alert";
-import { Button } from "@/components/button";
-import { PageContent, PageHeader } from "@/components/page-header";
-import { WorkspaceShell } from "@/components/workspace-shell";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { PageContent, PageHeader } from "@/components/layout/page-header";
+import { WorkspaceShell } from "@/components/layout/workspace-shell";
 import { type Atendimento, hojeIso } from "@/data/catalogo";
 import { useAgendarAtendimento } from "@/context/agendar-atendimento-context";
-import { useCadastros } from "@/hooks/use-cadastros";
+import { useCadastros } from "@/context/cadastros-context";
 import { usePermissao } from "@/hooks/use-permissao";
 import {
   inicioFimDoMes,

@@ -2,17 +2,17 @@
 
 import { useCallback, useEffect, useId, useState } from "react";
 import { Eye, Pencil, ScrollText, UserPlus } from "lucide-react";
-import { Badge } from "@/components/badge";
-import { Button } from "@/components/button";
-import { CardMetric } from "@/components/card-metric";
-import { KpiMobileCard } from "@/components/kpi-mobile-card";
-import { EmptyState } from "@/components/empty-state";
-import { FilterBar } from "@/components/filter-bar";
-import { FiltrosSection } from "@/components/filtros-section";
-import { Icon } from "@/components/icon";
-import { PAGE_SIZE, Pagination } from "@/components/pagination";
-import { PageContent, PageHeader } from "@/components/page-header";
-import { SkeletonListPage } from "@/components/skeleton";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { CardMetric } from "@/components/ui/card-metric";
+import { KpiMobileCard } from "@/components/ui/kpi-mobile-card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { FilterBar } from "@/components/ui/filter-bar";
+import { FiltrosSection } from "@/components/ui/filtros-section";
+import { Icon } from "@/components/ui/icon";
+import { PAGE_SIZE, Pagination } from "@/components/ui/pagination";
+import { PageContent, PageHeader } from "@/components/layout/page-header";
+import { SkeletonListPage } from "@/components/ui/skeleton";
 import {
   Sheet,
   SheetBody,
@@ -26,7 +26,7 @@ import {
   SheetHeaderText,
   SheetPanel,
   SheetTitle,
-} from "@/components/sheet";
+} from "@/components/ui/sheet";
 import {
   ResponsiveTable,
   Table,
@@ -43,15 +43,15 @@ import {
   TableRow,
   type TableExportFormat,
   type TableSortDirection,
-} from "@/components/table";
-import { useToast } from "@/components/toast";
-import { WorkspaceShell } from "@/components/workspace-shell";
+} from "@/components/ui/table";
+import { useToast } from "@/components/ui/toast";
+import { WorkspaceShell } from "@/components/layout/workspace-shell";
 import { exportarCsv, exportarExcel, exportarPdf } from "@/lib/exportar";
 import type { UsuarioPublico } from "@/lib/usuarios/users-helpers";
 import { acoesAuditoria, formatarData, type Auditoria } from "@/data/catalogo";
-import type { PeriodValue } from "@/components/period-input";
+import type { PeriodValue } from "@/components/ui/period-input";
 import { useAuth } from "@/context/auth-context";
-import { useCadastros, useCadastrosStatus } from "@/hooks/use-cadastros";
+import { useCadastros, useCadastrosStatus } from "@/context/cadastros-context";
 import {
   badgeAcaoVariant,
   listaCamposAlterados,

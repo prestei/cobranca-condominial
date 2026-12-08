@@ -2,9 +2,14 @@ import type { Metadata, Viewport } from "next";
 import Script from "next/script";
 import type { ReactNode } from "react";
 import { Providers } from "@/app/providers";
-import { PWA_HEAD_INSTALL_SCRIPT } from "@/lib/pwa/head-install-snippet";
+import { PWA_HEAD_INSTALL_SCRIPT } from "@/shared/lib/pwa/head-install-snippet";
 import { openSans } from "@/lib/fonts/open-sans";
-import { PWA_DISPLAY_NAME, PWA_SHORT_NAME } from "@/lib/pwa/branding";
+import {
+  PWA_DISPLAY_NAME,
+  PWA_ICON_192_PATH,
+  PWA_ICON_512_PATH,
+  PWA_SHORT_NAME,
+} from "@/shared/lib/pwa/branding";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -20,7 +25,12 @@ export const metadata: Metadata = {
     telephone: false,
   },
   icons: {
-    apple: "/pwa/icon-192.png",
+    icon: [
+      { url: PWA_ICON_192_PATH, sizes: "192x192", type: "image/png" },
+      { url: PWA_ICON_512_PATH, sizes: "512x512", type: "image/png" },
+    ],
+    apple: PWA_ICON_192_PATH,
+    shortcut: PWA_ICON_192_PATH,
   },
 };
 

@@ -2,15 +2,15 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { ChevronUp, Eye, Handshake } from "lucide-react";
-import { Badge } from "@/components/badge";
-import { Button } from "@/components/button";
-import { Icon } from "@/components/icon";
-import { Checkbox } from "@/components/input";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
+import { Checkbox } from "@/components/ui/input";
 import {
   inadimplenciaDebitoRowClassName,
   listGroupEmbeddedTableHeaderClassName,
-} from "@/components/list-group-accordion";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/table";
+} from "@/components/ui/list-group-accordion";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   debitoEmAberto,
   formatarData,

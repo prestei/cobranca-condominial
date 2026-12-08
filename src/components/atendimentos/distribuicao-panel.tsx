@@ -1,16 +1,17 @@
 "use client";
 
-import { useCadastros, useCadastrosStatus } from "@/hooks/use-cadastros";
+import { useCadastros, useCadastrosStatus } from "@/context/cadastros-context";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Share2, Users } from "lucide-react";
-import { BadgeSituacaoFila } from "@/components/badge-situacao-fila";
-import { Button } from "@/components/button";
-import { CardMetric } from "@/components/card-metric";
-import { EmptyState } from "@/components/empty-state";
-import { Icon } from "@/components/icon";
-import { SkeletonListPage } from "@/components/skeleton";
-import { Checkbox, FormField, Select, Textarea } from "@/components/input";
-import { Pagination } from "@/components/pagination";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { CardMetric } from "@/components/ui/card-metric";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Icon } from "@/components/ui/icon";
+import { SkeletonListPage } from "@/components/ui/skeleton";
+import { Checkbox, FormField, Select, Textarea } from "@/components/ui/input";
+import { rotuloSituacaoFila, variantBadgeSituacaoFila } from "@/shared/lib/fila-helpers";
+import { Pagination } from "@/components/ui/pagination";
 import {
   ResponsiveTable,
   Table,
@@ -28,7 +29,7 @@ import {
   TableMobileTitle,
   TableRow,
   type TableExportFormat,
-} from "@/components/table";
+} from "@/components/ui/table";
 import {
   Sheet,
   SheetBody,
@@ -42,8 +43,8 @@ import {
   SheetHeaderLead,
   SheetHeaderText,
   SheetTitle,
-} from "@/components/sheet";
-import { useToast } from "@/components/toast";
+} from "@/components/ui/sheet";
+import { useToast } from "@/components/ui/toast";
 import { formatarData, nomeCondominio, type AtribuicaoCobranca } from "@/data/catalogo";
 import { listarAtendentesComRe, snapshotAtendentesComRe } from "@/lib/colaboradores/re";
 import type { CarteiraReResumo, HistoricoAtribuicaoItem } from "@/shared/types/distribuicao";
@@ -340,7 +341,9 @@ export function DistribuicaoPanel() {
                       <TableCell>{nomeCondominio(item.condominioId)}</TableCell>
                       <TableCell>{item.identificacao}</TableCell>
                       <TableCell>
-                        <BadgeSituacaoFila situacao={item.situacao} />
+                        <Badge variant={variantBadgeSituacaoFila(item.situacao)}>
+                          {rotuloSituacaoFila(item.situacao)}
+                        </Badge>
                       </TableCell>
                       <TableCell>{item.codigoRe ?? "Sem RE"}</TableCell>
                     </TableRow>
@@ -366,7 +369,9 @@ export function DistribuicaoPanel() {
                   <TableMobileFields>
                     <TableMobileField label="RE">{item.codigoRe ?? "Sem RE"}</TableMobileField>
                     <TableMobileField label="Situação">
-                      <BadgeSituacaoFila situacao={item.situacao} />
+                      <Badge variant={variantBadgeSituacaoFila(item.situacao)}>
+                        {rotuloSituacaoFila(item.situacao)}
+                      </Badge>
                     </TableMobileField>
                   </TableMobileFields>
                 </TableMobileCard>

@@ -4,7 +4,7 @@ import { Building2, List } from "lucide-react";
 import {
   ListagemRecorteTabs,
   type ListagemRecorteTabItem,
-} from "@/components/listagem-recorte-tabs";
+} from "@/components/ui/listagem-recorte-tabs";
 
 export type UnidadesVisaoListagemId = "condominio" | "geral";
 

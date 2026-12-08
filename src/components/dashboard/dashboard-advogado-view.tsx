@@ -2,12 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { Building2, Clock, Handshake, Scale, TriangleAlert, Wallet } from "lucide-react";
-import { Badge } from "@/components/badge";
-import { Button } from "@/components/button";
-import { CardMetric } from "@/components/card-metric";
-import { CardMetricRow } from "@/components/card-metric-row";
-import { EmptyState } from "@/components/empty-state";
-import { Icon } from "@/components/icon";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { CardMetric } from "@/components/ui/card-metric";
+import { CardMetricRow } from "@/components/ui/card-metric-row";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Icon } from "@/components/ui/icon";
 import {
   Table,
   TableBody,
@@ -16,7 +16,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/table";
+} from "@/components/ui/table";
 import type { DashboardAdvogado } from "@/shared/types/dashboard";
 import {
   DashboardLayout,

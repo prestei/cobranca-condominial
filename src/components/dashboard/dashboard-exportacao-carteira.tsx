@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { TableExport, type TableExportFormat } from "@/components/table";
-import { useToast } from "@/components/toast";
+import { TableExport, type TableExportFormat } from "@/components/ui/table";
+import { useToast } from "@/components/ui/toast";
 import { useAuth } from "@/context/auth-context";
 import { usePermissao } from "@/hooks/use-permissao";
 import { downloadBlob } from "@/lib/download-blob";

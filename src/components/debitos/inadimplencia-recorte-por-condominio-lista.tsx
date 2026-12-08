@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { Building2, ChevronDown } from "lucide-react";
-import { Icon } from "@/components/icon";
+import { Icon } from "@/components/ui/icon";
 import {
   listGroupAccordionPanelClassName,
   listGroupAccordionActionColumn12,
@@ -12,7 +12,7 @@ import {
   listGroupAccordionDesktopToggleSubgridClassName,
   listGroupAccordionCondominiumIconClassName,
   listGroupAccordionToggleClassName,
-} from "@/components/list-group-accordion";
+} from "@/components/ui/list-group-accordion";
 import { InadimplenciaRecorteListagem } from "@/components/debitos/inadimplencia-recorte-listagem";
 import type { GrupoCondominioInadimplencia } from "@/components/debitos/inadimplencia-relatorio-table";
 import {
@@ -27,7 +27,7 @@ import {
 } from "@/data/catalogo";
 import type { DebitoNegociacaoFinanceira } from "@/lib/debitos/negotiation-financial-sync";
 import type { RecorteListagemInadimplenciaId } from "@/lib/debitos/painel-situacao";
-import type { TableAction } from "@/components/table";
+import type { TableAction } from "@/components/ui/table";
 
 type ListaProps = {
   recorte: RecorteListagemInadimplenciaId;

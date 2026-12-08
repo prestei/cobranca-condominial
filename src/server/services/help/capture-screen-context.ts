@@ -176,7 +176,7 @@ export function captureScreenContext(): string {
   return texto.length > MAX_CHARS ? `${texto.slice(0, MAX_CHARS)}\n[… contexto truncado …]` : texto;
 }
 
-/** Caminho público da captura PNG do manual (`public/ajuda/capturas`). */
+/** Caminho público da captura PNG do manual (arquivo em `public/`). */
 export function capturaAjudaSrc(capturaId: string): string {
-  return `/ajuda/capturas/${capturaId}.png`;
+  return `/${capturaId}.png`;
 }

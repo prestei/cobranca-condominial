@@ -2,14 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Check } from "lucide-react";
-import { Badge } from "@/components/badge";
-import { Button } from "@/components/button";
-import { Icon } from "@/components/icon";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
 import { PropostaEdicaoSheet } from "@/components/negociacoes/proposta-edicao-sheet";
-import { SkeletonTimeline } from "@/components/skeleton";
-import { useToast } from "@/components/toast";
+import { SkeletonTimeline } from "@/components/ui/skeleton";
+import { useToast } from "@/components/ui/toast";
 import { formatarData } from "@/data/catalogo";
-import { useCadastros } from "@/hooks/use-cadastros";
+import { useCadastros } from "@/context/cadastros-context";
 import { usePermissao } from "@/hooks/use-permissao";
 import { podeDecidirStatusProposta } from "@/lib/negociacoes/helpers";
 import type { PropostaNegociacaoDetalhe } from "@/lib/negociacoes/detalhe";

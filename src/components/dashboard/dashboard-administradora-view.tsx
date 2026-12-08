@@ -15,16 +15,16 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
-import { CardMetric } from "@/components/card-metric";
+import { CardMetric } from "@/components/ui/card-metric";
 import {
   GraficoBarras,
   GraficoColunas,
   GraficoEmpilhado,
   GraficoRosca,
   tomPorIndice,
-} from "@/components/charts";
-import { EmptyState } from "@/components/empty-state";
-import { Icon } from "@/components/icon";
+} from "@/components/ui/charts";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Icon } from "@/components/ui/icon";
 import { formatarData } from "@/data/catalogo";
 import type { DashboardAdministradora } from "@/shared/types/dashboard";
 import {

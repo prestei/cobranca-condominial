@@ -18,7 +18,7 @@ import {
   User,
   UserRound,
 } from "lucide-react";
-import { Alert } from "@/components/alert";
+import { Alert } from "@/components/ui/alert";
 import {
   AppShell,
   AppShellMain,
@@ -27,16 +27,16 @@ import {
   AppShellNavSection,
   AppShellSidebar,
   AppShellSidebarFooter,
-} from "@/components/app-shell";
-import { Badge } from "@/components/badge";
-import { Button } from "@/components/button";
-import { CardMetric } from "@/components/card-metric";
-import { ConfirmDialog } from "@/components/confirm-dialog";
-import { EmptyState } from "@/components/empty-state";
-import { FilterBar } from "@/components/filter-bar";
-import { FiltrosSection } from "@/components/filtros-section";
-import { FormSteps } from "@/components/form-steps";
-import { Icon, iconSizes, iconStrokeWidths, type IconSize } from "@/components/icon";
+} from "@/components/layout/app-shell";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { CardMetric } from "@/components/ui/card-metric";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { EmptyState } from "@/components/ui/empty-state";
+import { FilterBar } from "@/components/ui/filter-bar";
+import { FiltrosSection } from "@/components/ui/filtros-section";
+import { FormSteps } from "@/components/ui/form-steps";
+import { Icon, iconSizes, iconStrokeWidths, type IconSize } from "@/components/ui/icon";
 import {
   SkeletonAppHeader,
   SkeletonAtendimentosOperacao,
@@ -47,7 +47,7 @@ import {
   SkeletonMetrics,
   SkeletonSidebarNav,
   SkeletonTable,
-} from "@/components/skeleton";
+} from "@/components/ui/skeleton";
 import {
   Checkbox,
   CheckboxField,
@@ -59,10 +59,10 @@ import {
   Switch,
   SwitchField,
   Textarea,
-} from "@/components/input";
-import { Pagination } from "@/components/pagination";
-import { PeriodInput, type PeriodValue } from "@/components/period-input";
-import { PageContent, PageHeader } from "@/components/page-header";
+} from "@/components/ui/input";
+import { Pagination } from "@/components/ui/pagination";
+import { PeriodInput, type PeriodValue } from "@/components/ui/period-input";
+import { PageContent, PageHeader } from "@/components/layout/page-header";
 import {
   Sheet,
   SheetBody,
@@ -76,7 +76,7 @@ import {
   SheetHeaderLead,
   SheetHeaderText,
   SheetTitle,
-} from "@/components/sheet";
+} from "@/components/ui/sheet";
 import {
   ResponsiveTable,
   Table,
@@ -98,9 +98,9 @@ import {
   TableRow,
   TableSelectCell,
   type TableSortDirection,
-} from "@/components/table";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/tabs";
-import { useToast } from "@/components/toast";
+} from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useToast } from "@/components/ui/toast";
 
 const colorGroups = [
   {
@@ -1292,7 +1292,7 @@ export default function DesignSystemPage() {
             <p className="mb-lg text-body-sm text-on-surface-variant">
               Padrão obrigatório de loading: skeleton. Não usar texto “Carregando…” nem spinner em
               tela cheia. Composições em{" "}
-              <code className="text-body-sm text-on-surface">@/components/skeleton</code>.
+              <code className="text-body-sm text-on-surface">@/components/ui/skeleton</code>.
             </p>
             <div className="flex flex-col gap-xl">
               <div>

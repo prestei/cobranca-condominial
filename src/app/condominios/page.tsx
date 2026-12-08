@@ -25,20 +25,20 @@ import {
   Wallet,
   Trash2,
 } from "lucide-react";
-import { Badge } from "@/components/badge";
-import { ConfirmDialog } from "@/components/confirm-dialog";
-import { Button } from "@/components/button";
-import { CardMetric } from "@/components/card-metric";
-import { KpiMobileCard } from "@/components/kpi-mobile-card";
-import { EmptyState } from "@/components/empty-state";
-import { FilterBar } from "@/components/filter-bar";
-import { FiltrosSection } from "@/components/filtros-section";
-import { FormSteps } from "@/components/form-steps";
-import { Icon } from "@/components/icon";
-import { FormField, Input, Select, Switch, Textarea } from "@/components/input";
-import { PAGE_SIZE, Pagination } from "@/components/pagination";
-import { PageContent, PageHeader } from "@/components/page-header";
-import { SkeletonListPage } from "@/components/skeleton";
+import { Badge } from "@/components/ui/badge";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Button } from "@/components/ui/button";
+import { CardMetric } from "@/components/ui/card-metric";
+import { KpiMobileCard } from "@/components/ui/kpi-mobile-card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { FilterBar } from "@/components/ui/filter-bar";
+import { FiltrosSection } from "@/components/ui/filtros-section";
+import { FormSteps } from "@/components/ui/form-steps";
+import { Icon } from "@/components/ui/icon";
+import { FormField, Input, Select, Switch, Textarea } from "@/components/ui/input";
+import { PAGE_SIZE, Pagination } from "@/components/ui/pagination";
+import { PageContent, PageHeader } from "@/components/layout/page-header";
+import { SkeletonListPage } from "@/components/ui/skeleton";
 import {
   Sheet,
   SheetBody,
@@ -56,14 +56,14 @@ import {
   SheetHeaderLead,
   SheetHeaderText,
   SheetTitle,
-} from "@/components/sheet";
+} from "@/components/ui/sheet";
 import {
   CondominiosPorCidadeLista,
   agruparCondominiosPorCidade,
 } from "@/components/condominios/condominios-por-cidade-lista";
 import { CondominiosVisaoListagemTabs } from "@/components/condominios/condominios-visao-listagem-tabs";
-import { inadimplenciaDebitoRowClassName } from "@/components/list-group-accordion";
-import { Tabs, TabsContent } from "@/components/tabs";
+import { inadimplenciaDebitoRowClassName } from "@/components/ui/list-group-accordion";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import {
   ResponsiveTable,
   Table,
@@ -83,10 +83,10 @@ import {
   TableRow,
   type TableExportFormat,
   type TableSortDirection,
-} from "@/components/table";
+} from "@/components/ui/table";
 import { exportarCsv, exportarExcel, exportarPdf } from "@/lib/exportar";
-import { useToast } from "@/components/toast";
-import { WorkspaceShell } from "@/components/workspace-shell";
+import { useToast } from "@/components/ui/toast";
+import { WorkspaceShell } from "@/components/layout/workspace-shell";
 import {
   condominioAtendeAdvogado,
   escopoCondominios,
@@ -106,7 +106,7 @@ import {
   resolveDelinquencyTrackingDays,
 } from "@/lib/inadimplencia/delinquency-tracking";
 import { useAuth } from "@/context/auth-context";
-import { useCadastros, useCadastrosStatus } from "@/hooks/use-cadastros";
+import { useCadastros, useCadastrosStatus } from "@/context/cadastros-context";
 import { usePermissao } from "@/hooks/use-permissao";
 import { contatoResponsavelDaUnidade } from "@/lib/contato-responsavel";
 

@@ -17,9 +17,9 @@ import {
   GraficoRosca,
   Sparkline,
   type TomGrafico,
-} from "@/components/charts";
-import { Icon } from "@/components/icon";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/tabs";
+} from "@/components/ui/charts";
+import { Icon } from "@/components/ui/icon";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { ResumoPainelSituacao, SituacaoPainelId } from "@/lib/debitos/painel-situacao";
 import type { ResumoPainelUnidade, UnidadePainelId } from "@/lib/debitos/painel-unidade";
 

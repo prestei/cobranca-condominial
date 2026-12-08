@@ -1,6 +1,6 @@
 "use client";
 
-import { useCadastrosStatus } from "@/hooks/use-cadastros";
+import { useCadastrosStatus } from "@/context/cadastros-context";
 import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { useAuth } from "@/context/auth-context";
 import { NotificacaoInterna } from "@/data/catalogo";
@@ -36,7 +36,7 @@ export function useNotificacoes() {
   const [naoLidas, setNaoLidas] = useState(0);
   const [carregando, setCarregando] = useState(false);
 
-  const recarregar = useCallback(async () => {
+  const recarregar = useCallback(async (signal?: AbortSignal) => {
     if (!user?.userId) {
       setItens([]);
       setNaoLidas(0);
@@ -44,10 +44,12 @@ export function useNotificacoes() {
     }
     setCarregando(true);
     try {
+      const fetchOpts = { credentials: "same-origin" as const, signal };
       const [listaRes, contagemRes] = await Promise.all([
-        fetch("/api/notificacoes?limit=8", { credentials: "same-origin" }),
-        fetch("/api/notificacoes/contagem", { credentials: "same-origin" }),
+        fetch("/api/notificacoes?limit=8", fetchOpts),
+        fetch("/api/notificacoes/contagem", fetchOpts),
       ]);
+      if (signal?.aborted) return;
       if (listaRes.ok) {
         const payload = (await listaRes.json()) as { notificacoes?: NotificacaoUi[] };
         const lista = payload.notificacoes ?? [];
@@ -57,13 +59,20 @@ export function useNotificacoes() {
         const payload = (await contagemRes.json()) as { total?: number };
         setNaoLidas(payload.total ?? 0);
       }
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      // Rede, recarga do dev ou navegação — não propagar como erro de runtime.
     } finally {
-      setCarregando(false);
+      if (!signal?.aborted) {
+        setCarregando(false);
+      }
     }
-  }, [refetch, user?.userId]);
+  }, [user?.userId]);
 
   useEffect(() => {
-    void recarregar();
+    const controller = new AbortController();
+    void recarregar(controller.signal);
+    return () => controller.abort();
   }, [recarregar]);
 
   const marcarTodasLidas = useCallback(async () => {

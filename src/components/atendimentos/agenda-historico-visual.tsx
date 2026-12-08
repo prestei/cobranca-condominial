@@ -9,10 +9,10 @@ import {
   Clock,
   LayoutGrid,
 } from "lucide-react";
-import { Button } from "@/components/button";
-import { EmptyState } from "@/components/empty-state";
-import { Icon } from "@/components/icon";
-import { SkeletonCardList } from "@/components/skeleton";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Icon } from "@/components/ui/icon";
+import { SkeletonCardList } from "@/components/ui/skeleton";
 import { AgendaDiaSheet } from "@/components/atendimentos/agenda-dia-sheet";
 import type { HistoricoAgendaDia, HistoricoAgendaItem } from "@/lib/atendimentos/agrupar-historico-por-dia";
 

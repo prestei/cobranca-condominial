@@ -1,8 +1,8 @@
 "use client";
 
 import { Building2 } from "lucide-react";
-import { Button } from "@/components/button";
-import { Icon } from "@/components/icon";
+import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
 import { acaoRapidaKanban, configColunaKanban, rotuloBadgeKanban } from "@/lib/juridico/kanban-colunas";
 import { valorDebitosEncaminhamento } from "@/lib/juridico/helpers";
 import { formatarMoeda, hojeIso, nomeCondominio, type Cadastros } from "@/data/catalogo";

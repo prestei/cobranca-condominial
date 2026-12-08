@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { X } from "lucide-react";
-import { Alert } from "@/components/alert";
-import { Button } from "@/components/button";
-import { Icon } from "@/components/icon";
-import { SkeletonTable } from "@/components/skeleton";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
+import { SkeletonTable } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -15,9 +15,9 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/table";
+} from "@/components/ui/table";
 import { formatarData, nomeCondominio, nomeUnidade, type Atendimento } from "@/data/catalogo";
-import { useCadastros } from "@/hooks/use-cadastros";
+import { useCadastros } from "@/context/cadastros-context";
 import type { IndicadorOperacionalAtendenteId } from "@/shared/types/dashboard";
 
 const ROTULOS: Record<IndicadorOperacionalAtendenteId, string> = {

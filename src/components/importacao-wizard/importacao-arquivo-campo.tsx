@@ -2,9 +2,9 @@
 
 import { useState, type DragEvent } from "react";
 import { FileText, Upload, X } from "lucide-react";
-import { Button } from "@/components/button";
-import { Icon } from "@/components/icon";
-import { SheetHelpText } from "@/components/sheet";
+import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
+import { SheetHelpText } from "@/components/ui/sheet";
 
 type Props = {
   nomeArquivo: string;

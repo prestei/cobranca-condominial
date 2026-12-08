@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { Building2, ChevronDown } from "lucide-react";
-import { Icon } from "@/components/icon";
+import { Icon } from "@/components/ui/icon";
 import {
   listGroupAccordionActionColumn12,
   listGroupAccordionChevronClassName,
@@ -13,8 +13,8 @@ import {
   listGroupAccordionPanelClassName,
   listGroupAccordionPanelFooterClassName,
   listGroupAccordionToggleClassName,
-} from "@/components/list-group-accordion";
-import { PAGE_SIZE, Pagination } from "@/components/pagination";
+} from "@/components/ui/list-group-accordion";
+import { PAGE_SIZE, Pagination } from "@/components/ui/pagination";
 import { PropostaNegociacaoCard } from "@/components/negociacoes/proposta-negociacao-card";
 import {
   formatarMoeda,

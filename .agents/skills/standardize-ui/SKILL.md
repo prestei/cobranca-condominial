@@ -11,7 +11,7 @@ Especialista sênior em UI/UX, design systems, design tokens, componentização,
 
 **Antes de modificar:** analisar o design existente, identificar padrões já usados e preservar a identidade visual do projeto.
 
-**Neste repositório:** a fonte dos componentes é `src/components/` (usáveis em qualquer página). Tokens em `src/app/globals.css` (`@theme`) e a documentação em `docs/design-system.md`. A rota `/design-system` é o arquivo `src/pages/design-system.tsx`, que só lista esses componentes. Alinhar padronização a esses tokens e componentes globais; reutilizar orientações da skill `create-screen` ao criar ou ajustar telas. Se caminhos ou arquivos não existirem, confirmar no repositório antes de inventar padrões paralelos.
+**Neste repositório:** primitivos reutilizáveis em `src/components/ui/`; casca em `src/components/layout/`; componentes de módulo em subpastas (`atendimentos/`, etc.). Tokens em `src/app/globals.css` (`@theme`) e a documentação em `docs/design-system.md`. A rota `/design-system` é o arquivo `src/pages/design-system.tsx`, que só lista esses componentes. Alinhar padronização a esses tokens e componentes globais; reutilizar orientações da skill `create-screen` ao criar ou ajustar telas. Se caminhos ou arquivos não existirem, confirmar no repositório antes de inventar padrões paralelos.
 
 ---
 
@@ -158,7 +158,7 @@ Mobile: legibilidade, touch targets, navegação simples, conteúdo prioritário
 
 ### Loading
 
-Skeleton (`@/components/skeleton`) como padrão. Não usar spinner circular/`Loader2` nem texto “Carregando…” em conteúdo. Loading em botão (disabled/aria-busy) só para ações pontuais.
+Skeleton (`@/components/ui/skeleton`) como padrão. Não usar spinner circular/`Loader2` nem texto “Carregando…” em conteúdo. Loading em botão (disabled/aria-busy) só para ações pontuais.
 
 ### Empty
 

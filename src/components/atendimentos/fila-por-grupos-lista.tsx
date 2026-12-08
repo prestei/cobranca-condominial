@@ -8,9 +8,9 @@ import {
 import { FilaInadimplenciaDebitosExpandido } from "@/components/atendimentos/fila-inadimplencia-debitos-expandido";
 import { Building2, CalendarClock, ChevronDown, ListOrdered, User } from "lucide-react";
 import { AtalhosContatoAtendente } from "@/components/atendimentos/atalhos-contato-atendente";
-import { BadgeSituacaoFila } from "@/components/badge-situacao-fila";
-import { Button } from "@/components/button";
-import { Icon } from "@/components/icon";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
 import {
   inadimplenciaDebitoRowClassName,
   listGroupAccordionActionColumn12,
@@ -25,8 +25,8 @@ import {
   listGroupEmbeddedTableContainerClassName,
   listGroupEmbeddedTableHeaderClassName,
   listGroupEmbeddedTableScrollClassName,
-} from "@/components/list-group-accordion";
-import { PAGE_SIZE, Pagination } from "@/components/pagination";
+} from "@/components/ui/list-group-accordion";
+import { PAGE_SIZE, Pagination } from "@/components/ui/pagination";
 import {
   Table,
   TableActionsButton,
@@ -42,10 +42,15 @@ import {
   TableMobileList,
   TableMobileTitle,
   TableRow,
-} from "@/components/table";
+} from "@/components/ui/table";
 import { formatarData, nomeCondominio, type Cadastros } from "@/data/catalogo";
 import type { CanalAtalhoContato } from "@/lib/contato-responsavel";
-import { formatarProximoRetorno, rotuloIdentificacaoUnidade } from "@/shared/lib/fila-helpers";
+import {
+  formatarProximoRetorno,
+  rotuloIdentificacaoUnidade,
+  rotuloSituacaoFila,
+  variantBadgeSituacaoFila,
+} from "@/shared/lib/fila-helpers";
 import type { FilaCobrancaItem } from "@/shared/types/fila";
 
 export type GrupoFila = {
@@ -331,7 +336,9 @@ function TabelaDesktop({
                   </TableCell>
                   <TableCell className="align-middle whitespace-nowrap">
                     <div className="flex justify-start">
-                      <BadgeSituacaoFila situacao={item.situacao} />
+                      <Badge variant={variantBadgeSituacaoFila(item.situacao)}>
+                        {rotuloSituacaoFila(item.situacao)}
+                      </Badge>
                     </div>
                   </TableCell>
                   {modo === "condominio" ? (
@@ -492,7 +499,9 @@ function TabelaMobile({
                   <p className="text-label-sm uppercase text-on-surface-variant">Inadimplência</p>
                   <CelulaInadimplenciaExpansivel item={item} alinhamento="start" />
                 </div>
-                <BadgeSituacaoFila situacao={item.situacao} className="shrink-0" />
+                <Badge variant={variantBadgeSituacaoFila(item.situacao)} className="shrink-0">
+                  {rotuloSituacaoFila(item.situacao)}
+                </Badge>
               </div>
               <div className="grid grid-cols-2 gap-sm text-body-sm">
                 {modo === "condominio" && visaoGeral ? (

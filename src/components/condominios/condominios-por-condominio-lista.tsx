@@ -2,8 +2,8 @@
 
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { Briefcase, Building2, ChevronDown, DoorOpen, MapPin } from "lucide-react";
-import { Icon } from "@/components/icon";
-import { PAGE_SIZE, Pagination } from "@/components/pagination";
+import { Icon } from "@/components/ui/icon";
+import { PAGE_SIZE, Pagination } from "@/components/ui/pagination";
 import {
   Table,
   TableActionsButton,
@@ -20,7 +20,7 @@ import {
   TableMobileTitle,
   TableRow,
   type TableAction,
-} from "@/components/table";
+} from "@/components/ui/table";
 import {
   listGroupAccordionPanelClassName,
   listGroupAccordionPanelFooterClassName,
@@ -31,7 +31,7 @@ import {
   listGroupEmbeddedTableContainerClassName,
   listGroupEmbeddedTableHeaderClassName,
   listGroupEmbeddedTableRowClassName,
-} from "@/components/list-group-accordion";
+} from "@/components/ui/list-group-accordion";
 import type { Condominio, Unidade } from "@/data/catalogo";
 
 export type GrupoUnidadesCondominioCarteira = {

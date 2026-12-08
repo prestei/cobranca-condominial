@@ -2,9 +2,9 @@
 
 import type { ReactNode } from "react";
 import { ArrowUpRight } from "lucide-react";
-import { Alert } from "@/components/alert";
-import { Button } from "@/components/button";
-import { Icon } from "@/components/icon";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
 import { formatarData } from "@/data/catalogo";
 
 export function dinheiro(valor: number) {

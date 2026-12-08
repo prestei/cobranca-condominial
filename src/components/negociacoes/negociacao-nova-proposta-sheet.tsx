@@ -2,8 +2,8 @@
 
 import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
 import { Building2, DoorOpen, FileText, Handshake, Wallet } from "lucide-react";
-import { Icon } from "@/components/icon";
-import { FormField, Input, Select, Switch, Textarea } from "@/components/input";
+import { Icon } from "@/components/ui/icon";
+import { FormField, Input, Select, Switch, Textarea } from "@/components/ui/input";
 import {
   Sheet,
   SheetBody,
@@ -17,8 +17,8 @@ import {
   SheetHeaderLead,
   SheetHeaderText,
   SheetTitle,
-} from "@/components/sheet";
-import { useToast } from "@/components/toast";
+} from "@/components/ui/sheet";
+import { useToast } from "@/components/ui/toast";
 import {
   condominioAtivo,
   debitoEmAberto,
@@ -27,7 +27,7 @@ import {
   type PropostaNegociacao,
 } from "@/data/catalogo";
 import { DebitoVinculadoLinha, DebitoVinculadoTotal } from "@/components/negociacoes/debito-vinculado-linha";
-import { useCadastros, useCadastrosStatus } from "@/hooks/use-cadastros";
+import { useCadastros, useCadastrosStatus } from "@/context/cadastros-context";
 import { aplicarMascaraMoedaPtBr } from "@/lib/moeda-input";
 
 type Props = {

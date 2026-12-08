@@ -16,8 +16,8 @@ A tela nova segue o design system, a proposta do produto e as regras de negócio
 3. Ler **`docs/modulos/<slug>.md`** do módulo da tela (criar esboço se não existir — ver `docs/modulos/README.md`).
 4. Ler `docs/design-system.md` e a página `/design-system`.
 5. Ler tokens em `src/app/globals.css` (`@theme`) para classes Tailwind disponíveis.
-6. Listar os componentes em `src/components/` que a tela vai usar.
-7. Ler **`src/components/workspace-shell.tsx`** e a página de referência **`src/app/condominios/page.tsx`** — padrão de rota e esqueleto.
+6. Listar os componentes em `src/components/ui/` e no módulo da tela (`src/components/<módulo>/`) que a página vai usar.
+7. Ler **`src/components/layout/workspace-shell.tsx`** e a página de referência **`src/app/condominios/page.tsx`** — padrão de rota e esqueleto.
 
 Se faltar referência visual, regra de negócio ou documentação, parar e pedir o caminho. Não prosseguir com visual ou fluxo próprios.
 
@@ -43,7 +43,7 @@ Dúvida entre duas interpretações de negócio: parar e confirmar com o usuári
 
 ## Layout da aplicação (obrigatório)
 
-Telas internas do produto usam **`WorkspaceShell`** (`@/components/workspace-shell`), que já monta sidebar, marca e header global. **Não** duplicar `AppShell` ou menu na página.
+Telas internas do produto usam **`WorkspaceShell`** (`@/components/layout/workspace-shell`), que já monta sidebar, marca e header global. **Não** duplicar `AppShell` ou menu na página.
 
 ### Onde criar a rota
 
@@ -109,7 +109,7 @@ Quando a página lista ou gerencia entidades cadastráveis (CRUD), entregar na m
 2. **Sheet de criação** — botão **Novo**.
 3. **Sheet de edição** — ação na linha; preferir **um sheet** com modo `create` | `edit`.
 
-- Usar **`Sheet`** e subcomponentes de `@/components/sheet`.
+- Usar **`Sheet`** e subcomponentes de `@/components/ui/sheet`.
 - Seguir `docs/design-system.md` (seção **Sheet**) e exemplos em `/design-system`.
 - **Proibido** `Dialog` ou página separada para criar/editar, exceto se a proposta ou o usuário exigir.
 - Estados: `open`, `onOpenChange`, fechar ao salvar + `useToast`.
@@ -130,11 +130,11 @@ Em cada `Input`, `Textarea` e `Select` do sheet, passe `icon` (Lucide) à esquer
 
 **Sempre montar a UI com os componentes globais existentes.**
 
-1. Verificar `src/components/` e `docs/design-system.md`.
+1. Verificar `src/components/ui/` e `docs/design-system.md`.
 2. Importar de `@/components/...` (`WorkspaceShell`, `PageHeader`, `PageContent`, `FilterBar`, `Pagination`, `Sheet`, `FormSteps`, `Button`, `Input`, etc.).
 3. **Proibido** recriar botão, input, badge, abas, modal ou variantes locais.
 4. Se nenhum componente servir: **parar e perguntar** antes de criar outro.
-5. Componente novo (com aprovação): em `src/components/`, só Tailwind; exemplo em `src/pages/design-system.tsx`; atualizar `docs/design-system.md`.
+5. Componente novo de UI (com aprovação): em `src/components/ui/`, só Tailwind; exemplo em `src/pages/design-system.tsx`; atualizar `docs/design-system.md`.
 
 ## Funções
 
@@ -156,5 +156,5 @@ Na mesma entrega do código:
 - Listagem: `FilterBar`, métricas, tabela, `Pagination` de 20.
 - CRUD: mesmo `Sheet` para criar/editar; `FormSteps` quando formulário grande.
 - Tokens via `@theme`; nenhum CSS novo fora de `globals.css`.
-- Toda UI interativa passa por `src/components/`.
+- Primitivos de UI em `src/components/ui/`; peças de módulo em `src/components/<módulo>/`.
 - Documentação do módulo e design system atualizados quando aplicável.

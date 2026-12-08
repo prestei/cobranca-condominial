@@ -2,13 +2,13 @@
 
 import { useEffect, useState, type RefObject } from "react";
 import { Scale } from "lucide-react";
-import { Alert } from "@/components/alert";
-import { Badge } from "@/components/badge";
-import { Button } from "@/components/button";
-import { EmptyState } from "@/components/empty-state";
-import { FormSteps } from "@/components/form-steps";
-import { Icon } from "@/components/icon";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/tabs";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { FormSteps } from "@/components/ui/form-steps";
+import { Icon } from "@/components/ui/icon";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   EncaminhamentoJuridicoAcaoForm,
   type EncaminhamentoJuridicoAcaoFormHandle,

@@ -22,7 +22,7 @@ Nesta versão o servidor de desenvolvimento usa Turbopack. A configuração fica
 
 TypeScript acrescenta tipos ao JavaScript. O compilador deste projeto é o TypeScript 7.0.2, a porta nativa estável. Arquivos com JSX usam `.tsx`; os demais, `.ts`.
 
-`tsconfig.json` segue o modelo que o Next.js gera, com `strict` ligado. O código da aplicação fica em `src/`: `src/app` (rotas e API), `src/components`, `src/server` (serviços, repositórios, auth e banco), `src/shared` (`types/` só tipagem — DTOs e contratos de importação, dashboard, unidade, etc.; `lib/` e `constants/` com runtime). Catálogo operacional: tipos em `src/shared/types/catalog.ts`; funções, constantes e seed em `src/shared/lib/catalogo.ts` (alias `@/data/catalogo`). Os aliases `@/server/*` e `@/shared/*` apontam para essas pastas; imports legados `@/lib/*` e `@/data/catalogo` / `@/data/catalogo-store` ainda resolvem via `paths` no `tsconfig.json`.
+`tsconfig.json` segue o modelo que o Next.js gera, com `strict` ligado. O código da aplicação fica em `src/`: `src/app` (rotas e API), `src/components` (`ui/` design system, `layout/` casca, pastas por módulo), `src/server` (serviços, repositórios, auth e banco), `src/shared` (`types/` só tipagem — DTOs e contratos de importação, dashboard, unidade, etc.; `lib/` e `constants/` com runtime). Catálogo operacional: tipos em `src/shared/types/catalog.ts`; funções, constantes e seed em `src/shared/lib/catalogo.ts` (alias `@/data/catalogo`). Os aliases `@/server/*` e `@/shared/*` apontam para essas pastas; imports legados `@/lib/*` e `@/data/catalogo` / `@/data/catalogo-store` ainda resolvem via `paths` no `tsconfig.json`.
 
 `any` fica de fora. Valor de formato incerto entra como `unknown` e só é usado depois de estreitar o tipo.
 
@@ -100,13 +100,13 @@ PostgreSQL é **obrigatório** (sem Docker, sem `.data`, sem persistência só e
 ```bash
 cp .env.example .env
 # Ajuste DATABASE_URL (Postgres nativo ou managed)
-npm run db:migrate          # prisma migrate deploy
-# ou, em dev: npm run db:migrate:dev
+npx prisma migrate deploy   # CI / produção
+# ou, em dev: npx prisma migrate dev
 ```
 
 **Fonte da verdade = PostgreSQL via Prisma (tabelas normalizadas):**
 
-- Schema e migrations: `prisma/schema.prisma` + `prisma/migrations/` (`npm run db:migrate`).
+- Schema e migrations: `prisma/schema.prisma` + `prisma/migrations/` (`npx prisma migrate deploy`).
 - Leitura do catálogo para a UI: rotas `GET /api/catalog` e repositórios Prisma em `src/server/repositories/`.
 - Gravação em lote (importação / flush): `saveCatalogBulkToPostgres` em `src/server/repositories/catalog-bulk-persist.ts` (`$transaction` + upsert + remoção de órfãos).
 - Catálogo em memória **somente** no pipeline de importação (AsyncLocalStorage / escopo de request); telas e APIs não dependem de módulos `*-pg` nem de `catalogo_snapshot`.
@@ -120,11 +120,7 @@ Rotas: `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/session`.
 
 ## Testes automatizados
 
-| Script | Descrição |
-| --- | --- |
-| `npm test` | Unitários em `src/server/**` e `src/shared/**` + integração em `src/test/*.integracao.test.ts` (`tsx`) |
-| `npm run test:unit` | Somente unitários |
-| `npm run test:integracao` | Fluxos e permissões (catálogo em memória, sem HTTP) |
+| `npm test` | Unitários em `src/test/unit/**` + integração em `src/test/*.integracao.test.ts` (`tsx`). |
 
 Importações (Ticket 03): arquivos temporários em `os.tmpdir()/lc-importacoes/` (não publicados via HTTP; `{uuid}.bin`, permissão `0600`, retenção 1 h com limpeza de órfãos). Nenhuma variável de ambiente extra. PDF de inadimplência: `pdftotext` quando disponível no servidor; senão `pdfjs-dist` (páginas separadas e ordem visual); fallback final FlateDecode. ZIP64 e macros em XLSX são recusados.
 

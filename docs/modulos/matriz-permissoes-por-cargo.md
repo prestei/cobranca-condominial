@@ -99,7 +99,7 @@ A matriz na tela lista **todas** as ações possíveis por módulo (incluindo CR
 | --- | --- |
 | `src/server/services/permissions/seeds.ts` | JSON dos três cargos; **Restaurar padrão** na UI |
 | `garantirIdentidadeInicialPg` | Grava cargos se tabela vazia; repara JSON `{}` |
-| `scripts/reference/dump-role-user.sql` | Snapshot de referência (não é migration) |
+| `docs/reference/dump-role-user.sql` | Snapshot de referência (não é migration) |
 | `prisma/migrations/20261207131000_role_factory_permission_updates` | Matriz de fábrica: importações e `negociacoes.confirmar` no Atendente; `confirmar`/`recusar`/`cancelar` no Administrador e Advogado |
 
 ## Login de demonstração

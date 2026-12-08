@@ -2,8 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { Scale } from "lucide-react";
-import { EmptyState } from "@/components/empty-state";
-import { Icon } from "@/components/icon";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Icon } from "@/components/ui/icon";
 import { EncaminhamentoJuridicoDetalheSheet } from "@/components/juridico/encaminhamento-juridico-detalhe-sheet";
 import { JuridicoKanbanCard } from "@/components/juridico/juridico-kanban-card";
 import {

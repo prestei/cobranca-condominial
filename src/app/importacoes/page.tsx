@@ -1,23 +1,23 @@
 "use client";
 
-import { SkeletonListPage } from "@/components/skeleton";
+import { SkeletonListPage } from "@/components/ui/skeleton";
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type FormEvent, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AlertTriangle, CheckCircle2, Eye, FileUp, Plus, Trash2 } from "lucide-react";
-import { Badge } from "@/components/badge";
-import { Button } from "@/components/button";
-import { CardMetric } from "@/components/card-metric";
-import { KpiMobileCard } from "@/components/kpi-mobile-card";
-import { ConfirmDialog } from "@/components/confirm-dialog";
-import { EmptyState } from "@/components/empty-state";
-import { FilterBar } from "@/components/filter-bar";
-import { FiltrosSection } from "@/components/filtros-section";
-import { FormSteps } from "@/components/form-steps";
-import { Icon } from "@/components/icon";
-import { FormField, Select } from "@/components/input";
-import { PAGE_SIZE, Pagination } from "@/components/pagination";
-import { PageContent, PageHeader } from "@/components/page-header";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { CardMetric } from "@/components/ui/card-metric";
+import { KpiMobileCard } from "@/components/ui/kpi-mobile-card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { EmptyState } from "@/components/ui/empty-state";
+import { FilterBar } from "@/components/ui/filter-bar";
+import { FiltrosSection } from "@/components/ui/filtros-section";
+import { FormSteps } from "@/components/ui/form-steps";
+import { Icon } from "@/components/ui/icon";
+import { FormField, Select } from "@/components/ui/input";
+import { PAGE_SIZE, Pagination } from "@/components/ui/pagination";
+import { PageContent, PageHeader } from "@/components/layout/page-header";
 import {
   Sheet,
   SheetBody,
@@ -29,7 +29,7 @@ import {
   SheetForm,
   SheetHeader,
   SheetTitle,
-} from "@/components/sheet";
+} from "@/components/ui/sheet";
 import {
   ResponsiveTable,
   Table,
@@ -47,11 +47,11 @@ import {
   TableMobileTitle,
   TableRow,
   type TableSortDirection,
-} from "@/components/table";
-import { useToast } from "@/components/toast";
-import { WorkspaceShell } from "@/components/workspace-shell";
+} from "@/components/ui/table";
+import { useToast } from "@/components/ui/toast";
+import { WorkspaceShell } from "@/components/layout/workspace-shell";
 import { useAuth } from "@/context/auth-context";
-import { useCadastros, useCadastrosStatus } from "@/hooks/use-cadastros";
+import { useCadastros, useCadastrosStatus } from "@/context/cadastros-context";
 import { usePermissao } from "@/hooks/use-permissao";
 import { formatarData, nomeUsuario, primeiroNome, tiposImportacao, type Importacao } from "@/data/catalogo";
 import type { PreviewImportacaoModulo, ResultadoConfirmacaoModulo } from "@/shared/types/preview-importacao-modulo";

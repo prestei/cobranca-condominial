@@ -1,11 +1,11 @@
 "use client";
 
 import { CheckCircle2, Copy, FileWarning, Sparkles } from "lucide-react";
-import { Alert } from "@/components/alert";
-import { Badge } from "@/components/badge";
-import { CardMetric } from "@/components/card-metric";
-import { CardMetricRow } from "@/components/card-metric-row";
-import { Icon } from "@/components/icon";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { CardMetric } from "@/components/ui/card-metric";
+import { CardMetricRow } from "@/components/ui/card-metric-row";
+import { Icon } from "@/components/ui/icon";
 import type { ResultadoConfirmacaoModulo } from "@/shared/types/preview-importacao-modulo";
 import {
   badgeVariantSituacaoImportacao,

@@ -2,9 +2,9 @@
 
 import { useEffect, useId, useState } from "react";
 import { ClipboardCheck } from "lucide-react";
-import { Alert, type AlertVariant } from "@/components/alert";
-import { Badge } from "@/components/badge";
-import { Button } from "@/components/button";
+import { Alert, type AlertVariant } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogBody,
@@ -13,11 +13,11 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/dialog";
-import { Icon } from "@/components/icon";
-import { FormField, Input, Textarea } from "@/components/input";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/tabs";
-import { SheetPanel } from "@/components/sheet";
+} from "@/components/ui/dialog";
+import { Icon } from "@/components/ui/icon";
+import { FormField, Input, Textarea } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { SheetPanel } from "@/components/ui/sheet";
 import type { ColunaPreVisualizacaoImportacao, LinhaPreVisualizacaoImportacaoUi } from "@/components/importacao-pre-visualizacao/types";
 import type { CategoriaValidacaoImportacao } from "@/shared/types/import-validation";
 import { mesclarResumoLinhaImportacao } from "@/lib/importacao-centro/adaptadores/debitos-resumo";

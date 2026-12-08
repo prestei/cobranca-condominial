@@ -2,12 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AtendimentoPainelCaso } from "@/components/atendimentos/atendimento-painel-caso";
-import { Button } from "@/components/button";
-import { EmptyState } from "@/components/empty-state";
-import { Icon } from "@/components/icon";
-import { SkeletonAtendimentosOperacao } from "@/components/skeleton";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Icon } from "@/components/ui/icon";
+import { SkeletonAtendimentosOperacao } from "@/components/ui/skeleton";
 import { nomeCondominio } from "@/data/catalogo";
-import { useCadastros } from "@/hooks/use-cadastros";
+import { useCadastros } from "@/context/cadastros-context";
 import { contatoResponsavelDaUnidade } from "@/lib/contato-responsavel";
 import {
   formatarDataHoraLista,

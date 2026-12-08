@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo } from "react";
 import { useAuth } from "@/context/auth-context";
-import { cadastrosVazios, useCadastrosContextOptional } from "@/hooks/use-cadastros";
+import { cadastrosVazios, useCadastrosContextOptional } from "@/context/cadastros-context";
 import type { AcaoPermissao, ModuloPermissao } from "@/lib/permissions/modulos";
 import { temPermissao } from "@/lib/permissions/check";
 import { parsePermissoesJson, permissoesVazias, unirPermissoesCargo } from "@/lib/permissions/parse";

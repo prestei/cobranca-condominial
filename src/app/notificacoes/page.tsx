@@ -3,15 +3,15 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bell } from "lucide-react";
-import { Button } from "@/components/button";
-import { EmptyState } from "@/components/empty-state";
-import { Icon } from "@/components/icon";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Icon } from "@/components/ui/icon";
 import { NotificationDetailSheet } from "@/components/notificacoes/notification-detail-sheet";
 import { NotificationListCard } from "@/components/notificacoes/notification-list-card";
-import { PageContent, PageHeader } from "@/components/page-header";
-import { SkeletonCardList } from "@/components/skeleton";
-import { useToast } from "@/components/toast";
-import { WorkspaceShell } from "@/components/workspace-shell";
+import { PageContent, PageHeader } from "@/components/layout/page-header";
+import { SkeletonCardList } from "@/components/ui/skeleton";
+import { useToast } from "@/components/ui/toast";
+import { WorkspaceShell } from "@/components/layout/workspace-shell";
 import { useNotificationAction } from "@/hooks/use-notification-action";
 import { useNotificacoes, type NotificacaoUi } from "@/hooks/use-notificacoes";
 

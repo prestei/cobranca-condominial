@@ -3,11 +3,11 @@
 import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, BarChart3, type LucideIcon } from "lucide-react";
-import { Button } from "@/components/button";
-import { CardMetric, type CardMetricAccent } from "@/components/card-metric";
-import { FiltrosSection } from "@/components/filtros-section";
-import { Icon } from "@/components/icon";
-import { KpiMobileCard } from "@/components/kpi-mobile-card";
+import { Button } from "@/components/ui/button";
+import { CardMetric, type CardMetricAccent } from "@/components/ui/card-metric";
+import { FiltrosSection } from "@/components/ui/filtros-section";
+import { Icon } from "@/components/ui/icon";
+import { KpiMobileCard } from "@/components/ui/kpi-mobile-card";
 import { Grade, Leitura } from "@/components/dashboard/dashboard-shared";
 
 export { Grade, Leitura };

@@ -25,15 +25,15 @@ import {
   GraficoLinha,
   GraficoRosca,
   tomPorIndice,
-} from "@/components/charts";
-import { Button } from "@/components/button";
-import { EmptyState } from "@/components/empty-state";
-import { FilterBar } from "@/components/filter-bar";
-import { Icon } from "@/components/icon";
-import { PAGE_SIZE, Pagination } from "@/components/pagination";
-import { PageContent, PageHeader } from "@/components/page-header";
-import { type PeriodPreset, resolverPeriodo } from "@/components/period-input";
-import { SkeletonListPage } from "@/components/skeleton";
+} from "@/components/ui/charts";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { FilterBar } from "@/components/ui/filter-bar";
+import { Icon } from "@/components/ui/icon";
+import { PAGE_SIZE, Pagination } from "@/components/ui/pagination";
+import { PageContent, PageHeader } from "@/components/layout/page-header";
+import { type PeriodPreset, resolverPeriodo } from "@/components/ui/period-input";
+import { SkeletonListPage } from "@/components/ui/skeleton";
 import {
   ResponsiveTable,
   Table,
@@ -52,8 +52,8 @@ import {
   TableRow,
   type TableExportFormat,
   type TableSortDirection,
-} from "@/components/table";
-import { useToast } from "@/components/toast";
+} from "@/components/ui/table";
+import { useToast } from "@/components/ui/toast";
 import {
   Grade,
   Leitura,
@@ -63,8 +63,8 @@ import {
   RelatorioSecaoTabela,
   VoltarRelatoriosHub,
 } from "@/components/relatorios/relatorio-ui";
-import { WorkspaceShell } from "@/components/workspace-shell";
-import { useCadastros } from "@/hooks/use-cadastros";
+import { WorkspaceShell } from "@/components/layout/workspace-shell";
+import { useCadastros } from "@/context/cadastros-context";
 import { usePermissao } from "@/hooks/use-permissao";
 import { downloadBlob } from "@/lib/download-blob";
 import { exportarPdf } from "@/lib/exportar";

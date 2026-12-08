@@ -4,15 +4,15 @@ import type { FormEvent } from "react";
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { BarChart3, FileText, Home, KeyRound, Lock, Users } from "lucide-react";
-import { Button } from "@/components/button";
-import { FormField, Input, PasswordInput } from "@/components/input";
-import { SkeletonLogin } from "@/components/skeleton";
+import { Button } from "@/components/ui/button";
+import { FormField, Input, PasswordInput } from "@/components/ui/input";
+import { SkeletonLogin } from "@/components/ui/skeleton";
 import { useAuthOptional } from "@/context/auth-context";
 import { destinoSeguroAposLogin } from "@/lib/auth/destino-pos-login";
 import type { PermissoesCargo } from "@/lib/permissions/modulos";
 
-const LOGIN_BRAND_LOGO_SRC = "/images/login/logo-painel.png";
-const LOGIN_BG_SRC = "/images/login/bg-split.jpg";
+const LOGIN_BRAND_LOGO_SRC = "/logo-painel.png";
+const LOGIN_BG_SRC = "/bg-split.jpg";
 const LOGIN_BG_OBJECT_CLASS = "object-cover object-center";
 
 const LOGIN_FEATURES = [

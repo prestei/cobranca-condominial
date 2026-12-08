@@ -2,8 +2,8 @@
 
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { Building2, ChevronDown, DoorOpen } from "lucide-react";
-import { Badge } from "@/components/badge";
-import { Icon } from "@/components/icon";
+import { Badge } from "@/components/ui/badge";
+import { Icon } from "@/components/ui/icon";
 import {
   inadimplenciaDebitoRowClassName,
   listGroupAccordionActionColumn13,
@@ -19,8 +19,8 @@ import {
   listGroupEmbeddedTableContainerClassName,
   listGroupEmbeddedTableHeaderClassName,
   listGroupEmbeddedTableScrollClassName,
-} from "@/components/list-group-accordion";
-import { PAGE_SIZE, Pagination } from "@/components/pagination";
+} from "@/components/ui/list-group-accordion";
+import { PAGE_SIZE, Pagination } from "@/components/ui/pagination";
 import {
   Table,
   TableActionsButton,
@@ -36,7 +36,7 @@ import {
   TableMobileList,
   TableMobileTitle,
   TableRow,
-} from "@/components/table";
+} from "@/components/ui/table";
 import { nomeCondominio, type Cadastros, type Unidade } from "@/data/catalogo";
 
 export type GrupoUnidadesCondominio = {

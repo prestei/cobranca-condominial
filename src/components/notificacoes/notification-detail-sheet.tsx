@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Badge } from "@/components/badge";
+import { Badge } from "@/components/ui/badge";
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/button";
-import { Icon } from "@/components/icon";
+import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
 import { notificationEventVisual } from "@/components/notificacoes/notification-event-visual";
 import type { NotificacaoUi } from "@/hooks/use-notificacoes";
 import { parseNotificationDescription } from "@/lib/notificacoes/parse-notification-description";
@@ -22,7 +22,7 @@ import {
   SheetHeaderText,
   SheetPanel,
   SheetTitle,
-} from "@/components/sheet";
+} from "@/components/ui/sheet";
 
 export type NotificationDetailSheetProps = {
   open: boolean;

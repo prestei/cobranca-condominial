@@ -2,11 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Map } from "lucide-react";
-import { MapaProcessoView } from "@/components/ajuda/mapa-processo-view";
-import { Button } from "@/components/button";
-import { Icon } from "@/components/icon";
-import { PageContent, PageHeader } from "@/components/page-header";
-import { WorkspaceShell } from "@/components/workspace-shell";
+import { MapaProcessoView } from "@/components/ajuda/mapa-processo";
+import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
+import { PageContent, PageHeader } from "@/components/layout/page-header";
+import { WorkspaceShell } from "@/components/layout/workspace-shell";
 import { usePermissao } from "@/hooks/use-permissao";
 import type { ModuloPermissao } from "@/lib/permissions/modulos";
 

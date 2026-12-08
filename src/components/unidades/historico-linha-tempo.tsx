@@ -1,7 +1,7 @@
 "use client";
 
-import { Badge } from "@/components/badge";
-import { SkeletonTimeline } from "@/components/skeleton";
+import { Badge } from "@/components/ui/badge";
+import { SkeletonTimeline } from "@/components/ui/skeleton";
 import { formatarData, formatarMoeda } from "@/data/catalogo";
 import type { EventoHistoricoUnidade, HistoricoUnidadeReferencia } from "@/shared/types/historico-unidade";
 

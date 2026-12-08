@@ -2,12 +2,12 @@
 
 import { Check, Circle } from "lucide-react";
 import { useState } from "react";
-import { Button } from "@/components/button";
-import { Icon } from "@/components/icon";
+import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
 import { formatarData, type PropostaNegociacao } from "@/data/catalogo";
 import { identificadorColaboradorPorId } from "@/lib/colaboradores/re";
-import { useCadastros } from "@/hooks/use-cadastros";
-import { useToast } from "@/components/toast";
+import { useCadastros } from "@/context/cadastros-context";
+import { useToast } from "@/components/ui/toast";
 import {
   agreementPipelineProgress,
   isAgreementPipelineManualStep,

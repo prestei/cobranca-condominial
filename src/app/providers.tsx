@@ -2,12 +2,12 @@
 
 import type { ReactNode } from "react";
 import { AssistenteFlutuante } from "@/components/ajuda/assistente-flutuante";
-import { PwaBootstrap } from "@/components/pwa-bootstrap";
-import { ToastProvider } from "@/components/toast";
+import { PwaBootstrap } from "@/components/layout/pwa-bootstrap";
+import { ToastProvider } from "@/components/ui/toast";
 import { AgendarAtendimentoProvider } from "@/context/agendar-atendimento-context";
 import { AuthProvider } from "@/context/auth-context";
 import { ContaProfileProvider } from "@/context/conta-profile-context";
-import { CadastrosProvider } from "@/hooks/use-cadastros";
+import { CadastrosProvider } from "@/context/cadastros-context";
 
 export function Providers({ children }: { children: ReactNode }) {
   return (

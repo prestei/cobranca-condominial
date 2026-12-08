@@ -4,11 +4,11 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ShieldOff } from "lucide-react";
-import { Button } from "@/components/button";
-import { EmptyState } from "@/components/empty-state";
-import { Icon } from "@/components/icon";
-import { PageContent, PageHeader } from "@/components/page-header";
-import { WorkspaceShell } from "@/components/workspace-shell";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Icon } from "@/components/ui/icon";
+import { PageContent, PageHeader } from "@/components/layout/page-header";
+import { WorkspaceShell } from "@/components/layout/workspace-shell";
 import { MODULOS_PERMISSAO } from "@/lib/permissions/modulos";
 
 function AcessoNegadoConteudo() {

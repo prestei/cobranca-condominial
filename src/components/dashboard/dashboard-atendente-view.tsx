@@ -12,11 +12,11 @@ import {
   Play,
   Wallet,
 } from "lucide-react";
-import { Button } from "@/components/button";
-import { CardMetric } from "@/components/card-metric";
-import { CardMetricRow } from "@/components/card-metric-row";
-import { EmptyState } from "@/components/empty-state";
-import { Icon } from "@/components/icon";
+import { Button } from "@/components/ui/button";
+import { CardMetric } from "@/components/ui/card-metric";
+import { CardMetricRow } from "@/components/ui/card-metric-row";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Icon } from "@/components/ui/icon";
 import { useAgendarAtendimento } from "@/context/agendar-atendimento-context";
 import type { DashboardAtendente, DashboardRetornoLinha } from "@/shared/types/dashboard";
 import { percentual, rotuloSituacaoRetorno } from "@/components/dashboard/dashboard-shared";

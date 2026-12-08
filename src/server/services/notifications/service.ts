@@ -352,7 +352,6 @@ async function garantirEfeitosColateraisNotificacoes() {
     return;
   }
   if (efeitosColateraisEmAndamento) {
-    await efeitosColateraisEmAndamento;
     return;
   }
   efeitosColateraisEmAndamento = (async () => {
@@ -384,7 +383,9 @@ export async function listarNotificacoes(
   opcoes?: { limit?: number; apenasNaoLidas?: boolean },
 ): Promise<NotificacaoApresentacao[]> {
   await assertPodeConsultarNotificacoes(userId);
-  await garantirEfeitosColateraisNotificacoes();
+  void garantirEfeitosColateraisNotificacoes().catch((error) => {
+    console.error("[notificacoes] efeitos colaterais em segundo plano:", error);
+  });
 
   const limit = Math.min(100, Math.max(1, opcoes?.limit ?? 20));
   let lista = await notificacoesVisiveisAgrupadas(userId);

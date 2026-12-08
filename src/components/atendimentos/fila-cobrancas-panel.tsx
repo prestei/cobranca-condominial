@@ -14,14 +14,14 @@ import {
   type RecorteFilaAtendente,
 } from "@/components/atendimentos/atendimento-operacao-view";
 import { FilaGestaoAdminPanel } from "@/components/atendimentos/fila-gestao-admin-panel";
-import { Button } from "@/components/button";
-import { ConfirmDialog } from "@/components/confirm-dialog";
-import { EmptyState } from "@/components/empty-state";
-import { type TableSortDirection } from "@/components/table";
-import { useToast } from "@/components/toast";
+import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { EmptyState } from "@/components/ui/empty-state";
+import { type TableSortDirection } from "@/components/ui/table";
+import { useToast } from "@/components/ui/toast";
 import { nomeCondominio } from "@/data/catalogo";
 import { useAuth } from "@/context/auth-context";
-import { useCadastros, useCadastrosStatus } from "@/hooks/use-cadastros";
+import { useCadastros, useCadastrosStatus } from "@/context/cadastros-context";
 import { usePermissao } from "@/hooks/use-permissao";
 import { useVisaoAtendimentosOperacao } from "@/hooks/use-visao-atendimentos";
 import {

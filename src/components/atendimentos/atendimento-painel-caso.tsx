@@ -5,11 +5,11 @@ import { Check, ChevronLeft, ClipboardList, Handshake, Scale } from "lucide-reac
 import { AtendimentoLinhaTempoOperacao } from "@/components/atendimentos/atendimento-linha-tempo-operacao";
 import { UnidadeIdentificacaoCirculo } from "@/components/atendimentos/unidade-identificacao-circulo";
 import { AtalhosContatoAtendente } from "@/components/atendimentos/atalhos-contato-atendente";
-import { BadgeSituacaoFila } from "@/components/badge-situacao-fila";
-import { Button } from "@/components/button";
-import { Icon } from "@/components/icon";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
 import { nomeCondominio } from "@/data/catalogo";
-import { useCadastros } from "@/hooks/use-cadastros";
+import { useCadastros } from "@/context/cadastros-context";
 import { usePermissao } from "@/hooks/use-permissao";
 import {
   podeNovaPropostaNaFila,
@@ -22,7 +22,12 @@ import {
   type CopyAtendimentoOperacao,
   type VisaoOperacaoAtendimentos,
 } from "@/shared/lib/atendimentos-visao-operacao-copy";
-import { formatarProximoRetorno, rotuloIdentificacaoUnidade } from "@/shared/lib/fila-helpers";
+import {
+  formatarProximoRetorno,
+  rotuloIdentificacaoUnidade,
+  rotuloSituacaoFila,
+  variantBadgeSituacaoFila,
+} from "@/shared/lib/fila-helpers";
 import type { FilaCobrancaItem } from "@/shared/types/fila";
 
 type Props = {
@@ -40,9 +45,9 @@ type Props = {
 
 function ChipSituacao({ situacao }: { situacao: string }) {
   return (
-    <span className="shrink-0">
-      <BadgeSituacaoFila situacao={situacao} />
-    </span>
+    <Badge variant={variantBadgeSituacaoFila(situacao)} className="shrink-0">
+      {rotuloSituacaoFila(situacao)}
+    </Badge>
   );
 }
 

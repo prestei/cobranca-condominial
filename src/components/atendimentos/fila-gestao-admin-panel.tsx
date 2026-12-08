@@ -35,20 +35,20 @@ import {
   FilaPorGruposLista,
 } from "@/components/atendimentos/fila-por-grupos-lista";
 import { FilaVisaoListagemTabs } from "@/components/atendimentos/fila-visao-listagem-tabs";
-import { inadimplenciaDebitoRowClassName } from "@/components/list-group-accordion";
-import { BadgeSituacaoFila } from "@/components/badge-situacao-fila";
-import { Button } from "@/components/button";
-import { CardMetric } from "@/components/card-metric";
-import { KpiMobileCard } from "@/components/kpi-mobile-card";
-import { ConfirmDialog } from "@/components/confirm-dialog";
-import { EmptyState } from "@/components/empty-state";
-import { FilterBar } from "@/components/filter-bar";
-import { FiltrosSection } from "@/components/filtros-section";
-import { Icon } from "@/components/icon";
-import { Checkbox, FormField, Select, Textarea } from "@/components/input";
-import { PAGE_SIZE, Pagination } from "@/components/pagination";
-import { SkeletonMetrics, SkeletonTable } from "@/components/skeleton";
-import { Tabs, TabsContent } from "@/components/tabs";
+import { inadimplenciaDebitoRowClassName } from "@/components/ui/list-group-accordion";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { CardMetric } from "@/components/ui/card-metric";
+import { KpiMobileCard } from "@/components/ui/kpi-mobile-card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { EmptyState } from "@/components/ui/empty-state";
+import { FilterBar } from "@/components/ui/filter-bar";
+import { FiltrosSection } from "@/components/ui/filtros-section";
+import { Icon } from "@/components/ui/icon";
+import { Checkbox, FormField, Select, Textarea } from "@/components/ui/input";
+import { PAGE_SIZE, Pagination } from "@/components/ui/pagination";
+import { SkeletonMetrics, SkeletonTable } from "@/components/ui/skeleton";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import {
   Sheet,
   SheetBody,
@@ -62,7 +62,7 @@ import {
   SheetHeaderLead,
   SheetHeaderText,
   SheetTitle,
-} from "@/components/sheet";
+} from "@/components/ui/sheet";
 import {
   ResponsiveTable,
   TableDataBar,
@@ -82,8 +82,8 @@ import {
   TableRow,
   type TableExportFormat,
   type TableSortDirection,
-} from "@/components/table";
-import { useToast } from "@/components/toast";
+} from "@/components/ui/table";
+import { useToast } from "@/components/ui/toast";
 import {
   escopoCondominios,
   formatarData,
@@ -93,7 +93,7 @@ import {
   type Cadastros,
 } from "@/data/catalogo";
 import { useAuth } from "@/context/auth-context";
-import { useCadastros, useCadastrosStatus } from "@/hooks/use-cadastros";
+import { useCadastros, useCadastrosStatus } from "@/context/cadastros-context";
 import { usePermissao } from "@/hooks/use-permissao";
 import { listarAtendentesComRe, snapshotAtendentesComRe } from "@/lib/colaboradores/re";
 import { SITUACOES_FILA_OPERACIONAL } from "@/shared/lib/fila-helpers";
@@ -102,7 +102,12 @@ import {
   exportarListagem,
   linhasFilaExport,
 } from "@/lib/atendimentos/exportar-listagem";
-import { formatarProximoRetorno, rotuloIdentificacaoUnidade } from "@/shared/lib/fila-helpers";
+import {
+  formatarProximoRetorno,
+  rotuloIdentificacaoUnidade,
+  rotuloSituacaoFila,
+  variantBadgeSituacaoFila,
+} from "@/shared/lib/fila-helpers";
 import type { FilaCobrancaItem, FilaCobrancaResumo, FilaOrdenacaoCampo } from "@/shared/types/fila";
 
 const retornoOpcoes = [
@@ -994,7 +999,9 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
                               </TableCell>
                               <TableCell align="center" className="align-middle whitespace-nowrap">
                                 <div className="flex justify-center">
-                                  <BadgeSituacaoFila situacao={item.situacao} />
+                                  <Badge variant={variantBadgeSituacaoFila(item.situacao)}>
+                                    {rotuloSituacaoFila(item.situacao)}
+                                  </Badge>
                                 </div>
                               </TableCell>
                               {visaoGeral ? (
@@ -1106,7 +1113,9 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
                                     <p className="text-label-sm uppercase text-on-surface-variant">Inadimplência</p>
                                     <CelulaInadimplenciaExpansivel item={item} alinhamento="start" />
                                   </div>
-                                  <BadgeSituacaoFila situacao={item.situacao} className="shrink-0" />
+                                  <Badge variant={variantBadgeSituacaoFila(item.situacao)} className="shrink-0">
+                                    {rotuloSituacaoFila(item.situacao)}
+                                  </Badge>
                                 </div>
                                 <div className="grid grid-cols-2 gap-sm text-body-sm">
                                   {visaoGeral ? (

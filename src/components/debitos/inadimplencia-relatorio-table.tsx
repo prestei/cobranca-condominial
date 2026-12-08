@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { Building2, ChevronDown, Receipt } from "lucide-react";
-import { Icon } from "@/components/icon";
+import { Icon } from "@/components/ui/icon";
 import {
   listGroupAccordionPanelClassName,
   listGroupAccordionPanelFooterClassName,
@@ -18,8 +18,8 @@ import {
   listGroupEmbeddedTableScrollClassName,
   inadimplenciaDebitoRowClassName,
   inadimplenciaUnitGroupRowClassName,
-} from "@/components/list-group-accordion";
-import { PAGE_SIZE, Pagination } from "@/components/pagination";
+} from "@/components/ui/list-group-accordion";
+import { PAGE_SIZE, Pagination } from "@/components/ui/pagination";
 import {
   Table,
   TableActionsButton,
@@ -38,7 +38,7 @@ import {
   TableMobileTitle,
   TableRow,
   type TableAction,
-} from "@/components/table";
+} from "@/components/ui/table";
 import {
   formatarData,
   formatarMoeda,

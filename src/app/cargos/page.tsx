@@ -3,24 +3,24 @@
 import { useCallback, useEffect, useId, useState } from "react";
 import type { FormEvent } from "react";
 import { LayoutGrid, Pencil, Plus, Shield, Trash2, UserRound } from "lucide-react";
-import { CargoIconeListagem } from "@/components/cargo-icone-listagem";
+import { CargoIconeListagem } from "@/components/cargos/cargo-icone-listagem";
 import { CargosSituacaoTabs, type CargosSituacaoId } from "@/components/cargos/cargos-situacao-tabs";
-import { Button } from "@/components/button";
-import { CardMetric } from "@/components/card-metric";
-import { KpiMobileCard } from "@/components/kpi-mobile-card";
-import { ConfirmDialog } from "@/components/confirm-dialog";
-import { EmptyState } from "@/components/empty-state";
-import { FilterBar } from "@/components/filter-bar";
-import { FiltrosSection } from "@/components/filtros-section";
-import { Icon } from "@/components/icon";
-import { MatrizPermissoesCargo } from "@/components/matriz-permissoes-cargo";
-import { FormField, Input, Switch } from "@/components/input";
-import { PAGE_SIZE, Pagination } from "@/components/pagination";
-import { PageContent, PageHeader } from "@/components/page-header";
+import { Button } from "@/components/ui/button";
+import { CardMetric } from "@/components/ui/card-metric";
+import { KpiMobileCard } from "@/components/ui/kpi-mobile-card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { EmptyState } from "@/components/ui/empty-state";
+import { FilterBar } from "@/components/ui/filter-bar";
+import { FiltrosSection } from "@/components/ui/filtros-section";
+import { Icon } from "@/components/ui/icon";
+import { MatrizPermissoesCargo } from "@/components/cargos/matriz-permissoes-cargo";
+import { FormField, Input, Switch } from "@/components/ui/input";
+import { PAGE_SIZE, Pagination } from "@/components/ui/pagination";
+import { PageContent, PageHeader } from "@/components/layout/page-header";
 import {
   inadimplenciaDebitoRowClassName,
   listGroupEmbeddedTableHeaderClassName,
-} from "@/components/list-group-accordion";
+} from "@/components/ui/list-group-accordion";
 import {
   Sheet,
   SheetBody,
@@ -35,7 +35,7 @@ import {
   SheetHeaderText,
   SheetPanel,
   SheetTitle,
-} from "@/components/sheet";
+} from "@/components/ui/sheet";
 import {
   ResponsiveTable,
   Table,
@@ -55,12 +55,12 @@ import {
   TableDataBar,
   type TableExportFormat,
   type TableSortDirection,
-} from "@/components/table";
-import { useToast } from "@/components/toast";
-import { WorkspaceShell } from "@/components/workspace-shell";
+} from "@/components/ui/table";
+import { useToast } from "@/components/ui/toast";
+import { WorkspaceShell } from "@/components/layout/workspace-shell";
 import { Cargo } from "@/data/catalogo";
 import { useAuth } from "@/context/auth-context";
-import { useCadastros, useCadastrosStatus } from "@/hooks/use-cadastros";
+import { useCadastros, useCadastrosStatus } from "@/context/cadastros-context";
 import { usePermissao } from "@/hooks/use-permissao";
 import { exportarCsv, exportarExcel, exportarPdf } from "@/lib/exportar";
 import {

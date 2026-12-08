@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { SkeletonTimeline } from "@/components/skeleton";
+import { SkeletonTimeline } from "@/components/ui/skeleton";
 import { formatarData, hojeIso } from "@/data/catalogo";
 import { formatarProximoRetorno } from "@/shared/lib/fila-helpers";
 import type { EventoHistoricoUnidade } from "@/shared/types/historico-unidade";

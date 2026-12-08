@@ -34,20 +34,20 @@ import {
 import { useAgendarAtendimento } from "@/context/agendar-atendimento-context";
 import { digitosTelefone, formatarTelefone } from "@/lib/telefone";
 import { mascararEmail, mascararTelefone, podeVerDadosPessoaisResponsavel } from "@/lib/privacidade/dados-pessoais";
-import { Badge } from "@/components/badge";
-import { Button } from "@/components/button";
-import { CardMetric } from "@/components/card-metric";
-import { KpiMobileCard } from "@/components/kpi-mobile-card";
-import { ConfirmDialog } from "@/components/confirm-dialog";
-import { EmptyState } from "@/components/empty-state";
-import { FilterBar } from "@/components/filter-bar";
-import { FiltrosSection } from "@/components/filtros-section";
-import { Icon } from "@/components/icon";
-import { FormSteps } from "@/components/form-steps";
-import { FormField, Input, Select } from "@/components/input";
-import { PAGE_SIZE, Pagination } from "@/components/pagination";
-import { PageContent, PageHeader } from "@/components/page-header";
-import { SkeletonListPage } from "@/components/skeleton";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { CardMetric } from "@/components/ui/card-metric";
+import { KpiMobileCard } from "@/components/ui/kpi-mobile-card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { EmptyState } from "@/components/ui/empty-state";
+import { FilterBar } from "@/components/ui/filter-bar";
+import { FiltrosSection } from "@/components/ui/filtros-section";
+import { Icon } from "@/components/ui/icon";
+import { FormSteps } from "@/components/ui/form-steps";
+import { FormField, Input, Select } from "@/components/ui/input";
+import { PAGE_SIZE, Pagination } from "@/components/ui/pagination";
+import { PageContent, PageHeader } from "@/components/layout/page-header";
+import { SkeletonListPage } from "@/components/ui/skeleton";
 import {
   Sheet,
   SheetBody,
@@ -62,7 +62,7 @@ import {
   SheetHeaderLead,
   SheetHeaderText,
   SheetTitle,
-} from "@/components/sheet";
+} from "@/components/ui/sheet";
 import {
   ResponsiveTable,
   Table,
@@ -82,17 +82,17 @@ import {
   TableRow,
   type TableExportFormat,
   type TableSortDirection,
-} from "@/components/table";
-import { inadimplenciaDebitoRowClassName } from "@/components/list-group-accordion";
-import { Tabs, TabsContent } from "@/components/tabs";
-import { UnidadeDetalheSheet } from "@/components/unidade-detalhe-sheet";
+} from "@/components/ui/table";
+import { inadimplenciaDebitoRowClassName } from "@/components/ui/list-group-accordion";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { UnidadeDetalheSheet } from "@/components/unidades/unidade-detalhe-sheet";
 import {
   agruparUnidadesPorCondominio,
   UnidadesPorCondominioLista,
 } from "@/components/unidades/unidades-por-condominio-lista";
 import { UnidadesVisaoListagemTabs } from "@/components/unidades/unidades-visao-listagem-tabs";
-import { useToast } from "@/components/toast";
-import { WorkspaceShell } from "@/components/workspace-shell";
+import { useToast } from "@/components/ui/toast";
+import { WorkspaceShell } from "@/components/layout/workspace-shell";
 import { garantirCondominiosPersistidosNoServidor } from "@/lib/condominios/issued-amounts";
 import { useAuth } from "@/context/auth-context";
 import {
@@ -121,7 +121,7 @@ import {
 import { UnidadeSituacaoListagemBadge } from "@/components/unidades/unidade-situacao-listagem-badge";
 import { rotuloSituacaoListagemUnidade } from "@/lib/unidades/situacao-listagem";
 import { delinquencyTrackingDaysCaptionForCondominiumId } from "@/lib/inadimplencia/delinquency-tracking";
-import { useCadastros, useCadastrosStatus } from "@/hooks/use-cadastros";
+import { useCadastros, useCadastrosStatus } from "@/context/cadastros-context";
 import { usePermissao } from "@/hooks/use-permissao";
 import { exportarCsv, exportarExcel, exportarPdf } from "@/lib/exportar";
 

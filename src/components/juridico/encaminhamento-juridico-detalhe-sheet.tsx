@@ -2,9 +2,9 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { Scale } from "lucide-react";
-import { Badge } from "@/components/badge";
-import { FormSteps } from "@/components/form-steps";
-import { Icon } from "@/components/icon";
+import { Badge } from "@/components/ui/badge";
+import { FormSteps } from "@/components/ui/form-steps";
+import { Icon } from "@/components/ui/icon";
 import {
   Sheet,
   SheetBody,
@@ -19,7 +19,7 @@ import {
   SheetHeaderText,
   SheetPanel,
   SheetTitle,
-} from "@/components/sheet";
+} from "@/components/ui/sheet";
 import type { EncaminhamentoJuridicoAcaoFormHandle } from "@/components/juridico/encaminhamento-juridico-acao-form";
 import { EncaminhamentoJuridicoPainelDetalhe } from "@/components/juridico/encaminhamento-juridico-painel-detalhe";
 import { acaoRapidaKanban, indicePassoKanban, PASSOS_FLUXO_KANBAN_JURIDICO } from "@/lib/juridico/kanban-colunas";

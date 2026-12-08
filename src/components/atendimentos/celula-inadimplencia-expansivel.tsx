@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronDown } from "lucide-react";
-import { Icon } from "@/components/icon";
+import { Icon } from "@/components/ui/icon";
 import type { FilaCobrancaItem } from "@/shared/types/fila";
 
 type ValorProps = {
