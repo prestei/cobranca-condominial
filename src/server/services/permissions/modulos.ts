@@ -88,7 +88,7 @@ export const MODULOS_PERMISSAO = [
   },
   {
     id: "disparos_whatsapp",
-    label: "Disparos WhatsApp",
+    label: "Disparo de cobrança",
     description: "Fila de envio automático pela API oficial do WhatsApp.",
     acoes: ["ler", "editar"] as const,
   },

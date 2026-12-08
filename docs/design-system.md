@@ -1,6 +1,6 @@
 # Design system
 
-Tokens em `src/app/globals.css` (`@theme`). Tipografia: **Open Sans** self-hosted (`src/app/fonts/open-sans/`, `src/shared/lib/open-sans.ts` + alias `@/lib/fonts/open-sans`; `next/font/local`; sem fetch ao Google Fonts no dev). **Componentes de UI reutilizáveis** em `src/components/ui/` (`@/components/ui/...`). **Casca da aplicação** em `src/components/layout/`. **Telas** em `src/app/(pages)/<rota>/page.tsx`; componentes por módulo em `src/components/<modulo>/`. A rota `/design-system` é o arquivo `src/pages/design-system.tsx`, que só lista componentes de `ui/` e `layout/`.
+Tokens em `src/styles/globals.css` (`@theme`). Tipografia: **Open Sans** self-hosted (`src/styles/fonts/open-sans/`, `src/shared/lib/open-sans.ts` + alias `@/lib/fonts/open-sans`; `next/font/local`; sem fetch ao Google Fonts no dev). **Componentes de UI reutilizáveis** em `src/components/ui/` (`@/components/ui/...`). **Casca da aplicação** em `src/components/layout/`. **Telas** em `src/app/(pages)/<rota>/page.tsx`; componentes por módulo em `src/components/<modulo>/`. A rota `/design-system` é o arquivo `src/pages/design-system.tsx`, que só lista componentes de `ui/` e `layout/`.
 
 ## Componentes
 

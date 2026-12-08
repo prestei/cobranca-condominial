@@ -537,7 +537,7 @@ Configurações persistidas do aplicativo (ex.: distribuição automática). Mig
 | valor | JSONB | não | | Payload da configuração |
 | atualizado_em | TIMESTAMPTZ | não | padrão `NOW()` | Última atualização |
 
-Chave `disparo_whatsapp`: ativo, template Meta, idioma, ordem de variáveis — ver [integracao-whatsapp.md](modulos/integracao-whatsapp.md).
+Chave `disparo_whatsapp`: ativo, template Meta, `mensagem` (texto de referência), idioma (padrão `pt_BR`), ordem de variáveis, `condominiosAtivos` (ids) — ver [integracao-whatsapp.md](modulos/integracao-whatsapp.md).
 
 ## whatsapp_disparo_lote
 

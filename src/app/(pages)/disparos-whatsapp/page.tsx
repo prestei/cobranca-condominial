@@ -1,12 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { MessageCircle, RefreshCw, Send } from "lucide-react";
 import { WorkspaceShell } from "@/components/layout/workspace-shell";
 import { PageContent, PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { FormField, Input, Select, Checkbox } from "@/components/ui/input";
+import { Input, Checkbox } from "@/components/ui/input";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   Table,
@@ -21,7 +21,11 @@ import { useToast } from "@/components/ui/toast";
 import { usePermissao } from "@/hooks/use-permissao";
 import { formatarTelefone } from "@/lib/telefone";
 import { SkeletonListPage } from "@/components/ui/skeleton";
-import { ConexaoWhatsappPanel } from "@/components/integracao-whatsapp/conexao-whatsapp-panel";
+import {
+  ConfigDisparoWhatsappBotaoSheet,
+  type ConfigDisparoWhatsappForm,
+} from "@/components/integracao-whatsapp-externa/config-disparo-botao-sheet";
+import { ConexaoWhatsappExternaBotaoSheet } from "@/components/integracao-whatsapp-externa/conexao-botao-sheet";
 
 type ItemDisparo = {
   id: number;
@@ -41,8 +45,10 @@ type PainelDisparo = {
   config: {
     ativo: boolean;
     templateName: string;
+    mensagem: string;
     languageCode: string;
     variaveisOrdem: string[];
+    condominiosAtivos: number[];
   };
   integracaoConfigurada: boolean;
   lote: {
@@ -53,12 +59,6 @@ type PainelDisparo = {
   } | null;
 };
 
-type TemplateMeta = {
-  name: string;
-  language: string;
-  body: string;
-};
-
 export default function DisparosWhatsappPage() {
   const { toast } = useToast();
   const { pode } = usePermissao();
@@ -66,12 +66,6 @@ export default function DisparosWhatsappPage() {
 
   const [carregando, setCarregando] = useState(true);
   const [painel, setPainel] = useState<PainelDisparo | null>(null);
-  const [templates, setTemplates] = useState<TemplateMeta[]>([]);
-  const [configForm, setConfigForm] = useState({
-    ativo: false,
-    templateName: "",
-    languageCode: "pt_BR",
-  });
   const [confirmarEnvio, setConfirmarEnvio] = useState(false);
   const [acao, setAcao] = useState<string | null>(null);
 
@@ -81,22 +75,10 @@ export default function DisparosWhatsappPage() {
   const carregar = useCallback(async () => {
     setCarregando(true);
     try {
-      const [resDisparos, resTemplates] = await Promise.all([
-        fetch("/api/integracao-whatsapp/disparos", { credentials: "same-origin" }),
-        fetch("/api/integracao-whatsapp/templates", { credentials: "same-origin" }),
-      ]);
+      const resDisparos = await fetch("/api/integracao-whatsapp/disparos", { credentials: "same-origin" });
       if (resDisparos.ok) {
         const data = (await resDisparos.json()) as PainelDisparo;
         setPainel(data);
-        setConfigForm({
-          ativo: data.config.ativo,
-          templateName: data.config.templateName,
-          languageCode: data.config.languageCode,
-        });
-      }
-      if (resTemplates.ok) {
-        const data = (await resTemplates.json()) as { templates?: TemplateMeta[] };
-        setTemplates(data.templates ?? []);
       }
     } finally {
       setCarregando(false);
@@ -107,14 +89,14 @@ export default function DisparosWhatsappPage() {
     void carregar();
   }, [carregar]);
 
-  async function salvarConfig() {
+  async function salvarConfig(form: ConfigDisparoWhatsappForm) {
     setAcao("config");
     try {
       const response = await fetch("/api/integracao-whatsapp/disparos/config", {
         method: "PATCH",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(configForm),
+        body: JSON.stringify(form),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Falha ao salvar");
@@ -126,6 +108,7 @@ export default function DisparosWhatsappPage() {
         title: "Configuração",
         description: error instanceof Error ? error.message : "Não foi possível salvar.",
       });
+      throw error;
     } finally {
       setAcao(null);
     }
@@ -197,17 +180,6 @@ export default function DisparosWhatsappPage() {
     }
   }
 
-  const opcoesTemplate = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const t of templates) {
-      map.set(t.name, `${t.name} (${t.language})`);
-    }
-    if (configForm.templateName && !map.has(configForm.templateName)) {
-      map.set(configForm.templateName, configForm.templateName);
-    }
-    return [...map.entries()].map(([value, label]) => ({ value, label }));
-  }, [templates, configForm.templateName]);
-
   if (carregando && !painel) {
     return (
       <WorkspaceShell>
@@ -219,64 +191,35 @@ export default function DisparosWhatsappPage() {
   return (
     <WorkspaceShell>
       <PageHeader
-        title="Disparos WhatsApp"
+        title="Disparo de cobrança"
         description="Revise os destinos elegíveis (prazo de inadimplência do condomínio) antes do envio pelo template Meta."
         icon={MessageCircle}
+        actions={
+          <div className="flex flex-wrap items-center gap-sm">
+            <ConfigDisparoWhatsappBotaoSheet
+              podeEditar={podeEditar}
+              config={
+                painel
+                  ? {
+                      mensagem: painel.config.mensagem ?? "",
+                      templateName: painel.config.templateName,
+                      condominiosAtivos: painel.config.condominiosAtivos ?? [],
+                    }
+                  : null
+              }
+              salvando={acao === "config"}
+              onSalvar={salvarConfig}
+            />
+            <ConexaoWhatsappExternaBotaoSheet
+              podeEditar={podeEditar}
+              onConexaoAlterada={() => {
+                void carregar();
+              }}
+            />
+          </div>
+        }
       />
       <PageContent className="flex flex-col gap-lg">
-        <ConexaoWhatsappPanel
-          podeEditar={podeEditar}
-          onConexaoAlterada={() => {
-            void carregar();
-          }}
-        />
-
-        <section className="rounded-xl border border-border-subtle bg-surface-card p-md shadow-card md:p-lg">
-          <h2 className="text-title-sm font-semibold text-on-surface">Configuração</h2>
-          <div className="mt-md grid gap-md md:grid-cols-2 lg:grid-cols-4">
-            <FormField label="Disparo automático ativo">
-              <Select
-                value={configForm.ativo ? "sim" : "nao"}
-                disabled={!podeEditar}
-                onChange={(event) =>
-                  setConfigForm((prev) => ({ ...prev, ativo: event.target.value === "sim" }))
-                }
-              >
-                <option value="nao">Não</option>
-                <option value="sim">Sim</option>
-              </Select>
-            </FormField>
-            <FormField label="Template Meta">
-              <Select
-                value={configForm.templateName}
-                disabled={!podeEditar}
-                onChange={(event) => setConfigForm((prev) => ({ ...prev, templateName: event.target.value }))}
-              >
-                <option value="">Selecione…</option>
-                {opcoesTemplate.map((item) => (
-                  <option key={item.value} value={item.value}>
-                    {item.label}
-                  </option>
-                ))}
-              </Select>
-            </FormField>
-            <FormField label="Idioma">
-              <Input
-                value={configForm.languageCode}
-                disabled={!podeEditar}
-                onChange={(event) => setConfigForm((prev) => ({ ...prev, languageCode: event.target.value }))}
-              />
-            </FormField>
-            <div className="flex items-end">
-              {podeEditar ? (
-                <Button type="button" variant="secondary" onClick={() => void salvarConfig()} disabled={acao === "config"}>
-                  Salvar configuração
-                </Button>
-              ) : null}
-            </div>
-          </div>
-        </section>
-
         <div className="flex flex-wrap items-center justify-between gap-md">
           <div className="flex flex-wrap items-center gap-sm">
             <Badge variant="secondary">{selecionados} selecionado(s)</Badge>

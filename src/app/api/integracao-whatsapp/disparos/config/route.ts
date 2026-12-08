@@ -1,5 +1,8 @@
 import { isErrorResponse, requirePermissao, requireSession } from "@/lib/api/require-auth";
-import { atualizarConfigDisparoWhatsapp } from "@/lib/integracao-whatsapp/servico-disparo";
+import {
+  atualizarConfigDisparoWhatsapp,
+  IntegracaoWhatsappServiceError,
+} from "@/lib/integracao-whatsapp/servico-disparo";
 
 export async function PATCH(request: Request) {
   const session = await requireSession();
@@ -10,8 +13,10 @@ export async function PATCH(request: Request) {
   let body: {
     ativo?: boolean;
     templateName?: string;
+    mensagem?: string;
     languageCode?: string;
     variaveisOrdem?: string[];
+    condominiosAtivos?: number[];
   };
   try {
     body = (await request.json()) as typeof body;
@@ -19,6 +24,13 @@ export async function PATCH(request: Request) {
     return Response.json({ error: "Corpo JSON inválido." }, { status: 400 });
   }
 
-  const config = await atualizarConfigDisparoWhatsapp(body);
-  return Response.json({ config });
+  try {
+    const config = await atualizarConfigDisparoWhatsapp(body);
+    return Response.json({ config });
+  } catch (error) {
+    if (error instanceof IntegracaoWhatsappServiceError) {
+      return Response.json({ error: error.message }, { status: error.status });
+    }
+    throw error;
+  }
 }

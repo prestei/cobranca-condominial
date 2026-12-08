@@ -36,7 +36,7 @@ Perguntar ao usuário só se a ambiguidade mudar comportamento e não estiver no
 | Servidor | `src/server/` | Regra crítica no servidor; cliente é UX. |
 | Tipos | `src/shared/types/` | Contratos; sem lógica pesada. |
 
-UI: tokens em `src/app/globals.css`; primitivos em `docs/design-system.md` → `@/components/ui/...`.
+UI: tokens em `src/styles/globals.css`; primitivos em `docs/design-system.md` → `@/components/ui/...`.
 
 ## Arquivo novo?
 

@@ -13,7 +13,7 @@ import {
   PWA_MANIFEST_PATH,
   PWA_SHORT_NAME,
 } from "@/shared/lib/pwa/branding";
-import "./globals.css";
+import "@/styles/globals.css";
 
 export const metadata: Metadata = {
   title: PWA_DISPLAY_NAME,

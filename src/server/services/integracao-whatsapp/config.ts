@@ -6,17 +6,31 @@ export const CHAVE_APP_SETTING_DISPARO_WHATSAPP = "disparo_whatsapp";
 export type DisparoWhatsappConfig = {
   ativo: boolean;
   templateName: string;
+  /** Texto do template Meta (único campo na UI); o servidor associa `templateName` ao salvar. */
+  mensagem: string;
   languageCode: string;
   variaveisOrdem: string[];
+  /** Vazio com `ativo` legado = todos os condomínios elegíveis; com itens = só os listados. */
+  condominiosAtivos: number[];
 };
 
 export function configPadraoDisparoWhatsapp(): DisparoWhatsappConfig {
   return {
     ativo: false,
     templateName: "",
+    mensagem: "",
     languageCode: "pt_BR",
     variaveisOrdem: ["nome", "condominio", "unidade"],
+    condominiosAtivos: [],
   };
+}
+
+function parseCondominiosAtivos(raw: unknown): number[] {
+  if (!Array.isArray(raw)) return [];
+  const ids = raw
+    .map((item) => (typeof item === "number" ? item : Number(item)))
+    .filter((id) => Number.isInteger(id) && id > 0);
+  return [...new Set(ids)];
 }
 
 export function parseDisparoWhatsappConfig(raw: unknown): DisparoWhatsappConfig {
@@ -27,6 +41,7 @@ export function parseDisparoWhatsappConfig(raw: unknown): DisparoWhatsappConfig 
   return {
     ativo: row.ativo === true,
     templateName: typeof row.templateName === "string" ? row.templateName.trim() : base.templateName,
+    mensagem: typeof row.mensagem === "string" ? row.mensagem : base.mensagem,
     languageCode:
       typeof row.languageCode === "string" && row.languageCode.trim()
         ? row.languageCode.trim()
@@ -34,6 +49,7 @@ export function parseDisparoWhatsappConfig(raw: unknown): DisparoWhatsappConfig 
     variaveisOrdem: Array.isArray(ordem)
       ? ordem.map((item) => String(item).trim()).filter(Boolean)
       : base.variaveisOrdem,
+    condominiosAtivos: parseCondominiosAtivos(row.condominiosAtivos),
   };
 }
 

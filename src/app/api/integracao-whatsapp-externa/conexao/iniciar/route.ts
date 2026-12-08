@@ -1,5 +1,8 @@
 import { isErrorResponse, requirePermissao, requireSession } from "@/lib/api/require-auth";
-import { iniciarCadastroWhatsappIntegracao, integracaoWhatsappConfigurada } from "@/lib/integracao-whatsapp/client";
+import {
+  iniciarConexaoWhatsappExterna,
+  IntegracaoWhatsappExternaError,
+} from "@/lib/integracao-whatsapp-externa/servico-conexao";
 
 export async function POST() {
   const session = await requireSession();
@@ -7,17 +10,14 @@ export async function POST() {
   const denied = await requirePermissao(session, "disparos_whatsapp", "editar");
   if (denied) return denied;
 
-  if (!integracaoWhatsappConfigurada()) {
-    return Response.json({ error: "Integração com o assistente não configurada." }, { status: 503 });
-  }
-
   try {
-    const result = await iniciarCadastroWhatsappIntegracao();
+    const result = await iniciarConexaoWhatsappExterna();
     return Response.json(result);
   } catch (error) {
+    const status = error instanceof IntegracaoWhatsappExternaError ? error.status : 502;
     return Response.json(
       { error: error instanceof Error ? error.message : "Não foi possível iniciar o cadastro." },
-      { status: 502 },
+      { status },
     );
   }
 }

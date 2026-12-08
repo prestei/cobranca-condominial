@@ -124,6 +124,12 @@ const secoesAtendente: Array<{ title: string; links: NavLink[] }> = [
       { href: "/debitos", label: "Inadimplência", icon: Wallet, modulo: "debitos" },
       { href: "/negociacoes", label: "Negociações", icon: Handshake, modulo: "negociacoes" },
       { href: "/importacoes", label: "Importações", icon: FileUp, modulo: "importacoes" },
+      {
+        href: "/disparos-whatsapp",
+        label: "Disparo de cobrança",
+        icon: MessageCircle,
+        modulo: "disparos_whatsapp",
+      },
     ],
   },
   {
@@ -157,7 +163,7 @@ const secoes: Array<{ title: string; links: NavLink[] }> = [
       { href: "/importacoes", label: "Importações", icon: FileUp, modulo: "importacoes" },
       {
         href: "/disparos-whatsapp",
-        label: "Disparos WhatsApp",
+        label: "Disparo de cobrança",
         icon: MessageCircle,
         modulo: "disparos_whatsapp",
       },

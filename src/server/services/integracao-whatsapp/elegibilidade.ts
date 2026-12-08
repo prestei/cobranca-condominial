@@ -47,8 +47,11 @@ function telefoneElegivel(contato: string) {
 export function listarCandidatosDisparoWhatsapp(
   cadastros: Cadastros,
   dataReferencia: string = hojeIso(),
+  condominiosAtivos?: number[],
 ): CandidatoDisparoWhatsapp[] {
   const porUnidade = new Map<number, CandidatoDisparoWhatsapp>();
+  const restricaoCondominios =
+    condominiosAtivos && condominiosAtivos.length > 0 ? new Set(condominiosAtivos) : null;
 
   for (const debito of cadastros.debitos) {
     if (!debitoEmAbertoOperacional(debito)) continue;
@@ -57,6 +60,7 @@ export function listarCandidatosDisparoWhatsapp(
     if (!unidadeNaFilaCobrancaAtiva(unidade)) continue;
     const condominio = cadastros.condominios.find((item) => item.id === debito.condominioId);
     if (!condominio || !condominioAtivo(condominio)) continue;
+    if (restricaoCondominios && !restricaoCondominios.has(condominio.id)) continue;
 
     const trackingDays = resolveDelinquencyTrackingDays(condominio);
     const tracking = computeDelinquencyTracking(debito.dataVencimento, dataReferencia, trackingDays);

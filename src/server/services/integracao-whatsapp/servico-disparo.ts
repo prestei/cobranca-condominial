@@ -8,6 +8,7 @@ import { montarComponentsMeta } from "@/lib/integracao-whatsapp/montar-variaveis
 import {
   enviarMensagensIntegracaoWhatsapp,
   integracaoWhatsappConfigurada,
+  listarTemplatesIntegracaoWhatsapp,
 } from "@/lib/integracao-whatsapp/client";
 import {
   obterConfigDisparoWhatsappMemoria,
@@ -108,7 +109,11 @@ export async function sincronizarCandidatosDisparoWhatsapp() {
   }
 
   const cadastros = await loadFullOperationalCadastros();
-  const candidatos = listarCandidatosDisparoWhatsapp(cadastros);
+  const candidatos = listarCandidatosDisparoWhatsapp(
+    cadastros,
+    undefined,
+    config.condominiosAtivos,
+  );
   const chavesElegiveis = new Set(candidatos.map((item) => item.idempotencyKey));
 
   const enviados = await prisma.whatsappDisparoItem.findMany({
@@ -186,9 +191,40 @@ export async function sincronizarCandidatosDisparoWhatsapp() {
   return { atualizados, loteId: lote.id };
 }
 
+function normalizarTextoTemplate(texto: string) {
+  return texto.replace(/\s+/g, " ").trim();
+}
+
+async function resolverTemplateMetaPeloTexto(mensagem: string) {
+  const alvo = normalizarTextoTemplate(mensagem);
+  if (!alvo) return null;
+  const templates = await listarTemplatesIntegracaoWhatsapp();
+  return templates.find((item) => normalizarTextoTemplate(item.body) === alvo) ?? null;
+}
+
 export async function atualizarConfigDisparoWhatsapp(patch: Partial<DisparoWhatsappConfig>) {
   const atual = obterConfigDisparoWhatsappMemoria();
-  return salvarConfigDisparoWhatsapp(parseDisparoWhatsappConfig({ ...atual, ...patch }));
+  const merged = { ...atual, ...patch };
+  if (patch.condominiosAtivos !== undefined) {
+    merged.ativo = merged.condominiosAtivos.length > 0;
+  }
+  if (patch.mensagem !== undefined) {
+    const texto = patch.mensagem.trim();
+    if (!texto) {
+      merged.templateName = "";
+    } else if (integracaoWhatsappConfigurada()) {
+      const template = await resolverTemplateMetaPeloTexto(texto);
+      if (!template) {
+        throw new IntegracaoWhatsappServiceError(
+          "Nenhum template aprovado na Meta corresponde a esta mensagem. Use o texto exato do template.",
+          400,
+        );
+      }
+      merged.templateName = template.name;
+      merged.languageCode = template.language.trim() || merged.languageCode;
+    }
+  }
+  return salvarConfigDisparoWhatsapp(parseDisparoWhatsappConfig(merged));
 }
 
 export async function atualizarItensDisparoWhatsapp(
@@ -241,8 +277,8 @@ export async function cancelarLoteDisparoWhatsapp() {
 
 export async function aprovarEnvioDisparoWhatsapp(userId: number) {
   const config = obterConfigDisparoWhatsappMemoria();
-  if (!config.templateName.trim()) {
-    throw new IntegracaoWhatsappServiceError("Configure o template Meta antes de enviar.", 400);
+  if (!config.mensagem.trim() || !config.templateName.trim()) {
+    throw new IntegracaoWhatsappServiceError("Configure a mensagem do disparo antes de enviar.", 400);
   }
   if (!integracaoWhatsappConfigurada()) {
     throw new IntegracaoWhatsappServiceError("Integração com o assistente WhatsApp não configurada.", 503);
