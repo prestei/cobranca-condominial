@@ -1,7 +1,7 @@
 import type { AppProps } from "next/app";
 import { Providers } from "@/app/providers";
 import { openSans } from "@/lib/fonts/open-sans";
-import "@/app/globals.css";
+import "@/styles/globals.css";
 
 export default function App({ Component, pageProps }: AppProps) {
   return (

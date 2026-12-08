@@ -17,7 +17,7 @@ Matriz completa de abas, entidades, formatos, permissões e lacunas: [MATRIZ_AUD
 
 ## Rotas e telas
 
-- `/importacoes` — `src/app/importacoes/page.tsx` — histórico e wizard (arquivo → conferência → resultado) para débitos, condomínios, unidades e responsáveis. Item **Importações** no menu lateral (Administradora em Análise; Atendente em Operação). Query `?modulo=debitos&abrir=1` abre o sheet já no módulo de inadimplência.
+- `/importacoes` — `src/app/(pages)/importacoes/page.tsx` — histórico e wizard (arquivo → conferência → resultado) para débitos, condomínios, unidades e responsáveis. Item **Importações** no menu lateral (Administradora em Análise; Atendente em Operação). Query `?modulo=debitos&abrir=1` abre o sheet já no módulo de inadimplência.
 - Atalhos **Importar** (sem sair da tela) em **Inadimplência**, **Condomínios**, **Unidades** e na fila de **Atendimentos**: abrem `ImportacaoWizardSheet` no módulo correspondente (permissão `importacoes.criar`).
 
 ## Perfis e permissões

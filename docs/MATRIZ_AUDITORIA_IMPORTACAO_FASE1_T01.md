@@ -14,7 +14,7 @@ Referências: menu em `src/components/layout/workspace-shell.tsx`; mapa em [mapa
 
 ## 1. Inventário de telas, abas e subáreas
 
-Nenhuma rota de `src/app/**/page.tsx` ficou de fora.
+Nenhuma rota de `src/app/(pages)/**/page.tsx` ficou de fora.
 
 | Área | Rota | Tela | Subáreas / painéis | Listagem / cadastro | Relacionamentos principais |
 | --- | --- | --- | --- | --- | --- |

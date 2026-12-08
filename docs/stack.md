@@ -22,7 +22,7 @@ Nesta versão o servidor de desenvolvimento usa Turbopack. A configuração fica
 
 TypeScript acrescenta tipos ao JavaScript. O compilador deste projeto é o TypeScript 7.0.2, a porta nativa estável. Arquivos com JSX usam `.tsx`; os demais, `.ts`.
 
-`tsconfig.json` segue o modelo que o Next.js gera, com `strict` ligado. O código da aplicação fica em `src/`: `src/app` (rotas e API), `src/components` (`ui/` design system, `layout/` casca, pastas por módulo), `src/server` (serviços, repositórios, auth e banco), `src/shared` (`types/` só tipagem — DTOs e contratos de importação, dashboard, unidade, etc.; `lib/` e `constants/` com runtime). Catálogo operacional: tipos em `src/shared/types/catalog.ts`; funções, constantes e seed em `src/shared/lib/catalogo.ts` (alias `@/data/catalogo`). Os aliases `@/server/*` e `@/shared/*` apontam para essas pastas; imports legados `@/lib/*` e `@/data/catalogo` / `@/data/catalogo-store` ainda resolvem via `paths` no `tsconfig.json`.
+`tsconfig.json` segue o modelo que o Next.js gera, com `strict` ligado. O código da aplicação fica em `src/`: `src/app` (API e telas em `src/app/(pages)/`), `src/styles` (`globals.css`, `fonts/` self-hosted), `src/components` (`ui/` design system, `layout/` casca, pastas por módulo), `src/server` (serviços, repositórios, auth e banco), `src/shared` (`types/` só tipagem — DTOs e contratos de importação, dashboard, unidade, etc.; `lib/` e `constants/` com runtime). Catálogo operacional: tipos em `src/shared/types/catalog.ts`; funções, constantes e seed em `src/shared/lib/catalogo.ts` (alias `@/data/catalogo`). Os aliases `@/server/*` e `@/shared/*` apontam para essas pastas; imports legados `@/lib/*` e `@/data/catalogo` / `@/data/catalogo-store` ainda resolvem via `paths` no `tsconfig.json`.
 
 `any` fica de fora. Valor de formato incerto entra como `unknown` e só é usado depois de estreitar o tipo.
 
@@ -111,7 +111,8 @@ npx prisma migrate deploy   # CI / produção
 - Gravação em lote (importação / flush): `saveCatalogBulkToPostgres` em `src/server/repositories/catalog-bulk-persist.ts` (`$transaction` + upsert + remoção de órfãos).
 - Catálogo em memória **somente** no pipeline de importação (AsyncLocalStorage / escopo de request); telas e APIs não dependem de módulos `*-pg` nem de `catalogo_snapshot`.
 - Identidade: tabelas `role` e `user` (CRUD e login via Prisma).
-- Config app: `app_setting` (ex.: `distribuicao_automatica` em `src/lib/distribuicao/service.ts`; `alertas_prazo_inadimplencia` em `src/lib/notificacoes/alertas-prazo-inadimplencia-service.ts`).
+- Config app: `app_setting` (ex.: `distribuicao_automatica` em `src/lib/distribuicao/service.ts`; `alertas_prazo_inadimplencia` em `src/lib/notificacoes/alertas-prazo-inadimplencia-service.ts`; `disparo_whatsapp` em `src/server/services/integracao-whatsapp/config.ts`).
+- Integração WhatsApp (opcional): `WHATSAPP_ASSISTANT_API_URL`, `WHATSAPP_ASSISTANT_INTEGRATION_SECRET` — ver [integracao-whatsapp.md](modulos/integracao-whatsapp.md).
 - Não há mais `catalogo_snapshot`, `pool.ts`, `operacional-pg.ts` nem drivers raw `pg` no `src/`.
 - Deploy: Node + systemd + Caddy — ver [`deploy/README.md`](../deploy/README.md). Sem Docker.
 - Anti-perda: `saveCatalogBulkToPostgres` recusa sobrescrever linhas operacionais existentes por estado operacional vazio; `TimeoutStopSec=30` no systemd para flush no restart; deploy (`ci-remote-deploy.sh`) só substitui `.next` após build OK e restaura o artefato anterior em falha de build ou healthcheck.

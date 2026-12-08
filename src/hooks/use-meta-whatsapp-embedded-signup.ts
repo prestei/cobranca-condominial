@@ -1,0 +1,1 @@
+export { useMetaWhatsappEmbeddedSignup } from "@/components/integracao-whatsapp-externa/use-meta-whatsapp-embedded-signup";

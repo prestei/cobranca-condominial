@@ -14,7 +14,7 @@ Consulta da trilha de alterações e correções administrativas (quem, quando, 
 
 ## Rotas e telas
 
-- `/auditoria` — `src/app/auditoria/page.tsx` — **Histórico de alterações**: linguagem simples na tabela; ícone de olho abre `Sheet` com antes/depois; botão **Ver detalhes técnicos** para JSON e metadados
+- `/auditoria` — `src/app/(pages)/auditoria/page.tsx` — **Histórico de alterações**: linguagem simples na tabela; ícone de olho abre `Sheet` com antes/depois; botão **Ver detalhes técnicos** para JSON e metadados
 
 ## Perfis e permissões
 

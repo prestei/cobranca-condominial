@@ -25,7 +25,7 @@ Registrar tratativas de negociação vinculadas à unidade e aos débitos pertin
 
 Query útil: `?proposta=<uuid>` abre o detalhe; `?novo=1` abre o sheet de nova proposta.
 
-Arquivos: `src/app/negociacoes/page.tsx`, `src/components/negociacoes/proposta-detalhe-sheet.tsx`, `negociacao-nova-proposta-sheet.tsx`, `proposta-negociacao-sheet.tsx`, `acordo-acompanhamento-block.tsx`, `src/lib/negociacoes/*`, `src/lib/acordos/*`.
+Arquivos: `src/app/(pages)/negociacoes/page.tsx`, `src/components/negociacoes/proposta-detalhe-sheet.tsx`, `negociacao-nova-proposta-sheet.tsx`, `proposta-negociacao-sheet.tsx`, `acordo-acompanhamento-block.tsx`, `src/lib/negociacoes/*`, `src/lib/acordos/*`.
 
 ## Perfis e permissões
 

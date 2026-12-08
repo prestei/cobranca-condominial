@@ -12,7 +12,7 @@ Rota inicial (`/`) com indicadores operacionais **por perfil** (administradora, 
 
 ## Rotas e telas
 
-- `/` — `src/app/page.tsx` → `src/components/dashboard/dashboard-home.tsx`
+- `/` — `src/app/(pages)/page.tsx` → `src/components/dashboard/dashboard-home.tsx`
 - Componentes por perfil: `dashboard-administradora-view.tsx`, `dashboard-atendente-view.tsx`, `dashboard-advogado-view.tsx`
 
 ## Perfis e permissões

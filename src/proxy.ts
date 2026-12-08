@@ -2,11 +2,17 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { SESSION_COOKIE_NAME } from "@/lib/auth/constants";
 import { readSessionToken } from "@/lib/auth/jwt";
+import { resolverPermissoesUsuario } from "@/lib/permissions/access";
 import { podeAcessarRota } from "@/lib/permissions/check";
 import { moduloDaRota } from "@/lib/permissions/modulos";
-import { permissoesVazias } from "@/lib/permissions/parse";
 
-const PUBLIC_PREFIXES = ["/login", "/api/auth/", "/design-system", "/acesso-negado"];
+const PUBLIC_PREFIXES = [
+  "/login",
+  "/api/auth/",
+  "/api/integrations/v1/whatsapp",
+  "/design-system",
+  "/acesso-negado",
+];
 
 /** Atalhos legados → abas em /atendimentos (T08 integrado à palitagem). */
 const REDIRECT_ROTAS_REMOVIDAS: Record<string, string> = {
@@ -81,7 +87,7 @@ export async function proxy(request: NextRequest) {
   // APIs respondem 403 no handler; evita redirect HTML que quebra fetch no cliente.
   if (!isApiRoute(pathname)) {
     const modulo = moduloDaRota(pathname);
-    const permissoes = session.permissoes ?? permissoesVazias();
+    const permissoes = await resolverPermissoesUsuario(session.userId);
     if (!podeAcessarRota(permissoes, modulo)) {
       const destino = new URL("/acesso-negado", request.url);
       destino.searchParams.set("modulo", modulo);

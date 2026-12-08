@@ -93,7 +93,7 @@ O sistema **não está OK** para uso real da operação: **Inadimplência (`/deb
 - **Sintoma:** HTTP 500; overlay «An unexpected Turbopack error occurred».  
 - **Log dev:** `does not support external modules (request: node:async_hooks)`.  
 - **Causa provável (cadeia de import):** componentes `"use client"` importam `@/lib/fila/fila-helpers` e módulos `@/lib/debitos/*` mapeados para `src/server/services/*`; `fila-helpers` importa `permissoesDoUsuarioId` de `@/lib/permissions/access`, que puxa `request-catalog-state` (`node:async_hooks`).  
-- **Arquivos envolvidos:** `src/server/services/queue/fila-helpers.ts`, `src/server/services/permissions/access.ts`, `src/server/database/request-catalog-state.ts`, `src/app/debitos/page.tsx`, `src/app/atendimentos/page.tsx`.  
+- **Arquivos envolvidos:** `src/server/services/queue/fila-helpers.ts`, `src/server/services/permissions/access.ts`, `src/server/database/request-catalog-state.ts`, `src/app/(pages)/debitos/page.tsx`, `src/app/(pages)/atendimentos/page.tsx`.  
 - **Correção sugerida:** extrair helpers puros (sem `access`/`request-catalog`) para `src/shared/` e reservar `permissoesDoUsuarioId` só para servidor/API.
 
 ### BUG-002 — Distribuição / atendimento E2E (API)

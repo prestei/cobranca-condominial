@@ -30,6 +30,8 @@ Modelo lógico do sistema de cobrança condominial. O desenho é genérico: os t
 | [notification_failure](#notification_failure) | Falha ao emitir notificação (T34) |
 | [user_push_token](#user_push_token) | Token FCM por colaborador (push web T34) |
 | [app_setting](#app_setting) | Configurações de app (chave/valor JSON) |
+| [whatsapp_disparo_lote](#whatsapp_disparo_lote) | Lote de disparo WhatsApp em revisão/envio |
+| [whatsapp_disparo_item](#whatsapp_disparo_item) | Destino por unidade no lote |
 
 ## Diagrama
 
@@ -534,6 +536,35 @@ Configurações persistidas do aplicativo (ex.: distribuição automática). Mig
 | chave | VARCHAR(128) | não | PK | Identificador da configuração |
 | valor | JSONB | não | | Payload da configuração |
 | atualizado_em | TIMESTAMPTZ | não | padrão `NOW()` | Última atualização |
+
+Chave `disparo_whatsapp`: ativo, template Meta, `mensagem` (texto de referência), idioma (padrão `pt_BR`), ordem de variáveis, `condominiosAtivos` (ids) — ver [integracao-whatsapp.md](modulos/integracao-whatsapp.md).
+
+## whatsapp_disparo_lote
+
+Migration `20261207230000_whatsapp_disparo`.
+
+| Coluna | Tipo | Descrição |
+| --- | --- | --- |
+| id | INT | PK |
+| status | VARCHAR(32) | `em_revisao`, `enviando`, `concluido`, `cancelado` |
+| gerado_em | TIMESTAMPTZ | Criação do lote |
+| aprovado_por_usuario_id | INT | FK user (quem aprovou envio) |
+| aprovado_em | TIMESTAMPTZ | Momento da aprovação |
+
+## whatsapp_disparo_item
+
+| Coluna | Tipo | Descrição |
+| --- | --- | --- |
+| id | INT | PK |
+| lote_id | INT | FK lote |
+| unidade_id, debito_id | INT | Origem operacional |
+| telefone | VARCHAR(32) | Destino (editável na UI) |
+| incluido | BOOLEAN | Checkbox na fila |
+| status | VARCHAR(32) | `pendente_revisao`, `enviado`, `falha`, `excluido` |
+| chave_idempotencia | VARCHAR(255) | único — evita reenvio |
+| erro, enviado_em, payload_resposta | | Resultado do assistente |
+| nome_titular, nome_condominio, rotulo_unidade, dias_atraso, referencia_debito | | Snapshot para a tela |
+| variaveis_template | JSONB | Parâmetros do template Meta |
 
 ## Relacionamentos
 

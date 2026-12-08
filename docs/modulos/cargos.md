@@ -15,8 +15,8 @@ Definição de cargos (perfis) e matriz de permissões por módulo do sistema. O
 
 ## Rotas e telas
 
-- `/cargos` — `src/app/cargos/page.tsx` — CRUD de cargos e matriz de permissões (sheet)
-- `/acesso-negado` — `src/app/acesso-negado/page.tsx` — feedback quando o usuário não tem permissão de **ver** o módulo
+- `/cargos` — `src/app/(pages)/cargos/page.tsx` — CRUD de cargos e matriz de permissões (sheet)
+- `/acesso-negado` — `src/app/(pages)/acesso-negado/page.tsx` — feedback quando o usuário não tem permissão de **ver** o módulo
 
 ## Perfis e permissões
 

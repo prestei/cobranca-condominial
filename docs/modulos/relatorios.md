@@ -13,7 +13,7 @@ Relatórios de produtividade, retornos, efetividade e carteira/inadimplência, c
 
 ## Rotas e telas
 
-- `/relatorios` — hub e relatórios gerais (`?relatorio=produtividade|retornos|efetividade|carteira`) — `src/app/relatorios/page.tsx`
+- `/relatorios` — hub e relatórios gerais (`?relatorio=produtividade|retornos|efetividade|carteira`) — `src/app/(pages)/relatorios/page.tsx`
 - `/relatorios/produtividade` — redireciona para `/relatorios?relatorio=produtividade` (URL legada); o relatório completo de produtividade por colaborador fica no hub
 - URLs legadas `?relatorio=equipe` e `?aba=cobranca` redirecionam para `?relatorio=produtividade`
 - `/indicadores` — painel operacional (KPIs, gráficos, ranking por condomínio) — ver [indicadores.md](indicadores.md)

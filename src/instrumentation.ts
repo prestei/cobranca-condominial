@@ -28,4 +28,10 @@ export async function register() {
 
   const { agendarAlertasPrazoInadimplenciaPeriodicos } = await import("@/lib/notificacoes/job-alertas-prazo");
   agendarAlertasPrazoInadimplenciaPeriodicos();
+
+  const { hidratarConfigDisparoWhatsappDoPostgres } = await import("@/lib/integracao-whatsapp/config");
+  await hidratarConfigDisparoWhatsappDoPostgres();
+
+  const { agendarJobDisparoWhatsappPeriodico } = await import("@/lib/integracao-whatsapp/job-candidatos");
+  agendarJobDisparoWhatsappPeriodico();
 }

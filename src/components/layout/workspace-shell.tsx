@@ -18,6 +18,7 @@ import {
   ScrollText,
   Shield,
   Handshake,
+  MessageCircle,
   UserRound,
   Wallet,
 } from "lucide-react";
@@ -32,7 +33,7 @@ import {
   AppShellSidebar,
 } from "@/components/layout/app-shell";
 import { NotificationDetailSheet } from "@/components/notificacoes/notification-detail-sheet";
-import { SkeletonSidebarNav } from "@/components/ui/skeleton";
+import { SkeletonAppShellBrand, SkeletonSidebarNav } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { useAuth } from "@/context/auth-context";
 import { retornoPendente, usuarioSessaoApp } from "@/data/catalogo";
@@ -123,6 +124,12 @@ const secoesAtendente: Array<{ title: string; links: NavLink[] }> = [
       { href: "/debitos", label: "Inadimplência", icon: Wallet, modulo: "debitos" },
       { href: "/negociacoes", label: "Negociações", icon: Handshake, modulo: "negociacoes" },
       { href: "/importacoes", label: "Importações", icon: FileUp, modulo: "importacoes" },
+      {
+        href: "/disparos-whatsapp",
+        label: "Disparo de cobrança",
+        icon: MessageCircle,
+        modulo: "disparos_whatsapp",
+      },
     ],
   },
   {
@@ -154,6 +161,12 @@ const secoes: Array<{ title: string; links: NavLink[] }> = [
     links: [
       { href: "/relatorios", label: "Relatórios", icon: FileBarChart, modulo: "relatorios" },
       { href: "/importacoes", label: "Importações", icon: FileUp, modulo: "importacoes" },
+      {
+        href: "/disparos-whatsapp",
+        label: "Disparo de cobrança",
+        icon: MessageCircle,
+        modulo: "disparos_whatsapp",
+      },
     ],
   },
   {
@@ -286,7 +299,7 @@ function WorkspaceShellInner({ children }: { children: ReactNode }) {
       onAbrirNotificacao={(id) => void handleAbrirNotificacao(id)}
       sidebar={
         <AppShellSidebar>
-          <AppShellBrand />
+          {sessaoCarregando ? <SkeletonAppShellBrand /> : <AppShellBrand />}
           <AppShellNav>
             {sessaoCarregando ? (
               <SkeletonSidebarNav />

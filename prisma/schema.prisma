@@ -66,6 +66,7 @@ model User {
   unitDelinquencyPeriodsClosed UnitDelinquencyPeriod[] @relation("DelinquencyPeriodClosedBy")
   debtSettlementsConfirmed     DebtSettlement[]        @relation("DebtSettlementConfirmedBy")
   proposalDebtsFormalized     NegotiationProposalDebt[] @relation("ProposalDebtFormalizedBy")
+  whatsappDisparoLotesApproved WhatsappDisparoLote[]  @relation("WhatsappDisparoApprovedBy")
   proposalDebtFinancialChanges NegotiationProposalDebtFinancialChange[] @relation("ProposalDebtFinancialChangeUser")
   proposalsNegotiationQueued NegotiationProposal[] @relation("ProposalNegotiationQueueBy")
   proposalsLegalAssumption   NegotiationProposal[] @relation("ProposalLegalAssumptionBy")
@@ -613,4 +614,42 @@ model AppSetting {
   updatedAt DateTime @default(now()) @map("atualizado_em") @db.Timestamptz(6)
 
   @@map("app_setting")
+}
+
+model WhatsappDisparoLote {
+  id               Int       @id @default(autoincrement())
+  status           String    @db.VarChar(32)
+  generatedAt      DateTime  @default(now()) @map("gerado_em") @db.Timestamptz(6)
+  approvedByUserId Int?      @map("aprovado_por_usuario_id")
+  approvedAt       DateTime? @map("aprovado_em") @db.Timestamptz(6)
+
+  approvedBy User?                 @relation("WhatsappDisparoApprovedBy", fields: [approvedByUserId], references: [id])
+  items      WhatsappDisparoItem[]
+
+  @@map("whatsapp_disparo_lote")
+}
+
+model WhatsappDisparoItem {
+  id                Int       @id @default(autoincrement())
+  loteId            Int       @map("lote_id")
+  unitId            Int       @map("unidade_id")
+  debtId            Int       @map("debito_id")
+  phone             String    @map("telefone") @db.VarChar(32)
+  included          Boolean   @default(true) @map("incluido")
+  status            String    @db.VarChar(32)
+  idempotencyKey    String    @unique @map("chave_idempotencia") @db.VarChar(255)
+  error             String?   @map("erro") @db.Text
+  sentAt            DateTime? @map("enviado_em") @db.Timestamptz(6)
+  responsePayload   Json?     @map("payload_resposta")
+  titularName       String?   @map("nome_titular") @db.VarChar(255)
+  condominiumName   String?   @map("nome_condominio") @db.VarChar(255)
+  unitLabel         String?   @map("rotulo_unidade") @db.VarChar(64)
+  elapsedDays       Int?      @map("dias_atraso")
+  debtReference     String?   @map("referencia_debito") @db.VarChar(64)
+  templateVariables Json?     @map("variaveis_template")
+
+  lote WhatsappDisparoLote @relation(fields: [loteId], references: [id], onDelete: Cascade)
+
+  @@index([loteId], map: "whatsapp_disparo_item_lote_id_idx")
+  @@map("whatsapp_disparo_item")
 }

@@ -185,6 +185,18 @@
       "@/lib/importacao-centro": [
         "./src/server/services/import-center/index"
       ],
+      "@/lib/integracao-whatsapp/*": [
+        "./src/server/services/integracao-whatsapp/*"
+      ],
+      "@/lib/integracao-whatsapp": [
+        "./src/server/services/integracao-whatsapp/index"
+      ],
+      "@/lib/integracao-whatsapp-externa/*": [
+        "./src/server/services/integracao-whatsapp-externa/*"
+      ],
+      "@/lib/integracao-whatsapp-externa": [
+        "./src/server/services/integracao-whatsapp-externa/index"
+      ],
       "@/lib/importacoes/*": [
         "./src/server/services/imports/*"
       ],

@@ -14,8 +14,8 @@ Gestão de colaboradores, login individual, código RE para todos os colaborador
 
 ## Rotas e telas
 
-- `/login` — `src/app/login/page.tsx` — entrada com código e senha (`PasswordInput` com mostrar/ocultar); layout split (fundo `public/bg-split.jpg`, painel institucional à esquerda em `lg+`, card escuro com logo oficial à direita)
-- `/usuarios` (menu **Colaboradores**) — `src/app/usuarios/page.tsx` — abas **Por cargo** / **Geral** (`ColaboradoresVisaoListagemTabs`) com importar/exportar na mesma faixa da inadimplência; abaixo delas, barra de situação **Todos** / **Ativos** / **Inativos** (`ColaboradoresSituacaoTabs`, `ListagemRecorteTabs` card); listagem por cargo em acordeão (`ColaboradoresPorCargoLista`); CRUD, RE e condomínios do advogado (sheet)
+- `/login` — `src/app/(pages)/login/page.tsx` — entrada com código e senha (`PasswordInput` com mostrar/ocultar); layout split (fundo `public/bg-split.jpg`, painel institucional à esquerda em `lg+`, card escuro com logo oficial à direita)
+- `/usuarios` (menu **Colaboradores**) — `src/app/(pages)/usuarios/page.tsx` — abas **Por cargo** / **Geral** (`ColaboradoresVisaoListagemTabs`) com importar/exportar na mesma faixa da inadimplência; abaixo delas, barra de situação **Todos** / **Ativos** / **Inativos** (`ColaboradoresSituacaoTabs`, `ListagemRecorteTabs` card); listagem por cargo em acordeão (`ColaboradoresPorCargoLista`); CRUD, RE e condomínios do advogado (sheet)
 
 ## Perfis e permissões
 

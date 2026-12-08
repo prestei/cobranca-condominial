@@ -46,4 +46,4 @@ Erros de integração expostos em importações.
 
 ## Pendências e decisões
 
-Esboço inicial — completar na skill `create-integration` / `make-functional`.
+Esboço inicial — completar seguindo a skill `dev`.
