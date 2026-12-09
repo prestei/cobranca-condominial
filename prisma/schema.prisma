@@ -97,6 +97,7 @@ model Condominium {
   notes              String?  @map("observacao") @db.Text
   delinquencyTrackingDays Int? @map("delinquency_tracking_days")
   issuedAmountsJson     String? @map("issued_amounts_json") @db.Text
+  disparoWhatsappAtivo  Boolean @default(false) @map("disparo_whatsapp_ativo")
 
   units                 Unit[]
   debts                 Debt[]

@@ -53,18 +53,18 @@ Código no assistente: `src/server/integrations/external/`
 
 ## Conexão WhatsApp (módulo externo no cobrança)
 
-1. Em `/disparos-whatsapp`, botão **Conexão** abre sheet com cadastro incorporado Meta (`FB.login`).
+1. Em `/disparos-whatsapp`, **Configuração → Conexão** (cadastro incorporado Meta, `FB.login`).
 2. **Assistente:** API v1 acima (Bearer, sem sessão do app).
 3. **Cobrança:** proxy com sessão `src/server/services/integracao-whatsapp-externa/` → `/api/integracao-whatsapp-externa/conexao/*` → assistente v1.
 4. Tokens ficam no usuário `WHATSAPP_INTEGRATION_USER_ID` — não é necessário logar no painel do assistente.
 
 ## Fluxo operacional
 
-1. Job horário (`job-candidatos.ts`) sincroniza candidatos se `disparo_whatsapp.ativo` em `app_setting` (ligado quando há ao menos um condomínio marcado em **Condomínio ativo** na configuração).
+1. Job horário (`job-candidatos.ts`) sincroniza candidatos se `disparo_whatsapp.ativo` em `app_setting` (ligado quando há ao menos um condomínio com `condominium.disparo_whatsapp_ativo` — aba **Condomínio ativo**).
 2. Candidato: débito em aberto da unidade na fila de cobrança com status de prazo `term_reached` ou `term_exceeded` (prazo do condomínio, padrão 60 dias).
-3. Administradora revisa em `/disparos-whatsapp`, desmarca ou corrige telefone.
+3. Administradora revisa em `/disparos-whatsapp`, desmarca ou corrige telefone. Condôminos sem número aparecem na fila desmarcados até informar um WhatsApp válido.
 4. **Configuração → Mensagens:** lista de **processos** (catálogo em `src/shared/constants/disparo-whatsapp-mensagem.ts`), cada um com modelo editável e status Meta próprio. A mensagem **usada na fila** desta tela é `cobranca_prazo` (`PROCESSO_DISPARO_USADO_NA_FILA`). Ao salvar, se o texto não bater com template **aprovado**, o cobrança chama `POST /templates` no assistente; fica **em aprovação** e **bloqueada** até a Meta responder (sincronização ao abrir `/disparos-whatsapp`).
-5. **Enviar selecionados** exige mensagem **aprovada**; chama o assistente com template Meta e variáveis `nome`, `condominio`, `unidade`.
+5. **Enviar selecionados** exige mensagem **aprovada**; dispara pacotes de **até 25** mensagens ao assistente, com **5 minutos** entre pacotes, até esgotar os destinos marcados. Template Meta e variáveis `nome`, `condominio`, `unidade`.
 6. Idempotência: chave `whatsapp_disparo:{unidade}:{debito}:{diasPrazo}:prazo` — não reenvia após status `enviado`.
 
 ## Worker externo (gateway no cobrança)

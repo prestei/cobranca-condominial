@@ -68,7 +68,6 @@ export function listarCandidatosDisparoWhatsapp(
 
     const contato = contatoResponsavelDaUnidade(cadastros, unidade.id);
     const telefone = telefoneElegivel(numeroWhatsAppPreferido(contato));
-    if (!telefone) continue;
 
     const candidato: CandidatoDisparoWhatsapp = {
       unidadeId: unidade.id,
@@ -86,6 +85,10 @@ export function listarCandidatosDisparoWhatsapp(
         nomeTitular: contato.nome,
         nomeCondominio: condominio.nome,
         rotuloUnidade: nomeUnidade(unidade.id, cadastros),
+        diasAtraso: tracking.elapsedDays,
+        referenciaDebito: debito.referencia?.trim() ?? "",
+        descricaoDebito: debito.descricao?.trim() ?? "",
+        dataVencimento: debito.dataVencimento,
       }),
     };
 

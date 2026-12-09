@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { MessageCircle, RefreshCw, Send } from "lucide-react";
+import { Info, MessageCircle, RefreshCw, Send } from "lucide-react";
 import { WorkspaceShell } from "@/components/layout/workspace-shell";
 import { PageContent, PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Input, Checkbox } from "@/components/ui/input";
+import { Icon } from "@/components/ui/icon";
+import { Input, Switch } from "@/components/ui/input";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   Table,
@@ -19,7 +20,7 @@ import {
 } from "@/components/ui/table";
 import { useToast } from "@/components/ui/toast";
 import { usePermissao } from "@/hooks/use-permissao";
-import { formatarTelefone } from "@/lib/telefone";
+import { digitosTelefone, formatarTelefone } from "@/lib/telefone";
 import { SkeletonListPage } from "@/components/ui/skeleton";
 import {
   ConfigDisparoWhatsappBotaoSheet,
@@ -31,7 +32,6 @@ import {
   PROCESSO_DISPARO_USADO_NA_FILA,
   type MensagemStatusDisparoWhatsapp,
 } from "@/shared/constants/disparo-whatsapp-mensagem";
-import { ConexaoWhatsappExternaBotaoSheet } from "@/components/integracao-whatsapp-externa/conexao-botao-sheet";
 
 type ItemDisparo = {
   id: number;
@@ -46,6 +46,70 @@ type ItemDisparo = {
   referenciaDebito: string;
   erro: string | null;
 };
+
+function rotuloStatusItemDisparoWhatsapp(status: string): string {
+  switch (status) {
+    case "pendente_revisao":
+      return "Aguardando envio";
+    case "enviado":
+      return "Enviado";
+    case "falha":
+      return "Falha no envio";
+    case "excluido":
+      return "Fora da fila";
+    default:
+      return "—";
+  }
+}
+
+function rotuloStatusLoteDisparoWhatsapp(status: string): string {
+  switch (status) {
+    case "em_revisao":
+      return "Em revisão";
+    case "enviando":
+      return "Enviando";
+    case "concluido":
+      return "Concluído";
+    case "cancelado":
+      return "Cancelado";
+    default:
+      return "—";
+  }
+}
+
+function variantBadgeStatusLoteDisparoWhatsapp(
+  status: string,
+): "primary" | "secondary" | "neutral" | "success" | "error" {
+  switch (status) {
+    case "em_revisao":
+      return "primary";
+    case "enviando":
+      return "secondary";
+    case "concluido":
+      return "success";
+    case "cancelado":
+      return "neutral";
+    default:
+      return "neutral";
+  }
+}
+
+function variantBadgeStatusItemDisparoWhatsapp(
+  status: string,
+): "primary" | "secondary" | "neutral" | "success" | "error" {
+  switch (status) {
+    case "pendente_revisao":
+      return "secondary";
+    case "enviado":
+      return "success";
+    case "falha":
+      return "error";
+    case "excluido":
+      return "neutral";
+    default:
+      return "neutral";
+  }
+}
 
 type PainelDisparo = {
   config: {
@@ -104,8 +168,10 @@ export default function DisparosWhatsappPage() {
   const [confirmarEnvio, setConfirmarEnvio] = useState(false);
   const [acao, setAcao] = useState<string | null>(null);
 
+  const envioEmAndamento = painel?.lote?.status === "enviando";
   const itens = painel?.lote?.itens.filter((item) => item.status === "pendente_revisao") ?? [];
   const selecionados = itens.filter((item) => item.incluido).length;
+  const primeiroPacote = Math.min(selecionados, 25);
 
   const carregar = useCallback(async () => {
     setCarregando(true);
@@ -216,10 +282,14 @@ export default function DisparosWhatsappPage() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Falha no envio");
+      const restantes = Number(data.restantes ?? 0);
       toast({
         variant: "success",
-        title: "Envio concluído",
-        description: `${data.enviados ?? 0} enviada(s), ${data.falhas ?? 0} falha(s).`,
+        title: restantes > 0 ? "Envio iniciado" : "Envio concluído",
+        description:
+          restantes > 0
+            ? `${data.enviados ?? 0} mensagem(ns) no primeiro grupo. As demais seguem em grupos de até 25 a cada 5 minutos (${restantes} ainda na fila).`
+            : `${data.enviados ?? 0} enviada(s), ${data.falhas ?? 0} falha(s).`,
       });
       await carregar();
     } catch (error) {
@@ -249,6 +319,20 @@ export default function DisparosWhatsappPage() {
         icon={MessageCircle}
         actions={
           <div className="flex flex-wrap items-center gap-sm">
+            {podeEditar ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="md"
+                className="!px-sm"
+                aria-label="Atualizar candidatos"
+                title="Atualizar candidatos"
+                onClick={() => void sincronizar()}
+                disabled={acao === "sync"}
+              >
+                <RefreshCw className="size-4" aria-hidden />
+              </Button>
+            ) : null}
             <ConfigDisparoWhatsappBotaoSheet
               podeEditar={podeEditar}
               config={
@@ -261,9 +345,6 @@ export default function DisparosWhatsappPage() {
               }
               salvando={acao === "config"}
               onSalvar={salvarConfig}
-            />
-            <ConexaoWhatsappExternaBotaoSheet
-              podeEditar={podeEditar}
               onConexaoAlterada={() => {
                 void carregar();
               }}
@@ -272,46 +353,36 @@ export default function DisparosWhatsappPage() {
         }
       />
       <PageContent className="flex flex-col gap-lg">
-        <div className="flex flex-wrap items-center justify-between gap-md">
+        <div className="flex flex-wrap items-center justify-between gap-md rounded-xl border border-border-subtle bg-surface-subtle px-md py-sm">
           <div className="flex flex-wrap items-center gap-sm">
             <Badge variant="secondary">{selecionados} selecionado(s)</Badge>
             {painel?.lote ? (
-              <span className="text-body-sm text-on-surface-variant">
-                Lote #{painel.lote.id} · {painel.lote.status}
-              </span>
-            ) : (
-              <span className="text-body-sm text-on-surface-variant">Nenhum lote em revisão</span>
-            )}
+              <Badge
+                variant={variantBadgeStatusLoteDisparoWhatsapp(painel.lote.status)}
+                className="gap-1"
+              >
+                {painel.lote.status === "em_revisao" ? <Icon icon={Info} size="sm" /> : null}
+                {rotuloStatusLoteDisparoWhatsapp(painel.lote.status)}
+              </Badge>
+            ) : null}
           </div>
           {podeEditar ? (
-            <div className="flex flex-wrap gap-sm">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => void sincronizar()}
-                disabled={acao === "sync"}
-              >
-                <RefreshCw className="size-4" />
-                Atualizar candidatos
-              </Button>
-              <Button
-                type="button"
-                onClick={() => setConfirmarEnvio(true)}
-                disabled={selecionados === 0 || acao === "enviar"}
-              >
-                <Send className="size-4" />
-                Enviar selecionados
-              </Button>
-            </div>
+            <Button
+              type="button"
+              onClick={() => setConfirmarEnvio(true)}
+              disabled={selecionados === 0 || acao === "enviar" || envioEmAndamento}
+            >
+              <Send className="size-4" />
+              Enviar selecionados
+            </Button>
           ) : null}
         </div>
 
         <Table aria-label="Fila de disparos WhatsApp">
           <TableHeader>
             <TableRow>
-              <TableHead>Incluir</TableHead>
+              <TableHead align="center">Incluir</TableHead>
               <TableHead>Condomínio</TableHead>
-              <TableHead>Unidade</TableHead>
               <TableHead>Titular</TableHead>
               <TableHead>WhatsApp</TableHead>
               <TableHead>Atraso</TableHead>
@@ -321,37 +392,57 @@ export default function DisparosWhatsappPage() {
           </TableHeader>
           <TableBody>
             {itens.length === 0 ? (
-              <TableEmpty colSpan={8}>
+              <TableEmpty colSpan={7}>
                 Nenhum candidato na fila. Ative o disparo e atualize os candidatos.
               </TableEmpty>
             ) : (
               itens.map((item) => (
                 <TableRow key={item.id}>
-                  <TableCell>
-                    <Checkbox
-                      checked={item.incluido}
-                      disabled={!podeEditar}
-                      onChange={(event) => {
-                        void patchItens([{ id: item.id, incluido: event.target.checked }]).catch((error) => {
-                          toast({
-                            variant: "error",
-                            title: "Item",
-                            description: error instanceof Error ? error.message : "Erro ao atualizar.",
+                  <TableCell align="center">
+                    <div className="flex justify-center">
+                      <Switch
+                        id={`incluir-disparo-${item.id}`}
+                        checked={item.incluido}
+                        disabled={!podeEditar || envioEmAndamento}
+                        onChange={(event) => {
+                          const incluir = event.target.checked;
+                          if (incluir && digitosTelefone(item.telefone).length < 10) {
+                            toast({
+                              variant: "error",
+                              title: "WhatsApp",
+                              description: "Informe o número do WhatsApp antes de incluir este condômino.",
+                            });
+                            return;
+                          }
+                          void patchItens([{ id: item.id, incluido: incluir }]).catch((error) => {
+                            toast({
+                              variant: "error",
+                              title: "Item",
+                              description: error instanceof Error ? error.message : "Erro ao atualizar.",
+                            });
                           });
-                        });
-                      }}
-                      aria-label={`Incluir ${item.rotuloUnidade}`}
-                    />
+                        }}
+                        aria-label={`Incluir ${item.rotuloUnidade}`}
+                      />
+                    </div>
                   </TableCell>
-                  <TableCell>{item.nomeCondominio}</TableCell>
-                  <TableCell>{item.rotuloUnidade}</TableCell>
+                  <TableCell>
+                    <span className="flex flex-col gap-xs">
+                      <span className="font-medium text-on-surface">{item.nomeCondominio}</span>
+                      <span className="text-body-sm text-on-surface-variant">
+                        {item.rotuloUnidade.includes(" · ")
+                          ? item.rotuloUnidade.slice(item.rotuloUnidade.indexOf(" · ") + 3)
+                          : item.rotuloUnidade}
+                      </span>
+                    </span>
+                  </TableCell>
                   <TableCell>{item.nomeTitular || "—"}</TableCell>
                   <TableCell>
                     <Input
                       key={`tel-${item.id}-${item.telefone}`}
                       className="min-w-[10rem]"
                       defaultValue={formatarTelefone(item.telefone)}
-                      disabled={!podeEditar}
+                      disabled={!podeEditar || envioEmAndamento}
                       onBlur={(event) => {
                         const valor = event.target.value;
                         void patchItens([{ id: item.id, telefone: valor }]).catch((error) => {
@@ -367,8 +458,9 @@ export default function DisparosWhatsappPage() {
                   <TableCell>{item.diasAtraso}d</TableCell>
                   <TableCell>{item.referenciaDebito || "—"}</TableCell>
                   <TableCell>
-                    {item.status}
-                    {item.erro ? ` (${item.erro})` : ""}
+                    <Badge variant={variantBadgeStatusItemDisparoWhatsapp(item.status)}>
+                      {rotuloStatusItemDisparoWhatsapp(item.status)}
+                    </Badge>
                   </TableCell>
                 </TableRow>
               ))
@@ -380,7 +472,11 @@ export default function DisparosWhatsappPage() {
           open={confirmarEnvio}
           onOpenChange={setConfirmarEnvio}
           title="Confirmar envio"
-          description={`Serão enviadas ${selecionados} mensagem(ns) via API oficial. Esta ação não registra palitagem automaticamente.`}
+          description={
+            selecionados <= 25
+              ? `Serão enviadas ${selecionados} mensagem(ns). Esta ação não registra palitagem automaticamente.`
+              : `O envio usa grupos de até 25 mensagens, com 5 minutos entre grupos. Agora sai o primeiro grupo (${primeiroPacote}). As demais continuam sozinhas. Esta ação não registra palitagem automaticamente.`
+          }
           confirmLabel="Enviar"
           onConfirm={() => void enviarSelecionados()}
         />

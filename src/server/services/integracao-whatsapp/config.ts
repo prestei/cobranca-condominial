@@ -1,7 +1,9 @@
 import type { Prisma } from "@prisma/client";
 import { getAppSetting, setAppSetting } from "@/lib/db/repositories/app-setting-repository";
+import { listarIdsCondominiosDisparoWhatsappAtivo } from "@/lib/integracao-whatsapp/condominio-disparo-whatsapp";
 import {
   CATALOGO_PROCESSOS_DISPARO_WHATSAPP,
+  ORDEM_VARIAVEIS_DISPARO_WHATSAPP,
   PROCESSO_DISPARO_COBRANCA_PRAZO,
   PROCESSO_DISPARO_USADO_NA_FILA,
   type MensagemStatusDisparoWhatsapp,
@@ -68,7 +70,7 @@ export function configPadraoDisparoWhatsapp(): DisparoWhatsappConfig {
     templateName: "",
     mensagem: "",
     languageCode: "pt_BR",
-    variaveisOrdem: ["nome", "condominio", "unidade"],
+    variaveisOrdem: [...ORDEM_VARIAVEIS_DISPARO_WHATSAPP],
     condominiosAtivos: [],
     processoMensagemAtivo: PROCESSO_DISPARO_USADO_NA_FILA,
     mensagensPorProcesso: mensagensPorProcessoIniciais(),
@@ -80,7 +82,36 @@ function parseCondominiosAtivos(raw: unknown): number[] {
   const ids = raw
     .map((item) => (typeof item === "number" ? item : Number(item)))
     .filter((id) => Number.isInteger(id) && id > 0);
-  return [...new Set(ids)];
+  return [...new Set(ids)].sort((a, b) => a - b);
+}
+
+function normalizarVariaveisOrdem(ordem: string[]): string[] {
+  const padrao = [...ORDEM_VARIAVEIS_DISPARO_WHATSAPP];
+  const vistos = new Set<string>();
+  const resultado: string[] = [];
+  for (const chave of ordem) {
+    const id = chave.trim();
+    if (!id || vistos.has(id)) continue;
+    vistos.add(id);
+    resultado.push(id);
+  }
+  for (const chave of padrao) {
+    if (!vistos.has(chave)) resultado.push(chave);
+  }
+  return resultado;
+}
+
+/** Formato canônico antes de gravar em `app_setting`. */
+export function normalizarDisparoWhatsappConfig(config: DisparoWhatsappConfig): DisparoWhatsappConfig {
+  const condominiosAtivos = parseCondominiosAtivos(config.condominiosAtivos);
+  const preparado = sincronizarCamposLegadoMensagem({
+    ...config,
+    condominiosAtivos,
+    ativo: condominiosAtivos.length > 0,
+    languageCode: config.languageCode.trim() || "pt_BR",
+    variaveisOrdem: normalizarVariaveisOrdem(config.variaveisOrdem),
+  });
+  return parseDisparoWhatsappConfig(preparado);
 }
 
 function parseMensagemStatus(raw: unknown): MensagemStatusDisparoWhatsapp {
@@ -197,7 +228,7 @@ export function parseDisparoWhatsappConfig(raw: unknown): DisparoWhatsappConfig 
     variaveisOrdem: Array.isArray(ordem)
       ? ordem.map((item) => String(item).trim()).filter(Boolean)
       : base.variaveisOrdem,
-    condominiosAtivos: parseCondominiosAtivos(row.condominiosAtivos),
+    condominiosAtivos: parseCondominiosAtivos(row.condominiosAtivos ?? row.condominios_ativos),
     processoMensagemAtivo,
     mensagensPorProcesso: parseMensagensPorProcesso(row.mensagensPorProcesso, {
       mensagem: mensagemLegado,
@@ -213,13 +244,24 @@ export function obterConfigDisparoWhatsappMemoria(): DisparoWhatsappConfig {
   return configMemoria ?? configPadraoDisparoWhatsapp();
 }
 
-export async function hidratarConfigDisparoWhatsappDoPostgres(): Promise<void> {
+/** Lê `app_setting.disparo_whatsapp` e atualiza o cache em memória. */
+export async function carregarConfigDisparoWhatsappDoPostgres(): Promise<DisparoWhatsappConfig> {
   const valor = await getAppSetting(CHAVE_APP_SETTING_DISPARO_WHATSAPP);
-  configMemoria = parseDisparoWhatsappConfig(valor);
+  const idsCondominios = await listarIdsCondominiosDisparoWhatsappAtivo();
+  const config = normalizarDisparoWhatsappConfig({
+    ...parseDisparoWhatsappConfig(valor),
+    condominiosAtivos: idsCondominios,
+  });
+  configMemoria = config;
+  return config;
+}
+
+export async function hidratarConfigDisparoWhatsappDoPostgres(): Promise<void> {
+  await carregarConfigDisparoWhatsappDoPostgres();
 }
 
 export async function salvarConfigDisparoWhatsapp(config: DisparoWhatsappConfig): Promise<DisparoWhatsappConfig> {
-  const normalizada = parseDisparoWhatsappConfig(sincronizarCamposLegadoMensagem(config));
+  const normalizada = normalizarDisparoWhatsappConfig(config);
   await setAppSetting(CHAVE_APP_SETTING_DISPARO_WHATSAPP, normalizada as Prisma.InputJsonValue);
   configMemoria = normalizada;
   return normalizada;

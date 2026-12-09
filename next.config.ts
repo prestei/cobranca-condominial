@@ -1,6 +1,18 @@
 import type { NextConfig } from "next";
 
+/** Hostnames extras em `next dev` (ex.: túnel ngrok), separados por vírgula em DEV_ALLOWED_ORIGINS. */
+function allowedDevOriginsFromEnv(): string[] | undefined {
+  const raw = process.env.DEV_ALLOWED_ORIGINS?.trim();
+  if (!raw) return undefined;
+  const hosts = raw
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+  return hosts.length > 0 ? hosts : undefined;
+}
+
 const nextConfig: NextConfig = {
+  allowedDevOrigins: allowedDevOriginsFromEnv(),
   // Débito TypeScript pré-existente no repositório; não bloqueia o artefato de produção.
   // Remover quando a suíte tipada estiver limpa.
   typescript: {

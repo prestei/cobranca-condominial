@@ -88,6 +88,7 @@ export function mapCondominiumToCondominio(row: Condominium): Condominio {
     observacao: row.notes ?? "",
     delinquencyTrackingDays: row.delinquencyTrackingDays ?? null,
     issuedAmountsByMonth: parseIssuedAmountsJson(row.issuedAmountsJson),
+    disparoWhatsappAtivo: (row as Condominium & { disparoWhatsappAtivo?: boolean }).disparoWhatsappAtivo === true,
   };
 }
 

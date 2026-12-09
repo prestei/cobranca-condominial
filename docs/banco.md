@@ -112,6 +112,7 @@ Condomínio atendido.
 | observacao | TEXT | sim | | |
 | delinquency_tracking_days | INT | sim | ≥ 1 quando preenchido | Prazo em dias para acompanhamento da inadimplência no condomínio; `NULL` usa o padrão da aplicação (`LIMITE_AMIGAVEL_DIAS`, 60) |
 | issued_amounts_json | TEXT | sim | JSON `{ "YYYY-MM": "150000.00" }` | Valor total emitido por mês (denominador do % de inadimplência por valor); informado no cadastro ou no painel `/debitos` |
+| disparo_whatsapp_ativo | BOOLEAN | não | padrão `false` | Condomínio com disparo automático de cobrança por WhatsApp ativo (aba **Condomínio ativo** em `/disparos-whatsapp`). Migration `20261209010000_condominium_disparo_whatsapp_ativo` |
 
 ## unit
 
@@ -537,7 +538,7 @@ Configurações persistidas do aplicativo (ex.: distribuição automática). Mig
 | valor | JSONB | não | | Payload da configuração |
 | atualizado_em | TIMESTAMPTZ | não | padrão `NOW()` | Última atualização |
 
-Chave `disparo_whatsapp`: ativo, template Meta, `mensagem` (texto de referência), idioma (padrão `pt_BR`), ordem de variáveis, `condominiosAtivos` (ids) — ver [integracao-whatsapp.md](modulos/integracao-whatsapp.md).
+Chave `disparo_whatsapp` (JSON canônico em camelCase): mensagens, template Meta, `languageCode`, `variaveisOrdem`, `mensagensPorProcesso`, campos legado `mensagem`/`templateName`/`processoMensagemAtivo`. A lista de condomínios ativos no disparo é a fonte **`condominium.disparo_whatsapp_ativo`** (espelhada em `condominiosAtivos` ao carregar a config). — ver [integracao-whatsapp.md](modulos/integracao-whatsapp.md).
 
 ## whatsapp_disparo_lote
 

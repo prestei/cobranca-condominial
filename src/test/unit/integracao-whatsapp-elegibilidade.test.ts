@@ -4,6 +4,15 @@ import {
   chaveIdempotenciaDisparoWhatsapp,
   listarCandidatosDisparoWhatsapp,
 } from "@/lib/integracao-whatsapp/elegibilidade";
+import {
+  mensagemDisparoParaCorpoMeta,
+  corpoMetaParaMensagemDisparo,
+  textoPreviewMensagemDisparoWhatsapp,
+  saudacaoHorarioDisparoWhatsapp,
+  envolverFormatacaoWhatsappEditor,
+  trechosFormatacaoWhatsappPreview,
+} from "@/shared/constants/disparo-whatsapp-mensagem";
+import { normalizarDisparoWhatsappConfig, configPadraoDisparoWhatsapp } from "@/lib/integracao-whatsapp/config";
 import { montarComponentsMeta, montarVariaveisDisparo } from "@/lib/integracao-whatsapp/montar-variaveis";
 import type { Cadastros } from "@/data/catalogo";
 
@@ -72,9 +81,105 @@ describe("integracao-whatsapp elegibilidade", () => {
     assert.ok(candidatos[0].elapsedDays >= 60);
   });
 
+  it("lista candidato sem WhatsApp cadastrado com telefone vazio", () => {
+    const cadastros = cadastroMinimo();
+    cadastros.responsaveis[0] = {
+      ...cadastros.responsaveis[0],
+      telefone: "",
+      whatsapp: "",
+    };
+    const candidatos = listarCandidatosDisparoWhatsapp(cadastros, "2025-12-01");
+    assert.equal(candidatos.length, 1);
+    assert.equal(candidatos[0].telefone, "");
+  });
+
   it("monta chave de idempotência estável", () => {
     const chave = chaveIdempotenciaDisparoWhatsapp(10, 100, 60);
     assert.equal(chave, "whatsapp_disparo:10:100:60:prazo");
+  });
+});
+
+describe("disparo-whatsapp conversão de variáveis no texto", () => {
+  it("converte saudação para primeiro parâmetro Meta", () => {
+    const meta = mensagemDisparoParaCorpoMeta("Olá, [SAUDAÇÃO]! Tudo bem?");
+    assert.equal(meta, "Olá, {{1}}! Tudo bem?");
+  });
+
+  it("converte nome do colaborador para parâmetro Meta", () => {
+    const meta = mensagemDisparoParaCorpoMeta("Aqui é [NOME DO COLABORADOR], do escritório.");
+    assert.equal(meta, "Aqui é {{2}}, do escritório.");
+  });
+
+  it("aceita marcador legado [NOME] do colaborador", () => {
+    const meta = mensagemDisparoParaCorpoMeta("Aqui é [NOME], do escritório.");
+    assert.equal(meta, "Aqui é {{2}}, do escritório.");
+  });
+
+  it("converte marcadores do editor para parâmetros Meta", () => {
+    const editor = "Olá [NOME DO CONDOMÍNO], unidade [UNIDADE] do [NOME DO CONDOMÍNIO].";
+    const meta = mensagemDisparoParaCorpoMeta(editor);
+    assert.equal(meta, "Olá {{3}}, unidade {{5}} do {{4}}.");
+  });
+
+  it("substitui marcadores por exemplo na pré-visualização", () => {
+    const editor = "Olá [NOME DO CONDOMÍNO], unidade [UNIDADE] — [NOME DO CONDOMÍNIO].";
+    const preview = textoPreviewMensagemDisparoWhatsapp(editor);
+    assert.match(preview, /Maria/);
+    assert.match(preview, /101/);
+    assert.match(preview, /Residencial Horizonte/);
+  });
+
+  it("reverte parâmetros Meta para marcadores do editor", () => {
+    const original = "[NOME DO CONDOMÍNIO] — unidade [UNIDADE], ref. [REFERÊNCIA DO DÉBITO].";
+    const editor = corpoMetaParaMensagemDisparo(mensagemDisparoParaCorpoMeta(original));
+    assert.equal(editor, original);
+  });
+});
+
+describe("config disparo whatsapp app_setting", () => {
+  it("normaliza condominiosAtivos e ativo antes de gravar", () => {
+    const base = configPadraoDisparoWhatsapp();
+    const config = normalizarDisparoWhatsappConfig({
+      ...base,
+      ativo: false,
+      condominiosAtivos: [3, 1, 3, 1],
+    });
+    assert.deepEqual(config.condominiosAtivos, [1, 3]);
+    assert.equal(config.ativo, true);
+  });
+});
+
+describe("formatação whatsapp no template", () => {
+  it("envolve seleção com marcadores de negrito e itálico", () => {
+    const negrito = envolverFormatacaoWhatsappEditor("Olá mundo", 4, 9, "negrito");
+    assert.equal(negrito.texto, "Olá *mundo*");
+    const italico = envolverFormatacaoWhatsappEditor("Olá mundo", 4, 9, "italico");
+    assert.equal(italico.texto, "Olá _mundo_");
+  });
+
+  it("interpreta negrito e itálico na pré-visualização", () => {
+    const trechos = trechosFormatacaoWhatsappPreview("Escritório *Daniel Jorge* e _condomínio_");
+    assert.deepEqual(
+      trechos.map((item) => item.kind),
+      ["plain", "bold", "plain", "italic"],
+    );
+  });
+});
+
+describe("saudacao disparo whatsapp", () => {
+  it("usa fuso da Bahia: manhã, tarde e noite", () => {
+    assert.equal(
+      saudacaoHorarioDisparoWhatsapp(new Date("2026-06-15T14:00:00.000Z")),
+      "bom dia",
+    );
+    assert.equal(
+      saudacaoHorarioDisparoWhatsapp(new Date("2026-06-15T19:00:00.000Z")),
+      "boa tarde",
+    );
+    assert.equal(
+      saudacaoHorarioDisparoWhatsapp(new Date("2026-06-16T01:30:00.000Z")),
+      "boa noite",
+    );
   });
 });
 
@@ -84,8 +189,14 @@ describe("integracao-whatsapp montar variaveis", () => {
       nomeTitular: "Maria Silva",
       nomeCondominio: "Residencial Teste",
       rotuloUnidade: "101",
+      diasAtraso: 72,
+      referenciaDebito: "03/2025",
+      descricaoDebito: "Taxa condominial",
+      dataVencimento: "2025-01-15",
     });
     assert.equal(vars.nome, "Maria");
+    assert.equal(vars.dias_atraso, "72");
+    assert.equal(vars.mes_ano_vencimento, "01/2025");
     const components = montarComponentsMeta(["nome", "condominio", "unidade"], vars);
     assert.equal(components.length, 1);
     const body = components[0] as { parameters: Array<{ text: string }> };

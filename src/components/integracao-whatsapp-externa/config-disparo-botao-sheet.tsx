@@ -1,13 +1,32 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Building2, MessageSquareText, Settings } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Bold,
+  Building2,
+  Briefcase,
+  Calendar,
+  Clock,
+  DoorOpen,
+  FileText,
+  Hash,
+  Italic,
+  ListChecks,
+  Plus,
+  Settings,
+  Sun,
+  Tag,
+  UserRound,
+  Variable,
+  type LucideIcon,
+} from "lucide-react";
+import { Alert } from "@/components/ui/alert";
+import { useAuth } from "@/context/auth-context";
 import { useCadastros } from "@/context/cadastros-context";
-import { condominioAtivo } from "@/data/catalogo";
+import { condominioAtivo, primeiroNome } from "@/data/catalogo";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Icon } from "@/components/ui/icon";
-import { FormField, Switch, Textarea } from "@/components/ui/input";
+import { Switch, Textarea } from "@/components/ui/input";
 import {
   Sheet,
   SheetBody,
@@ -26,10 +45,18 @@ import {
 } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
+  ConexaoWhatsappExternaConteudo,
+  ConexaoWhatsappExternaProvider,
+  ConexaoWhatsappExternaRodape,
+} from "@/components/integracao-whatsapp-externa/conexao-botao-sheet";
+import { MensagemDisparoPreviewWhatsapp } from "@/components/integracao-whatsapp-externa/mensagem-disparo-preview-whatsapp";
+import {
   CATALOGO_PROCESSOS_DISPARO_WHATSAPP,
+  corpoMetaParaMensagemDisparo,
+  envolverFormatacaoWhatsappEditor,
   mensagemModeloExibicaoDisparo,
   PROCESSO_DISPARO_COBRANCA_PRAZO,
-  PROCESSO_DISPARO_USADO_NA_FILA,
+  VARIAVEIS_INSERCAO_TEMPLATE_DISPARO_WHATSAPP,
   type MensagemStatusDisparoWhatsapp,
 } from "@/shared/constants/disparo-whatsapp-mensagem";
 
@@ -55,6 +82,7 @@ type Props = {
   config: ConfigSalva;
   salvando?: boolean;
   onSalvar: (config: ConfigDisparoWhatsappForm) => void | Promise<void>;
+  onConexaoAlterada?: () => void;
 };
 
 function conjuntosCondominiosIguais(a: number[], b: number[]) {
@@ -64,25 +92,32 @@ function conjuntosCondominiosIguais(a: number[], b: number[]) {
   return ordenadoA.every((id, indice) => id === ordenadoB[indice]);
 }
 
-function rotuloStatusMensagem(status: MensagemStatusDisparoWhatsapp | undefined) {
-  switch (status) {
-    case "em_aprovacao":
-      return { texto: "Em aprovação", variant: "neutral" as const };
-    case "aprovada":
-      return { texto: "Aprovada", variant: "success" as const };
-    default:
-      return { texto: "Rascunho", variant: "secondary" as const };
-  }
-}
-
 function mensagemPersistida(processoId: string, mapa: Record<string, MensagemDisparoSalva>) {
   return mapa[processoId]?.mensagem ?? "";
 }
 
 function textoExibicaoProcesso(processoId: string, mapa: Record<string, MensagemDisparoSalva>) {
   const salva = mensagemPersistida(processoId, mapa).trim();
-  if (salva) return salva;
+  if (salva) return corpoMetaParaMensagemDisparo(salva);
   return mensagemModeloExibicaoDisparo(processoId);
+}
+
+const ICONE_VARIAVEL_DISPARO: Record<string, LucideIcon> = {
+  saudacao: Sun,
+  nome: UserRound,
+  condominio: Building2,
+  unidade: DoorOpen,
+  dias_atraso: Clock,
+  referencia_debito: Hash,
+  descricao_debito: FileText,
+  mes_ano_vencimento: Calendar,
+  tipo_lancamento: Tag,
+  nome_atendente: Briefcase,
+  tipo_lancamento_opcao: ListChecks,
+};
+
+function iconeVariavelTemplate(chave: string): LucideIcon {
+  return ICONE_VARIAVEL_DISPARO[chave] ?? Variable;
 }
 
 export function ConfigDisparoWhatsappBotaoSheet({
@@ -90,15 +125,19 @@ export function ConfigDisparoWhatsappBotaoSheet({
   config,
   salvando = false,
   onSalvar,
+  onConexaoAlterada,
 }: Props) {
+  const { user: sessao } = useAuth();
   const cadastros = useCadastros();
+  const nomeColaboradorPreview = sessao?.nome ? primeiroNome(sessao.nome) : undefined;
   const [sheetAberto, setSheetAberto] = useState(false);
   const [aba, setAba] = useState("mensagens");
-  const [processoId, setProcessoId] = useState(PROCESSO_DISPARO_COBRANCA_PRAZO);
-  const [rascunhos, setRascunhos] = useState<Record<string, string>>({});
+  const processoId = PROCESSO_DISPARO_COBRANCA_PRAZO;
+  const [rascunhoMensagem, setRascunhoMensagem] = useState<string | null>(null);
   const [condominiosAtivos, setCondominiosAtivos] = useState<number[]>([]);
+  const [menuVariavelAberto, setMenuVariavelAberto] = useState(false);
+  const menuVariavelRef = useRef<HTMLDivElement>(null);
 
-  const catalogo = CATALOGO_PROCESSOS_DISPARO_WHATSAPP;
   const mapaSalvo = useMemo(() => {
     if (config?.mensagensPorProcesso) return config.mensagensPorProcesso;
     const vazio: Record<string, MensagemDisparoSalva> = {};
@@ -108,18 +147,12 @@ export function ConfigDisparoWhatsappBotaoSheet({
     return vazio;
   }, [config?.mensagensPorProcesso]);
 
-  const processoAtual = useMemo(
-    () => catalogo.find((item) => item.id === processoId) ?? catalogo[0],
-    [catalogo, processoId],
-  );
-
   const mensagemStatusAtual: MensagemStatusDisparoWhatsapp =
     mapaSalvo[processoId]?.mensagemStatus ?? "rascunho";
   const mensagemBloqueada = mensagemStatusAtual === "em_aprovacao";
-  const statusUi = rotuloStatusMensagem(mensagemStatusAtual);
 
   const textoProcessoAtual =
-    rascunhos[processoId] ?? textoExibicaoProcesso(processoId, mapaSalvo);
+    rascunhoMensagem ?? textoExibicaoProcesso(processoId, mapaSalvo);
 
   const condominiosListagem = useMemo(
     () =>
@@ -129,32 +162,22 @@ export function ConfigDisparoWhatsappBotaoSheet({
     [cadastros.condominios],
   );
 
-  const hidratarFormulario = useCallback(() => {
-    if (!config) return;
-    setAba("mensagens");
-    setProcessoId(PROCESSO_DISPARO_COBRANCA_PRAZO);
-    setCondominiosAtivos([...config.condominiosAtivos]);
-    const drafts: Record<string, string> = {};
-    for (const item of catalogo) {
-      drafts[item.id] = textoExibicaoProcesso(item.id, config.mensagensPorProcesso);
-    }
-    setRascunhos(drafts);
-  }, [catalogo, config]);
+  const sheetAbertoAnterior = useRef(false);
 
   useEffect(() => {
-    if (!sheetAberto) return;
-    if (config) hidratarFormulario();
-    else {
-      setAba("mensagens");
-      setProcessoId(PROCESSO_DISPARO_COBRANCA_PRAZO);
+    const abrindo = sheetAberto && !sheetAbertoAnterior.current;
+    sheetAbertoAnterior.current = sheetAberto;
+    if (!abrindo) return;
+
+    setAba("mensagens");
+    if (config) {
+      setCondominiosAtivos([...config.condominiosAtivos]);
+      setRascunhoMensagem(textoExibicaoProcesso(processoId, config.mensagensPorProcesso));
+    } else {
       setCondominiosAtivos([]);
-      const drafts: Record<string, string> = {};
-      for (const item of catalogo) {
-        drafts[item.id] = mensagemModeloExibicaoDisparo(item.id);
-      }
-      setRascunhos(drafts);
+      setRascunhoMensagem(mensagemModeloExibicaoDisparo(processoId));
     }
-  }, [sheetAberto, config, catalogo, hidratarFormulario]);
+  }, [sheetAberto, config, processoId]);
 
   const temAlteracaoMensagem =
     !mensagemBloqueada &&
@@ -163,14 +186,62 @@ export function ConfigDisparoWhatsappBotaoSheet({
   const temAlteracao =
     temAlteracaoMensagem || !conjuntosCondominiosIguais(condominiosAtivos, condominiosSalvos);
 
-  function selecionarProcesso(id: string) {
-    if (id === processoId) return;
-    setProcessoId(id);
+  function atualizarTextoProcesso(texto: string) {
+    setRascunhoMensagem(texto);
   }
 
-  function atualizarTextoProcesso(texto: string) {
-    setRascunhos((prev) => ({ ...prev, [processoId]: texto }));
-  }
+  const aplicarEdicaoTextarea = useCallback(
+    (
+      editar: (
+        atual: string,
+        inicio: number,
+        fim: number,
+      ) => { texto: string; selecaoInicio: number; selecaoFim: number },
+    ) => {
+      if (!podeEditar || mensagemBloqueada) return;
+      const atual = textoProcessoAtual;
+      const campo = document.getElementById("disparo-whatsapp-mensagem");
+      if (!(campo instanceof HTMLTextAreaElement)) return;
+      const inicio = campo.selectionStart ?? atual.length;
+      const fim = campo.selectionEnd ?? inicio;
+      const { texto, selecaoInicio, selecaoFim } = editar(atual, inicio, fim);
+      atualizarTextoProcesso(texto);
+      requestAnimationFrame(() => {
+        campo.focus();
+        campo.setSelectionRange(selecaoInicio, selecaoFim);
+      });
+    },
+    [mensagemBloqueada, podeEditar, textoProcessoAtual],
+  );
+
+  const inserirVariavelTemplate = useCallback(
+    (token: string) => {
+      aplicarEdicaoTextarea((atual, inicio, fim) => {
+        const proximo = `${atual.slice(0, inicio)}${token}${atual.slice(fim)}`;
+        const cursor = inicio + token.length;
+        return { texto: proximo, selecaoInicio: cursor, selecaoFim: cursor };
+      });
+      setMenuVariavelAberto(false);
+    },
+    [aplicarEdicaoTextarea],
+  );
+
+  const aplicarFormatacaoTemplate = useCallback(
+    (tipo: "negrito" | "italico") => {
+      aplicarEdicaoTextarea((atual, inicio, fim) => envolverFormatacaoWhatsappEditor(atual, inicio, fim, tipo));
+    },
+    [aplicarEdicaoTextarea],
+  );
+
+  useEffect(() => {
+    if (!menuVariavelAberto) return;
+    function fecharSeFora(event: MouseEvent) {
+      if (menuVariavelRef.current?.contains(event.target as Node)) return;
+      setMenuVariavelAberto(false);
+    }
+    document.addEventListener("mousedown", fecharSeFora);
+    return () => document.removeEventListener("mousedown", fecharSeFora);
+  }, [menuVariavelAberto]);
 
   function alternarCondominio(condominioId: number, marcado: boolean) {
     setCondominiosAtivos((prev) => {
@@ -190,6 +261,11 @@ export function ConfigDisparoWhatsappBotaoSheet({
 
       <Sheet open={sheetAberto} onOpenChange={setSheetAberto}>
         <SheetContent size="wide" aria-labelledby="config-disparo-whatsapp-titulo">
+          <ConexaoWhatsappExternaProvider
+            ativo={sheetAberto && aba === "conexao"}
+            podeEditar={podeEditar}
+            onConexaoAlterada={onConexaoAlterada}
+          >
           <SheetForm
             onSubmit={(event) => {
               event.preventDefault();
@@ -197,7 +273,11 @@ export function ConfigDisparoWhatsappBotaoSheet({
                 condominiosAtivos,
                 processoEdicaoMensagem: processoId,
               };
-              if (!mensagemBloqueada) {
+              if (
+                aba === "mensagens" &&
+                temAlteracaoMensagem &&
+                !mensagemBloqueada
+              ) {
                 payload.mensagem = textoProcessoAtual;
               }
               void onSalvar(payload)
@@ -213,7 +293,7 @@ export function ConfigDisparoWhatsappBotaoSheet({
                 <SheetHeaderText>
                   <SheetTitle id="config-disparo-whatsapp-titulo">Configuração de disparos</SheetTitle>
                   <SheetDescription>
-                    Mensagens por processo (Meta) e condomínios com disparo automático ativo.
+                    Mensagens, conexão WhatsApp e condomínios com disparo automático ativo.
                   </SheetDescription>
                 </SheetHeaderText>
               </SheetHeaderLead>
@@ -224,110 +304,115 @@ export function ConfigDisparoWhatsappBotaoSheet({
                 <TabsList className="shrink-0">
                   <TabsTrigger value="mensagens">Mensagens</TabsTrigger>
                   <TabsTrigger value="condominios">Condomínio ativo</TabsTrigger>
+                  <TabsTrigger value="conexao">Conexão</TabsTrigger>
                 </TabsList>
                 <TabsContent
                   value="mensagens"
                   className="flex min-h-0 flex-1 flex-col gap-md !bg-transparent !p-0"
                 >
-                  <p className="text-body-sm text-on-surface-variant">
-                    Cada processo tem seu template na Meta. Só a mensagem marcada como{" "}
-                    <strong className="font-medium">usada na fila</strong> é enviada aos condôminos desta tela.
-                  </p>
-                  <div className="flex min-h-0 flex-1 flex-col gap-md md:flex-row">
-                    <SheetPanel
-                      variant="subtle"
-                      className="flex max-h-[min(20rem,40vh)] shrink-0 flex-col gap-xs overflow-y-auto p-sm md:max-h-none md:w-[11.5rem] md:shrink-0"
-                      role="listbox"
-                      aria-label="Processos de mensagem"
-                    >
-                      {catalogo.map((item) => {
-                        const status = mapaSalvo[item.id]?.mensagemStatus ?? "rascunho";
-                        const statusItem = rotuloStatusMensagem(status);
-                        const selecionado = item.id === processoId;
-                        const rascunhoDiferente =
-                          (rascunhos[item.id] ?? "") !== mensagemPersistida(item.id, mapaSalvo);
-                        return (
-                          <button
-                            key={item.id}
+                  <div className="flex min-h-0 flex-1 flex-col gap-md overflow-y-auto">
+                      <div className="flex items-center justify-between gap-sm">
+                        <label
+                          htmlFor="disparo-whatsapp-mensagem"
+                          className="text-label-lg text-primary-container"
+                        >
+                          Texto do template
+                        </label>
+                        <div className="flex shrink-0 items-center gap-xs">
+                          <Button
                             type="button"
-                            role="option"
-                            aria-selected={selecionado}
-                            className={`flex w-full flex-col gap-xs rounded-md border px-sm py-sm text-left transition-colors ${
-                              selecionado
-                                ? "border-primary bg-primary-container/40"
-                                : "border-transparent bg-surface hover:bg-surface-subtle"
-                            }`}
-                            onClick={() => selecionarProcesso(item.id)}
+                            size="sm"
+                            variant="outline"
+                            disabled={!podeEditar || mensagemBloqueada}
+                            aria-label="Negrito"
+                            title="Negrito"
+                            onClick={() => aplicarFormatacaoTemplate("negrito")}
                           >
-                            <span className="text-body-sm font-medium text-on-surface">{item.titulo}</span>
-                            <span className="flex flex-wrap items-center gap-xs">
-                              <Badge variant={statusItem.variant} className="text-[0.6875rem]">
-                                {statusItem.texto}
-                              </Badge>
-                              {item.usadaNaFila ? (
-                                <Badge variant="primary" className="text-[0.6875rem]">
-                                  Fila
-                                </Badge>
-                              ) : null}
-                              {rascunhoDiferente ? (
-                                <span className="text-[0.6875rem] text-on-surface-variant">• não salvo</span>
-                              ) : null}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </SheetPanel>
-                    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-md">
-                      <div className="flex flex-col gap-xs">
-                        <div className="flex flex-wrap items-center gap-sm">
-                          <MessageSquareText className="size-4 shrink-0 text-on-surface-variant" aria-hidden />
-                          <h3 className="text-body font-medium text-on-surface">{processoAtual?.titulo}</h3>
-                          {processoAtual?.usadaNaFila ? (
-                            <Badge variant="primary">Usada na fila</Badge>
+                            <Bold className="size-4" aria-hidden />
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={!podeEditar || mensagemBloqueada}
+                            aria-label="Itálico"
+                            title="Itálico"
+                            onClick={() => aplicarFormatacaoTemplate("italico")}
+                          >
+                            <Italic className="size-4" aria-hidden />
+                          </Button>
+                          <div ref={menuVariavelRef} className="relative">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={!podeEditar || mensagemBloqueada}
+                            aria-expanded={menuVariavelAberto}
+                            aria-haspopup="listbox"
+                            onClick={() => setMenuVariavelAberto((aberto) => !aberto)}
+                          >
+                            <Plus className="size-4" aria-hidden />
+                            Adicionar variável
+                          </Button>
+                          {menuVariavelAberto ? (
+                            <div
+                              role="listbox"
+                              aria-label="Variáveis do template"
+                              className="absolute top-[calc(100%+var(--spacing-xs))] right-0 z-[200] max-h-[min(16rem,50vh)] min-w-[12.5rem] overflow-y-auto rounded-lg border border-border-subtle bg-surface-card py-xs shadow-popover"
+                            >
+                              {VARIAVEIS_INSERCAO_TEMPLATE_DISPARO_WHATSAPP.map((variavel) => (
+                                <button
+                                  key={variavel.chave}
+                                  type="button"
+                                  role="option"
+                                  className="flex w-full cursor-pointer items-center gap-sm px-md py-sm text-left text-body-md text-on-surface transition-colors hover:bg-surface-subtle"
+                                  onClick={() => inserirVariavelTemplate(variavel.token)}
+                                >
+                                  <Icon
+                                    icon={iconeVariavelTemplate(variavel.chave)}
+                                    size="sm"
+                                    className="text-on-surface-variant"
+                                  />
+                                  <span className="min-w-0">{variavel.rotulo}</span>
+                                </button>
+                              ))}
+                            </div>
                           ) : null}
+                          </div>
                         </div>
-                        <p className="text-body-sm text-on-surface-variant">{processoAtual?.descricao}</p>
                       </div>
-                      <div className="flex flex-wrap items-center gap-sm">
-                        <span className="text-body-sm text-on-surface-variant">Status na Meta</span>
-                        <Badge variant={statusUi.variant}>{statusUi.texto}</Badge>
-                      </div>
-                      <FormField label="Texto do template" htmlFor="disparo-whatsapp-mensagem">
-                        <Textarea
-                          id="disparo-whatsapp-mensagem"
-                          value={textoProcessoAtual}
-                          disabled={!podeEditar || mensagemBloqueada}
-                          rows={11}
-                          className="min-h-[11rem] resize-y"
-                          placeholder="Texto enviado à Meta para este processo…"
-                          onChange={(event) => atualizarTextoProcesso(event.target.value)}
-                        />
-                      </FormField>
-                      {mensagemBloqueada ? (
-                        <p className="text-body-sm text-on-surface-variant">
-                          Em aprovação: não é possível editar este processo. Você pode configurar outros processos ou
-                          os condomínios ativos.
-                        </p>
-                      ) : processoId === PROCESSO_DISPARO_USADO_NA_FILA ? (
-                        <p className="text-body-sm text-on-surface-variant">
-                          Ao salvar, enviamos à Meta se ainda não existir template aprovado com o mesmo texto. Esta é a
-                          mensagem usada em <strong className="font-medium">Enviar selecionados</strong>.
-                        </p>
-                      ) : (
-                        <p className="text-body-sm text-on-surface-variant">
-                          Salve para submeter à Meta. Esta mensagem fica pronta para fluxos futuros; a fila desta tela
-                          continua usando &quot;
-                          {catalogo.find((p) => p.id === PROCESSO_DISPARO_USADO_NA_FILA)?.titulo}&quot;.
-                        </p>
-                      )}
-                    </div>
+                      <Textarea
+                        id="disparo-whatsapp-mensagem"
+                        icon={FileText}
+                        value={textoProcessoAtual}
+                        disabled={!podeEditar || mensagemBloqueada}
+                        rows={20}
+                        className="min-h-[min(18rem,36vh)] shrink-0 resize-y text-body-md leading-relaxed"
+                        placeholder="Texto enviado à Meta para este processo…"
+                        onChange={(event) => atualizarTextoProcesso(event.target.value)}
+                      />
+                    <MensagemDisparoPreviewWhatsapp
+                      texto={textoProcessoAtual}
+                      nomeColaborador={nomeColaboradorPreview}
+                    />
+                    {mensagemBloqueada ? (
+                      <Alert variant="warning">
+                        Em aprovação: não é possível editar este processo. Você pode configurar outros processos ou os
+                        condomínios ativos.
+                      </Alert>
+                    ) : (
+                      <Alert variant="info">
+                        O WhatsApp precisa aprovar este texto antes dos disparos. Ao salvar, ele segue para análise, que
+                        pode levar até 24 horas.
+                      </Alert>
+                    )}
                   </div>
                 </TabsContent>
                 <TabsContent
                   value="condominios"
                   className="flex min-h-0 flex-1 flex-col gap-sm !bg-transparent !p-0"
                 >
-                  <p className="text-body-sm text-on-surface-variant">
+                  <p className="text-label-lg text-primary-container">
                     Ative os condomínios que devem entrar na fila de cobrança automática por WhatsApp.
                   </p>
                   {condominiosListagem.length === 0 ? (
@@ -355,20 +440,34 @@ export function ConfigDisparoWhatsappBotaoSheet({
                     {condominiosAtivos.length} de {condominiosListagem.length} selecionado(s)
                   </p>
                 </TabsContent>
+                <TabsContent
+                  value="conexao"
+                  className="flex min-h-0 flex-1 flex-col !bg-transparent !p-0"
+                >
+                  <ConexaoWhatsappExternaConteudo />
+                </TabsContent>
               </Tabs>
             </SheetBody>
-            <SheetFooterForm
-              onClose={() => setSheetAberto(false)}
-              saveLabel={
-                salvando
-                  ? "Salvando…"
-                  : temAlteracaoMensagem && !mensagemBloqueada
-                    ? "Enviar para aprovação"
-                    : "Salvar"
-              }
-              saveDisabled={!podeEditar || salvando || !temAlteracao}
-            />
+            {aba === "conexao" ? (
+              <ConexaoWhatsappExternaRodape
+                podeEditar={podeEditar}
+                onFechar={() => setSheetAberto(false)}
+              />
+            ) : (
+              <SheetFooterForm
+                onClose={() => setSheetAberto(false)}
+                saveLabel={
+                  salvando
+                    ? "Salvando…"
+                    : aba === "mensagens" && temAlteracaoMensagem && !mensagemBloqueada
+                      ? "Enviar para aprovação"
+                      : "Salvar"
+                }
+                saveDisabled={!podeEditar || salvando || !temAlteracao}
+              />
+            )}
           </SheetForm>
+          </ConexaoWhatsappExternaProvider>
         </SheetContent>
       </Sheet>
     </>

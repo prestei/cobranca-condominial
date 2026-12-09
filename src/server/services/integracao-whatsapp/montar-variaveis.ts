@@ -1,19 +1,43 @@
-export type VariaveisTemplateDisparo = {
-  nome: string;
-  condominio: string;
-  unidade: string;
-};
+import { grupoDebito } from "@/data/catalogo";
+import { saudacaoHorarioDisparoWhatsapp } from "@/shared/constants/disparo-whatsapp-mensagem";
+
+export type VariaveisTemplateDisparo = Record<string, string>;
+
+function formatarMesAnoVencimento(dataVencimento: string) {
+  const partes = dataVencimento.trim().split("-");
+  if (partes.length < 2) return "";
+  const [ano, mes] = partes;
+  return `${mes}/${ano}`;
+}
+
+function rotuloTipoLancamento(descricaoDebito: string) {
+  const grupo = grupoDebito(descricaoDebito);
+  if (grupo === "Acordo") return "parcelas de acordo";
+  if (grupo === "Cota ordinária" || grupo === "Taxa extra") return "taxas condominiais";
+  const texto = descricaoDebito.trim();
+  return texto || "taxas condominiais";
+}
 
 export function montarVariaveisDisparo(params: {
   nomeTitular: string;
   nomeCondominio: string;
   rotuloUnidade: string;
+  diasAtraso: number;
+  referenciaDebito: string;
+  descricaoDebito: string;
+  dataVencimento: string;
 }): VariaveisTemplateDisparo {
   const primeiroNome = params.nomeTitular.trim().split(/\s+/)[0] ?? "";
   return {
+    saudacao: saudacaoHorarioDisparoWhatsapp(),
     nome: primeiroNome || "condômino",
     condominio: params.nomeCondominio.trim(),
     unidade: params.rotuloUnidade.trim(),
+    dias_atraso: String(Math.max(0, params.diasAtraso)),
+    referencia_debito: params.referenciaDebito.trim(),
+    descricao_debito: params.descricaoDebito.trim(),
+    mes_ano_vencimento: formatarMesAnoVencimento(params.dataVencimento),
+    tipo_lancamento: rotuloTipoLancamento(params.descricaoDebito),
   };
 }
 
