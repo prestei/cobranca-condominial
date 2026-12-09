@@ -625,6 +625,7 @@ model AgreementMinutaTemplate {
   title             String   @map("titulo") @db.VarChar(255)
   type              String   @map("tipo") @db.VarChar(64)
   contentHtml       String   @map("conteudo_html") @db.Text
+  templatePdf       Bytes?   @map("template_pdf")
   isDefault         Boolean  @default(false) @map("padrao")
   condominiumsJson  String?  @map("condominios_json") @db.Text
   createdAt         DateTime @default(now()) @map("criado_em")

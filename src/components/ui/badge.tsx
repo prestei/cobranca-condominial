@@ -2,7 +2,7 @@ import type { HTMLAttributes } from "react";
 
 const variants = {
   primary: "bg-primary-container text-on-primary",
-  secondary: "bg-brass text-primary-container",
+  secondary: "bg-badge-secondary-subtle text-badge-secondary-emphasis",
   neutral: "border border-border-subtle bg-surface-subtle text-on-surface",
   success: "bg-badge-success-subtle text-badge-success-emphasis",
   error: "bg-badge-danger-subtle text-badge-danger-emphasis",

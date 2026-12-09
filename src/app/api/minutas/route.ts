@@ -1,16 +1,5 @@
 import { isErrorResponse, requirePermissao, requireSession } from "@/lib/api/require-auth";
-import {
-  criarMinuta,
-  listarMinutas,
-  MinutaServiceError,
-  parseMinutaInputFromRecord,
-} from "@/lib/minutas/service";
-import { requestMeta } from "@/lib/cargos/service";
-
-function parseBody(body: unknown) {
-  if (!body || typeof body !== "object") return null;
-  return parseMinutaInputFromRecord(body as Record<string, unknown>);
-}
+import { listarMinutas, MinutaServiceError } from "@/lib/minutas/service";
 
 export async function GET() {
   const session = await requireSession();
@@ -27,34 +16,5 @@ export async function GET() {
     }
     console.error("[GET /api/minutas]", error);
     return Response.json({ error: "Não foi possível listar as minutas." }, { status: 500 });
-  }
-}
-
-export async function POST(request: Request) {
-  const session = await requireSession();
-  if (isErrorResponse(session)) return session;
-  const denied = await requirePermissao(session, "minutas", "criar");
-  if (denied) return denied;
-
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return Response.json({ error: "Corpo da requisição inválido." }, { status: 400 });
-  }
-
-  const parsed = parseBody(body);
-  if (!parsed) {
-    return Response.json({ error: "Dados da minuta inválidos." }, { status: 400 });
-  }
-
-  try {
-    const minuta = await criarMinuta(session.userId, parsed, requestMeta(request));
-    return Response.json({ minuta }, { status: 201 });
-  } catch (error) {
-    if (error instanceof MinutaServiceError) {
-      return Response.json({ error: error.message }, { status: error.status });
-    }
-    return Response.json({ error: "Não foi possível cadastrar a minuta." }, { status: 500 });
   }
 }

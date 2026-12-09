@@ -56,15 +56,21 @@ export function Sheet({ open, onOpenChange, children }: SheetProps) {
 
 type SheetContentProps = HTMLAttributes<HTMLDialogElement> & {
   children: ReactNode;
-  /** Padrão `max-w-sheet` (32rem + 150px); `wide`/`xl` só onde a tela documentar. */
-  size?: "default" | "wide" | "xl";
+  /** Padrão `max-w-sheet` (32rem + 150px); `wide`/`xl`/`conferencia` só onde a tela documentar. */
+  size?: "default" | "wide" | "xl" | "conferencia";
 };
 
 export function SheetContent({ children, className, size = "default", ...props }: SheetContentProps) {
   const maxWidthClass =
-    size === "xl" ? "max-w-[min(96vw,80rem)]" : size === "wide" ? "max-w-[52rem]" : "max-w-sheet";
+    size === "conferencia"
+      ? "max-w-[80vw]"
+      : size === "xl"
+        ? "max-w-[min(96vw,80rem)]"
+        : size === "wide"
+          ? "max-w-[52rem]"
+          : "max-w-sheet";
   const layoutClassName =
-    `m-0 ml-auto flex h-full max-h-none w-full ${maxWidthClass} min-h-0 flex-col rounded-tl-xl rounded-bl-xl border border-border-subtle border-r-0 bg-surface-card p-0 shadow-modal [&::backdrop]:bg-overlay`;
+    `m-0 ml-auto flex h-full max-h-none w-full ${maxWidthClass} min-h-0 flex-col rounded-tl-xl rounded-bl-xl border border-border-subtle border-r-0 bg-surface-card p-0 shadow-modal transition-[max-width] duration-300 ease-in-out [&::backdrop]:bg-overlay`;
   const { open, onOpenChange } = useSheetContext();
   const ref = useRef<HTMLDialogElement>(null);
   const ignoreCloseRef = useRef(false);

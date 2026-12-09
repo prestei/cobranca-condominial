@@ -13,6 +13,7 @@ function template(parcial: Partial<AgreementMinutaTemplate> & Pick<AgreementMinu
     title: parcial.title ?? "T",
     type: parcial.type ?? "termo_acordo_extrajudicial",
     contentHtml: parcial.contentHtml ?? "<p>x</p>",
+    templatePdf: parcial.templatePdf ?? null,
     isDefault: parcial.isDefault ?? false,
     condominiumsJson: parcial.condominiumsJson ?? null,
     createdAt: parcial.createdAt ?? new Date(),

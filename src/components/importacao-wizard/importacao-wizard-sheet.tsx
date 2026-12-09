@@ -112,7 +112,6 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
   const [processando, setProcessando] = useState(false);
   const [erroOrigem, setErroOrigem] = useState("");
   const [erroArquivo, setErroArquivo] = useState("");
-  const [confirmacaoMarcada, setConfirmacaoMarcada] = useState(false);
   const [cienciaParcial, setCienciaParcial] = useState(false);
   const [confirmacaoJaEnviada, setConfirmacaoJaEnviada] = useState(false);
   const [linhasIgnoradas, setLinhasIgnoradas] = useState<number[]>([]);
@@ -134,7 +133,6 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
     setResultado(null);
     setErroOrigem("");
     setErroArquivo("");
-    setConfirmacaoMarcada(false);
     setLinhasIgnoradas([]);
     setDecisoesLinha([]);
     setDataBaseImportacao("");
@@ -181,7 +179,6 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
       dataBaseImportacao,
       dataHoraPrevia,
       linhasIgnoradas,
-      confirmacaoMarcada,
       cienciaParcial,
     });
   }, [
@@ -196,7 +193,6 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
     dataBaseImportacao,
     dataHoraPrevia,
     linhasIgnoradas,
-    confirmacaoMarcada,
     cienciaParcial,
   ]);
 
@@ -256,7 +252,6 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
         setDataBaseImportacao(rascunho.dataBaseImportacao);
         setDataHoraPrevia(rascunho.dataHoraPrevia);
         setLinhasIgnoradas(rascunho.linhasIgnoradas);
-        setConfirmacaoMarcada(rascunho.confirmacaoMarcada);
         setCienciaParcial(rascunho.cienciaParcial);
         setConfirmacaoJaEnviada(false);
         setResultado(null);
@@ -280,7 +275,6 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
       setPreview(null);
       setDataBaseImportacao("");
       setResultado(null);
-      setConfirmacaoMarcada(false);
       setLinhasIgnoradas([]);
       setDecisoesLinha([]);
       setCienciaParcial(false);
@@ -621,16 +615,20 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
       }
       if (
         !preview?.resumoAprovacao ||
-        !podeEnviarAprovacaoImportacao(preview.resumoAprovacao, confirmacaoMarcada, cienciaParcial, {
+        !podeEnviarAprovacaoImportacao(preview.resumoAprovacao, cienciaParcial, {
           processando,
           confirmacaoJaEnviada,
           permissaoAprovar: podeAprovarImportacao,
         })
       ) {
+        const parcialPendente =
+          preview.resumoAprovacao.importacaoParcial && !cienciaParcial;
         toast({
           variant: "error",
-          title: "Confirme a conferência",
-          description: "Marque a confirmação no final desta etapa para gravar a importação.",
+          title: "Não é possível gravar",
+          description: parcialPendente
+            ? "Marque a ciência de importação parcial para continuar."
+            : preview.resumoAprovacao.motivoBloqueio ?? "Revise a conferência antes de gravar.",
         });
         return;
       }
@@ -665,7 +663,7 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
         }}
       >
         <SheetContent
-          size={step === 0 ? "default" : "xl"}
+          size={step === 1 ? "conferencia" : "default"}
           aria-labelledby={`${formId}-title`}
           aria-describedby={`${formId}-desc`}
         >
@@ -704,7 +702,6 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
                     <FormField label="Arquivo" required error={erroArquivo}>
                       <ImportacaoArquivoCampo
                         nomeArquivo={nomeArquivo}
-                        descricao={configModulo.descricaoArquivo}
                         error={erroArquivo}
                         processando={processando}
                         onEscolher={() => arquivoRef.current?.click()}
@@ -749,9 +746,6 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
                           ...preview.resumoAprovacao,
                           dataBase: dataBaseImportacao || preview.resumoAprovacao.dataBase,
                         }}
-                        usuarioResponsavel={sessao?.nome ?? "—"}
-                        confirmacaoMarcada={confirmacaoMarcada}
-                        onConfirmacaoMarcadaChange={setConfirmacaoMarcada}
                         cienciaParcial={cienciaParcial}
                         onCienciaParcialChange={setCienciaParcial}
                         confirmacaoJaEnviada={confirmacaoJaEnviada}
@@ -801,7 +795,7 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
                   (step === 1 &&
                     (!avancoPrevia.pode ||
                       !preview?.resumoAprovacao ||
-                      !podeEnviarAprovacaoImportacao(preview.resumoAprovacao, confirmacaoMarcada, cienciaParcial, {
+                      !podeEnviarAprovacaoImportacao(preview.resumoAprovacao, cienciaParcial, {
                         processando,
                         confirmacaoJaEnviada,
                         permissaoAprovar: podeAprovarImportacao,

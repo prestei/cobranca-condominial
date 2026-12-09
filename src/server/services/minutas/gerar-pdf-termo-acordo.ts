@@ -4,6 +4,9 @@ import PdfPrinter from "pdfmake";
 import type { Content, TDocumentDefinitions } from "pdfmake/interfaces";
 // @ts-expect-error — vfs sem tipos
 import pdfFonts from "pdfmake/build/vfs_fonts";
+import { htmlMinutaParaConteudoPdfmake } from "@/lib/minutas/html-para-pdfmake";
+import { MARCADOR_TABELA_COMPOSICAO, removerCabecalhoDuplicadoDoHtml } from "@/lib/minutas/template-termo-padrao-html";
+import { substituirMarcadoresMinuta } from "@/lib/minutas/preencher-variaveis";
 import { type ContextoPdfTermoAcordo } from "@/lib/minutas/contexto-pdf-termo";
 
 const vfsFontes = pdfFonts as Record<string, string>;
@@ -17,7 +20,30 @@ const fonts = {
   },
 };
 
-const LOGO_PATH = path.join(process.cwd(), "data/minutas/daniel-jorge-advocacia-logo.png");
+const CABECALHO_REF_PATH = path.join(process.cwd(), "data/minutas/cabecalho-termo-acordo-referencia.png");
+
+/** Largura útil A4 com margens laterais de 57pt (pdfmake). */
+const LARGURA_CONTEUDO_PT = 481;
+
+let cabecalhoReferenciaCache: string | null = null;
+
+function cabecalhoReferenciaBase64(): string {
+  if (cabecalhoReferenciaCache) return cabecalhoReferenciaCache;
+  cabecalhoReferenciaCache = readFileSync(CABECALHO_REF_PATH).toString("base64");
+  return cabecalhoReferenciaCache;
+}
+
+/** Logo + linha + título iguais ao PDF modelo do escritório (recorte do termo de referência). */
+export function blocoCabecalhoMinutaPdf(): Content[] {
+  return [
+    {
+      image: `data:image/png;base64,${cabecalhoReferenciaBase64()}`,
+      width: LARGURA_CONTEUDO_PT,
+      alignment: "center",
+      margin: [0, 0, 0, 12],
+    },
+  ];
+}
 
 const RODAPE_LINHAS = [
   "● SALVADOR/BA - Rua Itatuba, n.º 201, Ed. Cosmopolitan Mix, Sala 1.306, Lot. Parque Bela Vista Brotas, Salvador, Bahia, CEP: 40.279-700.",
@@ -26,7 +52,7 @@ const RODAPE_LINHAS = [
   "Tel.: 71 9 8774-0047 / Tel: 75 3491-5373 / e-mail: dcjorgeadv@gmail.com",
 ];
 
-function blocoRodape(numeroPagina: number): Content {
+export function blocoRodape(numeroPagina: number): Content {
   return {
     margin: [0, 14, 0, 0],
     stack: [
@@ -36,7 +62,7 @@ function blocoRodape(numeroPagina: number): Content {
   };
 }
 
-function tabelaComposicao(ctx: ContextoPdfTermoAcordo): Content {
+export function tabelaComposicao(ctx: ContextoPdfTermoAcordo): Content {
   const cabecalho = ["Venc.", "Comp.", "Cód.", "Descrição", "Valor", "Juros", "Multa", "Atualiz.", "Honor.", "Total"];
   const corpo = ctx.linhasComposicao.length > 0 ? ctx.linhasComposicao : [["—", "—", "—", "—", "—", "—", "—", "—", "—", "—"]];
   const linhas = [cabecalho, ...corpo, ctx.totaisComposicao];
@@ -66,19 +92,10 @@ function tabelaComposicao(ctx: ContextoPdfTermoAcordo): Content {
   };
 }
 
-function montarDocumento(ctx: ContextoPdfTermoAcordo, logoBase64: string): TDocumentDefinitions {
+function montarDocumento(ctx: ContextoPdfTermoAcordo): TDocumentDefinitions {
   const v = ctx.variaveis;
   const textoCorpo: Content[] = [
-    {
-      image: `data:image/png;base64,${logoBase64}`,
-      width: 110,
-      alignment: "center",
-      margin: [0, 0, 0, 10],
-    },
-    {
-      text: "TERMO DE ACORDO EXTRAJUDICIAL E CONFISSÃO DE DÍVIDA",
-      style: "titulo",
-    },
+    ...blocoCabecalhoMinutaPdf(),
     {
       text: [
         { text: "CREDOR: ", bold: true },
@@ -240,13 +257,6 @@ function montarDocumento(ctx: ContextoPdfTermoAcordo, logoBase64: string): TDocu
     pageMargins: [57, 48, 57, 48],
     defaultStyle: { font: "Roboto", fontSize: 11, lineHeight: 1.15 },
     styles: {
-      titulo: {
-        fontSize: 12,
-        bold: true,
-        alignment: "center",
-        decoration: "underline",
-        margin: [0, 0, 0, 14],
-      },
       paragrafo: { alignment: "justify", margin: [0, 0, 0, 8] },
       unidade: { alignment: "center", bold: true, margin: [0, 10, 0, 10] },
     },
@@ -265,16 +275,30 @@ function pdfBuffer(printer: PdfPrinter, doc: TDocumentDefinitions): Promise<Buff
   });
 }
 
-let logoCache: string | null = null;
-
-function logoBase64(): string {
-  if (logoCache) return logoCache;
-  logoCache = readFileSync(LOGO_PATH).toString("base64");
-  return logoCache;
-}
-
 export async function gerarPdfTermoAcordo(ctx: ContextoPdfTermoAcordo): Promise<Buffer> {
   const printer = new PdfPrinter(fonts);
-  const doc = montarDocumento(ctx, logoBase64());
+  const doc = montarDocumento(ctx);
+  return pdfBuffer(printer, doc);
+}
+
+export async function gerarPdfMinutaHtml(conteudoHtml: string, ctx: ContextoPdfTermoAcordo): Promise<Buffer> {
+  const html = substituirMarcadoresMinuta(conteudoHtml, ctx.variaveis);
+  const partes = html.split(MARCADOR_TABELA_COMPOSICAO);
+  const antes = removerCabecalhoDuplicadoDoHtml(partes[0] ?? "");
+  const depois = partes[1] ?? "";
+  const conteudo: Content[] = [
+    ...blocoCabecalhoMinutaPdf(),
+    ...htmlMinutaParaConteudoPdfmake(antes),
+    tabelaComposicao(ctx),
+    ...htmlMinutaParaConteudoPdfmake(depois),
+  ];
+  const printer = new PdfPrinter(fonts);
+  const doc: TDocumentDefinitions = {
+    pageSize: "A4",
+    pageMargins: [57, 48, 57, 80],
+    defaultStyle: { font: "Roboto", fontSize: 11, lineHeight: 1.15 },
+    content: conteudo,
+    footer: (currentPage) => blocoRodape(currentPage),
+  };
   return pdfBuffer(printer, doc);
 }

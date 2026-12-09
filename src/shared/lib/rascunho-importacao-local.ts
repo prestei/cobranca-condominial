@@ -19,7 +19,6 @@ export type RascunhoImportacaoLocal = {
   dataBaseImportacao: string;
   dataHoraPrevia: string;
   linhasIgnoradas: number[];
-  confirmacaoMarcada: boolean;
   cienciaParcial: boolean;
 };
 

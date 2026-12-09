@@ -62,6 +62,8 @@
   --color-badge-success-emphasis: #0a3622;
   --color-badge-danger-subtle: #f8d7da;
   --color-badge-danger-emphasis: #58151c;
+  --color-badge-secondary-subtle: #e6eef6;
+  --color-badge-secondary-emphasis: #243b52;
   --color-gold-subtle: #fdf6ea;
   --color-brass: #eaa015;
   --color-brass-hover: color-mix(in srgb, var(--color-brass) 85%, var(--color-primary-container));

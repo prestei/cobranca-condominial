@@ -1,11 +1,20 @@
 "use client";
 
 import { Fragment, useId, useMemo, useState } from "react";
-import { Eye } from "lucide-react";
+import { DoorOpen, Eye } from "lucide-react";
+import {
+  inadimplenciaRelatorioUnitIconClassName,
+  inadimplenciaRelatorioUnitSpacerRowClassName,
+  inadimplenciaUnitDebitoRowClassName,
+  inadimplenciaUnitGroupRowClassName,
+} from "@/components/ui/list-group-accordion";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
-import { PAGE_SIZE, Pagination } from "@/components/ui/pagination";
+import { Pagination } from "@/components/ui/pagination";
+
+/** Conferência de importação: mais linhas por página que o padrão das listagens (20). */
+const PAGE_SIZE_PREVIA_IMPORTACAO = 100;
 import {
   Table,
   TableBody,
@@ -47,9 +56,15 @@ function mapLinhasUi(
 
 const indicadorDotClass: Record<string, string> = {
   valido: "bg-status-success",
-  atencao: "bg-brass",
+  atencao: "bg-badge-secondary-emphasis",
   erro: "bg-status-critical",
 };
+
+function responsavelGrupoUnidadePrevia(linha: LinhaPreVisualizacaoImportacaoUi): string | null {
+  const responsavel = linha.resumo?.responsavel?.trim();
+  if (responsavel && responsavel !== "—") return responsavel;
+  return null;
+}
 
 /** Fundos opacos nas sticky — `bg-inherit` + zebra translúcida deixava referência/unidade atravessarem “Linha”. */
 const stickyCellBg =
@@ -135,6 +150,19 @@ export function ImportacaoPreVisualizacao({
 
   const agruparPorUnidade = cabecalho.moduloDestino === "debitos";
 
+  const colunasVisiveis = useMemo(
+    () =>
+      colunas.filter(
+        (coluna) =>
+          !coluna.ocultarNaTabela &&
+          !(
+            agruparPorUnidade &&
+            (coluna.id === "unidade" || coluna.id === "condominio" || coluna.id === "responsavel")
+          ),
+      ),
+    [colunas, agruparPorUnidade],
+  );
+
   const linhasOrdenadas = useMemo(
     () => (agruparPorUnidade ? ordenarLinhasAgrupadasPorUnidade(linhasUi) : linhasUi),
     [linhasUi, agruparPorUnidade],
@@ -150,14 +178,17 @@ export function ImportacaoPreVisualizacao({
     return map;
   }, [linhasOrdenadas, agruparPorUnidade]);
 
-  const pageCount = Math.max(1, Math.ceil(linhasOrdenadas.length / PAGE_SIZE));
+  const pageCount = Math.max(1, Math.ceil(linhasOrdenadas.length / PAGE_SIZE_PREVIA_IMPORTACAO));
   const currentPage = Math.min(page, pageCount);
-  const pageRows = linhasOrdenadas.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const pageRows = linhasOrdenadas.slice(
+    (currentPage - 1) * PAGE_SIZE_PREVIA_IMPORTACAO,
+    currentPage * PAGE_SIZE_PREVIA_IMPORTACAO,
+  );
 
   function unidadeLinhaAnteriorNoIndice(indiceNaPagina: number): string | null {
     if (indiceNaPagina > 0) return chaveUnidadeGrupo(pageRows[indiceNaPagina - 1]!);
     if (currentPage <= 1) return null;
-    const indiceGlobal = (currentPage - 1) * PAGE_SIZE - 1;
+    const indiceGlobal = (currentPage - 1) * PAGE_SIZE_PREVIA_IMPORTACAO - 1;
     if (indiceGlobal < 0 || indiceGlobal >= linhasOrdenadas.length) return null;
     return chaveUnidadeGrupo(linhasOrdenadas[indiceGlobal]!);
   }
@@ -261,7 +292,7 @@ export function ImportacaoPreVisualizacao({
       ) : null}
 
       {cabecalho.moduloDestino === "debitos" && onDataBaseChange ? (
-        <FormField label="Data-base" htmlFor={dataBaseFieldId} required>
+        <FormField label="Data-base" htmlFor={dataBaseFieldId} required className="max-w-[200px]">
           <Input
             id={dataBaseFieldId}
             type="date"
@@ -277,7 +308,7 @@ export function ImportacaoPreVisualizacao({
               <TableRow className="border-b border-border-subtle">
                 <TableHead className={stickyHeadStatusClass} />
                 <TableHead className={stickyHeadLinhaClass}>Linha</TableHead>
-                {colunas.map((coluna) => (
+                {colunasVisiveis.map((coluna) => (
                   <TableHead
                     key={coluna.id}
                     className={[
@@ -296,7 +327,7 @@ export function ImportacaoPreVisualizacao({
             </TableHeader>
             <TableBody>
               {pageRows.length === 0 ? (
-                <TableEmpty colSpan={colunas.length + 3}>
+                <TableEmpty colSpan={colunasVisiveis.length + 3}>
                   Nenhum registro na prévia.
                 </TableEmpty>
               ) : (
@@ -306,25 +337,65 @@ export function ImportacaoPreVisualizacao({
                   const exibirCabecalhoGrupo = agruparPorUnidade && unidadeAtual !== unidadeAnterior;
                   const condominioGrupo = item.resumo?.condominio?.trim();
                   const qtdGrupo = contagemPorUnidade.get(unidadeAtual) ?? 0;
-                  const colSpanTotal = colunas.length + 3;
+                  const colSpanTotal = colunasVisiveis.length + 3;
+                  const precisaEspacoAntesGrupo = exibirCabecalhoGrupo && unidadeAnterior !== null;
+                  const responsavelGrupo = responsavelGrupoUnidadePrevia(item);
+                  const condominioExibir =
+                    condominioGrupo && condominioGrupo !== "—" ? condominioGrupo : null;
 
                   return (
                     <Fragment key={item.linha}>
+                      {precisaEspacoAntesGrupo ? (
+                        <TableRow
+                          key={`espaco-${unidadeAtual}-${indiceNaPagina}`}
+                          className={inadimplenciaRelatorioUnitSpacerRowClassName}
+                          aria-hidden
+                        >
+                          <TableCell colSpan={colSpanTotal} />
+                        </TableRow>
+                      ) : null}
                       {exibirCabecalhoGrupo ? (
                         <TableRow
                           key={`grupo-${unidadeAtual}-${indiceNaPagina}`}
-                          className="border-t-2 border-border-default bg-surface-subtle"
+                          className={inadimplenciaUnitGroupRowClassName}
                         >
-                          <TableCell colSpan={colSpanTotal} className="py-sm">
-                            <div className="flex flex-wrap items-baseline gap-x-sm gap-y-xs">
-                              <span className="text-label font-semibold text-on-surface">
-                                Unidade {unidadeAtual}
-                              </span>
-                              {condominioGrupo && condominioGrupo !== "—" ? (
-                                <span className="text-body-sm text-on-surface-variant">· {condominioGrupo}</span>
-                              ) : null}
-                              <span className="text-body-sm text-on-surface-variant">
-                                ({qtdGrupo} registro{qtdGrupo === 1 ? "" : "s"})
+                          <TableCell colSpan={colSpanTotal} className="max-w-0 py-sm text-left">
+                            <div className="flex min-w-0 items-center justify-between gap-sm">
+                              <div className="flex min-w-0 items-center gap-sm">
+                                <span className={inadimplenciaRelatorioUnitIconClassName} aria-hidden>
+                                  <Icon icon={DoorOpen} size="sm" />
+                                </span>
+                                <div className="min-w-0">
+                                  <div className="flex min-w-0 flex-wrap items-baseline gap-x-sm gap-y-0">
+                                    <span className="text-body-md font-semibold text-on-surface">
+                                      Unidade {unidadeAtual}
+                                    </span>
+                                    {condominioExibir ? (
+                                      <>
+                                        <span className="text-body-sm text-on-surface-variant" aria-hidden>
+                                          ·
+                                        </span>
+                                        <span
+                                          className="min-w-0 truncate text-body-sm font-medium text-on-surface-variant"
+                                          title={condominioExibir}
+                                        >
+                                          {condominioExibir}
+                                        </span>
+                                      </>
+                                    ) : null}
+                                  </div>
+                                  {responsavelGrupo ? (
+                                    <span
+                                      className="mt-xs block truncate text-body-sm font-normal text-on-surface-variant"
+                                      title={responsavelGrupo}
+                                    >
+                                      {responsavelGrupo}
+                                    </span>
+                                  ) : null}
+                                </div>
+                              </div>
+                              <span className="shrink-0 text-body-sm text-on-surface-variant">
+                                {qtdGrupo} registro{qtdGrupo === 1 ? "" : "s"}
                               </span>
                             </div>
                           </TableCell>
@@ -332,7 +403,10 @@ export function ImportacaoPreVisualizacao({
                       ) : null}
                       <TableRow
                         className={[
-                          "align-top even:bg-surface-container-low hover:bg-primary-subtle",
+                          "align-top",
+                          agruparPorUnidade
+                            ? inadimplenciaUnitDebitoRowClassName
+                            : "even:bg-surface-container-low hover:bg-primary-subtle",
                           item.ignoradoPeloUsuario ? "opacity-60" : undefined,
                         ]
                           .filter(Boolean)
@@ -346,11 +420,8 @@ export function ImportacaoPreVisualizacao({
                           />
                         </TableCell>
                         <TableCell className={stickyLinhaClass}>{item.linha}</TableCell>
-                        {colunas.map((coluna) => {
-                          const valor =
-                            agruparPorUnidade && coluna.id === "unidade"
-                              ? unidadeAtual
-                              : coluna.valor(item);
+                        {colunasVisiveis.map((coluna) => {
+                          const valor = coluna.valor(item);
                           const titulo = typeof valor === "string" ? valor : undefined;
                           const colunaEditavelInline = Boolean(coluna.editavel && coluna.campoNormalizado);
                           const celulaEmEdicao =
@@ -363,7 +434,6 @@ export function ImportacaoPreVisualizacao({
                               coluna.alinhamento === "right" ? "text-right tabular-nums" : undefined,
                               "relative z-0 max-w-[12rem]",
                               colunaEditavelInline ? "min-w-[6rem] max-w-[14rem]" : "truncate",
-                              agruparPorUnidade && coluna.id === "unidade" ? "text-on-surface-variant" : undefined,
                             ]
                               .filter(Boolean)
                               .join(" ")}
@@ -424,7 +494,12 @@ export function ImportacaoPreVisualizacao({
             </TableBody>
           </Table>
         {linhasOrdenadas.length > 0 ? (
-          <Pagination page={currentPage} total={linhasOrdenadas.length} onPageChange={setPage} />
+          <Pagination
+            page={currentPage}
+            total={linhasOrdenadas.length}
+            pageSize={PAGE_SIZE_PREVIA_IMPORTACAO}
+            onPageChange={setPage}
+          />
         ) : null}
       </section>
 

@@ -1,3 +1,5 @@
+import { MARCADOR_TABELA_COMPOSICAO } from "@/lib/minutas/template-termo-padrao-html";
+
 const TAGS_PERMITIDAS = new Set([
   "p",
   "br",
@@ -36,6 +38,8 @@ const PROPRIEDADES_CSS_PERMITIDAS = new Set([
   "padding-right",
   "font-weight",
   "font-size",
+  "font-family",
+  "text-decoration",
   "line-height",
   "text-indent",
   "width",
@@ -84,7 +88,15 @@ export function sanitizarHtmlMinuta(html: string): string {
   while ((match = regex.exec(bruto)) !== null) {
     const texto = match[3];
     if (texto) {
-      partes.push(escaparTexto(texto));
+      if (texto.includes(MARCADOR_TABELA_COMPOSICAO)) {
+        const pedacos = texto.split(MARCADOR_TABELA_COMPOSICAO);
+        for (let i = 0; i < pedacos.length; i++) {
+          if (pedacos[i]) partes.push(escaparTexto(pedacos[i]!));
+          if (i < pedacos.length - 1) partes.push(MARCADOR_TABELA_COMPOSICAO);
+        }
+      } else {
+        partes.push(escaparTexto(texto));
+      }
       continue;
     }
     const tag = match[1].toLowerCase();

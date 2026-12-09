@@ -1,7 +1,5 @@
-"use client";
-
-import { MinutaEditorPage } from "@/components/minutas/minuta-editor-page";
+import { redirect } from "next/navigation";
 
 export default function MinutaNovaPage() {
-  return <MinutaEditorPage />;
+  redirect("/minutas");
 }

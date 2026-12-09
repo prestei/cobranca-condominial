@@ -1,0 +1,1 @@
+ALTER TABLE "agreement_minuta_template" ADD COLUMN IF NOT EXISTS "template_pdf" BYTEA;

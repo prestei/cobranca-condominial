@@ -1,7 +1,16 @@
 "use client";
 
 import { useId } from "react";
-import { AlertTriangle } from "lucide-react";
+import {
+  AlertTriangle,
+  Ban,
+  CheckCircle2,
+  Files,
+  FileWarning,
+  RefreshCw,
+  Sparkles,
+  type LucideIcon,
+} from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Icon } from "@/components/ui/icon";
 import { formatarData, formatarMoeda } from "@/data/catalogo";
@@ -10,19 +19,75 @@ import { ROTULO_MODULO_IMPORTACAO } from "@/components/importacao-pre-visualizac
 
 export type ImportacaoAprovacaoProps = {
   resumo: ResumoAprovacaoImportacao;
-  usuarioResponsavel: string;
-  confirmacaoMarcada: boolean;
-  onConfirmacaoMarcadaChange: (valor: boolean) => void;
   cienciaParcial: boolean;
   onCienciaParcialChange: (valor: boolean) => void;
   confirmacaoJaEnviada?: boolean;
 };
 
+const INDICADORES_RESUMO: Array<{
+  chave: keyof Pick<
+    ResumoAprovacaoImportacao,
+    | "quantidadeTotal"
+    | "registrosValidos"
+    | "registrosAtencao"
+    | "registrosErro"
+    | "seraoIgnorados"
+    | "seraoNovos"
+    | "seraoAtualizados"
+  >;
+  rotulo: string;
+  icone: LucideIcon;
+  iconeBoxClass: string;
+  destacar?: "atencao" | "erro";
+}> = [
+  {
+    chave: "quantidadeTotal",
+    rotulo: "Total",
+    icone: Files,
+    iconeBoxClass: "bg-primary-container/10 text-primary-container",
+  },
+  {
+    chave: "registrosValidos",
+    rotulo: "Válidos",
+    icone: CheckCircle2,
+    iconeBoxClass: "bg-tertiary-fixed/40 text-tertiary-container",
+  },
+  {
+    chave: "registrosAtencao",
+    rotulo: "Atenção",
+    icone: AlertTriangle,
+    iconeBoxClass: "bg-brass/15 text-brass",
+    destacar: "atencao",
+  },
+  {
+    chave: "registrosErro",
+    rotulo: "Erros",
+    icone: FileWarning,
+    iconeBoxClass: "bg-status-critical/15 text-status-critical",
+    destacar: "erro",
+  },
+  {
+    chave: "seraoIgnorados",
+    rotulo: "Ignorados",
+    icone: Ban,
+    iconeBoxClass: "bg-surface-subtle text-on-surface-variant",
+  },
+  {
+    chave: "seraoNovos",
+    rotulo: "Novos",
+    icone: Sparkles,
+    iconeBoxClass: "bg-primary-container/10 text-primary-container",
+  },
+  {
+    chave: "seraoAtualizados",
+    rotulo: "Atualizações",
+    icone: RefreshCw,
+    iconeBoxClass: "bg-brass/15 text-brass",
+  },
+];
+
 export function ImportacaoAprovacao({
   resumo,
-  usuarioResponsavel,
-  confirmacaoMarcada,
-  onConfirmacaoMarcadaChange,
   cienciaParcial,
   onCienciaParcialChange,
   confirmacaoJaEnviada = false,
@@ -44,97 +109,75 @@ export function ImportacaoAprovacao({
         </Alert>
       ) : null}
 
-      <section className="rounded-lg border border-border-subtle bg-surface-card p-md shadow-card">
-        <h3 className="mb-sm text-headline-sm text-on-surface">Resumo da conferência nesta importação</h3>
-        <dl className="grid gap-sm text-body-sm min-[480px]:grid-cols-2">
-          <div>
-            <dt className="text-on-surface-variant">Módulo de destino</dt>
-            <dd className="font-medium text-on-surface">{moduloRotulo}</dd>
-          </div>
-          <div>
-            <dt className="text-on-surface-variant">Arquivo</dt>
-            <dd className="font-medium text-on-surface">{resumo.arquivo}</dd>
-          </div>
-          <div>
-            <dt className="text-on-surface-variant">Origem</dt>
-            <dd className="font-medium text-on-surface">{resumo.origem}</dd>
-          </div>
-          {resumo.dataBase ? (
-            <div className="min-[480px]:col-span-2">
-              <dt className="text-on-surface-variant">Data-base</dt>
-              <dd className="font-medium text-on-surface">
-                {formatarData(resumo.dataBase)} — valores atualizados até esta data; dias de atraso = data-base menos
-                o vencimento.
-              </dd>
-            </div>
-          ) : null}
-          <div>
-            <dt className="text-on-surface-variant">Total de registros</dt>
-            <dd className="font-medium tabular-nums text-on-surface">{resumo.quantidadeTotal}</dd>
-          </div>
-          <div>
-            <dt className="text-on-surface-variant">Válidos</dt>
-            <dd className="font-medium tabular-nums text-on-surface">{resumo.registrosValidos}</dd>
-          </div>
-          <div>
-            <dt className="text-on-surface-variant">Com atenção</dt>
-            <dd className="font-medium tabular-nums text-on-surface">{resumo.registrosAtencao}</dd>
-          </div>
-          <div>
-            <dt className="text-on-surface-variant">Erros</dt>
-            <dd className="font-medium tabular-nums text-on-surface">{resumo.registrosErro}</dd>
-          </div>
-          <div>
-            <dt className="text-on-surface-variant">Serão ignorados</dt>
-            <dd className="font-medium tabular-nums text-on-surface">{resumo.seraoIgnorados}</dd>
-          </div>
-          <div>
-            <dt className="text-on-surface-variant">Novos</dt>
-            <dd className="font-medium tabular-nums text-on-surface">{resumo.seraoNovos}</dd>
-          </div>
-          <div>
-            <dt className="text-on-surface-variant">Atualizações</dt>
-            <dd className="font-medium tabular-nums text-on-surface">{resumo.seraoAtualizados}</dd>
-          </div>
-          {resumo.totalFinanceiro ? (
-            <div className="min-[480px]:col-span-2">
-              <dt className="text-on-surface-variant">Total financeiro (registros a gravar)</dt>
-              <dd className="font-medium tabular-nums text-on-surface">
-                {formatarMoeda(resumo.totalFinanceiro.valor)}
-              </dd>
-            </div>
-          ) : null}
+      <section className="overflow-hidden rounded-xl border border-border-subtle bg-surface-card shadow-card">
+        <div className="border-b border-border-subtle/80 bg-surface-subtle/50 px-md py-sm">
+          <h3 className="text-label-lg font-semibold text-on-surface">Resumo da conferência</h3>
+          <p
+            className="mt-xs line-clamp-2 text-body-sm text-on-surface-variant"
+            title={[moduloRotulo, resumo.origem, resumo.arquivo].join(" · ")}
+          >
+            <span className="font-medium text-on-surface">{moduloRotulo}</span>
+            <span aria-hidden> · </span>
+            {resumo.origem}
+            <span aria-hidden> · </span>
+            {resumo.arquivo}
+            {resumo.dataBase ? (
+              <>
+                <span aria-hidden> · </span>
+                Data-base{" "}
+                <span className="font-medium tabular-nums text-on-surface">{formatarData(resumo.dataBase)}</span>
+              </>
+            ) : null}
+          </p>
+        </div>
+
+        <dl className="grid grid-cols-2 gap-sm p-md min-[480px]:grid-cols-3 min-[768px]:grid-cols-4 min-[1200px]:grid-cols-7">
+          {INDICADORES_RESUMO.map(({ chave, rotulo, icone, iconeBoxClass, destacar }) => {
+            const valor = resumo[chave];
+            const valorDestaque =
+              destacar === "erro" && valor > 0
+                ? "text-status-critical"
+                : destacar === "atencao" && valor > 0
+                  ? "text-brass"
+                  : "text-on-surface";
+            const boxClass =
+              destacar && valor === 0 ? "bg-surface-subtle text-on-surface-variant" : iconeBoxClass;
+            return (
+              <div
+                key={chave}
+                className="flex min-w-0 items-center gap-sm rounded-lg border border-border-subtle/60 bg-surface-subtle/40 px-sm py-xs"
+              >
+                <span
+                  className={`flex size-7 shrink-0 items-center justify-center rounded-md ${boxClass}`}
+                  aria-hidden="true"
+                >
+                  <Icon icon={icone} size="sm" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <dt className="truncate text-label-sm text-on-surface-variant" title={rotulo}>
+                    {rotulo}
+                  </dt>
+                  <dd className={`text-headline-sm font-bold tabular-nums leading-tight ${valorDestaque}`}>
+                    {valor}
+                  </dd>
+                </div>
+              </div>
+            );
+          })}
         </dl>
+
+        {resumo.totalFinanceiro ? (
+          <div className="flex flex-wrap items-baseline justify-between gap-x-md gap-y-xs border-t border-border-subtle/80 bg-primary-fixed/20 px-md py-sm">
+            <span className="text-label-lg text-on-surface">Total a gravar</span>
+            <span className="text-headline-sm font-semibold tabular-nums text-on-surface">
+              {formatarMoeda(resumo.totalFinanceiro.valor)}
+            </span>
+          </div>
+        ) : null}
       </section>
 
-      {!resumo.arquivoJaImportado ? (
-        <p className="flex items-start gap-sm rounded-md bg-surface-subtle px-md py-sm text-body-sm text-on-surface">
-          <Icon icon={AlertTriangle} size="sm" className="mt-0.5 shrink-0 text-brass" aria-hidden />
-          <span>{resumo.mensagemImpacto}</span>
-        </p>
-      ) : null}
-
-      <p className="text-body-sm text-on-surface-variant">
-        Responsável pela conferência: <span className="font-medium text-on-surface">{usuarioResponsavel}</span>. O
-        sistema registrará usuário e horário ao confirmar a gravação.
-      </p>
-
-      <div className="flex flex-col gap-sm rounded-lg border border-border-subtle p-md">
-        <label className="flex cursor-pointer items-start gap-sm text-body-sm" htmlFor={`${baseId}-confirmar`}>
-          <input
-            id={`${baseId}-confirmar`}
-            type="checkbox"
-            className="mt-0.5"
-            checked={confirmacaoMarcada}
-            disabled={!resumo.podeConfirmar || confirmacaoJaEnviada}
-            onChange={(event) => onConfirmacaoMarcadaChange(event.target.checked)}
-          />
-          <span>
-            Confirmei a conferência dos registros nesta importação e autorizo a gravação.
-          </span>
-        </label>
-
-        {resumo.importacaoParcial ? (
+      {resumo.importacaoParcial ? (
+        <div className="rounded-lg border border-border-subtle p-md">
           <label className="flex cursor-pointer items-start gap-sm text-body-sm" htmlFor={`${baseId}-parcial`}>
             <input
               id={`${baseId}-parcial`}
@@ -149,21 +192,19 @@ export function ImportacaoAprovacao({
               {resumo.registrosErro + resumo.seraoIgnorados} ficarão de fora).
             </span>
           </label>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
     </div>
   );
 }
 
 export function podeEnviarAprovacaoImportacao(
   resumo: ResumoAprovacaoImportacao,
-  confirmacaoMarcada: boolean,
   cienciaParcial: boolean,
   extras?: { processando?: boolean; confirmacaoJaEnviada?: boolean; permissaoAprovar?: boolean },
 ): boolean {
   if (extras?.processando || extras?.confirmacaoJaEnviada || extras?.permissaoAprovar === false) return false;
   if (!resumo.podeConfirmar) return false;
-  if (!confirmacaoMarcada) return false;
   if (resumo.importacaoParcial && !cienciaParcial) return false;
   return true;
 }

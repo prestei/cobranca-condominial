@@ -15,6 +15,8 @@ export type ColunaPreVisualizacaoImportacao = {
   editavel?: boolean;
   campoNormalizado?: string;
   className?: string;
+  /** Oculta na tabela da conferência (edição em **Detalhes**). */
+  ocultarNaTabela?: boolean;
 };
 
 export type LinhaPreVisualizacaoImportacaoUi = {

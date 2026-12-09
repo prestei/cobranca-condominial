@@ -12,6 +12,7 @@ export type MinutaTemplate = {
   titulo: string;
   tipo: TipoMinutaId | string;
   conteudoHtml: string;
+  temPdf: boolean;
   padrao: boolean;
   condominioIds: number[];
   criadoEm: string;

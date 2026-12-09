@@ -4,11 +4,8 @@ import { useState, type DragEvent } from "react";
 import { FileText, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
-import { SheetHelpText } from "@/components/ui/sheet";
-
 type Props = {
   nomeArquivo: string;
-  descricao: string;
   error?: string;
   processando?: boolean;
   onEscolher: () => void;
@@ -18,7 +15,6 @@ type Props = {
 
 export function ImportacaoArquivoCampo({
   nomeArquivo,
-  descricao,
   error,
   processando = false,
   onEscolher,
@@ -62,8 +58,18 @@ export function ImportacaoArquivoCampo({
           </div>
           <div className="min-w-0 flex-1">
             <p className="truncate text-label-lg text-on-surface">{nomeArquivo}</p>
-            <p className="text-body-sm text-on-surface-variant">Arquivo pronto para validar</p>
           </div>
+          <Button
+            type="button"
+            variant="surface"
+            size="sm"
+            className="ml-auto shrink-0"
+            disabled={processando}
+            onClick={onEscolher}
+          >
+            <Icon icon={Upload} size="sm" />
+            Trocar arquivo
+          </Button>
           <Button
             type="button"
             variant="ghost"
@@ -76,15 +82,6 @@ export function ImportacaoArquivoCampo({
             <Icon icon={X} size="sm" />
           </Button>
         </div>
-        <div className="flex flex-wrap gap-sm">
-          <Button type="button" variant="surface" size="sm" disabled={processando} onClick={onEscolher}>
-            <Icon icon={Upload} size="sm" />
-            Trocar arquivo
-          </Button>
-        </div>
-        <SheetHelpText className="w-full min-w-0 [&>span]:truncate" title={descricao}>
-          {descricao}
-        </SheetHelpText>
       </div>
     );
   }
@@ -135,9 +132,6 @@ export function ImportacaoArquivoCampo({
           Escolher arquivo
         </Button>
       </div>
-      <SheetHelpText className="w-full min-w-0 [&>span]:truncate" title={descricao}>
-        {descricao}
-      </SheetHelpText>
     </div>
   );
 }

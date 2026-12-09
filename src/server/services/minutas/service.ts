@@ -8,8 +8,14 @@ import { temPermissao } from "@/lib/permissions/check";
 import { assertLeituraProposta } from "@/lib/negociacoes/service";
 import { parseCondominioIdsJson, serializarCondominioIds } from "@/lib/minutas/json-condominios";
 import { montarContextoPdfTermoAcordo } from "@/lib/minutas/contexto-pdf-termo";
-import { gerarPdfTermoAcordo } from "@/lib/minutas/gerar-pdf-termo-acordo";
-import { htmlParaTextoPlano, sanitizarHtmlMinuta } from "@/lib/minutas/sanitize-html";
+import { arquivoPdfValido, bufferPdfTemplate } from "@/lib/minutas/pdf-template-buffer";
+import { gerarPdfMinutaHtml, gerarPdfTermoAcordo } from "@/lib/minutas/gerar-pdf-termo-acordo";
+import { preencherMarcadoresNoPdf } from "@/lib/minutas/preencher-pdf-minuta";
+import { conteudoMinutaEPlaceholder, resolverHtmlMinuta } from "@/lib/minutas/template-termo-padrao-html";
+import { gravarPdfNoModelo } from "@/lib/minutas/gravar-pdf-modelo";
+import { lerOuPersistirPdfMinuta } from "@/lib/minutas/persistir-pdf-minuta";
+import { sanitizarHtmlMinuta } from "@/lib/minutas/sanitize-html";
+import { idMinutaEhPadraoFabrica } from "@/lib/minutas/ids";
 import { removerCondominiosDeOutrasMinutas, selecionarMinutaParaCondominio } from "@/lib/minutas/resolver";
 import { tipoMinutaValido, type MinutaTemplate, rotuloTipoMinuta } from "@/lib/minutas/tipos";
 
@@ -28,7 +34,26 @@ export type MinutaInput = {
   conteudoHtml: string;
   padrao: boolean;
   condominioIds: number[];
+  pdfBase64?: string;
 };
+
+const MAX_PDF_BYTES = 12 * 1024 * 1024;
+
+function decodificarPdfBase64(bruto: string): Buffer {
+  const normalizado = bruto.replace(/^data:application\/pdf;base64,/i, "").trim();
+  if (!normalizado) throw new MinutaServiceError("PDF inválido.", 400);
+  let pdf: Buffer;
+  try {
+    pdf = Buffer.from(normalizado, "base64");
+  } catch {
+    throw new MinutaServiceError("PDF inválido.", 400);
+  }
+  if (pdf.byteLength <= 0 || pdf.byteLength > MAX_PDF_BYTES) {
+    throw new MinutaServiceError("PDF inválido ou muito grande.", 400);
+  }
+  if (!arquivoPdfValido(pdf)) throw new MinutaServiceError("O arquivo não é um PDF válido.", 400);
+  return pdf;
+}
 
 function isoDateTime(value: Date): string {
   return value.toISOString();
@@ -40,6 +65,7 @@ function mapRow(row: AgreementMinutaTemplate): MinutaTemplate {
     titulo: row.title,
     tipo: row.type,
     conteudoHtml: row.contentHtml,
+    temPdf: Boolean(bufferPdfTemplate(row)),
     padrao: row.isDefault,
     condominioIds: parseCondominioIdsJson(row.condominiumsJson),
     criadoEm: isoDateTime(row.createdAt),
@@ -60,19 +86,15 @@ function validarEntrada(input: MinutaInput): MinutaInput {
   if (!titulo) throw new MinutaServiceError("Informe o título da minuta.", 400);
   const tipo = input.tipo.trim();
   if (!tipoMinutaValido(tipo)) throw new MinutaServiceError("Tipo de minuta inválido.", 400);
-  let conteudoHtml = sanitizarHtmlMinuta(input.conteudoHtml);
-  if (tipo === "termo_acordo_extrajudicial" && !conteudoHtml.trim()) {
-    conteudoHtml = "<!-- pdf -->";
-  } else if (!conteudoHtml.trim()) {
-    throw new MinutaServiceError("Informe o conteúdo da minuta.", 400);
-  }
+  const brutoHtml = input.conteudoHtml.trim();
+  let conteudoHtml =
+    brutoHtml === "<!-- pdf -->" ? "<!-- pdf -->" : sanitizarHtmlMinuta(input.conteudoHtml);
+  if (!conteudoHtml.trim()) conteudoHtml = "<!-- pdf -->";
   const padrao = input.padrao === true;
   let condominioIds = [...new Set(input.condominioIds.filter((id) => id > 0))];
   if (padrao) condominioIds = [];
-  else if (condominioIds.length === 0) {
-    /* minuta específica pode ficar sem condomínios até associar */
-  }
-  return { titulo, tipo, conteudoHtml, padrao, condominioIds };
+  const pdfBase64 = input.pdfBase64?.trim() || undefined;
+  return { titulo, tipo, conteudoHtml, padrao, condominioIds, pdfBase64 };
 }
 
 async function aplicarRegrasPadraoECondominios(
@@ -127,13 +149,75 @@ export async function obterMinuta(userId: number, id: string): Promise<MinutaTem
   return mapRow(row);
 }
 
-export async function criarMinuta(
+export async function obterMinutaPadraoFabrica(userId: number): Promise<MinutaTemplate> {
+  await assertPermissao(userId, "ler");
+  const row = await prisma.agreementMinutaTemplate.findFirst({ where: { isDefault: true } });
+  if (!row) {
+    throw new MinutaServiceError("Minuta padrão não encontrada. Execute as migrations do banco.", 500);
+  }
+  return mapRow(row);
+}
+
+export async function atualizarMinutaPadraoFabrica(
   actorUserId: number,
-  input: MinutaInput,
+  input: Omit<MinutaInput, "padrao" | "condominioIds"> & { pdfBase64?: string },
   meta?: { ip?: string; userAgent?: string },
 ): Promise<MinutaTemplate> {
-  await assertPermissao(actorUserId, "criar");
+  const atual = await prisma.agreementMinutaTemplate.findFirst({ where: { isDefault: true } });
+  if (!atual) {
+    throw new MinutaServiceError("Minuta padrão não encontrada. Execute as migrations do banco.", 500);
+  }
+  return atualizarMinuta(
+    actorUserId,
+    atual.id,
+    {
+      ...input,
+      padrao: true,
+      condominioIds: [],
+    },
+    meta,
+  );
+}
+
+export async function importarMinutaPdf(
+  actorUserId: number,
+  input: MinutaInput,
+  pdf: Buffer,
+  meta?: { ip?: string; userAgent?: string },
+  opcoes?: { atualizarPadrao?: boolean },
+): Promise<MinutaTemplate> {
+  const perm = await permissionsForUserId(actorUserId);
+  if (!temPermissao(perm, "minutas", "criar") && !temPermissao(perm, "minutas", "editar")) {
+    throw new MinutaServiceError("Sem permissão para importar minuta.", 403);
+  }
+  if (!arquivoPdfValido(pdf)) throw new MinutaServiceError("O arquivo não é um PDF válido.", 400);
+  if (pdf.byteLength > MAX_PDF_BYTES) throw new MinutaServiceError("PDF muito grande. Limite de 12 MiB.", 400);
   const dados = validarEntrada(input);
+
+  const atualizarPadrao =
+    opcoes?.atualizarPadrao === true ||
+    (!dados.padrao && dados.condominioIds.length === 0 && opcoes?.atualizarPadrao !== false);
+
+  if (atualizarPadrao) {
+    const padraoAtual = await prisma.agreementMinutaTemplate.findFirst({ where: { isDefault: true } });
+    if (padraoAtual) {
+      await gravarPdfNoModelo(padraoAtual.id, pdf);
+      const row = await prisma.agreementMinutaTemplate.findUniqueOrThrow({ where: { id: padraoAtual.id } });
+      await writeAuditLog({
+        entity: "agreement_minuta_template",
+        recordId: padraoAtual.id,
+        action: "UPDATE",
+        previousData: JSON.stringify({ titulo: padraoAtual.title }),
+        newData: JSON.stringify({ titulo: row.title, pdf: "importado" }),
+        changedFields: "template_pdf",
+        userId: actorUserId,
+        ip: meta?.ip,
+        userAgent: meta?.userAgent,
+      });
+      return mapRow(row);
+    }
+  }
+
   const id = crypto.randomUUID();
   const row = await prisma.$transaction(async (tx) => {
     const criada = await tx.agreementMinutaTemplate.create({
@@ -142,6 +226,7 @@ export async function criarMinuta(
         title: dados.titulo,
         type: dados.tipo,
         contentHtml: dados.conteudoHtml,
+        templatePdf: pdf,
         isDefault: false,
         condominiumsJson: dados.padrao ? null : serializarCondominioIds(dados.condominioIds),
         createdById: actorUserId,
@@ -156,12 +241,32 @@ export async function criarMinuta(
     action: "INSERT",
     previousData: "",
     newData: JSON.stringify({ titulo: dados.titulo, tipo: rotuloTipoMinuta(dados.tipo), padrao: dados.padrao }),
-    changedFields: "titulo, tipo, conteudo_html, padrao, condominios_json",
+    changedFields: "titulo, tipo, template_pdf, padrao, condominios_json",
     userId: actorUserId,
     ip: meta?.ip,
     userAgent: meta?.userAgent,
   });
   return mapRow(row);
+}
+
+async function bufferPdfMinutaObrigatorio(row: AgreementMinutaTemplate, mensagemSemArquivo: string): Promise<Buffer> {
+  const buffer = await lerOuPersistirPdfMinuta(row);
+  if (!buffer) throw new MinutaServiceError(mensagemSemArquivo, row.isDefault ? 500 : 400);
+  return buffer;
+}
+
+export async function obterPdfMinutaModelo(userId: number, id: string): Promise<Buffer> {
+  await assertPermissao(userId, "ler");
+  const row = await prisma.agreementMinutaTemplate.findUnique({ where: { id } });
+  if (!row) throw new MinutaServiceError("Minuta não encontrada.", 404);
+  return bufferPdfMinutaObrigatorio(row, "Este modelo não tem PDF. Importe um arquivo.");
+}
+
+export async function obterPdfMinutaPadrao(userId: number): Promise<Buffer> {
+  await assertPermissao(userId, "ler");
+  const row = await prisma.agreementMinutaTemplate.findFirst({ where: { isDefault: true } });
+  if (!row) throw new MinutaServiceError("Minuta padrão não encontrada.", 404);
+  return bufferPdfMinutaObrigatorio(row, "PDF da minuta padrão indisponível.");
 }
 
 export async function atualizarMinuta(
@@ -174,6 +279,7 @@ export async function atualizarMinuta(
   const anterior = await prisma.agreementMinutaTemplate.findUnique({ where: { id } });
   if (!anterior) throw new MinutaServiceError("Minuta não encontrada.", 404);
   const dados = validarEntrada(input);
+  const pdfAtualizado = dados.pdfBase64 ? decodificarPdfBase64(dados.pdfBase64) : undefined;
   const row = await prisma.$transaction(async (tx) => {
     await tx.agreementMinutaTemplate.update({
       where: { id },
@@ -186,6 +292,12 @@ export async function atualizarMinuta(
     await aplicarRegrasPadraoECondominios(tx, id, dados.padrao, dados.condominioIds);
     return tx.agreementMinutaTemplate.findUniqueOrThrow({ where: { id } });
   });
+  if (pdfAtualizado) {
+    await gravarPdfNoModelo(id, pdfAtualizado);
+  }
+  const rowAtualizada = pdfAtualizado
+    ? await prisma.agreementMinutaTemplate.findUniqueOrThrow({ where: { id } })
+    : row;
   await writeAuditLog({
     entity: "agreement_minuta_template",
     recordId: id,
@@ -197,7 +309,7 @@ export async function atualizarMinuta(
     ip: meta?.ip,
     userAgent: meta?.userAgent,
   });
-  return mapRow(row);
+  return mapRow(rowAtualizada);
 }
 
 export async function excluirMinuta(
@@ -208,11 +320,8 @@ export async function excluirMinuta(
   await assertPermissao(actorUserId, "excluir");
   const anterior = await prisma.agreementMinutaTemplate.findUnique({ where: { id } });
   if (!anterior) throw new MinutaServiceError("Minuta não encontrada.", 404);
-  if (anterior.isDefault) {
-    const outras = await prisma.agreementMinutaTemplate.count({ where: { id: { not: id } } });
-    if (outras > 0) {
-      throw new MinutaServiceError("Defina outra minuta padrão antes de excluir esta.", 400);
-    }
+  if (idMinutaEhPadraoFabrica(id) || anterior.isDefault) {
+    throw new MinutaServiceError("A minuta padrão do sistema não pode ser excluída.", 400);
   }
   await prisma.agreementMinutaTemplate.delete({ where: { id } });
   await writeAuditLog({
@@ -232,12 +341,13 @@ export function parseMinutaInputFromRecord(record: Record<string, unknown>): Min
   const titulo = typeof record.titulo === "string" ? record.titulo : "";
   const tipo = typeof record.tipo === "string" ? record.tipo : "";
   const conteudoHtml = typeof record.conteudoHtml === "string" ? record.conteudoHtml : "";
+  const pdfBase64 = typeof record.pdfBase64 === "string" ? record.pdfBase64 : undefined;
   const padrao = record.padrao === true;
   let condominioIds: number[] = [];
   if (Array.isArray(record.condominioIds)) {
     condominioIds = record.condominioIds.map((item) => Number(item)).filter((id) => Number.isInteger(id) && id > 0);
   }
-  return { titulo, tipo, conteudoHtml, padrao, condominioIds };
+  return { titulo, tipo, conteudoHtml, padrao, condominioIds, pdfBase64 };
 }
 
 export type GeracaoMinutaProposta = {
@@ -250,6 +360,7 @@ export type GeracaoMinutaProposta = {
 
 async function pdfTermoParaProposta(
   proposta: Awaited<ReturnType<typeof findNegotiationProposalById>>,
+  modelo: AgreementMinutaTemplate,
   options?: { primeiroVencimento?: string },
 ): Promise<Buffer> {
   if (!proposta) throw new MinutaServiceError("Proposta não encontrada.", 404);
@@ -259,6 +370,14 @@ async function pdfTermoParaProposta(
     cadastros,
     primeiroVencimento: options?.primeiroVencimento,
   });
+  if (!conteudoMinutaEPlaceholder(modelo.contentHtml)) {
+    return gerarPdfMinutaHtml(resolverHtmlMinuta(modelo.contentHtml), ctx);
+  }
+  const base = bufferPdfTemplate(modelo) ?? (await lerOuPersistirPdfMinuta(modelo));
+  if (base) {
+    const preenchido = preencherMarcadoresNoPdf(base, ctx.variaveis);
+    if (preenchido !== base) return preenchido;
+  }
   return gerarPdfTermoAcordo(ctx);
 }
 
@@ -290,7 +409,7 @@ export async function gerarMinutaParaProposta(
   if (modelo.type !== "termo_acordo_extrajudicial") {
     throw new MinutaServiceError("Modelo de minuta não suportado para PDF.", 400);
   }
-  const pdf = await pdfTermoParaProposta(proposta, options);
+  const pdf = await pdfTermoParaProposta(proposta, modelo, options);
   const salvaBuf = await buscarMinutaPdfSalva(propostaId);
   return {
     minutaId: modelo.id,
@@ -331,7 +450,8 @@ export async function obterPdfMinutaProposta(
       return { buffer: salva, titulo, nomeArquivo: nomeArquivoMinutaPdf(titulo) };
     }
   }
-  const buffer = await pdfTermoParaProposta(proposta, options);
+  if (!modelo) throw new MinutaServiceError("Cadastre uma minuta padrão em Minutas.", 400);
+  const buffer = await pdfTermoParaProposta(proposta, modelo, options);
   return { buffer, titulo, nomeArquivo: nomeArquivoMinutaPdf(titulo) };
 }
 

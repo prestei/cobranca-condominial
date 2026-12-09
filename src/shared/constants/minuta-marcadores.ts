@@ -17,6 +17,7 @@ export const MARCADORES_MINUTA_UI = [
   { token: "[VALOR_PARCELA_EXTENSO]", rotulo: "Parcela por extenso" },
   { token: "[PRIMEIRO_VENCIMENTO]", rotulo: "1º vencimento" },
   { token: "[COMPOSICAO_DEBITOS]", rotulo: "Composição débitos" },
+  { token: "[PERIODO_DEBITOS]", rotulo: "Período dos débitos" },
   { token: "[DATA_ATUAL]", rotulo: "Data atual" },
 ] as const;
 

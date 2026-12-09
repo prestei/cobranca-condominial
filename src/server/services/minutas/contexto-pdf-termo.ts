@@ -135,6 +135,7 @@ export function montarContextoPdfTermoAcordo(ctx: ContextoPreenchimentoMinuta): 
       variaveis[chave] = bruto.replace(/\u00a0/g, "").replace(/ /g, "");
     }
   }
+  variaveis.PERIODO_DEBITOS = periodoDosDebitos(debitos);
 
   return {
     ...ctx,

@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { FileText, Pencil, Plus, Trash2 } from "lucide-react";
+import { FileText, Pencil, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Badge } from "@/components/ui/badge";
@@ -19,20 +19,13 @@ type Minuta = {
   id: string;
   titulo: string;
   tipo: string;
-  conteudoHtml: string;
+  temPdf: boolean;
   padrao: boolean;
   condominioIds: number[];
 };
 
 function rotuloTipo(tipo: string) {
   return TIPOS_MINUTA_UI.find((item) => item.id === tipo)?.label ?? tipo;
-}
-
-function resumoConteudoMinuta(tipo: string): string {
-  if (tipo === "termo_acordo_extrajudicial") {
-    return "PDF — termo padrão do escritório (logo, composição do débito e cláusulas).";
-  }
-  return "Modelo de acordo";
 }
 
 export default function MinutasPage() {
@@ -43,6 +36,10 @@ export default function MinutasPage() {
   const podeCriar = pode("minutas", "criar");
   const podeEditar = pode("minutas", "editar");
   const podeExcluir = pode("minutas", "excluir");
+  const podeImportar = podeCriar || podeEditar;
+  const inputImportRef = useRef<HTMLInputElement>(null);
+  const [importando, setImportando] = useState(false);
+
   const [minutas, setMinutas] = useState<Minuta[]>([]);
   const [loading, setLoading] = useState(true);
   const [erroListagem, setErroListagem] = useState("");
@@ -80,6 +77,40 @@ export default function MinutasPage() {
     void carregar();
   }, [carregar]);
 
+  async function importarPdf(file: File | null) {
+    if (!file || !podeImportar) return;
+    if (!/\.pdf$/i.test(file.name)) {
+      toast({ variant: "error", title: "Importar", description: "Use um arquivo .pdf." });
+      return;
+    }
+    setImportando(true);
+    try {
+      const fd = new FormData();
+      fd.append("arquivo", file);
+      fd.append("atualizarPadrao", "1");
+      const res = await fetch("/api/minutas/importar", { method: "POST", body: fd, credentials: "same-origin" });
+      const data = (await res.json()) as { error?: string; minuta?: Minuta };
+      if (!res.ok) throw new Error(data.error ?? "Não foi possível importar.");
+      const id = data.minuta?.id;
+      toast({ title: "PDF atualizado", description: "O modelo padrão foi salvo com o arquivo importado." });
+      await carregar();
+      if (data.minuta?.padrao) {
+        router.push("/minutas/padrao/editar");
+      } else if (id) {
+        router.push(`/minutas/${id}/editar`);
+      }
+    } catch (error) {
+      toast({
+        variant: "error",
+        title: "Importar",
+        description: error instanceof Error ? error.message : "Falha ao importar.",
+      });
+    } finally {
+      setImportando(false);
+      if (inputImportRef.current) inputImportRef.current.value = "";
+    }
+  }
+
   async function confirmarExclusao() {
     if (!excluirId || !podeExcluir) return;
     const res = await fetch(`/api/minutas/${excluirId}`, { method: "DELETE" });
@@ -94,15 +125,22 @@ export default function MinutasPage() {
 
   return (
     <WorkspaceShell>
+      <input
+        ref={inputImportRef}
+        type="file"
+        accept="application/pdf,.pdf"
+        className="sr-only"
+        onChange={(e) => void importarPdf(e.target.files?.[0] ?? null)}
+      />
       <PageHeader
         icon={FileText}
         title="Minutas"
-        description="Termo de acordo em PDF (padrão do escritório), por condomínio ou para toda a carteira."
+        description="Modelos de termo em PDF — importe o arquivo do escritório e use nas negociações."
         actions={
-          podeCriar ? (
-            <Button type="button" size="md" onClick={() => router.push("/minutas/nova")}>
-              <Icon icon={Plus} size="sm" />
-              Nova minuta
+          podeImportar ? (
+            <Button type="button" size="md" disabled={importando} onClick={() => inputImportRef.current?.click()}>
+              <Icon icon={Upload} size="sm" />
+              {importando ? "Importando…" : "Importar PDF"}
             </Button>
           ) : null
         }
@@ -126,24 +164,14 @@ export default function MinutasPage() {
         ) : minutas.length === 0 ? (
           <EmptyState
             icon={<Icon icon={FileText} size="lg" />}
-            title="Nenhuma minuta cadastrada"
-            description="Cadastre um modelo para gerar termos nas negociações."
+            title="Nenhum modelo importado"
+            description="Importe o PDF do termo de acordo para usar nas negociações."
             action={
-              podeCriar || podeImportar ? (
-                <div className="flex flex-wrap justify-center gap-sm">
-                  {podeImportar ? (
-                    <Button type="button" size="sm" variant="secondary" disabled={importando} onClick={abrirSeletorImportacao}>
-                      <Icon icon={Upload} size="sm" />
-                      Importar
-                    </Button>
-                  ) : null}
-                  {podeCriar ? (
-                    <Button type="button" size="sm" onClick={() => router.push("/minutas/nova")}>
-                      <Icon icon={Plus} size="sm" />
-                      Nova minuta
-                    </Button>
-                  ) : null}
-                </div>
+              podeImportar ? (
+                <Button type="button" size="sm" disabled={importando} onClick={() => inputImportRef.current?.click()}>
+                  <Icon icon={Upload} size="sm" />
+                  Importar PDF
+                </Button>
               ) : undefined
             }
           />
@@ -163,6 +191,7 @@ export default function MinutasPage() {
                   </div>
                   <div className="mt-md flex flex-wrap gap-xs">
                     {item.padrao ? <Badge variant="secondary">Padrão</Badge> : <Badge variant="neutral">Específica</Badge>}
+                    <Badge variant="neutral">{item.temPdf ? "PDF" : "Sem arquivo"}</Badge>
                     <Badge variant="neutral">
                       {item.padrao
                         ? "Todos os condomínios"
@@ -172,7 +201,7 @@ export default function MinutasPage() {
                     </Badge>
                   </div>
                   <p className="mt-md line-clamp-3 flex-1 text-body-sm leading-relaxed text-on-surface-variant">
-                    {resumoConteudoMinuta(item.tipo)}
+                    Arquivo PDF importado — edite substituindo o arquivo na tela de edição.
                   </p>
                   <div className="mt-md flex flex-wrap gap-sm border-t border-border-subtle/40 pt-md">
                     {podeEditar ? (
@@ -180,13 +209,15 @@ export default function MinutasPage() {
                         type="button"
                         size="sm"
                         variant="secondary"
-                        onClick={() => router.push(`/minutas/${item.id}/editar`)}
+                        onClick={() =>
+                          router.push(item.padrao ? "/minutas/padrao/editar" : `/minutas/${item.id}/editar`)
+                        }
                       >
                         <Icon icon={Pencil} size="sm" />
-                        Editar
+                        {item.padrao ? "Abrir padrão" : "Editar PDF"}
                       </Button>
                     ) : null}
-                    {podeExcluir ? (
+                    {podeExcluir && !item.padrao ? (
                       <Button type="button" size="sm" variant="ghost" onClick={() => setExcluirId(item.id)}>
                         <Icon icon={Trash2} size="sm" />
                         Excluir

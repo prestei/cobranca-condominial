@@ -105,7 +105,7 @@ function ImportacoesPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { toast } = useToast();
-  const { user: sessao } = useAuth();
+  const { user: sessao, loading: authLoading } = useAuth();
   const { pode } = usePermissao();
   const podeIniciarImportacao = pode("importacoes", "criar");
   const podeAprovarImportacao = pode("importacoes", "editar");
@@ -115,7 +115,8 @@ function ImportacoesPage() {
   const wizardFormId = `${formId}-wizard-form`;
   const cadastros = useCadastros();
   const { refetch } = useCadastrosStatus();
-  const importacoes = cadastros.importacoes;
+  const [importacoes, setImportacoes] = useState<Importacao[]>([]);
+  const [historicoPronto, setHistoricoPronto] = useState(false);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("todos");
   const [tipo, setTipo] = useState("todos");
@@ -134,7 +135,6 @@ function ImportacoesPage() {
   const [detalheImportacao, setDetalheImportacao] = useState<ImportacaoConsulta | null>(null);
   const [retomadaDetalhe, setRetomadaDetalhe] = useState<RetomadaImportacaoHistorico | null>(null);
   const [retomandoDetalhe, setRetomandoDetalhe] = useState(false);
-  const [confirmacaoMarcada, setConfirmacaoMarcada] = useState(false);
   const [cienciaParcial, setCienciaParcial] = useState(false);
   const [confirmacaoJaEnviada, setConfirmacaoJaEnviada] = useState(false);
   const [step, setStep] = useState(0);
@@ -153,22 +153,33 @@ function ImportacoesPage() {
   const [erroArquivo, setErroArquivo] = useState("");
 
   const recarregarImportacoes = useCallback(async () => {
+    const uid = sessao?.userId;
+    if (!uid) {
+      setImportacoes([]);
+      setHistoricoPronto(true);
+      return;
+    }
     try {
       const response = await fetch("/api/importacoes", { credentials: "same-origin" });
       if (!response.ok) return;
       const body = (await response.json()) as { importacoes?: Importacao[] };
-      if (body.importacoes) void refetch()
+      setImportacoes(Array.isArray(body.importacoes) ? body.importacoes : []);
+      void refetch();
     } catch {
-      /* mantém catálogo local */
+      /* mantém lista anterior */
+    } finally {
+      setHistoricoPronto(true);
     }
-  }, []);
+  }, [sessao?.userId, refetch]);
 
   useEffect(() => {
+    if (authLoading) return;
+    setHistoricoPronto(false);
     void recarregarImportacoes();
-  }, [recarregarImportacoes]);
+  }, [authLoading, recarregarImportacoes]);
 
   useEffect(() => {
-    const uid = sessao?.id;
+    const uid = sessao?.userId;
     if (!uid || step !== 1 || !preview || !processoId.trim()) return;
     salvarRascunhoImportacaoLocal(uid, {
       moduloWizard,
@@ -181,11 +192,10 @@ function ImportacoesPage() {
       dataBaseImportacao,
       dataHoraPrevia,
       linhasIgnoradas,
-      confirmacaoMarcada,
       cienciaParcial,
     });
   }, [
-    sessao?.id,
+    sessao?.userId,
     step,
     moduloWizard,
     origem,
@@ -196,7 +206,6 @@ function ImportacoesPage() {
     dataBaseImportacao,
     dataHoraPrevia,
     linhasIgnoradas,
-    confirmacaoMarcada,
     cienciaParcial,
   ]);
 
@@ -290,11 +299,10 @@ function ImportacoesPage() {
     setResultado(null);
     setErroOrigem("");
     setErroArquivo("");
-    setConfirmacaoMarcada(false);
     setCienciaParcial(false);
     setConfirmacaoJaEnviada(false);
-    if (!opts?.manterRascunhoLocal && sessao?.id) {
-      limparRascunhoImportacaoLocal(sessao.id);
+    if (!opts?.manterRascunhoLocal && sessao?.userId) {
+      limparRascunhoImportacaoLocal(sessao.userId);
     }
   }
 
@@ -338,7 +346,7 @@ function ImportacoesPage() {
   }
 
   function openCreate(modulo: ModuloWizardImportacao = "debitos") {
-    const uid = sessao?.id ?? 0;
+    const uid = sessao?.userId ?? 0;
     const rascunho = uid > 0 ? lerRascunhoImportacaoLocal(uid) : null;
     if (rascunho && rascunho.moduloWizard === modulo) {
       setModuloWizard(rascunho.moduloWizard);
@@ -350,7 +358,6 @@ function ImportacoesPage() {
       setDataBaseImportacao(rascunho.dataBaseImportacao);
       setDataHoraPrevia(rascunho.dataHoraPrevia);
       setLinhasIgnoradas(rascunho.linhasIgnoradas);
-      setConfirmacaoMarcada(rascunho.confirmacaoMarcada);
       setCienciaParcial(rascunho.cienciaParcial);
       setConfirmacaoJaEnviada(false);
       setResultado(null);
@@ -481,7 +488,6 @@ function ImportacoesPage() {
       setPreview(null);
       setDataBaseImportacao("");
       setResultado(null);
-      setConfirmacaoMarcada(false);
       setCienciaParcial(false);
       setConfirmacaoJaEnviada(false);
       setErroOrigem("");
@@ -647,16 +653,20 @@ function ImportacoesPage() {
       }
       if (
         !preview?.resumoAprovacao ||
-        !podeEnviarAprovacaoImportacao(preview.resumoAprovacao, confirmacaoMarcada, cienciaParcial, {
+        !podeEnviarAprovacaoImportacao(preview.resumoAprovacao, cienciaParcial, {
           processando,
           confirmacaoJaEnviada,
           permissaoAprovar: podeAprovarImportacao,
         })
       ) {
+        const parcialPendente =
+          preview.resumoAprovacao.importacaoParcial && !cienciaParcial;
         toast({
           variant: "error",
-          title: "Confirme a conferência",
-          description: "Marque a confirmação no final desta etapa para gravar a importação.",
+          title: "Não é possível gravar",
+          description: parcialPendente
+            ? "Marque a ciência de importação parcial para continuar."
+            : preview.resumoAprovacao.motivoBloqueio ?? "Revise a conferência antes de gravar.",
         });
         return;
       }
@@ -770,7 +780,7 @@ function ImportacoesPage() {
       if (body.responsaveis || body.vinculos) {
         void refetch()
       }
-      if (sessao?.id) limparRascunhoImportacaoLocal(sessao.id);
+      if (sessao?.userId) limparRascunhoImportacaoLocal(sessao.userId);
       setResultado(body.resultado);
       setStep(2);
       await recarregarImportacoes();
@@ -879,7 +889,7 @@ function ImportacoesPage() {
               <TableCell className="max-w-[16rem] truncate" title={item.arquivo || undefined}>
                 {item.arquivo || "—"}
               </TableCell>
-              <TableCell>{primeiroNome(nomeUsuario(item.usuarioId))}</TableCell>
+              <TableCell>{primeiroNome(nomeUsuario(item.usuarioId, cadastros))}</TableCell>
               <TableCell>{rotuloTipo[item.tipo] ?? item.tipo}</TableCell>
               <TableCell>
                 <Badge variant={variantStatusBadge(item.status)}>{rotuloStatusBadge(item.status)}</Badge>
@@ -928,7 +938,7 @@ function ImportacoesPage() {
                   <p className="text-label-sm uppercase text-on-surface-variant">Tipo</p>
                   <p className="text-body-md font-semibold text-on-surface">{rotuloTipo[item.tipo] ?? item.tipo}</p>
                   <p className="text-body-sm text-on-surface-variant">
-                    {primeiroNome(nomeUsuario(item.usuarioId))}
+                    {primeiroNome(nomeUsuario(item.usuarioId, cadastros))}
                   </p>
                 </div>
                 <Badge variant={variantStatusBadge(item.status)} className="shrink-0">
@@ -963,8 +973,8 @@ function ImportacoesPage() {
       <PageHeader
         icon={FileUp}
         title="Importações"
-        description="Central de importação: inadimplência, condomínios, unidades e responsáveis — com validação, prévia e aprovação antes de gravar."
-        className="max-md:py-sm max-md:[&_h1]:leading-tight max-md:[&_p]:leading-snug"
+        description="Envie planilhas, confira a prévia e grave."
+        className="max-md:py-sm max-md:[&_h1]:leading-tight [&_p]:text-label-md [&_p]:font-normal [&_p]:normal-case [&_p]:tracking-normal"
         actions={
           podeIniciarImportacao ? (
             <Button size="md" onClick={() => openCreate("debitos")}>
@@ -975,6 +985,10 @@ function ImportacoesPage() {
         }
       />
       <PageContent className="max-md:gap-md max-md:py-md">
+        {authLoading || !historicoPronto ? (
+          <SkeletonListPage metrics={4} rows={8} cols={7} label="Carregando importações" />
+        ) : (
+        <>
         <section aria-label="Resumo de importações">
           <div className="grid grid-cols-1 gap-sm min-[480px]:grid-cols-3 min-[768px]:hidden">
             <KpiMobileCard
@@ -1049,6 +1063,8 @@ function ImportacoesPage() {
 
         <ResponsiveTable desktop={desktopTable} mobile={mobileTable} />
         {visible.length > 0 ? <Pagination page={currentPage} total={visible.length} onPageChange={setPage} /> : null}
+        </>
+        )}
       </PageContent>
 
       <Sheet
@@ -1059,7 +1075,7 @@ function ImportacoesPage() {
         }}
       >
         <SheetContent
-          size={step === 1 ? "wide" : "default"}
+          size={step === 1 ? "conferencia" : "default"}
           aria-labelledby={`${formId}-title`}
           aria-describedby={`${formId}-desc`}
         >
@@ -1098,7 +1114,6 @@ function ImportacoesPage() {
                     <FormField label="Arquivo" required error={erroArquivo}>
                       <ImportacaoArquivoCampo
                         nomeArquivo={nomeArquivo}
-                        descricao={configModulo.descricaoArquivo}
                         error={erroArquivo}
                         processando={processando}
                         onEscolher={() => arquivoRef.current?.click()}
@@ -1140,9 +1155,6 @@ function ImportacoesPage() {
                           ...preview.resumoAprovacao,
                           dataBase: dataBaseImportacao || preview.resumoAprovacao.dataBase,
                         }}
-                        usuarioResponsavel={sessao?.nome ?? "—"}
-                        confirmacaoMarcada={confirmacaoMarcada}
-                        onConfirmacaoMarcadaChange={setConfirmacaoMarcada}
                         cienciaParcial={cienciaParcial}
                         onCienciaParcialChange={setCienciaParcial}
                         confirmacaoJaEnviada={confirmacaoJaEnviada}
@@ -1218,7 +1230,7 @@ function ImportacoesPage() {
                   (step === 1 &&
                     (!avancoPrevia.pode ||
                       !preview?.resumoAprovacao ||
-                      !podeEnviarAprovacaoImportacao(preview.resumoAprovacao, confirmacaoMarcada, cienciaParcial, {
+                      !podeEnviarAprovacaoImportacao(preview.resumoAprovacao, cienciaParcial, {
                         processando,
                         confirmacaoJaEnviada,
                         permissaoAprovar: podeAprovarImportacao,
