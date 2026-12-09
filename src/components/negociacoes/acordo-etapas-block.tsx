@@ -1,16 +1,21 @@
 "use client";
 
-import { Check, Circle } from "lucide-react";
+import { Check, Circle, ListChecks } from "lucide-react";
 import { useState } from "react";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { formatarData, type PropostaNegociacao } from "@/data/catalogo";
 import { identificadorColaboradorPorId } from "@/lib/colaboradores/re";
 import { useCadastros } from "@/context/cadastros-context";
 import { useToast } from "@/components/ui/toast";
+import { MinutaGerarBaixarButton } from "./minuta-gerar-baixar-button";
 import {
   agreementPipelineProgress,
+  agreementPipelineStepByKey,
   isAgreementPipelineManualStep,
+  pendingAgreementPipelineStep,
   type AgreementPipelineManualStepKey,
 } from "@/shared/lib/agreement-pipeline";
 
@@ -22,13 +27,110 @@ const ACAO_ETAPA: Record<AgreementPipelineManualStepKey, string> = {
   homologation: "Confirmar homologação",
 };
 
+async function concluirEtapaApi(propostaId: string, step: AgreementPipelineManualStepKey) {
+  const response = await fetch(`/api/propostas/${propostaId}/etapas`, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ step }),
+  });
+  const payload = (await response.json()) as { error?: string };
+  return { ok: response.ok, error: payload.error };
+}
+
+type PendenciaAtualProps = {
+  proposta: PropostaNegociacao;
+  podeConfirmarAcordo: boolean;
+  podeRegistrarEtapa: boolean;
+  onConfirmarProposta?: () => void;
+  onEtapaConcluida?: () => void;
+  className?: string;
+};
+
+export function AcordoPendenciaAtualAlert({
+  proposta,
+  podeConfirmarAcordo,
+  podeRegistrarEtapa,
+  onConfirmarProposta,
+  onEtapaConcluida,
+  className,
+}: PendenciaAtualProps) {
+  const { toast } = useToast();
+  const [salvando, setSalvando] = useState(false);
+  const etapaPendente = pendingAgreementPipelineStep(proposta);
+
+  if (!etapaPendente) return null;
+
+  async function concluir(step: AgreementPipelineManualStepKey) {
+    if (salvando) return;
+    setSalvando(true);
+    try {
+      const resultado = await concluirEtapaApi(proposta.id, step);
+      if (!resultado.ok) {
+        toast({ variant: "error", title: "Etapa", description: resultado.error ?? "Não foi possível concluir." });
+        return;
+      }
+      toast({ variant: "success", title: "Etapa concluída" });
+      onEtapaConcluida?.();
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  if (proposta.status === "Em análise") {
+    return (
+      <Alert
+        variant="warning"
+        title="Pendente: Atendimento e acordo"
+        className={className}
+        action={
+          podeConfirmarAcordo && onConfirmarProposta ? (
+            <Button type="button" size="sm" onClick={onConfirmarProposta}>
+              Confirmar proposta
+            </Button>
+          ) : undefined
+        }
+      >
+        {podeConfirmarAcordo
+          ? onConfirmarProposta
+            ? "Confirme a proposta para avançar no atendimento."
+            : "Informe os termos do acordo e confirme para avançar no atendimento."
+          : "Esta proposta ainda aguarda confirmação do acordo."}
+      </Alert>
+    );
+  }
+
+  if (proposta.status === "Aceita" && isAgreementPipelineManualStep(etapaPendente)) {
+    const etapa = agreementPipelineStepByKey(etapaPendente);
+    return (
+      <Alert
+        variant="warning"
+        title={`Pendente: ${etapa.label}`}
+        className={className}
+        action={
+          podeRegistrarEtapa ? (
+            <Button type="button" size="sm" disabled={salvando} onClick={() => void concluir(etapaPendente)}>
+              {salvando ? "Salvando…" : ACAO_ETAPA[etapaPendente]}
+            </Button>
+          ) : undefined
+        }
+      >
+        {etapa.description}
+      </Alert>
+    );
+  }
+
+  return null;
+}
+
 type Props = {
   proposta: PropostaNegociacao;
   podeRegistrar: boolean;
   onChanged?: () => void;
+  className?: string;
 };
 
-export function AcordoEtapasBlock({ proposta, podeRegistrar, onChanged }: Props) {
+export function AcordoEtapasBlock({ proposta, podeRegistrar, onChanged, className }: Props) {
   const cadastros = useCadastros();
   const { toast } = useToast();
   const [salvando, setSalvando] = useState<string | null>(null);
@@ -38,15 +140,9 @@ export function AcordoEtapasBlock({ proposta, podeRegistrar, onChanged }: Props)
     if (salvando) return;
     setSalvando(step);
     try {
-      const response = await fetch(`/api/propostas/${proposta.id}/etapas`, {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ step }),
-      });
-      const payload = (await response.json()) as { error?: string };
-      if (!response.ok) {
-        toast({ variant: "error", title: "Etapa", description: payload.error ?? "Não foi possível concluir." });
+      const resultado = await concluirEtapaApi(proposta.id, step);
+      if (!resultado.ok) {
+        toast({ variant: "error", title: "Etapa", description: resultado.error ?? "Não foi possível concluir." });
         return;
       }
       toast({ variant: "success", title: "Etapa concluída" });
@@ -57,17 +153,26 @@ export function AcordoEtapasBlock({ proposta, podeRegistrar, onChanged }: Props)
   }
 
   return (
-    <section className="flex flex-col gap-sm rounded-md border border-border-subtle bg-surface px-md py-md">
-      <div className="flex flex-wrap items-baseline justify-between gap-sm">
-        <p className="text-label-md text-on-surface">Passo a passo do atendimento</p>
+    <section
+      aria-label="Passo a passo do atendimento"
+      className={["flex min-w-0 flex-col gap-md", className].filter(Boolean).join(" ")}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-sm">
+        <h2 className="flex items-center gap-sm text-headline-sm text-on-surface">
+          <Icon icon={ListChecks} size="md" className="text-primary-container" aria-hidden />
+          Passo a passo do atendimento
+        </h2>
         {progresso.done ? (
           <span className="text-body-sm text-badge-success-emphasis">Todas as etapas concluídas</span>
         ) : progresso.interrupted ? (
           <span className="text-body-sm text-on-surface-variant">Fluxo encerrado</span>
         ) : progresso.pendingLabel ? (
-          <span className="text-body-sm font-medium text-brass">Pendente: {progresso.pendingLabel}</span>
+          <Badge variant="secondary" className="max-w-full truncate">
+            Pendente: {progresso.pendingLabel}
+          </Badge>
         ) : null}
       </div>
+      <div className="rounded-lg border border-border-subtle bg-surface-card p-md shadow-card min-[640px]:p-lg">
       <ol className="flex flex-col gap-sm">
         {progresso.steps.map((step, index) => {
           const atual = progresso.pendingStep === step.key;
@@ -79,7 +184,7 @@ export function AcordoEtapasBlock({ proposta, podeRegistrar, onChanged }: Props)
               key={step.key}
               className={[
                 "flex gap-sm rounded-md px-sm py-sm",
-                atual ? "bg-brass/10" : "",
+                atual ? "bg-badge-secondary-subtle" : "",
               ].join(" ")}
             >
               <span
@@ -88,7 +193,7 @@ export function AcordoEtapasBlock({ proposta, podeRegistrar, onChanged }: Props)
                   step.completed
                     ? "bg-badge-success-subtle text-badge-success-emphasis"
                     : atual
-                      ? "bg-brass/20 text-brass"
+                      ? "bg-badge-secondary-subtle text-badge-secondary-emphasis ring-1 ring-badge-secondary-emphasis/25"
                       : "bg-surface-subtle text-on-surface-variant",
                 ].join(" ")}
                 aria-hidden
@@ -107,11 +212,26 @@ export function AcordoEtapasBlock({ proposta, podeRegistrar, onChanged }: Props)
                   </p>
                 ) : null}
                 {atual && step.key === "agreement" ? (
-                  <p className="mt-xs text-body-sm text-brass">
+                  <p className="mt-xs text-body-sm text-badge-secondary-emphasis">
                     Confirme o acordo nesta proposta para avançar.
                   </p>
                 ) : null}
-                {atual && isAgreementPipelineManualStep(step.key) && podeRegistrar ? (
+                {atual && step.key === "documents_sent" ? (
+                  <div className="mt-sm flex flex-wrap gap-sm">
+                    <MinutaGerarBaixarButton propostaId={proposta.id} disabled={salvando != null} />
+                    {podeRegistrar ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={salvando != null}
+                        onClick={() => void concluir(step.key)}
+                      >
+                        {salvando === step.key ? "Salvando…" : ACAO_ETAPA[step.key]}
+                      </Button>
+                    ) : null}
+                  </div>
+                ) : null}
+                {atual && isAgreementPipelineManualStep(step.key) && step.key !== "documents_sent" && podeRegistrar ? (
                   <Button
                     type="button"
                     size="sm"
@@ -127,6 +247,7 @@ export function AcordoEtapasBlock({ proposta, podeRegistrar, onChanged }: Props)
           );
         })}
       </ol>
+      </div>
     </section>
   );
 }

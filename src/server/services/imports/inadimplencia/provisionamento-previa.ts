@@ -52,6 +52,7 @@ import { importacaoConcluidaOuParcial } from "@/lib/importacao-centro/situacao-i
 import { obterProcessoArquivoTemporario } from "@/lib/importacoes/armazenamento-temporario";
 import { parseObservacaoImportacao, type ProvisionamentoPreviaImportacao } from "@/lib/importacoes/hash-arquivo";
 import { writeAuditLog } from "@/lib/db/repositories/audit-repository";
+import { prisma } from "@/lib/db/repositories/prisma";
 
 type ProvisionamentoProtegido = {
   condominioIds: Set<number>;
@@ -136,9 +137,9 @@ async function removerResponsavelSeOrfao(responsavelId: number, userId: number, 
 async function removerCondominioSeVazio(condominioId: number, userId: number, meta?: { ip?: string; userAgent?: string }) {
   const condominio = await findCondominiumById(condominioId);
   if (!condominio || !condominioProvisionadoNaPrevia(condominio)) return;
+  const unidadesNoBanco = await prisma.unit.count({ where: { condominiumId: condominioId } });
+  if (unidadesNoBanco > 0) return;
   const cadastros = await loadFullOperationalCadastros();
-  const unidadesRestantes = cadastros.unidades.filter((item) => item.condominioId === condominioId);
-  if (unidadesRestantes.length > 0) return;
   const temDebito = cadastros.debitos.some((item) => item.condominioId === condominioId);
   if (temDebito) return;
   await deleteCondominium(condominioId);

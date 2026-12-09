@@ -17,7 +17,7 @@ Modelo lógico do sistema de cobrança condominial. O desenho é genérico: os t
 | [negotiation_proposal](#negotiation_proposal) | Proposta de negociação / acordo (T15) |
 | [negotiation_proposal_debt](#negotiation_proposal_debt) | Débitos vinculados à proposta + snapshot financeiro (T25) |
 | [negotiation_proposal_debt_financial_change](#negotiation_proposal_debt_financial_change) | Histórico de alteração financeira do vínculo (T25) |
-| [agreement_minuta_template](#agreement_minuta_template) | Modelo de minuta de acordo (HTML) |
+| [agreement_minuta_template](#agreement_minuta_template) | Referência ao Google Docs do termo de acordo |
 | [agreement_installment](#agreement_installment) | Parcelas previstas do acordo confirmado (T16) |
 | [agreement_payment](#agreement_payment) | Pagamentos vinculados a parcelas de acordo (T16) |
 | [collection_assignment](#collection_assignment) | Responsável vigente na fila (unidade → atendente) |
@@ -89,6 +89,7 @@ Colaborador que opera o sistema.
 | senha | VARCHAR(255) | sim | | Senha |
 | ativo | BOOLEAN | não | padrão `true` | Colaborador inativo não autentica; RE permanece reservado |
 | avatar | TEXT | sim | | Data URL do avatar (JPEG/PNG/WebP); opcional. Migration `20261110140000_avatar_and_app_setting` |
+| ultimo_acesso_em | TIMESTAMP | sim | | Última autenticação bem-sucedida (`POST /api/auth/login`) |
 
 ## condominium
 
@@ -321,8 +322,6 @@ Proposta de negociação (T15). Não representa pagamento recebido. Protótipo: 
 | acordo_confirmado_em | TIMESTAMP | sim | | Preenchido quando status = Aceita |
 | acordo_confirmado_por_id | INT | sim | FK → user.id | Quem confirmou o acordo |
 | termos_aprovados | TEXT | sim | | Termos textuais do acordo confirmado |
-| minuta_html | TEXT | sim | | Legado (não usado na geração atual) |
-| minuta_pdf | BYTEA | sim | | PDF da minuta salva nesta proposta |
 | advogado_responsavel_id | INT | sim | FK → user.id | Advogado do condomínio no registro |
 | valor_divida_original | DECIMAL(12,2) | sim | | Snapshot soma valor original dos débitos |
 | valor_divida_atualizada | DECIMAL(12,2) | sim | | Snapshot soma valor atualizado |
@@ -379,14 +378,14 @@ Limites de negociação por advogado (`usuario_id` = PK). Padrões: 30% desconto
 
 ## agreement_minuta_template
 
-Modelos de minuta (HTML) para termos de acordo. Ver [minutas.md](modulos/minutas.md).
+Referência ao Google Docs do termo de acordo. Ver [minutas.md](modulos/minutas.md).
 
 | Coluna | Tipo | Nulo | Restrição | Descrição |
 | --- | --- | --- | --- | --- |
 | id | VARCHAR(64) | não | PK | UUID |
 | titulo | VARCHAR | não | | Nome do modelo |
 | tipo | VARCHAR | não | | Ex.: `termo_acordo_extrajudicial` |
-| conteudo_html | TEXT | não | | Corpo formatado |
+| google_document_id | VARCHAR(128) | sim | | ID do documento no Google Docs |
 | padrao | BOOLEAN | não | único parcial `WHERE padrao` | Minuta padrão da carteira |
 | condominios_json | TEXT | sim | | Array JSON de IDs; vazio se padrão |
 | criado_em | TIMESTAMP | não | | |

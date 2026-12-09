@@ -2,7 +2,20 @@ import "server-only";
 
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
+import {
+  condominioAtivo,
+  debitoEmAbertoOperacional,
+  hojeIso,
+  unidadeNaFilaCobrancaAtiva,
+  type Cadastros,
+} from "@/data/catalogo";
 import { loadFullOperationalCadastros } from "@/lib/db/cadastros-scope";
+import { promoverUnidadeParaCobrancaSeDebitoEmAberto } from "@/lib/debitos/promover-unidade-cobranca";
+import {
+  computeDelinquencyTracking,
+  isAboveDelinquencyTrackingLimit,
+  resolveDelinquencyTrackingDays,
+} from "@/lib/inadimplencia/delinquency-tracking";
 import { aplicarCondominiosDisparoWhatsappAtivos } from "@/lib/integracao-whatsapp/condominio-disparo-whatsapp";
 import { listarCandidatosDisparoWhatsapp } from "@/lib/integracao-whatsapp/elegibilidade";
 import { montarComponentsMeta } from "@/lib/integracao-whatsapp/montar-variaveis";
@@ -179,6 +192,14 @@ export async function obterPainelDisparoWhatsapp() {
       error instanceof Error ? error.message : error,
     );
   }
+  try {
+    await sincronizarCandidatosDisparoWhatsapp();
+  } catch (error) {
+    console.warn(
+      "[whatsapp-disparo] Falha ao sincronizar candidatos:",
+      error instanceof Error ? error.message : error,
+    );
+  }
   const lote = await prisma.whatsappDisparoLote.findFirst({
     where: { status: { in: ["em_revisao", "enviando"] } },
     orderBy: { generatedAt: "desc" },
@@ -210,6 +231,40 @@ async function obterOuCriarLoteEmRevisao() {
   });
 }
 
+/** Coloca na fila operacional unidades com débito acima do prazo (ex.: ainda em Sem cobrança). */
+async function promoverUnidadesParaFilaDisparoWhatsapp(
+  cadastros: Cadastros,
+  condominiosAtivos: number[],
+  dataReferencia: string,
+): Promise<boolean> {
+  const restricao = condominiosAtivos.length > 0 ? new Set(condominiosAtivos) : null;
+  const unidadesTratadas = new Set<number>();
+  let promoveu = false;
+
+  for (const debito of cadastros.debitos) {
+    if (!debitoEmAbertoOperacional(debito)) continue;
+    if (restricao && !restricao.has(debito.condominioId)) continue;
+
+    const condominio = cadastros.condominios.find((item) => item.id === debito.condominioId);
+    if (!condominio || !condominioAtivo(condominio)) continue;
+
+    const trackingDays = resolveDelinquencyTrackingDays(condominio);
+    const tracking = computeDelinquencyTracking(debito.dataVencimento, dataReferencia, trackingDays);
+    if (!isAboveDelinquencyTrackingLimit(tracking.elapsedDays, trackingDays)) continue;
+
+    if (unidadesTratadas.has(debito.unidadeId)) continue;
+    unidadesTratadas.add(debito.unidadeId);
+
+    const unidade = cadastros.unidades.find((item) => item.id === debito.unidadeId);
+    if (!unidade || unidade.status === "Inativa" || unidadeNaFilaCobrancaAtiva(unidade)) continue;
+
+    const salva = await promoverUnidadeParaCobrancaSeDebitoEmAberto(debito.unidadeId, debito);
+    if (salva) promoveu = true;
+  }
+
+  return promoveu;
+}
+
 export async function sincronizarCandidatosDisparoWhatsapp() {
   const config = await carregarConfigDisparoWhatsappDoPostgres();
   if (!config.ativo) {
@@ -224,10 +279,14 @@ export async function sincronizarCandidatosDisparoWhatsapp() {
     return { atualizados: 0, motivo: "envio_em_andamento" as const };
   }
 
-  const cadastros = await loadFullOperationalCadastros();
+  const dataReferencia = hojeIso();
+  let cadastros = await loadFullOperationalCadastros();
+  if (await promoverUnidadesParaFilaDisparoWhatsapp(cadastros, config.condominiosAtivos, dataReferencia)) {
+    cadastros = await loadFullOperationalCadastros();
+  }
   const candidatos = listarCandidatosDisparoWhatsapp(
     cadastros,
-    undefined,
+    dataReferencia,
     config.condominiosAtivos,
   );
   const chavesElegiveis = new Set(candidatos.map((item) => item.idempotencyKey));
@@ -252,7 +311,8 @@ export async function sincronizarCandidatosDisparoWhatsapp() {
 
     if (existente) {
       if (existente.status === "enviado") continue;
-      const incluido = telefoneIncluivel ? existente.included : false;
+      const reentrada = existente.status === "excluido" || existente.status === "falha";
+      const incluido = telefoneIncluivel && (reentrada ? true : existente.included);
       await prisma.whatsappDisparoItem.update({
         where: { id: existente.id },
         data: {
@@ -261,7 +321,7 @@ export async function sincronizarCandidatosDisparoWhatsapp() {
           debtId: candidato.debitoId,
           phone: candidato.telefone,
           included: incluido,
-          status: incluido ? "pendente_revisao" : existente.status,
+          status: "pendente_revisao",
           titularName: candidato.titularName,
           condominiumName: candidato.condominiumName,
           unitLabel: candidato.unitLabel,
@@ -338,10 +398,12 @@ export async function atualizarConfigDisparoWhatsapp(patch: AtualizarConfigDispa
     (typeof patch.processoMensagemAtivo === "string" ? patch.processoMensagemAtivo.trim() : "") ||
     PROCESSO_DISPARO_USADO_NA_FILA;
   const mensagemAtual = obterMensagemProcessoDisparo(atual, processoId);
+  let condominiosAlterados = false;
 
   if (patch.condominiosAtivos !== undefined) {
     const ids = await aplicarCondominiosDisparoWhatsappAtivos(patch.condominiosAtivos);
     atual = { ...atual, condominiosAtivos: ids };
+    condominiosAlterados = true;
   }
 
   if (patch.mensagem !== undefined) {
@@ -402,7 +464,11 @@ export async function atualizarConfigDisparoWhatsapp(patch: AtualizarConfigDispa
     }
   }
 
-  return salvarConfigDisparoWhatsapp(parseDisparoWhatsappConfig(atual));
+  const salva = await salvarConfigDisparoWhatsapp(parseDisparoWhatsappConfig(atual));
+  if (condominiosAlterados && salva.ativo) {
+    await sincronizarCandidatosDisparoWhatsapp();
+  }
+  return salva;
 }
 
 export async function atualizarItensDisparoWhatsapp(

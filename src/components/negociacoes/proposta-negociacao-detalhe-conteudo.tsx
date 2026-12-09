@@ -1,22 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { SkeletonCardList } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { formatarData, type PropostaNegociacao } from "@/data/catalogo";
 import { AcordoAcompanhamentoBlock } from "@/components/negociacoes/acordo-acompanhamento-block";
-import { AcordoEtapasBlock } from "@/components/negociacoes/acordo-etapas-block";
+import { AcordoEtapasBlock, AcordoPendenciaAtualAlert } from "@/components/negociacoes/acordo-etapas-block";
 import { PropostaDetalheResumo } from "@/components/negociacoes/proposta-detalhe-resumo";
 import { PropostaEdicaoSheet } from "@/components/negociacoes/proposta-edicao-sheet";
-import { PropostaMinutaSheet } from "@/components/negociacoes/proposta-minuta-sheet";
 import { useCadastros, useCadastrosStatus } from "@/context/cadastros-context";
 import { usePermissao } from "@/hooks/use-permissao";
 import { podeDecidirStatusProposta } from "@/lib/negociacoes/helpers";
 import type { PropostaNegociacaoDetalhe } from "@/lib/negociacoes/detalhe";
-import { pendingAgreementPipelineStep, agreementPipelineStepByKey } from "@/shared/lib/agreement-pipeline";
 
 const badgeStatus: Record<string, "success" | "secondary" | "error" | "neutral"> = {
   "Em análise": "secondary",
@@ -104,7 +100,7 @@ export function PropostaNegociacaoDetalheConteudo({
     );
   }
 
-  const etapaPendente = pendingAgreementPipelineStep(proposta);
+  const podeRegistrarEtapa = pode("atendimentos", "criar") || pode("negociacoes", "criar") || podeEditar;
 
   return (
     <div className={className}>
@@ -115,27 +111,17 @@ export function PropostaNegociacaoDetalheConteudo({
             Criada em {formatarData(proposta.criadoEm)}
           </time>
         </div>
-        {proposta.status === "Em análise" ? (
-          <Alert
-            variant="warning"
-            title="Confirmação pendente"
-            action={
-              podeConfirmarAcordo ? (
-                <Button type="button" size="sm" onClick={() => setSheetAberto(true)}>
-                  Confirmar proposta
-                </Button>
-              ) : undefined
-            }
-          >
-            {podeConfirmarAcordo
-              ? "Confirme a proposta para avançar no atendimento."
-              : "Esta proposta ainda aguarda confirmação do acordo."}
-          </Alert>
-        ) : proposta.status === "Aceita" && etapaPendente ? (
-          <Alert variant="warning" title="Confirmação pendente">
-            Pendente: {agreementPipelineStepByKey(etapaPendente).label}.
-          </Alert>
-        ) : null}
+        <AcordoPendenciaAtualAlert
+          proposta={proposta}
+          podeConfirmarAcordo={podeConfirmarAcordo}
+          podeRegistrarEtapa={podeRegistrarEtapa}
+          onConfirmarProposta={() => setSheetAberto(true)}
+          onEtapaConcluida={() => {
+            void refetch();
+            void carregar();
+            onChanged?.();
+          }}
+        />
         <PropostaDetalheResumo
           proposta={proposta}
           condominioNome={detalhe.condominioNome}
@@ -158,9 +144,10 @@ export function PropostaNegociacaoDetalheConteudo({
         ) : null}
         <AcordoEtapasBlock
           proposta={proposta}
-          podeRegistrar={pode("atendimentos", "criar") || pode("negociacoes", "criar") || podeEditar}
+          podeRegistrar={podeRegistrarEtapa}
           onChanged={() => {
             void refetch();
+            void carregar();
             onChanged?.();
           }}
         />

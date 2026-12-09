@@ -32,6 +32,8 @@ export type ResponsavelVinculoImportPayload = {
   unidadeId: number;
   responsavel: Omit<Responsavel, "id">;
   tipoVinculo: string;
+  /** Rótulo do relatório (ex.: Proprietário, Dependente) — importação de contatos das unidades. */
+  tipoRelatorio?: string;
   principal: boolean;
   identificadorExterno?: string;
 };

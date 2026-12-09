@@ -27,7 +27,12 @@ export function tamanhoRequisicaoExcedeLimite(contentLength: number): boolean {
   );
 }
 
-export type ModuloImportacaoArquivo = "debitos" | "unidades" | "condominios" | "responsaveis";
+export type ModuloImportacaoArquivo =
+  | "debitos"
+  | "contatos-unidades"
+  | "unidades"
+  | "condominios"
+  | "responsaveis";
 
 export type FormatoArquivoImportacao = "csv" | "xlsx" | "xls-xml" | "pdf";
 
@@ -56,6 +61,7 @@ export const FORMATOS_AUTORIZADOS_POR_MODULO: Record<
   readonly FormatoArquivoImportacao[]
 > = {
   debitos: ["csv", "xlsx", "xls-xml", "pdf"],
+  "contatos-unidades": ["pdf"],
   unidades: ["csv", "xlsx", "xls-xml", "pdf"],
   condominios: ["csv", "xlsx", "xls-xml", "pdf"],
   responsaveis: ["csv", "xlsx", "xls-xml", "pdf"],

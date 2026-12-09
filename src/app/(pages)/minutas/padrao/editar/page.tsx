@@ -1,7 +1,7 @@
 "use client";
 
-import { MinutaEditorPage } from "@/components/minutas/minuta-editor-page";
+import { MinutaMetadadosPage } from "@/components/minutas/minuta-metadados-page";
 
 export default function MinutaPadraoEditarPage() {
-  return <MinutaEditorPage padraoFabrica />;
+  return <MinutaMetadadosPage padraoFabrica />;
 }

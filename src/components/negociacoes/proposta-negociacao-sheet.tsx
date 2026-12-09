@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { FileText, Handshake, Wallet } from "lucide-react";
-import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
@@ -35,6 +34,7 @@ import {
 import { aplicarMascaraMoedaPtBr } from "@/lib/moeda-input";
 import { distribuirValorEmParcelas, valorLiquidoParaParcelamento } from "@/lib/negociacoes/parcelamento";
 import { AcordoAcompanhamentoBlock } from "@/components/negociacoes/acordo-acompanhamento-block";
+import { AcordoPendenciaAtualAlert } from "@/components/negociacoes/acordo-etapas-block";
 import { DebitoVinculadoLinha, DebitoVinculadoTotal } from "@/components/negociacoes/debito-vinculado-linha";
 import { PropostaDetalheResumo } from "@/components/negociacoes/proposta-detalhe-resumo";
 import { useCadastros, useCadastrosStatus } from "@/context/cadastros-context";
@@ -44,7 +44,6 @@ import {
   podeDecidirStatusProposta,
 } from "@/lib/negociacoes/helpers";
 import { montarResumoCamposProposta } from "@/lib/negociacoes/helpers";
-import { pendingAgreementPipelineStep, agreementPipelineStepByKey } from "@/shared/lib/agreement-pipeline";
 
 function mascaraMoedaParaApi(valor: string): string {
   const limpo = valor.trim().replace(/\s/g, "").replace(/\./g, "").replace(",", ".");
@@ -355,7 +354,6 @@ export function PropostaNegociacaoSheet({
               <ul className="mt-sm flex flex-col gap-sm">
                 {propostas.map((item) => {
                   const resumo = montarResumoCamposProposta(item, cadastros);
-                  const etapaPendente = pendingAgreementPipelineStep(item);
                   return (
                   <li
                     key={item.id}
@@ -367,17 +365,16 @@ export function PropostaNegociacaoSheet({
                         {formatarData(item.criadoEm)}
                       </time>
                     </div>
-                    {item.status === "Em análise" ? (
-                      <Alert variant="warning" title="Confirmação pendente">
-                        {podeConfirmarAcordo
-                          ? "Informe os termos do acordo e confirme para avançar no atendimento."
-                          : "Esta proposta ainda aguarda confirmação do acordo."}
-                      </Alert>
-                    ) : item.status === "Aceita" && etapaPendente ? (
-                      <Alert variant="warning" title="Confirmação pendente">
-                        Pendente: {agreementPipelineStepByKey(etapaPendente).label}.
-                      </Alert>
-                    ) : null}
+                    <AcordoPendenciaAtualAlert
+                      proposta={item}
+                      podeConfirmarAcordo={podeConfirmarAcordo}
+                      podeRegistrarEtapa={podeCriar || podeEditar}
+                      onEtapaConcluida={() => {
+                        void refetch();
+                        void carregar();
+                        onSalvo?.();
+                      }}
+                    />
                     {item.status === "Em análise" && podeDecidirEmAnalise ? (
                       <div className="flex flex-col gap-sm">
                         {podeConfirmarAcordo ? (

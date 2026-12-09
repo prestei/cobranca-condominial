@@ -47,8 +47,7 @@ export async function PATCH(request: Request) {
       {
         titulo: parsed.titulo,
         tipo: parsed.tipo,
-        conteudoHtml: parsed.conteudoHtml,
-        pdfBase64: parsed.pdfBase64,
+        linkGoogleDocs: parsed.linkGoogleDocs,
       },
       requestMeta(request),
     );

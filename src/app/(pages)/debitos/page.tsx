@@ -35,7 +35,6 @@ import {
 import { useAgendarAtendimento } from "@/context/agendar-atendimento-context";
 import {
   InadimplenciaPainelGraficos,
-  type VisaoGraficoPainel,
 } from "@/components/debitos/inadimplencia-painel-graficos";
 import { InadimplenciaHistoricoPainel } from "@/components/debitos/inadimplencia-historico-painel";
 import { InadimplenciaRecorteListagem } from "@/components/debitos/inadimplencia-recorte-listagem";
@@ -89,6 +88,7 @@ import {
   type FaixaAtrasoDashboardId,
 } from "@/lib/dashboard/labels";
 import {
+  correspondeBuscaTexto,
   dataCorteLimite,
   debitoAbertoNaData,
   debitoEmAberto,
@@ -135,8 +135,6 @@ import {
 } from "@/lib/debitos/recorte-listagem-operacional";
 import {
   filtrarDebitosPorRecorteListagem,
-  assinaturaResumoPainelSituacao,
-  montarResumoPainelSituacao,
   ROTULOS_RECORTE_LISTAGEM,
   type RecorteListagemInadimplenciaId,
 } from "@/lib/debitos/painel-situacao";
@@ -264,8 +262,10 @@ function DebitosPage() {
   const formId = useId();
   const importacaoWizardRef = useRef<ImportacaoWizardHandle>(null);
   const cadastros = useCadastros();
-  const { refetch } = useCadastrosStatus();
+  const { refetch, loading: catalogLoading } = useCadastrosStatus();
   const debitos = cadastros.debitos;
+  const [painelPronto, setPainelPronto] = useState(false);
+  const paginaCarregando = authLoading || catalogLoading || !painelPronto;
   const [search, setSearch] = useState("");
   const [periodo, setPeriodo] = useState(periodoTodos);
   const [dataBase, setDataBase] = useState(hojeIso);
@@ -287,7 +287,6 @@ function DebitosPage() {
   const [situacaoInadimplencia, setSituacaoInadimplencia] = useState("todas");
   const [appliedSituacaoInadimplencia, setAppliedSituacaoInadimplencia] = useState("todas");
   const [recorteSituacao, setRecorteSituacao] = useState<RecorteListagemInadimplenciaId>("em_aberto");
-  const [visaoGrafico, setVisaoGrafico] = useState<VisaoGraficoPainel>("situacao");
   const [page, setPage] = useState(1);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
@@ -319,7 +318,7 @@ function DebitosPage() {
     const response = await fetch("/api/unidades", { credentials: "same-origin" });
     if (response.ok) {
       const payload = (await response.json()) as { unidades?: Unidade[] };
-      if (payload.unidades) void refetch()
+      if (payload.unidades) await refetch();
     }
   }
 
@@ -335,7 +334,7 @@ function DebitosPage() {
         if (item.negociacaoFinanceira) mapa.set(item.id, item.negociacaoFinanceira);
       }
       setNegociacaoPorDebito(mapa);
-      void refetch();
+      await refetch();
     }
   }
 
@@ -344,17 +343,25 @@ function DebitosPage() {
   }
 
   useEffect(() => {
+    if (authLoading || catalogLoading || !sessao?.userId) {
+      setPainelPronto(false);
+      return;
+    }
     let cancelled = false;
+    setPainelPronto(false);
     void (async () => {
-      await sincronizarCadastrosRelacionados();
-      if (cancelled) return;
-      await recarregarDebitosDoServidor();
-      if (cancelled) return;
+      try {
+        await sincronizarCadastrosRelacionados();
+        if (cancelled) return;
+        await recarregarDebitosDoServidor();
+      } finally {
+        if (!cancelled) setPainelPronto(true);
+      }
     })();
     return () => {
       cancelled = true;
     };
-  }, [sessao?.userId]);
+  }, [sessao?.userId, authLoading, catalogLoading]);
 
   useEffect(() => {
     if (!searchParams) return;
@@ -415,6 +422,33 @@ function DebitosPage() {
     a.localeCompare(b, "pt-BR"),
   );
   const condominiosOrdenados = [...cadastros.condominios].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  const unidadesPorId = useMemo(
+    () => new Map(cadastros.unidades.map((item) => [item.id, item])),
+    [cadastros.unidades],
+  );
+  const responsaveisPorUnidade = useMemo(() => {
+    const porId = new Map(cadastros.responsaveis.map((item) => [item.id, item.nome]));
+    const mapa = new Map<number, string[]>();
+    for (const vinculo of cadastros.vinculos) {
+      const nome = porId.get(vinculo.responsavelId);
+      if (!nome) continue;
+      const lista = mapa.get(vinculo.unidadeId) ?? [];
+      lista.push(nome);
+      mapa.set(vinculo.unidadeId, lista);
+    }
+    return mapa;
+  }, [cadastros.responsaveis, cadastros.vinculos]);
+  const unidadesFiltroOpcoes = useMemo(
+    () =>
+      cadastros.unidades
+        .filter((item) => condominioId === "todos" || String(item.condominioId) === condominioId)
+        .map((item) => ({
+          value: String(item.id),
+          label: nomeUnidade(item.id, cadastros),
+        }))
+        .sort((a, b) => a.label.localeCompare(b.label, "pt-BR", { numeric: true })),
+    [cadastros, condominioId],
+  );
   const faixaPeriodo = resolverPeriodo(appliedPeriodo, hojeIso());
   const debitosFiltrados = useMemo(
     () =>
@@ -430,16 +464,22 @@ function DebitosPage() {
             (!faixaPeriodo.inicio || item.dataVencimento >= faixaPeriodo.inicio) &&
             (!faixaPeriodo.fim || item.dataVencimento <= faixaPeriodo.fim);
           const matchesUnidade = appliedUnidadeId === "todas" || String(item.unidadeId) === appliedUnidadeId;
-          const unidadeDebito = cadastros.unidades.find((u) => u.id === item.unidadeId);
+          const unidadeDebito = unidadesPorId.get(item.unidadeId);
           const cobrancaUnidade = unidadeDebito ? situacaoCobrancaUnidade(unidadeDebito) : "";
           const matchesSituacaoCobranca =
             appliedSituacaoCobranca === "todas" || cobrancaUnidade === appliedSituacaoCobranca;
           const inadimplenciaDebito = situacaoInadimplenciaDebito(item);
           const matchesSituacaoInadimplencia =
             appliedSituacaoInadimplencia === "todas" || inadimplenciaDebito === appliedSituacaoInadimplencia;
-          const haystack = `${item.referencia} ${item.descricao} ${nomeUnidade(item.unidadeId, cadastros)} ${nomeCondominio(item.condominioId, cadastros)}`.toLocaleLowerCase(
-            "pt-BR",
-          );
+          const matchesBusca =
+            query.length === 0 ||
+            correspondeBuscaTexto(appliedSearch, {
+              unidade: unidadeDebito,
+              condominio: nomeCondominio(item.condominioId, cadastros),
+              responsaveis: responsaveisPorUnidade.get(item.unidadeId),
+              referencia: item.referencia,
+              extras: [item.descricao, item.identificadorExterno, item.origem],
+            });
           return (
             matchesStatus &&
             matchesOrigem &&
@@ -449,7 +489,7 @@ function DebitosPage() {
             matchesUnidade &&
             matchesSituacaoCobranca &&
             matchesSituacaoInadimplencia &&
-            (query.length === 0 || haystack.includes(query))
+            matchesBusca
           );
         })
         .sort((a, b) => {
@@ -476,7 +516,10 @@ function DebitosPage() {
       appliedUnidadeId,
       appliedSituacaoCobranca,
       appliedSituacaoInadimplencia,
+      appliedSearch,
       query,
+      unidadesPorId,
+      responsaveisPorUnidade,
       cadastros,
       appliedDataBase,
     ],
@@ -536,13 +579,49 @@ function DebitosPage() {
   const corte =
     prazoReferenciaKpi != null ? dataCorteLimite(appliedDataBase, prazoReferenciaKpi) : "";
   const emAbertoNaData = debitosFiltrados.filter((item) => debitoAbertoNaData(item, appliedDataBase));
-  const condominiosNoFiltro = cadastros.condominios.filter((item) => {
-    const matchesCondominio = appliedCondominioId === "todos" || String(item.id) === appliedCondominioId;
-    const matchesCidade = appliedCidade === "todas" || item.cidade.trim() === appliedCidade;
-    return matchesCondominio && matchesCidade;
-  });
-  const unidadesNoRecorte = cadastros.unidades.filter((item) =>
-    condominiosNoFiltro.some((condominio) => condominio.id === item.condominioId),
+  const condominiosNoFiltro = useMemo(
+    () =>
+      cadastros.condominios.filter((item) => {
+        const matchesCondominio = appliedCondominioId === "todos" || String(item.id) === appliedCondominioId;
+        const matchesCidade = appliedCidade === "todas" || item.cidade.trim() === appliedCidade;
+        return matchesCondominio && matchesCidade;
+      }),
+    [cadastros.condominios, appliedCondominioId, appliedCidade],
+  );
+  const unidadeIdsComDebitoFiltrado = useMemo(
+    () => new Set(debitosFiltrados.map((item) => item.unidadeId)),
+    [debitosFiltrados],
+  );
+  const unidadesNoRecorte = useMemo(
+    () =>
+      cadastros.unidades.filter((item) => {
+        if (!condominiosNoFiltro.some((condominio) => condominio.id === item.condominioId)) return false;
+        if (appliedUnidadeId !== "todas" && String(item.id) !== appliedUnidadeId) return false;
+        if (appliedSituacaoCobranca !== "todas" && situacaoCobrancaUnidade(item) !== appliedSituacaoCobranca) {
+          return false;
+        }
+        if (query.length > 0) {
+          return (
+            unidadeIdsComDebitoFiltrado.has(item.id) ||
+            correspondeBuscaTexto(appliedSearch, {
+              unidade: item,
+              condominio: nomeCondominio(item.condominioId, cadastros),
+              responsaveis: responsaveisPorUnidade.get(item.id),
+            })
+          );
+        }
+        return true;
+      }),
+    [
+      cadastros,
+      condominiosNoFiltro,
+      appliedUnidadeId,
+      appliedSituacaoCobranca,
+      query,
+      appliedSearch,
+      unidadeIdsComDebitoFiltrado,
+      responsaveisPorUnidade,
+    ],
   );
   const unidadesCarteira = unidadesNoRecorte.length;
   const inadimplenciasPrescritasRecorte = emAbertoNaData.filter((item) => debitoPrescrito(item)).length;
@@ -565,10 +644,6 @@ function DebitosPage() {
     totalAtualizado > 0 ? (acimaLimite / totalAtualizado) * 100 : null;
   const percentualValorAte =
     totalAtualizado > 0 ? (ateLimite / totalAtualizado) * 100 : null;
-  const resumoPainelSituacao = useMemo(
-    () => montarResumoPainelSituacao(debitosFiltrados, appliedDataBase, cadastros, unidadesNoRecorte),
-    [debitosFiltrados, appliedDataBase, cadastros, unidadesNoRecorte],
-  );
   const resumoPainelUnidade = useMemo(
     () => montarResumoPainelUnidade(unidadesNoRecorte, debitosFiltrados, appliedDataBase, cadastros),
     [unidadesNoRecorte, debitosFiltrados, appliedDataBase, cadastros],
@@ -588,7 +663,6 @@ function DebitosPage() {
         appliedOrigem,
         appliedDataBase,
         query,
-        assinaturaResumoPainelSituacao(resumoPainelSituacao),
         assinaturaResumoPainelUnidade(resumoPainelUnidade),
         `${totalAtualizado.toFixed(2)}|${ateLimite.toFixed(2)}|${acimaLimite.toFixed(2)}`,
       ].join("::"),
@@ -605,7 +679,6 @@ function DebitosPage() {
       appliedOrigem,
       appliedDataBase,
       query,
-      resumoPainelSituacao,
       resumoPainelUnidade,
       totalAtualizado,
       ateLimite,
@@ -620,12 +693,6 @@ function DebitosPage() {
             : ""
         }`
       : "Sem unidades no recorte filtrado";
-  const subtituloFaixasGrafico =
-    totalAtualizado > 0
-      ? corte
-        ? `Total atualizado em aberto ${moeda(totalAtualizado)} · corte ${formatarData(corte)} (${prazoReferenciaKpi} dias)`
-        : `Total atualizado em aberto ${moeda(totalAtualizado)} · prazos individuais por condomínio`
-      : "Sem valor em aberto no recorte filtrado";
   const vazioGrafico = (
     <p className="py-lg text-center text-body-sm text-on-surface-variant">Sem dados no recorte.</p>
   );
@@ -1216,7 +1283,7 @@ function DebitosPage() {
           ) : undefined
         }
       />
-      {!authLoading ? (
+      {!paginaCarregando ? (
         <div className="px-md min-[768px]:px-8">
           {condominioFiltrado ? (
             <div className="mt-sm">
@@ -1250,7 +1317,7 @@ function DebitosPage() {
         </div>
       ) : null}
       <PageContent>
-        {authLoading ? (
+        {paginaCarregando ? (
           <SkeletonListPage metrics={4} rows={8} cols={6} label="Carregando inadimplência" />
         ) : (
         <>
@@ -1345,7 +1412,18 @@ function DebitosPage() {
               id: "condominio",
               label: "Condomínio",
               value: condominioId,
-              onChange: setCondominioId,
+              onChange: (nextCondo) => {
+                setCondominioId(nextCondo);
+                if (
+                  nextCondo !== "todos" &&
+                  unidadeId !== "todas" &&
+                  !cadastros.unidades.some(
+                    (item) => String(item.id) === unidadeId && String(item.condominioId) === nextCondo,
+                  )
+                ) {
+                  setUnidadeId("todas");
+                }
+              },
               options: [
                 { value: "todos", label: "Todos" },
                 ...condominiosOrdenados.map((item) => ({ value: String(item.id), label: item.nome })),
@@ -1356,13 +1434,7 @@ function DebitosPage() {
               label: "Unidade",
               value: unidadeId,
               onChange: setUnidadeId,
-              options: [
-                { value: "todas", label: "Todas" },
-                ...cadastros.unidades.map((item) => ({
-                  value: String(item.id),
-                  label: `${nomeUnidade(item.id, cadastros)}`,
-                })),
-              ],
+              options: [{ value: "todas", label: "Todas" }, ...unidadesFiltroOpcoes],
             },
             {
               id: "cidade",
@@ -1436,36 +1508,8 @@ function DebitosPage() {
           key={chaveGraficos}
           chaveGraficos={chaveGraficos}
           vazioGrafico={vazioGrafico}
-          resumo={resumoPainelSituacao}
-          visaoGrafico={visaoGrafico}
-          onVisaoGraficoChange={setVisaoGrafico}
-          unidades={{
-            resumo: resumoPainelUnidade,
-            subtitulo: subtituloUnidadesGrafico,
-          }}
-          faixas={{
-            subtitulo: subtituloFaixasGrafico,
-            itens: [
-              {
-                nome: rotuloDentroPrazo,
-                valor: ateLimite,
-                detalhe:
-                  percentualValorAte === null
-                    ? moeda(ateLimite)
-                    : `${moeda(ateLimite)} · ${percentual(percentualValorAte)}`,
-                tom: "brass",
-              },
-              {
-                nome: rotuloAcimaPrazo,
-                valor: acimaLimite,
-                detalhe:
-                  percentualValorAcima === null
-                    ? moeda(acimaLimite)
-                    : `${moeda(acimaLimite)} · ${percentual(percentualValorAcima)}`,
-                tom: "critical",
-              },
-            ],
-          }}
+          resumo={resumoPainelUnidade}
+          subtituloEvolucao={subtituloUnidadesGrafico}
         />
 
         <section className="flex flex-col gap-md">

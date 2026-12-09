@@ -1,15 +1,18 @@
 "use client";
 
 import { Fragment, useId, useMemo, useState } from "react";
-import { DoorOpen, Eye } from "lucide-react";
+import { DoorOpen } from "lucide-react";
 import {
+  inadimplenciaRelatorioEmbeddedTableContainerClassName,
+  inadimplenciaRelatorioEmbeddedTableHeaderClassName,
   inadimplenciaRelatorioUnitIconClassName,
   inadimplenciaRelatorioUnitSpacerRowClassName,
   inadimplenciaUnitDebitoRowClassName,
   inadimplenciaUnitGroupRowClassName,
+  inadimplenciaUnitSubtotalRowClassName,
 } from "@/components/ui/list-group-accordion";
+import { formatarMoeda } from "@/data/catalogo";
 import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Pagination } from "@/components/ui/pagination";
 
@@ -25,7 +28,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { CelulaEdicaoImportacaoPrevia } from "@/components/importacao-pre-visualizacao/celula-edicao-importacao-previa";
-import { DetalheLinhaImportacao } from "@/components/importacao-pre-visualizacao/detalhe-linha-importacao";
 import { colunasPreVisualizacaoPorModulo } from "@/components/importacao-pre-visualizacao/config-modulos";
 import type {
   DadosCabecalhoPreVisualizacao,
@@ -34,7 +36,6 @@ import type {
 import type { LinhaPreVisualizacaoSerializada } from "@/shared/types/import-preview";
 import {
   indicadorLinhaPreVisualizacao,
-  situacaoPermiteIgnorarNaPrevia,
   valoresEditadosDaLinha,
 } from "@/shared/lib/importacao";
 import type { PreviewImportacaoModulo } from "@/shared/types/preview-importacao-modulo";
@@ -66,6 +67,24 @@ function responsavelGrupoUnidadePrevia(linha: LinhaPreVisualizacaoImportacaoUi):
   return null;
 }
 
+/** Cabeçalho do grupo: usa a primeira linha da unidade que tiver responsável (não só a primeira linha do bloco). */
+function responsavelGrupoUnidadeNasLinhas(
+  linhas: LinhaPreVisualizacaoImportacaoUi[],
+  indiceGlobal: number,
+): string | null {
+  const chave = chaveUnidadeGrupo(linhas[indiceGlobal]!);
+  let fallback: string | null = null;
+  for (let j = indiceGlobal; j < linhas.length; j += 1) {
+    if (chaveUnidadeGrupo(linhas[j]!) !== chave) break;
+    const responsavel = responsavelGrupoUnidadePrevia(linhas[j]!);
+    if (!responsavel) continue;
+    if (!fallback) fallback = responsavel;
+    const tipo = (linhas[j]!.resumo?.tipo ?? linhas[j]!.resumo?.tipoVinculo ?? "").toLocaleLowerCase("pt-BR");
+    if (tipo.includes("propriet")) return responsavel;
+  }
+  return fallback;
+}
+
 /** Fundos opacos nas sticky — `bg-inherit` + zebra translúcida deixava referência/unidade atravessarem “Linha”. */
 const stickyCellBg =
   "bg-surface-card group-even/row:bg-surface-container-low group-hover/row:bg-primary-subtle";
@@ -74,6 +93,11 @@ const stickyLinhaClass = `sticky left-10 z-[3] w-14 min-w-14! max-w-14! tabular-
 const stickyHeadStatusClass = "sticky left-0 z-[4] w-10 min-w-10! max-w-10! bg-surface-card";
 const stickyHeadLinhaClass =
   "sticky left-10 z-[4] w-14 min-w-14! max-w-14! bg-surface-card shadow-[4px_0_8px_-4px_rgba(18,33,58,0.18)]";
+/** Mesmo cabeçalho verde do relatório Em aberto (`/debitos`) — colunas fixas com `z` acima do corpo. */
+const stickyHeadStatusClassInadimplencia =
+  "sticky left-0 z-[11] w-10 min-w-10! max-w-10! !bg-primary-container";
+const stickyHeadLinhaClassInadimplencia =
+  "sticky left-10 z-[11] w-14 min-w-14! max-w-14! !bg-primary-container tabular-nums shadow-[4px_0_8px_-4px_rgba(18,33,58,0.18)]";
 
 /** Código da unidade para agrupamento (aceita legado "Condomínio · MB-0102"). */
 function chaveUnidadeGrupo(linha: LinhaPreVisualizacaoImportacaoUi): string {
@@ -102,6 +126,110 @@ function ordenarLinhasAgrupadasPorUnidade(
     porUnidade.get(chave)!.push(item);
   }
   return ordemUnidades.flatMap((chave) => porUnidade.get(chave)!);
+}
+
+type TotaisUnidadePreviaImportacao = {
+  valorOriginal: number;
+  juros: number;
+  multa: number;
+  correcao: number;
+  honorarios: number;
+  total: number;
+};
+
+function textoResumoLinhaPrevia(linha: LinhaPreVisualizacaoImportacaoUi, chave: string): string {
+  return (linha.resumo?.[chave] ?? "").trim();
+}
+
+function valorBrutoLinhaPrevia(
+  linha: LinhaPreVisualizacaoImportacaoUi,
+  chaveResumo: string,
+  chaveEditado?: string,
+): string {
+  const editado = chaveEditado ? linha.valoresEditados?.[chaveEditado]?.trim() : "";
+  if (editado) return editado;
+  return textoResumoLinhaPrevia(linha, chaveResumo);
+}
+
+function valorNumericoLinhaPrevia(bruto: string): number {
+  const trimmed = bruto.trim();
+  if (!trimmed || trimmed === "—") return 0;
+  const direto = Number(trimmed);
+  if (Number.isFinite(direto)) return direto;
+  const normalizado = trimmed.replace(/\./g, "").replace(",", ".");
+  const parseado = Number(normalizado);
+  return Number.isFinite(parseado) ? parseado : 0;
+}
+
+function somarTotaisUnidadePreviaImportacao(
+  linhas: LinhaPreVisualizacaoImportacaoUi[],
+): TotaisUnidadePreviaImportacao {
+  return linhas.reduce<TotaisUnidadePreviaImportacao>(
+    (acc, item) => {
+      const valorOriginal = valorBrutoLinhaPrevia(item, "valorOriginal", "valorOriginal");
+      const valorFallback = valorBrutoLinhaPrevia(item, "valor", "valor");
+      const totalLinha = valorBrutoLinhaPrevia(item, "total", "valorAtualizado");
+      const valorBase =
+        valorNumericoLinhaPrevia(valorOriginal) || valorNumericoLinhaPrevia(valorFallback);
+      return {
+        valorOriginal: acc.valorOriginal + valorBase,
+        juros: acc.juros + valorNumericoLinhaPrevia(valorBrutoLinhaPrevia(item, "juros", "juros")),
+        multa: acc.multa + valorNumericoLinhaPrevia(valorBrutoLinhaPrevia(item, "multa", "multa")),
+        correcao: acc.correcao + valorNumericoLinhaPrevia(valorBrutoLinhaPrevia(item, "correcao", "correcao")),
+        honorarios:
+          acc.honorarios + valorNumericoLinhaPrevia(valorBrutoLinhaPrevia(item, "honorarios")),
+        total: acc.total + valorNumericoLinhaPrevia(totalLinha),
+      };
+    },
+    { valorOriginal: 0, juros: 0, multa: 0, correcao: 0, honorarios: 0, total: 0 },
+  );
+}
+
+function moedaTotaisUnidadePrevia(valor: number): string {
+  return formatarMoeda(String(valor));
+}
+
+/** Pagina por ~`tamanhoAlvo` linhas sem separar débitos da mesma unidade (cabeçalho + linhas juntos). */
+function paginarLinhasPreviaImportacao(
+  linhas: LinhaPreVisualizacaoImportacaoUi[],
+  tamanhoAlvo: number,
+  agruparPorUnidade: boolean,
+): LinhaPreVisualizacaoImportacaoUi[][] {
+  if (linhas.length === 0) return [[]];
+
+  if (!agruparPorUnidade) {
+    const paginas: LinhaPreVisualizacaoImportacaoUi[][] = [];
+    for (let inicio = 0; inicio < linhas.length; inicio += tamanhoAlvo) {
+      paginas.push(linhas.slice(inicio, inicio + tamanhoAlvo));
+    }
+    return paginas;
+  }
+
+  const grupos: LinhaPreVisualizacaoImportacaoUi[][] = [];
+  let grupoAtual: LinhaPreVisualizacaoImportacaoUi[] = [];
+  let chaveAnterior: string | null = null;
+  for (const item of linhas) {
+    const chave = chaveUnidadeGrupo(item);
+    if (chaveAnterior !== null && chave !== chaveAnterior && grupoAtual.length > 0) {
+      grupos.push(grupoAtual);
+      grupoAtual = [];
+    }
+    grupoAtual.push(item);
+    chaveAnterior = chave;
+  }
+  if (grupoAtual.length > 0) grupos.push(grupoAtual);
+
+  const paginas: LinhaPreVisualizacaoImportacaoUi[][] = [];
+  let pagina: LinhaPreVisualizacaoImportacaoUi[] = [];
+  for (const grupo of grupos) {
+    if (pagina.length > 0 && pagina.length + grupo.length > tamanhoAlvo) {
+      paginas.push(pagina);
+      pagina = [];
+    }
+    pagina.push(...grupo);
+  }
+  if (pagina.length > 0) paginas.push(pagina);
+  return paginas.length > 0 ? paginas : [[]];
 }
 
 export type ImportacaoPreVisualizacaoProps = {
@@ -136,8 +264,6 @@ export function ImportacaoPreVisualizacao({
   const { toast } = useToast();
   const [page, setPage] = useState(1);
   const [ignoradas, setIgnoradas] = useState<Set<number>>(() => new Set());
-  const [detalheLinha, setDetalheLinha] = useState<LinhaPreVisualizacaoImportacaoUi | null>(null);
-  const [detalheOpen, setDetalheOpen] = useState(false);
   const [salvandoCorrecao, setSalvandoCorrecao] = useState(false);
   const [celulaAtiva, setCelulaAtiva] = useState<{ linha: number; colunaId: string } | null>(null);
 
@@ -148,19 +274,25 @@ export function ImportacaoPreVisualizacao({
 
   const linhasUi = useMemo(() => mapLinhasUi(linhas, ignoradas), [linhas, ignoradas]);
 
-  const agruparPorUnidade = cabecalho.moduloDestino === "debitos";
+  const agruparPorUnidade =
+    cabecalho.moduloDestino === "debitos" || cabecalho.moduloDestino === "contatos-unidades";
+  const subtotalFinanceiroPorUnidade = cabecalho.moduloDestino === "debitos";
 
   const colunasVisiveis = useMemo(
     () =>
-      colunas.filter(
-        (coluna) =>
-          !coluna.ocultarNaTabela &&
-          !(
-            agruparPorUnidade &&
-            (coluna.id === "unidade" || coluna.id === "condominio" || coluna.id === "responsavel")
-          ),
-      ),
-    [colunas, agruparPorUnidade],
+      colunas.filter((coluna) => {
+        if (coluna.ocultarNaTabela) return false;
+        if (!agruparPorUnidade) return true;
+        if (coluna.id === "unidade" || coluna.id === "condominio") return false;
+        if (
+          cabecalho.moduloDestino !== "contatos-unidades" &&
+          coluna.id === "responsavel"
+        ) {
+          return false;
+        }
+        return true;
+      }),
+    [colunas, agruparPorUnidade, cabecalho.moduloDestino],
   );
 
   const linhasOrdenadas = useMemo(
@@ -178,37 +310,52 @@ export function ImportacaoPreVisualizacao({
     return map;
   }, [linhasOrdenadas, agruparPorUnidade]);
 
-  const pageCount = Math.max(1, Math.ceil(linhasOrdenadas.length / PAGE_SIZE_PREVIA_IMPORTACAO));
-  const currentPage = Math.min(page, pageCount);
-  const pageRows = linhasOrdenadas.slice(
-    (currentPage - 1) * PAGE_SIZE_PREVIA_IMPORTACAO,
-    currentPage * PAGE_SIZE_PREVIA_IMPORTACAO,
+  const totaisPorUnidade = useMemo(() => {
+    if (!agruparPorUnidade) return new Map<string, TotaisUnidadePreviaImportacao>();
+    const porChave = new Map<string, LinhaPreVisualizacaoImportacaoUi[]>();
+    for (const item of linhasOrdenadas) {
+      const chave = chaveUnidadeGrupo(item);
+      const lista = porChave.get(chave) ?? [];
+      lista.push(item);
+      porChave.set(chave, lista);
+    }
+    const totais = new Map<string, TotaisUnidadePreviaImportacao>();
+    for (const [chave, linhasUnidade] of porChave) {
+      const elegiveis = linhasUnidade.filter(
+        (linha) => !linha.ignoradoPeloUsuario && linha.situacao !== "erro",
+      );
+      totais.set(chave, somarTotaisUnidadePreviaImportacao(elegiveis));
+    }
+    return totais;
+  }, [linhasOrdenadas, agruparPorUnidade]);
+
+  const paginas = useMemo(
+    () => paginarLinhasPreviaImportacao(linhasOrdenadas, PAGE_SIZE_PREVIA_IMPORTACAO, agruparPorUnidade),
+    [linhasOrdenadas, agruparPorUnidade],
   );
+
+  const pageCount = Math.max(1, paginas.length);
+  const currentPage = Math.min(page, pageCount);
+  const pageRows = paginas[currentPage - 1] ?? [];
+
+  const offsetGlobalPrimeiraLinhaPagina = useMemo(() => {
+    let offset = 0;
+    for (let indice = 0; indice < currentPage - 1; indice += 1) {
+      offset += paginas[indice]?.length ?? 0;
+    }
+    return offset;
+  }, [paginas, currentPage]);
 
   function unidadeLinhaAnteriorNoIndice(indiceNaPagina: number): string | null {
     if (indiceNaPagina > 0) return chaveUnidadeGrupo(pageRows[indiceNaPagina - 1]!);
     if (currentPage <= 1) return null;
-    const indiceGlobal = (currentPage - 1) * PAGE_SIZE_PREVIA_IMPORTACAO - 1;
-    if (indiceGlobal < 0 || indiceGlobal >= linhasOrdenadas.length) return null;
-    return chaveUnidadeGrupo(linhasOrdenadas[indiceGlobal]!);
+    const paginaAnterior = paginas[currentPage - 2];
+    const ultima = paginaAnterior?.[paginaAnterior.length - 1];
+    if (!ultima) return null;
+    return chaveUnidadeGrupo(ultima);
   }
 
-  function alternarIgnorar(linha: number) {
-    setIgnoradas((atual) => {
-      const proximo = new Set(atual);
-      if (proximo.has(linha)) proximo.delete(linha);
-      else proximo.add(linha);
-      onLinhasIgnoradasChange?.([...proximo].sort((a, b) => a - b));
-      return proximo;
-    });
-    setDetalheLinha((atual) => (atual?.linha === linha ? { ...atual, ignoradoPeloUsuario: !ignoradas.has(linha) } : atual));
-  }
-
-  async function salvarEdicoes(
-    linha: number,
-    valores: Record<string, string>,
-    opcoes?: { fecharDetalhe?: boolean },
-  ): Promise<boolean> {
+  async function salvarEdicoes(linha: number, valores: Record<string, string>): Promise<boolean> {
     if (!permissaoCorrigir) return false;
     if (!sessaoPreviaId?.trim()) {
       toast({
@@ -257,13 +404,6 @@ export function ImportacaoPreVisualizacao({
         return false;
       }
       onPreviewAtualizado?.(body.preview);
-      const linhaAtualizada = body.linha;
-      setDetalheLinha({
-        ...linhaAtualizada,
-        indicador: indicadorLinhaPreVisualizacao(linhaAtualizada),
-        ignoradoPeloUsuario: ignoradas.has(linha),
-        valoresEditados: valoresEditadosDaLinha(linhaAtualizada),
-      });
       toast({
         variant: body.correcaoAceita ? "success" : "warning",
         title: body.correcaoAceita ? "Linha revalidada" : "Correção parcial",
@@ -271,9 +411,6 @@ export function ImportacaoPreVisualizacao({
           ? "Os totais e a validação foram atualizados."
           : "Ainda há inconsistências nesta linha.",
       });
-      if (opcoes?.fecharDetalhe !== false) {
-        setDetalheOpen(false);
-      }
       return true;
     } catch {
       toast({ variant: "error", title: "Erro de rede", description: "Não foi possível salvar a correção." });
@@ -303,18 +440,41 @@ export function ImportacaoPreVisualizacao({
       ) : null}
 
       <section className="flex flex-col gap-md">
-        <Table className="min-w-[72rem] text-body-sm" showExport={false}>
-            <TableHeader className="sticky top-0 z-[2] bg-surface-card">
-              <TableRow className="border-b border-border-subtle">
-                <TableHead className={stickyHeadStatusClass} />
-                <TableHead className={stickyHeadLinhaClass}>Linha</TableHead>
+        <Table
+          className="min-w-[72rem] text-body-sm"
+          showExport={false}
+          fitContainer={agruparPorUnidade}
+          containerClassName={
+            agruparPorUnidade ? inadimplenciaRelatorioEmbeddedTableContainerClassName : undefined
+          }
+        >
+            <TableHeader
+              className={
+                agruparPorUnidade
+                  ? inadimplenciaRelatorioEmbeddedTableHeaderClassName
+                  : "sticky top-0 z-[2] bg-surface-card"
+              }
+            >
+              <TableRow
+                className={
+                  agruparPorUnidade ? "border-0 hover:bg-transparent" : "border-b border-border-subtle"
+                }
+              >
+                <TableHead
+                  className={agruparPorUnidade ? stickyHeadStatusClassInadimplencia : stickyHeadStatusClass}
+                />
+                <TableHead
+                  className={agruparPorUnidade ? stickyHeadLinhaClassInadimplencia : stickyHeadLinhaClass}
+                >
+                  Linha
+                </TableHead>
                 {colunasVisiveis.map((coluna) => (
                   <TableHead
                     key={coluna.id}
                     className={[
                       coluna.className,
                       coluna.alinhamento === "right" ? "text-right" : undefined,
-                      "bg-surface-card text-label text-on-surface-variant",
+                      agruparPorUnidade ? undefined : "bg-surface-card text-label text-on-surface-variant",
                     ]
                       .filter(Boolean)
                       .join(" ")}
@@ -322,12 +482,11 @@ export function ImportacaoPreVisualizacao({
                     {coluna.rotulo}
                   </TableHead>
                 ))}
-                <TableHead className="min-w-[7rem] bg-surface-card">Ações</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {pageRows.length === 0 ? (
-                <TableEmpty colSpan={colunasVisiveis.length + 3}>
+                <TableEmpty colSpan={colunasVisiveis.length + 2}>
                   Nenhum registro na prévia.
                 </TableEmpty>
               ) : (
@@ -337,11 +496,19 @@ export function ImportacaoPreVisualizacao({
                   const exibirCabecalhoGrupo = agruparPorUnidade && unidadeAtual !== unidadeAnterior;
                   const condominioGrupo = item.resumo?.condominio?.trim();
                   const qtdGrupo = contagemPorUnidade.get(unidadeAtual) ?? 0;
-                  const colSpanTotal = colunasVisiveis.length + 3;
+                  const colSpanTotal = colunasVisiveis.length + 2;
                   const precisaEspacoAntesGrupo = exibirCabecalhoGrupo && unidadeAnterior !== null;
-                  const responsavelGrupo = responsavelGrupoUnidadePrevia(item);
+                  const indiceGlobalLinha = offsetGlobalPrimeiraLinhaPagina + indiceNaPagina;
+                  const responsavelGrupo = responsavelGrupoUnidadeNasLinhas(linhasOrdenadas, indiceGlobalLinha);
                   const condominioExibir =
                     condominioGrupo && condominioGrupo !== "—" ? condominioGrupo : null;
+                  const proximaUnidadeNaPagina =
+                    indiceNaPagina + 1 < pageRows.length
+                      ? chaveUnidadeGrupo(pageRows[indiceNaPagina + 1]!)
+                      : null;
+                  const fimGrupoUnidadeNaPagina =
+                    agruparPorUnidade && unidadeAtual !== proximaUnidadeNaPagina;
+                  const totaisUnidade = totaisPorUnidade.get(unidadeAtual);
 
                   return (
                     <Fragment key={item.linha}>
@@ -453,40 +620,65 @@ export function ImportacaoPreVisualizacao({
                                   atual?.linha === item.linha && atual.colunaId === coluna.id ? null : atual,
                                 )
                               }
-                              onSalvar={(numeroLinha, campos) =>
-                                salvarEdicoes(numeroLinha, campos, { fecharDetalhe: false })
-                              }
+                              onSalvar={(numeroLinha, campos) => salvarEdicoes(numeroLinha, campos)}
                             />
                           </TableCell>
                           );
                         })}
-                        <TableCell>
-                          <div className="flex flex-col gap-xs min-[640px]:flex-row">
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => {
-                                setDetalheLinha(item);
-                                setDetalheOpen(true);
-                              }}
-                            >
-                              <Icon icon={Eye} size="sm" />
-                              Detalhes
-                            </Button>
-                            {situacaoPermiteIgnorarNaPrevia(item.situacao) ? (
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={() => alternarIgnorar(item.linha)}
-                              >
-                                {item.ignoradoPeloUsuario ? "Restaurar" : "Ignorar"}
-                              </Button>
-                            ) : null}
-                          </div>
-                        </TableCell>
                       </TableRow>
+                      {fimGrupoUnidadeNaPagina && subtotalFinanceiroPorUnidade && totaisUnidade ? (
+                        <TableRow
+                          key={`subtotal-${unidadeAtual}-${item.linha}`}
+                          className={inadimplenciaUnitSubtotalRowClassName}
+                        >
+                          <TableCell className={stickyStatusClass} />
+                          <TableCell className={stickyLinhaClass} />
+                          {colunasVisiveis.map((coluna) => {
+                            if (coluna.id === "categoria") {
+                              return (
+                                <TableCell
+                                  key={coluna.id}
+                                  className="whitespace-nowrap text-left text-body-sm font-semibold text-on-surface-variant"
+                                >
+                                  Total da unidade
+                                </TableCell>
+                              );
+                            }
+                            const totaisColuna: Record<string, number> = {
+                              valorOriginal: totaisUnidade.valorOriginal,
+                              juros: totaisUnidade.juros,
+                              multa: totaisUnidade.multa,
+                              correcao: totaisUnidade.correcao,
+                              honorarios: totaisUnidade.honorarios,
+                              total: totaisUnidade.total,
+                            };
+                            const soma = totaisColuna[coluna.id];
+                            if (soma !== undefined) {
+                              return (
+                                <TableCell
+                                  key={coluna.id}
+                                  className={[
+                                    coluna.className,
+                                    "text-right tabular-nums whitespace-nowrap font-semibold",
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" ")}
+                                >
+                                  {moedaTotaisUnidadePrevia(soma)}
+                                </TableCell>
+                              );
+                            }
+                            if (coluna.id === "diasAtraso") {
+                              return (
+                                <TableCell key={coluna.id} className="text-on-surface-variant">
+                                  —
+                                </TableCell>
+                              );
+                            }
+                            return <TableCell key={coluna.id} />;
+                          })}
+                        </TableRow>
+                      ) : null}
                     </Fragment>
                   );
                 })
@@ -498,6 +690,15 @@ export function ImportacaoPreVisualizacao({
             page={currentPage}
             total={linhasOrdenadas.length}
             pageSize={PAGE_SIZE_PREVIA_IMPORTACAO}
+            pageCount={pageCount}
+            range={
+              pageRows.length > 0
+                ? {
+                    from: offsetGlobalPrimeiraLinhaPagina + 1,
+                    to: offsetGlobalPrimeiraLinhaPagina + pageRows.length,
+                  }
+                : { from: 0, to: 0 }
+            }
             onPageChange={setPage}
           />
         ) : null}
@@ -509,21 +710,6 @@ export function ImportacaoPreVisualizacao({
         </Alert>
       ) : null}
 
-      <DetalheLinhaImportacao
-        open={detalheOpen}
-        onOpenChange={(open) => {
-          setDetalheOpen(open);
-          if (!open) setCelulaAtiva(null);
-        }}
-        linha={detalheLinha}
-        colunas={colunas}
-        origem={cabecalho.origem}
-        nomeArquivo={cabecalho.nomeArquivo}
-        onSalvarEdicoes={(numeroLinha, valores) => void salvarEdicoes(numeroLinha, valores, { fecharDetalhe: true })}
-        onAlternarIgnorar={alternarIgnorar}
-        salvando={salvandoCorrecao}
-        permissaoCorrigir={permissaoCorrigir}
-      />
     </div>
   );
 }

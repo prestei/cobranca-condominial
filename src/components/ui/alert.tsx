@@ -16,8 +16,8 @@ const variants = {
   },
   warning: {
     icon: TriangleAlert,
-    container: "border-status-pending/30 bg-status-pending/10",
-    iconClass: "text-status-pending",
+    container: "border-badge-secondary-emphasis/20 bg-badge-secondary-subtle",
+    iconClass: "text-badge-secondary-emphasis",
   },
   error: {
     icon: CircleAlert,

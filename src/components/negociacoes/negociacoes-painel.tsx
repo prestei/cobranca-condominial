@@ -278,7 +278,7 @@ export function NegociacoesPainel({
             valor={metricValor(metricas.etapasPendentes)}
             destaque={metricas.etapasPendentes > 0}
             icon={ListChecks}
-            iconClassName="bg-[#FFF4E5] text-brass"
+            iconClassName="bg-badge-secondary-subtle text-badge-secondary-emphasis"
           />
         </div>
       </section>

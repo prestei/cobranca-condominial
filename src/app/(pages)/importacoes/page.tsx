@@ -4,7 +4,7 @@ import { SkeletonListPage } from "@/components/ui/skeleton";
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type FormEvent, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertTriangle, CheckCircle2, Eye, FileUp, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Contact, Eye, FileUp, Plus, Receipt, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CardMetric } from "@/components/ui/card-metric";
@@ -15,6 +15,7 @@ import { FilterBar } from "@/components/ui/filter-bar";
 import { FiltrosSection } from "@/components/ui/filtros-section";
 import { FormSteps } from "@/components/ui/form-steps";
 import { Icon } from "@/components/ui/icon";
+import { IconChoiceGroup } from "@/components/ui/icon-choice-group";
 import { FormField, Select } from "@/components/ui/input";
 import { PAGE_SIZE, Pagination } from "@/components/ui/pagination";
 import { PageContent, PageHeader } from "@/components/layout/page-header";
@@ -85,10 +86,17 @@ import {
   salvarRascunhoImportacaoLocal,
   type RascunhoImportacaoLocal,
 } from "@/shared/lib/rascunho-importacao-local";
+import {
+  OPCOES_TIPO_IMPORTACAO_PRINCIPAL,
+  moduloPorTipoImportacaoPrincipal,
+  tipoImportacaoPrincipalPorModulo,
+  type TipoImportacaoPrincipal,
+} from "@/shared/lib/tipo-importacao-principal";
 
 const etapas = ["Arquivo", "Conferência", "Resultado"] as const;
 const rotuloTipo: Record<string, string> = {
-  debitos: "Débitos",
+  debitos: "Inadimplência",
+  "contatos-unidades": "Contatos das unidades",
   condominios: "Condomínios",
   responsaveis: "Responsáveis",
   unidades: "Unidades",
@@ -142,6 +150,8 @@ function ImportacoesPage() {
   const [nomeArquivo, setNomeArquivo] = useState("");
   const [processoId, setProcessoId] = useState("");
   const [hashRecebimento, setHashRecebimento] = useState("");
+  const [tipoImportacaoPrincipal, setTipoImportacaoPrincipal] =
+    useState<TipoImportacaoPrincipal>("inadimplencia");
   const [moduloWizard, setModuloWizard] = useState<ModuloWizardImportacao>("debitos");
   const [preview, setPreview] = useState<PreviewImportacaoModulo | null>(null);
   const [linhasIgnoradas, setLinhasIgnoradas] = useState<number[]>([]);
@@ -210,6 +220,17 @@ function ImportacoesPage() {
   ]);
 
   const configModulo = useMemo(() => configWizardImportacao(moduloWizard), [moduloWizard]);
+
+  const opcoesTipoImportacao = useMemo(
+    () =>
+      OPCOES_TIPO_IMPORTACAO_PRINCIPAL.map((item) => ({
+        value: item.value,
+        label: item.label,
+        shortLabel: item.shortLabel,
+        icon: item.value === "inadimplencia" ? Receipt : Contact,
+      })),
+    [],
+  );
 
   useEffect(() => {
     const moduloParam = searchParams.get("modulo");
@@ -286,6 +307,7 @@ function ImportacoesPage() {
 
   function resetWizardForModulo(modulo: ModuloWizardImportacao, opts?: { manterRascunhoLocal?: boolean }) {
     setModuloWizard(modulo);
+    setTipoImportacaoPrincipal(tipoImportacaoPrincipalPorModulo(modulo));
     setStep(0);
     const cfg = configWizardImportacao(modulo);
     setOrigem(cfg.origemPadraoCarteira);
@@ -599,14 +621,15 @@ function ImportacoesPage() {
       }
       const efetivo = body.recebimento.moduloEfetivo;
       if (efetivo && moduloWizardValido(efetivo) && efetivo !== moduloWizard) {
-        setModuloWizard(efetivo);
-      }
-      if (body.recebimento.moduloCorrigido && body.recebimento.mensagemModulo) {
-        toast({
-          variant: "warning",
-          title: "Destino ajustado pelo arquivo",
-          description: body.recebimento.mensagemModulo,
-        });
+        const mensagemIncompativel =
+          moduloWizard === "debitos"
+            ? "Este arquivo não é de inadimplência. Escolha importação de contato das unidades ou envie o relatório correto."
+            : "Este arquivo não é de contatos das unidades. Escolha importação de inadimplência ou envie o PDF de contatos.";
+        setErroArquivo(mensagemIncompativel);
+        setProcessoId("");
+        setHashRecebimento("");
+        setNomeArquivo("");
+        return;
       }
       setProcessoId(body.recebimento.processoId);
       setHashRecebimento(body.recebimento.hashArquivo);
@@ -974,7 +997,8 @@ function ImportacoesPage() {
         icon={FileUp}
         title="Importações"
         description="Envie planilhas, confira a prévia e grave."
-        className="max-md:py-sm max-md:[&_h1]:leading-tight [&_p]:text-label-md [&_p]:font-normal [&_p]:normal-case [&_p]:tracking-normal"
+        descriptionClassName="text-label-md font-normal normal-case tracking-normal"
+        className="max-md:py-sm max-md:[&_h1]:leading-tight max-md:[&_p]:leading-snug"
         actions={
           podeIniciarImportacao ? (
             <Button size="md" onClick={() => openCreate("debitos")}>
@@ -1096,6 +1120,28 @@ function ImportacoesPage() {
               <SheetBody aria-busy={processando || undefined}>
                 {step === 0 ? (
                   <>
+                    <FormField
+                      label="O que importar"
+                      labelId={`${formId}-tipo-importacao-label`}
+                      required
+                    >
+                      <IconChoiceGroup
+                        id={`${formId}-tipo-importacao`}
+                        name={`${formId}-tipo-importacao`}
+                        layout="segmented"
+                        size="lg"
+                        labelledBy={`${formId}-tipo-importacao-label`}
+                        value={tipoImportacaoPrincipal}
+                        options={opcoesTipoImportacao}
+                        onChange={(valor) => {
+                          const proximo = valor as TipoImportacaoPrincipal;
+                          if (proximo === tipoImportacaoPrincipal) return;
+                          setTipoImportacaoPrincipal(proximo);
+                          resetWizardForModulo(moduloPorTipoImportacaoPrincipal(proximo));
+                          if (arquivoRef.current) arquivoRef.current.value = "";
+                        }}
+                      />
+                    </FormField>
                     <FormField label="Origem dos dados" htmlFor={`${formId}-origem`} required error={erroOrigem}>
                       <Select
                         id={`${formId}-origem`}

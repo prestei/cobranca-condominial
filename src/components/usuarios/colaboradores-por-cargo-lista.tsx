@@ -30,7 +30,7 @@ import {
   TableRow,
   type TableAction,
 } from "@/components/ui/table";
-import { iniciaisNome, type Cadastros, type Usuario } from "@/data/catalogo";
+import { formatarData, iniciaisNome, type Cadastros, type Usuario } from "@/data/catalogo";
 
 export type GrupoColaboradoresCargo = {
   cargoId: number;
@@ -131,7 +131,7 @@ function TabelaDesktop({
               <TableCell className="!align-middle py-md text-on-surface-variant">
                 <span className="inline-flex items-center justify-start gap-sm">
                   <Icon icon={Calendar} size="sm" className="shrink-0 text-on-surface-variant" aria-hidden />
-                  —
+                  {item.ultimoAcessoEm?.trim() ? formatarData(item.ultimoAcessoEm) : "—"}
                 </span>
               </TableCell>
               <TableActionsCell label={`Ações de ${item.nome}`} actions={acoes(item)} className="!align-middle py-md" />

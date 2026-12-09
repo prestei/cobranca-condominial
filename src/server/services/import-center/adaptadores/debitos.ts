@@ -25,6 +25,7 @@ import {
   FORMATO_IMPORTACAO_DEBITOS_V1,
   interpretarPlanilhaDebitos,
   origemImportacaoValida,
+  realinharIdsCadastroDebitoImportRow,
   type DebitoImportRow,
 } from "@/lib/importacoes/importar-debitos-planilha";
 import { montarCamposHistoricoFinal } from "@/lib/importacao-centro/historico-auditoria";
@@ -112,6 +113,46 @@ export function enriquecerLinhasConferenciaDebitos(
     ...item,
     resumo: mesclarResumoLinhaImportacao(item.resumo, item.validacao?.dadosOriginais),
   }));
+}
+
+/** Alinha IDs de condomínio/unidade da sessão de prévia ao cadastro já provisionado no banco na confirmação. */
+export function sincronizarLinhasConfirmacaoDebitos(
+  parseadas: LinhaParseada<DebitoImportRow>[],
+  linhas: LinhaConferencia<DebitoImportRow>[] | undefined,
+  contextoAtual: ContextoImportacaoDebitos,
+  contextoSessao: ContextoImportacaoDebitos,
+): {
+  parseadas: LinhaParseada<DebitoImportRow>[];
+  linhas?: LinhaConferencia<DebitoImportRow>[];
+} {
+  const cadastrosAtuais = contextoAtual.leitura.cadastros;
+  const cadastrosSessao = contextoSessao.leitura.cadastros;
+
+  const payloadPorLinha = new Map<number, DebitoImportRow>();
+  const parseadasAtualizadas = parseadas.map((item) => {
+    if (!item.payload) return item;
+    const payload = realinharIdsCadastroDebitoImportRow(item.payload, cadastrosAtuais, cadastrosSessao);
+    payloadPorLinha.set(item.linha, payload);
+    return { ...item, payload };
+  });
+
+  if (!linhas) {
+    return { parseadas: parseadasAtualizadas, linhas: undefined };
+  }
+
+  const linhasComPayload = linhas.map((item) => {
+    const payload =
+      item.payload != null
+        ? realinharIdsCadastroDebitoImportRow(item.payload, cadastrosAtuais, cadastrosSessao)
+        : payloadPorLinha.get(item.linha);
+    if (!payload) return item;
+    return { ...item, payload };
+  });
+
+  return {
+    parseadas: parseadasAtualizadas,
+    linhas: enriquecerLinhasConferenciaDebitos(linhasComPayload),
+  };
 }
 
 function debitoEquivalente(a: Debito, row: DebitoImportRow): boolean {

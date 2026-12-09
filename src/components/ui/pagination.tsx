@@ -10,6 +10,10 @@ type PaginationProps = {
   total: number;
   onPageChange: (page: number) => void;
   pageSize?: number;
+  /** Quando as páginas têm tamanho variável (ex.: agrupamento), informe a quantidade de páginas. */
+  pageCount?: number;
+  /** Sobrescreve o intervalo «de–até» exibido no resumo. */
+  range?: { from: number; to: number };
   /** Texto após o total (ex.: «colaboradores» → «1–6 de 6 colaboradores»). */
   itemLabel?: string;
   /** `range` (padrão): intervalo na página; `total`: só o total com `itemLabel`. */
@@ -32,13 +36,16 @@ export function Pagination({
   total,
   onPageChange,
   pageSize = PAGE_SIZE,
+  pageCount: pageCountInformado,
+  range: rangeInformado,
   itemLabel,
   summaryMode = "range",
 }: PaginationProps) {
-  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const pageCount = Math.max(1, pageCountInformado ?? Math.ceil(total / pageSize));
   const current = Math.min(Math.max(page, 1), pageCount);
-  const from = total === 0 ? 0 : (current - 1) * pageSize + 1;
-  const to = Math.min(current * pageSize, total);
+  const from =
+    rangeInformado?.from ?? (total === 0 ? 0 : (current - 1) * pageSize + 1);
+  const to = rangeInformado?.to ?? Math.min(current * pageSize, total);
 
   const pages: Array<number | "gap"> = [];
   if (pageCount <= 7) {

@@ -15,6 +15,15 @@ export type { PreviewImportacaoModulo as PreviewImportacaoCondominios, Resultado
 export const previewImportacaoCondominios = servicoCondominios.preview;
 export const confirmarImportacaoCondominios = servicoCondominios.confirmar;
 
+const servicoContatosUnidades = criarServicoImportacaoModulo("contatos-unidades");
+export { ImportacaoCentroError as ImportacaoContatosUnidadesError };
+export type {
+  PreviewImportacaoModulo as PreviewImportacaoContatosUnidades,
+  ResultadoConfirmacaoModulo as ResultadoConfirmacaoContatosUnidades,
+};
+export const previewImportacaoContatosUnidades = servicoContatosUnidades.preview;
+export const confirmarImportacaoContatosUnidades = servicoContatosUnidades.confirmar;
+
 const servicoResponsaveis = criarServicoImportacaoModulo("responsaveis");
 export { ImportacaoCentroError as ImportacaoResponsaveisError };
 export type { PreviewImportacaoModulo as PreviewImportacaoResponsaveis, ResultadoConfirmacaoModulo as ResultadoConfirmacaoResponsaveis };

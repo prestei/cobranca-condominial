@@ -1,0 +1,1 @@
+ALTER TABLE "user" ADD COLUMN "ultimo_acesso_em" TIMESTAMP(3);

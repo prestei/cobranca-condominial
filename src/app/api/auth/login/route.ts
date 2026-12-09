@@ -1,5 +1,6 @@
 import { findUsuarioPorCredenciais } from "@/lib/auth/credentials";
 import { createSession } from "@/lib/auth/session";
+import { registrarUltimoAcessoUsuario } from "@/lib/db/repositories/identity-repository";
 import { resolverPermissoesUsuario } from "@/lib/permissions/access";
 
 export async function POST(request: Request) {
@@ -24,6 +25,8 @@ export async function POST(request: Request) {
   }
 
   const permissoes = await resolverPermissoesUsuario(usuario.id);
+
+  await registrarUltimoAcessoUsuario(usuario.id);
 
   await createSession({
     userId: usuario.id,

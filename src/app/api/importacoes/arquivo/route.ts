@@ -12,7 +12,13 @@ import { upsertImport } from "@/lib/db/repositories/import-repository";
 import { receberUploadImportacao } from "@/lib/importacoes/entrada-arquivo";
 import { registrarErroTecnicoImportacao } from "@/lib/importacoes/module-facades";
 
-const MODULOS_VALIDOS = new Set<ModuloImportacaoArquivo>(["debitos", "unidades", "condominios", "responsaveis"]);
+const MODULOS_VALIDOS = new Set<ModuloImportacaoArquivo>([
+  "debitos",
+  "contatos-unidades",
+  "unidades",
+  "condominios",
+  "responsaveis",
+]);
 
 export async function POST(request: Request) {
   const session = await requireSession();

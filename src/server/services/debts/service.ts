@@ -1,5 +1,6 @@
 import {
   agoraIso,
+  correspondeBuscaTexto,
   debitoEmAberto,
   debitoPrescrito,
   origensDebito,
@@ -22,7 +23,9 @@ import {
   listDebtsByUnit,
   updateDebt,
 } from "@/lib/db/repositories/debt-repository";
-import { findUnitById, updateUnit } from "@/lib/db/repositories/unit-repository";
+import { listCondominiums } from "@/lib/db/repositories/condominium-repository";
+import { listResponsibleParties } from "@/lib/db/repositories/responsible-party-repository";
+import { findUnitById, listUnitLinks, listUnits, updateUnit } from "@/lib/db/repositories/unit-repository";
 import { invalidateServiceContextCache, scopeCondominiumIds, scopeUnitIds } from "@/lib/db/service-context";
 import {
   calcularIndicadoresInadimplencia,
@@ -292,14 +295,34 @@ export async function listarDebitos(userId: number, filtros?: DebitoFiltros): Pr
   if (filtros?.vencimentoAte) {
     lista = lista.filter((item) => item.dataVencimento <= filtros.vencimentoAte!);
   }
-  const termo = filtros?.busca?.trim().toLocaleLowerCase("pt-BR");
+  const termo = filtros?.busca?.trim();
   if (termo) {
-    lista = lista.filter((item) => {
-      const texto = `${item.referencia} ${item.descricao} ${item.identificadorExterno} ${item.origem}`.toLocaleLowerCase(
-        "pt-BR",
-      );
-      return texto.includes(termo);
-    });
+    const [condominios, unidades, vinculos, responsaveis] = await Promise.all([
+      listCondominiums(),
+      listUnits(),
+      listUnitLinks(),
+      listResponsibleParties(),
+    ]);
+    const condoPorId = new Map(condominios.map((item) => [item.id, item.nome]));
+    const unidadePorId = new Map(unidades.map((item) => [item.id, item]));
+    const respPorId = new Map(responsaveis.map((item) => [item.id, item.nome]));
+    const responsaveisPorUnidade = new Map<number, string[]>();
+    for (const vinculo of vinculos) {
+      const nome = respPorId.get(vinculo.responsavelId);
+      if (!nome) continue;
+      const atual = responsaveisPorUnidade.get(vinculo.unidadeId) ?? [];
+      atual.push(nome);
+      responsaveisPorUnidade.set(vinculo.unidadeId, atual);
+    }
+    lista = lista.filter((item) =>
+      correspondeBuscaTexto(termo, {
+        unidade: unidadePorId.get(item.unidadeId),
+        condominio: condoPorId.get(item.condominioId),
+        responsaveis: responsaveisPorUnidade.get(item.unidadeId),
+        referencia: item.referencia,
+        extras: [item.descricao, item.identificadorExterno, item.origem],
+      }),
+    );
   }
 
   const ordenada = [...lista].sort((a, b) => b.dataVencimento.localeCompare(a.dataVencimento) || a.id - b.id);

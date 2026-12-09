@@ -50,6 +50,7 @@ export function mapRoleToCargo(row: Role): Cargo {
 }
 
 export function mapUserToUsuario(row: User): Usuario {
+  const ultimoAcessoEm = isoDateTime(row.lastLoginAt);
   return {
     id: row.id,
     codigo: row.code,
@@ -61,6 +62,7 @@ export function mapUserToUsuario(row: User): Usuario {
     senha: row.password ?? "",
     avatar: row.avatar,
     ativo: row.active,
+    ...(ultimoAcessoEm ? { ultimoAcessoEm } : {}),
   };
 }
 
@@ -257,8 +259,6 @@ export function mapProposalToProposta(row: NegotiationProposal): PropostaNegocia
     acordoConfirmadoEm: row.agreementConfirmedAt ? isoDateTime(row.agreementConfirmedAt) : "",
     acordoConfirmadoPorId: row.agreementConfirmedById,
     termosAprovados: row.approvedTerms ?? "",
-    minutaHtml: row.minutaHtml ?? "",
-    minutaSalva: (row.minutaPdf?.byteLength ?? 0) > 0,
     advogadoResponsavelId: row.responsibleLawyerUserId ?? null,
     valorDividaOriginal: row.originalDebtAmount != null ? money(row.originalDebtAmount) : "",
     valorDividaAtualizada: row.updatedDebtAmount != null ? money(row.updatedDebtAmount) : "",

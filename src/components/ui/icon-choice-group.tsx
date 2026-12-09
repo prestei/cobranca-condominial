@@ -23,6 +23,8 @@ type IconChoiceGroupProps = {
   multiple?: boolean;
   /** `grid`: grade; `row`: ícones na mesma linha; `segmented`: barra (2+ opções curtas). */
   layout?: "grid" | "row" | "segmented";
+  /** Segmentado: `lg` deixa a área clicável mais alta. */
+  size?: "default" | "lg";
   labelledBy?: string;
   ariaLabel?: string;
   className?: string;
@@ -185,6 +187,7 @@ export function IconChoiceGroup({
   invalid = false,
   multiple = false,
   layout = "grid",
+  size = "default",
   labelledBy,
   ariaLabel,
   className = "",
@@ -204,6 +207,7 @@ export function IconChoiceGroup({
         {options.map((option) => {
           const selecionado = opcaoSelecionada(value, option.value);
           const optionId = id ? `${id}-${option.value.replace(/\s+/g, "-").toLowerCase()}` : undefined;
+          const segmentoGrande = size === "lg";
           return (
             <button
               key={option.value}
@@ -214,12 +218,28 @@ export function IconChoiceGroup({
               aria-checked={selecionado}
               onClick={() => onChange(option.value)}
               className={[
-                `flex h-input min-w-0 flex-1 items-center justify-center gap-sm rounded-lg border px-md text-body-md font-semibold transition-colors ${foco}`,
+                `flex min-w-0 flex-1 items-center justify-center rounded-lg border px-md font-semibold transition-colors ${foco}`,
+                segmentoGrande
+                  ? "min-h-[3.75rem] gap-md py-sm text-label-lg"
+                  : "h-input gap-sm text-body-md",
                 classeOpcao(selecionado, grupoInvalido),
               ].join(" ")}
             >
-              <IconeOpcao option={option} selecionado={selecionado} />
-              <span className="truncate">{rotulo(option)}</span>
+              {segmentoGrande ? (
+                <span
+                  className={`flex size-10 shrink-0 items-center justify-center rounded-md [&_svg]:size-5 ${
+                    selecionado ? "bg-primary-container" : "bg-surface-container"
+                  }`}
+                  aria-hidden
+                >
+                  <IconeOpcao option={option} selecionado={selecionado} />
+                </span>
+              ) : (
+                <IconeOpcao option={option} selecionado={selecionado} />
+              )}
+              <span className={segmentoGrande ? "text-pretty text-center leading-snug" : "truncate"}>
+                {rotulo(option)}
+              </span>
             </button>
           );
         })}

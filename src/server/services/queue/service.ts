@@ -1,5 +1,6 @@
 import { AtribuicaoCobranca, Cadastros, Unidade } from "@/data/catalogo";
 import {
+  correspondeBuscaTexto,
   debitoAbertoNaData,
   debitoEmAberto,
   diasDeAtraso,
@@ -155,14 +156,15 @@ function aplicarFiltros(
     if (filtros.retorno === "sem") lista = lista.filter((item) => !item.proximoRetorno);
     else lista = lista.filter((item) => item.retornoSituacao === filtros.retorno);
   }
-  const termo = filtros?.busca?.trim().toLocaleLowerCase("pt-BR");
+  const termo = filtros?.busca?.trim();
   if (termo) {
     lista = lista.filter((item) => {
       const condominio = cadastros.condominios.find((c) => c.id === item.condominioId)?.nome ?? "";
-      const texto = `${condominio} ${item.identificacao} ${item.bloco} ${item.nomeAtendente ?? ""} ${item.codigoRe ?? ""}`.toLocaleLowerCase(
-        "pt-BR",
-      );
-      return texto.includes(termo);
+      return correspondeBuscaTexto(termo, {
+        unidade: item,
+        condominio,
+        extras: [item.nomeAtendente, item.codigoRe],
+      });
     });
   }
   return lista;

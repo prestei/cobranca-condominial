@@ -1,62 +1,10 @@
 "use client";
 
 import type { ReactNode } from "react";
-import {
-  AlertTriangle,
-  CheckCircle2,
-  Clock,
-  FileText,
-  Handshake,
-  Home,
-  LineChart,
-  PieChart,
-} from "lucide-react";
-import {
-  GraficoBarras,
-  GraficoLinhasMultiplas,
-  GraficoRosca,
-  Sparkline,
-  type TomGrafico,
-} from "@/components/ui/charts";
+import { AlertTriangle, CheckCircle2, Handshake, Home, LineChart, PieChart } from "lucide-react";
+import { GraficoLinhasMultiplas, GraficoRosca, Sparkline, type TomGrafico } from "@/components/ui/charts";
 import { Icon } from "@/components/ui/icon";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type { ResumoPainelSituacao, SituacaoPainelId } from "@/lib/debitos/painel-situacao";
 import type { ResumoPainelUnidade, UnidadePainelId } from "@/lib/debitos/painel-unidade";
-
-const DETALHE_KPI: Record<SituacaoPainelId, string> = {
-  em_aberto: "Dívidas pendentes",
-  em_negociacao: "Acordos ativos",
-  quitadas: "Dívidas pagas",
-  prescritas: "Dívidas prescritas",
-};
-
-const TOM_FATIA: Record<SituacaoPainelId, TomGrafico> = {
-  em_aberto: "critical",
-  em_negociacao: "navy",
-  quitadas: "settled",
-  prescritas: "brass",
-};
-
-const ICON_KPI: Record<SituacaoPainelId, typeof AlertTriangle> = {
-  em_aberto: AlertTriangle,
-  em_negociacao: Handshake,
-  quitadas: Clock,
-  prescritas: FileText,
-};
-
-const FUNDO_KPI: Record<SituacaoPainelId, string> = {
-  em_aberto: "border-error-container/30 bg-error-container/20",
-  em_negociacao: "border-primary-container/25 bg-primary-fixed/30",
-  quitadas: "border-status-settled/25 bg-status-settled/10",
-  prescritas: "border-brass/25 bg-gold-subtle/40",
-};
-
-const ICON_FUNDO: Record<SituacaoPainelId, string> = {
-  em_aberto: "bg-error-container text-status-critical",
-  em_negociacao: "bg-primary-fixed/50 text-primary-container",
-  quitadas: "bg-status-settled/15 text-status-settled",
-  prescritas: "bg-gold-subtle text-brass",
-};
 
 const DETALHE_KPI_UNIDADE: Record<UnidadePainelId, string> = {
   em_aberto: "Unidades devedoras",
@@ -96,22 +44,6 @@ const ICON_FUNDO_UNIDADE: Record<UnidadePainelId, string> = {
 function percentual(valor: number) {
   return `${valor.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
 }
-
-const formatarPercentualGrafico = (valor: number) =>
-  `${valor.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
-
-const OPCOES_GRAFICO_EVOLUCAO_PERCENTUAL = {
-  mostrarEixoY: true,
-  escalaEixo: "percentual" as const,
-  serieMedia: "Em aberto",
-  serieDestaque: "Em aberto",
-  gradienteAreaPrimaria: true,
-  legendaCompacta: true,
-  formatarEixoY: (valor: number) =>
-    `${valor.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}%`,
-  formatarValorDestaque: formatarPercentualGrafico,
-  formatarValorSerie: formatarPercentualGrafico,
-};
 
 const OPCOES_GRAFICO_EVOLUCAO_CONTAGEM = {
   mostrarEixoY: true,
@@ -242,157 +174,32 @@ function KpiPainelCard<T extends string>({
   );
 }
 
-type VisaoGraficoPainel = "situacao" | "unidades" | "faixas";
-
 type Props = {
   chaveGraficos: string;
   vazioGrafico: ReactNode;
-  resumo: ResumoPainelSituacao;
-  visaoGrafico: VisaoGraficoPainel;
-  onVisaoGraficoChange: (visao: VisaoGraficoPainel) => void;
-  unidades: {
-    resumo: ResumoPainelUnidade;
-    subtitulo: string;
-  };
-  faixas: {
-    subtitulo: string;
-    itens: Array<{ nome: string; valor: number; detalhe: string; tom: "brass" | "critical" }>;
-  };
+  resumo: ResumoPainelUnidade;
+  subtituloEvolucao: string;
 };
-
-export type { VisaoGraficoPainel };
 
 export function InadimplenciaPainelGraficos({
   chaveGraficos,
   vazioGrafico,
   resumo,
-  visaoGrafico,
-  onVisaoGraficoChange,
-  unidades,
-  faixas,
+  subtituloEvolucao,
 }: Props) {
-  const fatiasRosca = resumo.fatias
-    .filter((fatia) => fatia.quantidade > 0)
-    .map((fatia) => ({
-      nome: fatia.nome,
-      valor: fatia.quantidade,
-      detalhe: fatia.percentual == null ? String(fatia.quantidade) : percentual(fatia.percentual),
-      resumo:
-        fatia.percentual == null
-          ? undefined
-          : `${fatia.quantidade} registro(s) · ${percentual(fatia.percentual)}`,
-      tom: TOM_FATIA[fatia.id],
-    }));
-
-  const evolucaoPercentualTemDado = resumo.evolucao.some(
-    (ponto) => ponto.percentualEmAberto != null && ponto.percentualEmAberto > 0,
-  );
-  const evolucaoContagemTemDado = resumo.evolucao.some(
-    (ponto) =>
-      ponto.emAberto > 0 ||
-      ponto.emNegociacao > 0 ||
-      ponto.quitadas > 0 ||
-      ponto.prescritas > 0,
-  );
-
   return (
     <section
-      className="flex flex-col gap-md rounded-xl border border-border-subtle bg-surface-card p-md shadow-card min-[768px]:p-lg"
-      aria-label="Gráficos de inadimplência"
+      className="flex flex-col gap-lg rounded-xl border border-border-subtle bg-surface-card p-md shadow-card min-[768px]:p-lg"
+      aria-label="Gráficos de inadimplência por unidade"
     >
-      <Tabs
-        value={visaoGrafico}
-        onValueChange={(value) => onVisaoGraficoChange(value as VisaoGraficoPainel)}
-      >
-        <TabsList className="w-full min-[768px]:w-auto">
-          <TabsTrigger value="situacao">Por situação</TabsTrigger>
-          <TabsTrigger value="unidades">Por unidade</TabsTrigger>
-          <TabsTrigger value="faixas">Por faixa de atraso</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="situacao" className="flex flex-col gap-lg !bg-transparent !p-0 pt-md">
-          <div className="grid grid-cols-1 gap-lg min-[768px]:grid-cols-2 min-[768px]:items-stretch">
-            <CartaoGraficoPainel>
-              <TituloGraficoPainel
-                icone={LineChart}
-                titulo="Evolução da inadimplência"
-                subtitulo="% de registros em aberto no recorte · últimos 5 meses até a data-base"
-              />
-              {evolucaoPercentualTemDado ? (
-                <AreaGraficoPainel>
-                  <GraficoLinhasMultiplas
-                    chave={`${chaveGraficos}-evolucao-situacao`}
-                    vazio={vazioGrafico}
-                    categorias={resumo.evolucao.map((ponto) => ponto.mesRotulo)}
-                    {...OPCOES_GRAFICO_EVOLUCAO_PERCENTUAL}
-                    series={[
-                      {
-                        nome: "Em aberto",
-                        valores: resumo.evolucao.map((ponto) => ponto.percentualEmAberto ?? 0),
-                        tom: "critical",
-                        area: true,
-                      },
-                    ]}
-                  />
-                </AreaGraficoPainel>
-              ) : (
-                vazioGrafico
-              )}
-            </CartaoGraficoPainel>
-            <CartaoGraficoPainel>
-              <TituloGraficoPainel
-                icone={PieChart}
-                titulo="Resumo por situação"
-                subtitulo={
-                  resumo.totalRegistros > 0
-                    ? `${resumo.totalRegistros} registro(s) no recorte filtrado na data-base`
-                    : "Sem registros no recorte filtrado"
-                }
-              />
-              {resumo.totalRegistros > 0 ? (
-                <AreaGraficoPainel>
-                  <GraficoRosca
-                    chave={`${chaveGraficos}-situacao`}
-                    vazio={vazioGrafico}
-                    centro={String(resumo.totalRegistros)}
-                    legenda="Registros"
-                    legendaComPercentualEmDestaque
-                    fatias={fatiasRosca.length > 0 ? fatiasRosca : [{ nome: "—", valor: 1, detalhe: "0", tom: "mist" as const }]}
-                  />
-                </AreaGraficoPainel>
-              ) : (
-                vazioGrafico
-              )}
-            </CartaoGraficoPainel>
-          </div>
-          <div className="grid grid-cols-1 gap-sm min-[480px]:grid-cols-2 min-[1024px]:grid-cols-4">
-            {resumo.kpis.map((kpi) => (
-              <KpiPainelCard
-                key={kpi.id}
-                id={kpi.id}
-                valor={kpi.valor}
-                detalhe={DETALHE_KPI[kpi.id]}
-                percentualParticipacao={kpi.percentualParticipacao}
-                serie={kpi.seriePercentual}
-                chave={chaveGraficos}
-                fundo={FUNDO_KPI[kpi.id]}
-                iconFundo={ICON_FUNDO[kpi.id]}
-                Icone={ICON_KPI[kpi.id]}
-                tom={TOM_FATIA[kpi.id]}
-              />
-            ))}
-          </div>
-        </TabsContent>
-
-        <TabsContent value="unidades" className="flex flex-col gap-lg !bg-transparent !p-0 pt-md">
           <div className="grid grid-cols-1 gap-lg min-[768px]:grid-cols-2 min-[768px]:items-stretch">
             <CartaoGraficoPainel>
               <TituloGraficoPainel
                 icone={LineChart}
                 titulo="Evolução da inadimplência por unidade"
-                subtitulo={unidades.subtitulo}
+                subtitulo={subtituloEvolucao}
               />
-              {unidades.resumo.evolucao.some(
+              {resumo.evolucao.some(
                 (ponto) =>
                   ponto.emAberto > 0 ||
                   ponto.emNegociacao > 0 ||
@@ -403,25 +210,23 @@ export function InadimplenciaPainelGraficos({
                   <GraficoLinhasMultiplas
                     chave={`${chaveGraficos}-evolucao-unidades`}
                     vazio={vazioGrafico}
-                    categorias={unidades.resumo.evolucao.map((ponto) => ponto.mesRotulo)}
+                    categorias={resumo.evolucao.map((ponto) => ponto.mesRotulo)}
                     {...OPCOES_GRAFICO_EVOLUCAO_CONTAGEM}
                     series={[
                     {
                       nome: "Com débito vencido",
-                      valores: unidades.resumo.evolucao.map(
-                        (ponto) => ponto.emAberto + ponto.emNegociacao,
-                      ),
+                      valores: resumo.evolucao.map((ponto) => ponto.emAberto + ponto.emNegociacao),
                       tom: "critical",
                       area: true,
                     },
                     {
                       nome: "Sem débito vencido",
-                      valores: unidades.resumo.evolucao.map((ponto) => ponto.emDia),
+                      valores: resumo.evolucao.map((ponto) => ponto.emDia),
                       tom: "settled",
                     },
                     {
                       nome: "Quitada",
-                      valores: unidades.resumo.evolucao.map((ponto) => ponto.quitada),
+                      valores: resumo.evolucao.map((ponto) => ponto.quitada),
                       tom: "brass",
                     },
                   ]}
@@ -436,22 +241,22 @@ export function InadimplenciaPainelGraficos({
                 icone={PieChart}
                 titulo="Resumo por unidade"
                 subtitulo={
-                  unidades.resumo.totalUnidades > 0
-                    ? `${unidades.resumo.totalUnidades} unidade(s) no recorte filtrado na data-base`
+                  resumo.totalUnidades > 0
+                    ? `${resumo.totalUnidades} unidade(s) no recorte filtrado na data-base`
                     : "Sem unidades no recorte filtrado"
                 }
               />
-              {unidades.resumo.totalUnidades > 0 ? (
+              {resumo.totalUnidades > 0 ? (
                 <AreaGraficoPainel>
                   <GraficoRosca
                     chave={`${chaveGraficos}-unidades`}
                     vazio={vazioGrafico}
-                    centro={String(unidades.resumo.totalUnidades)}
+                    centro={String(resumo.totalUnidades)}
                     legenda="Unidades"
                     legendaComPercentualEmDestaque
                     fatias={
-                    unidades.resumo.fatias.filter((fatia) => fatia.quantidade > 0).length > 0
-                      ? unidades.resumo.fatias
+                    resumo.fatias.filter((fatia) => fatia.quantidade > 0).length > 0
+                      ? resumo.fatias
                           .filter((fatia) => fatia.quantidade > 0)
                           .map((fatia) => ({
                             nome: fatia.nome,
@@ -473,7 +278,7 @@ export function InadimplenciaPainelGraficos({
             </CartaoGraficoPainel>
           </div>
           <div className="grid grid-cols-1 gap-sm min-[480px]:grid-cols-2 min-[1024px]:grid-cols-4">
-            {unidades.resumo.kpis.map((kpi) => (
+            {resumo.kpis.map((kpi) => (
               <KpiPainelCard
                 key={kpi.id}
                 id={kpi.id}
@@ -489,18 +294,6 @@ export function InadimplenciaPainelGraficos({
               />
             ))}
           </div>
-        </TabsContent>
-
-        <TabsContent value="faixas" className="!bg-transparent !p-0 pt-md">
-          <div className="flex min-w-0 flex-col gap-md">
-            <div>
-              <h3 className="text-label-lg text-on-surface">Valor por faixa de atraso</h3>
-              <p className="mt-xs text-body-sm text-on-surface-variant">{faixas.subtitulo}</p>
-            </div>
-            <GraficoBarras chave={`${chaveGraficos}-faixas`} vazio={vazioGrafico} itens={faixas.itens} />
-          </div>
-        </TabsContent>
-      </Tabs>
     </section>
   );
 }

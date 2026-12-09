@@ -5,6 +5,7 @@ import { readSessionToken } from "@/lib/auth/jwt";
 import { resolverPermissoesUsuario } from "@/lib/permissions/access";
 import { podeAcessarRota } from "@/lib/permissions/check";
 import { moduloDaRota } from "@/lib/permissions/modulos";
+import { rotaMinutaVariaveisScript, tokenMinutaScriptValido } from "@/lib/auth/minuta-script-token";
 
 const PUBLIC_PREFIXES = [
   "/login",
@@ -35,6 +36,10 @@ function respostaNaoAutenticadoApi() {
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  if (isApiRoute(pathname) && rotaMinutaVariaveisScript(pathname) && tokenMinutaScriptValido(request)) {
+    return NextResponse.next();
+  }
 
   if (isPublicPath(pathname)) {
     if (pathname === "/login" || pathname.startsWith("/login/")) {

@@ -73,6 +73,8 @@ export type Usuario = {
   avatar?: string | null;
   /** Colaborador inativo não autentica; o RE permanece reservado. */
   ativo?: boolean;
+  /** ISO da última autenticação bem-sucedida; vazio até o primeiro login após o cadastro. */
+  ultimoAcessoEm?: string;
 };
 
 export type AtribuicaoCobranca = {
@@ -190,12 +192,6 @@ export type PropostaNegociacao = {
   acordoConfirmadoEm: string;
   acordoConfirmadoPorId: number | null;
   termosAprovados: string;
-  /** @deprecated persistência antiga em HTML; use minutaSalva. */
-  minutaHtml: string;
-  /** Indica PDF da minuta salvo nesta proposta. */
-  minutaSalva?: boolean;
-  /** Base64 do PDF — só para persistência no servidor. */
-  minutaSalvaBase64?: string;
   /** Advogado responsável pelo condomínio no momento do registro. */
   advogadoResponsavelId: number | null;
   /** Soma dos débitos vinculados (valor original / atualizado). */
@@ -503,7 +499,7 @@ export const statusParcelaAcordo = ["Pendente", "Paga", "Vencida", "Cancelada"] 
 /** Padrão administrativo quando o advogado não tem regra individual. */
 export const NEGOCIACAO_DESCONTO_MAX_PADRAO = 30;
 export const NEGOCIACAO_PARCELAS_MAX_PADRAO = 24;
-export const tiposImportacao = ["debitos", "responsaveis", "unidades", "condominios"] as const;
+export const tiposImportacao = ["debitos", "contatos-unidades", "responsaveis", "unidades", "condominios"] as const;
 export const statusImportacao = [
   "Em processamento",
   "Aguardando conferencia",
@@ -1086,6 +1082,105 @@ export function nomeUnidade(id: number | string, cadastros?: Cadastros) {
   const unidade = cadastros.unidades.find((item) => item.id === numeric);
   if (!unidade) return "—";
   return `${nomeCondominio(unidade.condominioId, cadastros)} · ${unidade.identificacao}`;
+}
+
+function normalizarTextoBusca(texto: string): string {
+  return texto
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("pt-BR")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
+function semZerosEsquerda(token: string): string {
+  return /^\d+$/.test(token) ? token.replace(/^0+(?=\d)/, "") : token;
+}
+
+/** Compara termo de busca ignorando acentos, separadores (`203 01` ≡ `203-01`) e zeros à esquerda em tokens numéricos. */
+export function correspondeBuscaTexto(
+  termo: string,
+  campos: {
+    unidade?: Pick<Unidade, "identificacao" | "bloco"> | null;
+    condominio?: string;
+    responsaveis?: string[];
+    referencia?: string;
+    extras?: Array<string | null | undefined>;
+  },
+): boolean {
+  const bruto = termo.trim();
+  if (!bruto) return true;
+  const queryNorm = normalizarTextoBusca(bruto);
+  if (!queryNorm) return false;
+
+  const identNorm = normalizarTextoBusca(campos.unidade?.identificacao ?? "");
+  const blocoBruto = campos.unidade?.bloco?.trim() ?? "";
+  const blocoNorm = /^[-—–]$/.test(blocoBruto) ? "" : normalizarTextoBusca(blocoBruto);
+  const blocoDistinto = Boolean(blocoNorm) && !identNorm.includes(blocoNorm);
+  const condoNorm = normalizarTextoBusca(campos.condominio ?? "");
+  const respNorm = normalizarTextoBusca((campos.responsaveis ?? []).join(" "));
+  const extrasNorm = normalizarTextoBusca((campos.extras ?? []).filter(Boolean).join(" "));
+  const refBruta = (campos.referencia ?? "").trim().toLocaleLowerCase("pt-BR");
+  const refNorm = normalizarTextoBusca(campos.referencia ?? "");
+
+  const textoCompleto = [
+    condoNorm,
+    identNorm,
+    blocoDistinto ? `${identNorm} ${blocoNorm}`.trim() : "",
+    blocoDistinto ? `${blocoNorm} ${identNorm}`.trim() : "",
+    respNorm,
+    extrasNorm,
+    refNorm,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  if (textoCompleto.includes(queryNorm)) return true;
+
+  const queryCompacta = queryNorm.replace(/\s+/g, "");
+  if (queryCompacta.length >= 2) {
+    const variantesUnidade = [
+      identNorm.replace(/\s+/g, ""),
+      blocoDistinto ? `${identNorm}${blocoNorm}`.replace(/\s+/g, "") : "",
+      blocoDistinto ? `${blocoNorm}${identNorm}`.replace(/\s+/g, "") : "",
+    ].filter(Boolean);
+    const soDigitos = /^\d+$/.test(queryCompacta);
+    if (
+      variantesUnidade.some((v) =>
+        soDigitos ? v === queryCompacta : v === queryCompacta || v.startsWith(queryCompacta),
+      )
+    ) {
+      return true;
+    }
+  }
+
+  const queryBrutaTokens = bruto
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("pt-BR")
+    .split(/\s+/)
+    .filter(Boolean);
+  const palavras = [condoNorm, identNorm, blocoNorm, respNorm, extrasNorm]
+    .filter(Boolean)
+    .join(" ")
+    .split(" ")
+    .filter(Boolean);
+
+  return queryBrutaTokens.every((rawToken) => {
+    if (refBruta && (rawToken.includes("/") || rawToken.length >= 4) && refBruta.includes(rawToken)) {
+      return true;
+    }
+    const subTokens = normalizarTextoBusca(rawToken).split(" ").filter(Boolean);
+    if (subTokens.length === 0) return true;
+    return subTokens.every((tok) => {
+      if (/^\d+$/.test(tok)) {
+        const tokSemZero = semZerosEsquerda(tok);
+        return palavras.some((p) =>
+          /^\d+$/.test(p) ? semZerosEsquerda(p) === tokSemZero : p.includes(tok),
+        );
+      }
+      return palavras.some((p) => p.includes(tok));
+    });
+  });
 }
 
 export function nomeResponsavel(id: number | string, cadastros?: Cadastros) {

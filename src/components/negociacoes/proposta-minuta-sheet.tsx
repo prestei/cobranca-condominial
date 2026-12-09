@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Download, FileText, RefreshCw } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { ExternalLink, FileText, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -17,60 +17,32 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
-import { downloadBlob } from "@/lib/download-blob";
 import type { PropostaNegociacao } from "@/data/catalogo";
 
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   proposta: PropostaNegociacao | null;
-  onSalvo?: () => void;
 };
 
-function base64ParaBlobUrl(base64: string): string {
-  const bin = atob(base64);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
-  const blob = new Blob([bytes], { type: "application/pdf" });
-  return URL.createObjectURL(blob);
-}
+type MinutaPropostaMeta = {
+  tituloModelo?: string;
+  urlGoogleDocs?: string | null;
+};
 
-export function PropostaMinutaSheet({ open, onOpenChange, proposta, onSalvo }: Props) {
+export function PropostaMinutaSheet({ open, onOpenChange, proposta }: Props) {
   const { toast } = useToast();
-  const [pdfBase64, setPdfBase64] = useState("");
-  const [tituloModelo, setTituloModelo] = useState("");
-  const [nomeArquivo, setNomeArquivo] = useState("minuta.pdf");
+  const [meta, setMeta] = useState<MinutaPropostaMeta>({});
   const [carregando, setCarregando] = useState(false);
-  const [salvando, setSalvando] = useState(false);
-
-  const pdfUrl = useMemo(() => {
-    if (!pdfBase64.trim()) return "";
-    return base64ParaBlobUrl(pdfBase64);
-  }, [pdfBase64]);
-
-  useEffect(() => {
-    return () => {
-      if (pdfUrl) URL.revokeObjectURL(pdfUrl);
-    };
-  }, [pdfUrl]);
 
   const carregar = useCallback(async () => {
     if (!proposta?.id) return;
     setCarregando(true);
     try {
       const res = await fetch(`/api/propostas/${proposta.id}/minuta`);
-      const data = (await res.json()) as {
-        error?: string;
-        pdfBase64?: string;
-        minutaSalvaPdfBase64?: string;
-        tituloModelo?: string;
-        nomeArquivo?: string;
-      };
-      if (!res.ok) throw new Error(data.error ?? "Não foi possível gerar a minuta.");
-      const salva = data.minutaSalvaPdfBase64?.trim();
-      setPdfBase64(salva || data.pdfBase64 || "");
-      setTituloModelo(data.tituloModelo ?? "");
-      setNomeArquivo(data.nomeArquivo ?? "minuta.pdf");
+      const data = (await res.json()) as MinutaPropostaMeta & { error?: string };
+      if (!res.ok) throw new Error(data.error ?? "Não foi possível consultar a minuta.");
+      setMeta(data);
     } catch (error) {
       toast({
         variant: "error",
@@ -87,55 +59,6 @@ export function PropostaMinutaSheet({ open, onOpenChange, proposta, onSalvo }: P
     void carregar();
   }, [open, proposta, carregar]);
 
-  async function salvar() {
-    if (!proposta?.id || !pdfBase64.trim()) return;
-    setSalvando(true);
-    try {
-      const res = await fetch(`/api/propostas/${proposta.id}/minuta`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pdfBase64 }),
-      });
-      const data = (await res.json()) as { error?: string };
-      if (!res.ok) throw new Error(data.error ?? "Não foi possível salvar.");
-      const bin = atob(pdfBase64);
-      const bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
-      downloadBlob(new Blob([bytes], { type: "application/pdf" }), nomeArquivo);
-      toast({ title: "Minuta salva", description: "O PDF foi salvo no acordo e baixado." });
-      onSalvo?.();
-    } catch (error) {
-      toast({
-        variant: "error",
-        title: "Minuta",
-        description: error instanceof Error ? error.message : "Falha ao salvar.",
-      });
-    } finally {
-      setSalvando(false);
-    }
-  }
-
-  async function baixar() {
-    if (!proposta?.id) return;
-    try {
-      const res = await fetch(`/api/propostas/${proposta.id}/minuta/download?salva=1`);
-      if (!res.ok) {
-        const data = (await res.json()) as { error?: string };
-        throw new Error(data.error ?? "Download indisponível.");
-      }
-      const blob = await res.blob();
-      const disposition = res.headers.get("Content-Disposition") ?? "";
-      const match = /filename="([^"]+)"/.exec(disposition);
-      downloadBlob(blob, match?.[1] ?? nomeArquivo);
-    } catch (error) {
-      toast({
-        variant: "error",
-        title: "Download",
-        description: error instanceof Error ? error.message : "Falha no download.",
-      });
-    }
-  }
-
   const encerrada = proposta?.status === "Recusada" || proposta?.status === "Cancelada";
 
   return (
@@ -147,43 +70,51 @@ export function PropostaMinutaSheet({ open, onOpenChange, proposta, onSalvo }: P
             <SheetHeaderText>
               <SheetTitle>Minuta do acordo</SheetTitle>
               <SheetDescription>
-                {tituloModelo ? `Modelo: ${tituloModelo}` : "Termo em PDF conforme o padrão do escritório."}
+                {meta.tituloModelo ? `Modelo: ${meta.tituloModelo}` : "Termo conforme o modelo cadastrado no escritório."}
               </SheetDescription>
             </SheetHeaderText>
           </SheetHeaderLead>
         </SheetHeader>
-        <SheetBody className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#525659] p-0">
-          {carregando ? (
-            <p className="p-md text-body-sm text-white/90">Gerando minuta…</p>
-          ) : pdfUrl ? (
-            <iframe title="Prévia da minuta em PDF" src={pdfUrl} className="h-full min-h-[70vh] w-full border-0" />
-          ) : (
-            <p className="p-md text-body-sm text-white/90">Nenhum PDF disponível.</p>
-          )}
+        <SheetBody className="flex min-h-0 flex-1 flex-col overflow-hidden bg-surface-subtle p-md">
+          {carregando ?
+            <p className="text-body-sm text-on-surface-variant">Carregando…</p>
+          : <div className="flex flex-1 flex-col justify-center gap-md text-body-sm text-on-surface-variant">
+              <p>
+                {meta.urlGoogleDocs ?
+                  "No Google Docs, use o menu Termo de acordo e confissão da dívida e escolha Preencher com dados da proposta. Cole o ID abaixo quando o documento pedir."
+                : "O modelo ainda não tem link do Google Docs. Peça ao administrador para configurar em Minutas."}
+              </p>
+              {proposta?.id ?
+                <div className="rounded-md border border-border-subtle bg-surface-card px-md py-sm">
+                  <p className="text-label-sm font-medium text-on-surface">ID da proposta</p>
+                  <p className="mt-xs break-all font-mono text-body-sm text-on-surface-variant">{proposta.id}</p>
+                </div>
+              : null}
+            </div>
+          }
         </SheetBody>
         <SheetFooter className="flex flex-wrap gap-2 border-t border-border-subtle px-md py-sm sm:justify-between">
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="outline" onClick={() => void carregar()} disabled={carregando || encerrada}>
               <RefreshCw className="size-4" />
-              Gerar novamente
+              Atualizar
             </Button>
-            <Button type="button" variant="outline" onClick={() => void baixar()} disabled={!pdfBase64.trim()}>
-              <Download className="size-4" />
-              Baixar PDF
+            {meta.urlGoogleDocs && !encerrada ?
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => window.open(meta.urlGoogleDocs!, "_blank", "noopener,noreferrer")}
+              >
+                <ExternalLink className="size-4" />
+                Abrir no Google Docs
+              </Button>
+            : null}
+          </div>
+          <SheetClose asChild>
+            <Button type="button" variant="ghost">
+              Fechar
             </Button>
-          </div>
-          <div className="flex gap-2">
-            <SheetClose asChild>
-              <Button type="button" variant="ghost">
-                Fechar
-              </Button>
-            </SheetClose>
-            {!encerrada ? (
-              <Button type="button" onClick={() => void salvar()} disabled={salvando || !pdfBase64.trim()}>
-                Salvar PDF
-              </Button>
-            ) : null}
-          </div>
+          </SheetClose>
         </SheetFooter>
       </SheetContent>
     </Sheet>

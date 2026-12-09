@@ -11,8 +11,8 @@ export type MinutaTemplate = {
   id: string;
   titulo: string;
   tipo: TipoMinutaId | string;
-  conteudoHtml: string;
-  temPdf: boolean;
+  googleDocumentId: string | null;
+  urlGoogleDocs: string | null;
   padrao: boolean;
   condominioIds: number[];
   criadoEm: string;

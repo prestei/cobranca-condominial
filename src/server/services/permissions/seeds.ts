@@ -28,7 +28,6 @@ const atendente: PermissoesCargo = {
   importacoes: { ler: true, criar: true, editar: true },
   disparos_whatsapp: { ler: true, editar: true },
   juridico: { criar: true },
-  minutas: { ler: true },
 };
 
 const advogado: PermissoesCargo = {

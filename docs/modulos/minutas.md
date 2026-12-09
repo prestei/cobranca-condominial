@@ -2,26 +2,21 @@
 
 ## Objetivo
 
-Cadastrar qual modelo de termo usar (**padrão** ou **por condomínio**) e gerar o **PDF** do acordo nas negociações, fiel ao layout do escritório (logo, tabela de composição, cláusulas, rodapés em duas páginas).
+Cadastrar qual **Google Docs** usar como modelo de termo (**padrão** ou **por condomínio**). O texto e as variáveis são editados **somente no Google Docs** (incluindo Apps Script do escritório).
 
 ## Conexões
 
 - **Mapa:** [mapa-do-projeto.md](../mapa-do-projeto.md)
-- **Negociações:** [negociacoes.md](negociacoes.md) — botão **Minuta** na proposta
-- **Banco:** [banco.md](../banco.md) — `agreement_minuta_template`, `negotiation_proposal.minuta_pdf`
-- **PDF padrão de fábrica:** `data/minutas/termo-acordo-modelo-referencia.pdf` (termo Humaitá 132 do escritório; gravado no banco na primeira abertura)
-- **Cabeçalho do PDF gerado:** `data/minutas/cabecalho-termo-acordo-referencia.png` (recorte fiel do modelo do escritório: marca, linha e título)
+- **Negociações:** [negociacoes.md](negociacoes.md) — ação **Minuta** na proposta (abre o link do modelo)
+- **Banco:** [banco.md](../banco.md) — `agreement_minuta_template`
 
 ## Rotas e telas
 
 | Rota | Descrição |
 | --- | --- |
-| `/minutas` | Listagem em cards |
-| `/minutas/nova` | Redireciona para listagem (cadastro só por importação) |
-| `/minutas/padrao/editar` | Minuta padrão de fábrica (seed da migration inicial) |
-| `/minutas/[id]/editar` | Edição de minuta específica |
-
-Arquivos: `src/app/(pages)/minutas/*`, `src/components/minutas/minuta-editor-page.tsx`, `src/server/services/minutas/gerar-pdf-termo-acordo.ts`.
+| `/minutas` | Listagem em cards; **Novo modelo** abre sheet lateral |
+| `/minutas/padrao/editar` | Link do documento padrão |
+| `/minutas/[id]/editar` | Edição de cadastro (não edita o texto do termo) |
 
 ## Permissões
 
@@ -29,35 +24,40 @@ Arquivos: `src/app/(pages)/minutas/*`, `src/components/minutas/minuta-editor-pag
 | --- | --- |
 | Listar / consultar modelos | `minutas.ler` |
 | Criar | `minutas.criar` |
-| Editar | `minutas.editar` |
+| Editar cadastro | `minutas.editar` |
 | Excluir | `minutas.excluir` |
-
-Geração e download na proposta usam `negociacoes.ler` / `negociacoes.editar` (ou equivalentes de atendimentos).
 
 ## API
 
 | Método | Path | Descrição |
 | --- | --- | --- |
 | GET | `/api/minutas` | Listar modelos |
-| POST | `/api/minutas/importar` | Importar PDF (multipart) |
-| GET | `/api/minutas/[id]/pdf` | PDF do modelo |
-| GET | `/api/minutas/padrao/pdf` | PDF da minuta padrão |
-| GET/PATCH | `/api/minutas/padrao` | Minuta padrão de fábrica (metadados) |
-| GET/PATCH/DELETE | `/api/minutas/[id]` | CRUD minutas específicas |
-| GET | `/api/minutas/preview-pdf` | Prévia PDF (dados de exemplo) no editor de minutas |
-| GET | `/api/propostas/[id]/minuta` | Gera PDF (base64 na resposta JSON) |
-| PATCH | `/api/propostas/[id]/minuta` | Salva `minuta_pdf` na proposta (body `pdfBase64`) |
-| GET | `/api/propostas/[id]/minuta/download` | Download `application/pdf` (`?salva=1` usa versão salva) |
+| POST | `/api/minutas` | Criar modelo |
+| GET/PATCH | `/api/minutas/padrao` | Minuta padrão |
+| GET/PATCH/DELETE | `/api/minutas/[id]` | CRUD metadados |
+| GET | `/api/propostas/[id]/minuta` | Modelo resolvido + URL do Google Docs |
+| GET | `/api/propostas/[id]/minuta/download` | PDF do termo preenchido (Apps Script Web App) |
 
 ## Regras
 
-1. No máximo **uma** minuta `padrao`; minuta padrão **não** aceita lista de condomínios.
-2. O texto do termo é editado em **HTML** com marcadores `[CREDOR_NOME]` etc.; na negociação o PDF é montado a partir desse conteúdo (tabela de composição no marcador reservado). Opcionalmente ainda é possível **substituir PDF** importado com marcadores literais no arquivo.
-3. A tabela **Anexo I – Composição do débito** é montada com os débitos vinculados à proposta (colunas Venc., Comp., Cód., Descrição, Valores, Total).
-4. Resolução na proposta: minuta específica do condomínio; senão minuta padrão.
-5. Ao **Salvar PDF** na negociação, o binário fica em `minuta_pdf`; o operador também recebe o download.
+1. No máximo **uma** minuta padrão; minuta padrão **não** aceita lista de condomínios.
+2. Cada modelo guarda `google_document_id` (extraído do link colado no cadastro).
+3. Resolução na proposta: minuta específica do condomínio; senão minuta padrão.
+4. O PDF do termo é gerado sob demanda (cópia do modelo no Google Drive + Apps Script); o arquivo **não** fica salvo no servidor.
 
-## Stack PDF
+## Stack
 
-- Modelo: binário em `agreement_minuta_template.template_pdf` (ou referência em `data/minutas/termo-acordo-modelo-referencia.pdf` para a padrão sem upload)
-- Variáveis: `preencher-pdf-minuta.ts` + `contexto-pdf-termo.ts` / `preencher-variaveis.ts`
+- Cadastro: `agreement_minuta_template.google_document_id`
+- Preenchimento de variáveis: Google Docs + [Apps Script](minutas-google-script.md)
+
+## API (dados para o script)
+
+| Método | Path | Auth |
+| --- | --- | --- |
+| GET | `/api/propostas/[id]/minuta/variaveis` | Sessão ou `Bearer` + `MINUTA_GOOGLE_SCRIPT_TOKEN` |
+
+## Desenvolvimento local
+
+1. Postgres rodando e `npm run db:migrate` (migration `minuta_google_docs`).
+2. Reinicie `npm run dev` após migrate — o cliente Prisma precisa ver `google_document_id`.
+3. `.env`: `MINUTA_GOOGLE_SCRIPT_TOKEN` para testar a rota de variáveis com Bearer (o proxy libera essa rota sem cookie de sessão).

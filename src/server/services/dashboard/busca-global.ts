@@ -1,4 +1,5 @@
 import {
+  correspondeBuscaTexto,
   escopoCondominios,
   escopoUnidades,
   formatarData,
@@ -139,11 +140,12 @@ function buscarCondominios(userId: number, termo: string, cadastros: Cadastros):
 function buscarUnidades(userId: number, termo: string, cadastros: Cadastros): BuscaGlobalItem[] {
   if (!temPermissao(permissoesDoUsuarioId(userId, cadastros), "unidades", "ler")) return [];
   return escopoUnidades(cadastros, userId)
-    .filter((item) => {
-      const condominio = nomeCondominio(item.condominioId, cadastros);
-      const texto = `${item.identificacao} ${item.bloco} ${condominio}`.toLocaleLowerCase("pt-BR");
-      return texto.includes(termo);
-    })
+    .filter((item) =>
+      correspondeBuscaTexto(termo, {
+        unidade: item,
+        condominio: nomeCondominio(item.condominioId, cadastros),
+      }),
+    )
     .slice(0, LIMITES_BUSCA_GLOBAL.porCategoria)
     .map((item) => ({
       id: `unidade:${item.id}`,

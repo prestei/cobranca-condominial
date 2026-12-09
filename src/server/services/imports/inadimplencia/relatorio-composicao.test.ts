@@ -41,6 +41,40 @@ test("composição lê unidade bloco + apartamento (002 01 - responsável)", () 
   assert.equal(relatorio.linhas[0]?.categoria, "Cotas do Mês");
 });
 
+test("composição lê unidade bloco-apto com hífen (001-05 - responsável)", () => {
+  const texto = `
+W002C CONDOMÍNIO TESTE
+Valores atualizados até 04/12/2026
+
+001-05 - JOSE DA SILVA
+
+ Venc. Comp. Descrição Valor Juros Multa Total
+ 05/11/26 11/2026 Cotas do Mês 100,00 1,00 2,00 103,00
+ Total 100,00 1,00 2,00 103,00
+`;
+  const relatorio = interpretarTextoRelatorioInadimplenciaComposicao(texto);
+  assert.equal(relatorio.linhas.length, 1);
+  assert.equal(relatorio.linhas[0]?.unidade, "001-05");
+  assert.equal(relatorio.linhas[0]?.responsavel, "JOSE DA SILVA");
+});
+
+test("composição lê responsável na linha seguinte quando o PDF quebra após o hífen", () => {
+  const texto = `
+W002C CONDOMÍNIO TESTE
+Valores atualizados até 04/12/2026
+
+001 05 -
+JOSE DA SILVA
+
+ Venc. Comp. Descrição Valor Juros Multa Total
+ 05/11/26 11/2026 Cotas do Mês 100,00 1,00 2,00 103,00
+`;
+  const relatorio = interpretarTextoRelatorioInadimplenciaComposicao(texto);
+  assert.equal(relatorio.linhas.length, 1);
+  assert.equal(relatorio.linhas[0]?.unidade, "001-05");
+  assert.equal(relatorio.linhas[0]?.responsavel, "JOSE DA SILVA");
+});
+
 test("composição aceita cabeçalho reordenado, ano com dois dígitos e unidade numérica", () => {
   const relatorio = interpretarTextoRelatorioInadimplenciaComposicao(TEXTO_COLUNAS_FORA_DE_ORDEM);
   assert.equal(relatorio.formato, FORMATO_IMPORTACAO_RELATORIO_INADIMPLENCIA_COMPOSICAO_V1);

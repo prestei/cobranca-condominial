@@ -8,15 +8,16 @@ function celulaDadosOriginais(dados: Record<string, string>, ...chaves: string[]
   return "—";
 }
 
+export type MontarResumoDeDadosOriginais = (dados: Record<string, string>) => Record<string, string>;
+
 /** Completa campos vazios ou "—" do resumo com os dados originais da linha. */
 export function mesclarResumoLinhaImportacao(
   resumo?: Record<string, string> | null,
   dadosOriginais?: Record<string, string> | null,
+  montarDeOriginais: MontarResumoDeDadosOriginais = montarResumoDebitoDeDadosOriginais,
 ): Record<string, string> {
   const resumoOriginais =
-    dadosOriginais && Object.keys(dadosOriginais).length > 0
-      ? montarResumoDebitoDeDadosOriginais(dadosOriginais)
-      : null;
+    dadosOriginais && Object.keys(dadosOriginais).length > 0 ? montarDeOriginais(dadosOriginais) : null;
   if (!resumo && resumoOriginais) return resumoOriginais;
   if (!resumo || !resumoOriginais) return resumo ?? {};
   const mesclado = { ...resumoOriginais, ...resumo };

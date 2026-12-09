@@ -658,3 +658,57 @@ export function origemImportacaoValida(origem: string): boolean {
   const trimmed = origem.trim();
   return trimmed.length > 0 && origensDebito.includes(trimmed as (typeof origensDebito)[number]);
 }
+
+type CadastrosResolucaoDebitoImportacao = {
+  condominios: Array<{ id: number; nome: string; identificadorExterno: string }>;
+  unidades: Array<{ id: number; condominioId: number; identificacao: string; bloco: string; status: string }>;
+};
+
+/**
+ * Na confirmação o cadastro já pode estar no PostgreSQL com IDs diferentes dos da prévia em memória.
+ * Re-resolve condomínio/unidade pelo identificador cadastral, preservando demais campos do payload (correções na prévia).
+ */
+export function realinharIdsCadastroDebitoImportRow(
+  payload: DebitoImportRow,
+  cadastrosAtuais: CadastrosResolucaoDebitoImportacao,
+  cadastrosSessao: CadastrosResolucaoDebitoImportacao,
+): DebitoImportRow {
+  const unidadePersistida = cadastrosAtuais.unidades.find((item) => item.id === payload.unidadeId);
+  if (
+    unidadePersistida &&
+    cadastrosAtuais.condominios.some((item) => item.id === payload.condominioId) &&
+    unidadePersistida.condominioId === payload.condominioId
+  ) {
+    return payload;
+  }
+
+  const unidadeSessao = cadastrosSessao.unidades.find((item) => item.id === payload.unidadeId);
+  if (!unidadeSessao) return payload;
+
+  const condominioSessao = cadastrosSessao.condominios.find((item) => item.id === unidadeSessao.condominioId);
+  const valores: Partial<Record<CampoPlanilha, string>> = {};
+  if (condominioSessao?.nome.trim()) valores.condominioNome = condominioSessao.nome.trim();
+  if (condominioSessao?.identificadorExterno.trim()) {
+    valores.condominioIdentificador = condominioSessao.identificadorExterno.trim();
+  }
+
+  const identificacao = unidadeSessao.identificacao.trim();
+  const blocoResolucao = blocoInferidoImportacaoDebitos(identificacao, unidadeSessao.bloco);
+
+  const condominioId = resolverCondominioIdImportacaoDebitos(valores, cadastrosAtuais.condominios, {
+    unidades: cadastrosAtuais.unidades,
+    identificacaoUnidade: identificacao,
+    blocoUnidade: blocoResolucao,
+  });
+  if (!condominioId) return payload;
+
+  const { unidadeId, erro } = resolverUnidadeIdImportacaoDebitos(
+    condominioId,
+    identificacao,
+    blocoResolucao,
+    cadastrosAtuais.unidades,
+  );
+  if (erro || !unidadeId) return payload;
+  if (unidadeId === payload.unidadeId && condominioId === payload.condominioId) return payload;
+  return { ...payload, condominioId, unidadeId };
+}

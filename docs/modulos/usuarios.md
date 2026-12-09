@@ -69,7 +69,7 @@ Sincronização cliente: `src/lib/usuarios/sync-cliente.ts` (`garantirUsuariosPe
 
 ## Fluxos principais
 
-1. **Login:** usuário envia código e senha → API valida no cadastro (ativo) → cookie de sessão → redirecionamento. Se a URL trouxe `?from=/rota` sem permissão de **ver** naquele módulo (ex.: colaborador com `from=/cargos`), o cliente usa `destinoSeguroAposLogin` e cai no início (`/`) ou na primeira rota liberada — não na tela de acesso negado.
+1. **Login:** usuário envia código e senha → API valida no cadastro (ativo) → grava `ultimo_acesso_em` no colaborador → cookie de sessão → redirecionamento. Se a URL trouxe `?from=/rota` sem permissão de **ver** naquele módulo (ex.: colaborador com `from=/cargos`), o cliente usa `destinoSeguroAposLogin` e cai no início (`/`) ou na primeira rota liberada — não na tela de acesso negado.
 2. **Cadastro:** POST `/api/usuarios` → servidor reserva próximo RE → resposta exibe `codigoRe` (toast na UI).
 3. **Desativar:** PATCH `/api/usuarios/:id/situacao` com `{ ativo: false }` → login bloqueado; RE mantido.
 4. **Advogado:** marcar condomínios no sheet → atualiza vínculos no cadastro de condomínios.
@@ -89,7 +89,7 @@ Nenhuma.
 ## Estados de interface
 
 - Login: carregando, erro de credencial, envio.
-- Listagem (`/usuarios`): cabeçalho (descrição + **Novo**), `FilterBar` (busca e cargo), bloco único (card) com abas **Todos** / **Ativos** / **Inativos** e **Exportar** / **Importar** no topo, tabela com colunas alinhadas à esquerda (**Nome**, **Cargo**, **Situação**, **Contato** e **Último acesso**) (avatar + `RE - …` sob o nome), badge de situação com ponto, contato (e-mail com ícone), último acesso (placeholder `—` até persistência), ações centralizadas; exportação CSV/XLS/PDF do recorte filtrado; paginação `1–n de total colaboradores` (20 por página). Listagem respeita o recorte após **Filtrar** e a aba de situação. Ao abrir, sincroniza colaboradores e cargos com a API.
+- Listagem (`/usuarios`): cabeçalho (descrição + **Novo**), `FilterBar` (busca e cargo), bloco único (card) com abas **Todos** / **Ativos** / **Inativos** e **Exportar** / **Importar** no topo, tabela com colunas alinhadas à esquerda (**Nome**, **Cargo**, **Situação**, **Contato** e **Último acesso**) (avatar + `RE - …` sob o nome), badge de situação com ponto, contato (e-mail com ícone), último acesso (data do login ou `—` se nunca autenticou), ações centralizadas; exportação CSV/XLS/PDF do recorte filtrado; paginação `1–n de total colaboradores` (20 por página). Listagem respeita o recorte após **Filtrar** e a aba de situação. Ao abrir, sincroniza colaboradores e cargos com a API.
 - Listagem: gestão administrativa exibe **nome** completo; RE sob o nome (todos os colaboradores). Coluna **Ação** fixa à direita (menu editar/desativar/excluir).
 - Sheet: sem campo de código de login nem edição de RE (RE é gerado no cadastro e usado como login); Contato + E-mail na mesma linha; **Senha** e **Confirmar senha** na mesma linha (`PasswordInput` com alternância mostrar/ocultar); demais campos editáveis pela administradora, inclusive **nova senha** (opcional na edição, com `SheetHelpText`) e situação; checkboxes de condomínio para advogado; `Input`/`Select` com `icon` à esquerda.
 

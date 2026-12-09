@@ -88,7 +88,10 @@ const secoesAdvogado: Array<{ title: string; links: NavLink[] }> = [
   },
   {
     title: "Análise",
-    links: [{ href: "/relatorios", label: "Relatórios", icon: FileBarChart, modulo: "relatorios" }],
+    links: [
+      { href: "/relatorios", label: "Relatórios", icon: FileBarChart, modulo: "relatorios" },
+      { href: "/minutas", label: "Minutas", icon: FileText, modulo: "minutas" },
+    ],
   },
   {
     title: "Conta",
@@ -182,6 +185,7 @@ const secoes: Array<{ title: string; links: NavLink[] }> = [
     links: [
       { href: "/usuarios", label: "Colaboradores", icon: UserRound, modulo: "usuarios" },
       { href: "/cargos", label: "Cargos", icon: Shield, modulo: "cargos" },
+      { href: "/minutas", label: "Minutas", icon: FileText, modulo: "minutas" },
       { href: "/auditoria", label: "Auditoria", icon: ScrollText, modulo: "auditoria" },
     ],
   },

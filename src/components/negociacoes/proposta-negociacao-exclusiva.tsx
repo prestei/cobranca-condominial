@@ -18,7 +18,6 @@ import {
   User,
   Wallet,
 } from "lucide-react";
-import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -47,7 +46,7 @@ import {
 } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
 import { AcordoAcompanhamentoBlock } from "@/components/negociacoes/acordo-acompanhamento-block";
-import { AcordoEtapasBlock } from "@/components/negociacoes/acordo-etapas-block";
+import { AcordoEtapasBlock, AcordoPendenciaAtualAlert } from "@/components/negociacoes/acordo-etapas-block";
 import { PropostaEdicaoSheet } from "@/components/negociacoes/proposta-edicao-sheet";
 import {
   formatarData,
@@ -62,7 +61,6 @@ import { parcelasElegiveisParaPagamento, type ResumoAcordo } from "@/lib/acordos
 import { identificadorColaboradorPorId } from "@/lib/colaboradores/re";
 import type { PropostaNegociacaoDetalhe } from "@/lib/negociacoes/detalhe";
 import type { ParcelaAcordoEnriquecida } from "@/lib/acordos/resumo";
-import { pendingAgreementPipelineStep, agreementPipelineStepByKey } from "@/shared/lib/agreement-pipeline";
 
 type Props = {
   propostaId: string;
@@ -337,7 +335,6 @@ export function PropostaNegociacaoExclusiva({ propostaId, cadastros, onVoltar, o
   }
 
   const { proposta } = detalhe;
-  const etapaPendente = pendingAgreementPipelineStep(proposta);
   const codigo = rotuloProposta(proposta);
   const totalParcelas = resumo?.parcelas.length ?? proposta.quantidadeParcelas ?? 0;
   const metas: { icon: typeof Building2; rotulo: string; valor: string }[] = [
@@ -366,28 +363,18 @@ export function PropostaNegociacaoExclusiva({ propostaId, cadastros, onVoltar, o
 
       <PageContent className="print:text-on-surface">
         <div className="flex flex-col gap-lg">
-          {proposta.status === "Em análise" ? (
-            <Alert
-              variant="warning"
-              title="Confirmação pendente"
-              className="print:hidden"
-              action={
-                podeConfirmarAcordo ? (
-                  <Button type="button" size="sm" onClick={() => abrirSheetProposta("confirm")}>
-                    Confirmar proposta
-                  </Button>
-                ) : undefined
-              }
-            >
-              {podeConfirmarAcordo
-                ? "Confirme a proposta para avançar no atendimento."
-                : "Esta proposta ainda aguarda confirmação do acordo."}
-            </Alert>
-          ) : proposta.status === "Aceita" && etapaPendente ? (
-            <Alert variant="warning" title="Confirmação pendente" className="print:hidden">
-              Pendente: {agreementPipelineStepByKey(etapaPendente).label}.
-            </Alert>
-          ) : null}
+          <AcordoPendenciaAtualAlert
+            proposta={proposta}
+            podeConfirmarAcordo={podeConfirmarAcordo}
+            podeRegistrarEtapa={podeRegistrar}
+            onConfirmarProposta={() => abrirSheetProposta("confirm")}
+            onEtapaConcluida={() => {
+              void refetch();
+              onRecarregar();
+              void carregar();
+            }}
+            className="print:hidden"
+          />
 
           <dl className="grid gap-md min-[768px]:grid-cols-2 min-[1024px]:grid-cols-5">
             {metas.map((item) => (
@@ -530,17 +517,16 @@ export function PropostaNegociacaoExclusiva({ propostaId, cadastros, onVoltar, o
             ) : null}
           </section>
 
-          <section aria-label="Passo a passo do atendimento" className="flex min-w-0 flex-col gap-md print:hidden">
-            <AcordoEtapasBlock
-              proposta={proposta}
-              podeRegistrar={podeRegistrar}
-              onChanged={() => {
-                void refetch();
-                onRecarregar();
-                void carregar();
-              }}
-            />
-          </section>
+          <AcordoEtapasBlock
+            className="print:hidden"
+            proposta={proposta}
+            podeRegistrar={podeRegistrar}
+            onChanged={() => {
+              void refetch();
+              onRecarregar();
+              void carregar();
+            }}
+          />
 
           <section aria-label="Histórico da negociação" className="flex min-w-0 flex-col gap-md">
             <div className="flex items-center justify-between gap-sm">
@@ -762,7 +748,7 @@ function BarraProgressoParcelas({ resumo }: { resumo: ResumoAcordo }) {
           ? "bg-status-settled"
           : vencida
             ? "bg-status-critical"
-            : "bg-primary-container";
+            : "bg-badge-secondary-emphasis";
         return (
           <div
             key={parcela.id}
@@ -783,7 +769,7 @@ function LegendaParcelas({ resumo }: { resumo: ResumoAcordo }) {
         {resumo.parcelasPagas} pagas
       </li>
       <li className="flex items-center gap-xs">
-        <span className="size-2 rounded-full bg-primary-container" aria-hidden />
+        <span className="size-2 rounded-full bg-badge-secondary-emphasis" aria-hidden />
         {resumo.parcelasPendentes} pendentes
       </li>
       <li className="flex items-center gap-xs">
@@ -816,19 +802,13 @@ function CelulaStatusPagamento({
     !pago && parcela.pagamentos.some((item) => item.confirmacao === "Informado");
 
   const rotulo = pago ? "Paga" : vencida ? "Vencida" : "Pendente";
+  const variantPagamento: "success" | "error" | "secondary" = pago ? "success" : vencida ? "error" : "secondary";
 
   return (
     <div className={`flex flex-col items-end gap-xs ${className ?? ""}`}>
-      {pago || vencida ? (
-        <Badge variant={pago ? "success" : "error"} className="w-fit gap-1 font-medium">
-          <span aria-hidden>●</span>
-          {rotulo}
-        </Badge>
-      ) : (
-        <Badge variant="neutral" className="w-fit">
-          {rotulo}
-        </Badge>
-      )}
+      <Badge variant={variantPagamento} className="w-fit">
+        {rotulo}
+      </Badge>
       {pago && confirmado ? (
         <p className="text-end text-body-sm text-on-surface-variant">
           {formatarMoeda(confirmado.valor)} · {formatarDataHoraPagamento(confirmado.dataPagamento)} ·{" "}

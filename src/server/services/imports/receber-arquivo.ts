@@ -217,6 +217,14 @@ export async function receberArquivoImportacao(input: {
       contextoErro,
     );
   }
+  if (input.modulo === "contatos-unidades" && moduloEfetivo !== "contatos-unidades") {
+    rejeitar(
+      "modulo_incompativel",
+      "Este arquivo não é de contatos das unidades. Envie o PDF do relatório Contatos das unidades.",
+      400,
+      contextoErro,
+    );
+  }
   const moduloCorrigido = moduloEfetivo !== input.modulo;
   const avisoModulo = mensagemModuloCorrigido(input.modulo, moduloEfetivo);
 

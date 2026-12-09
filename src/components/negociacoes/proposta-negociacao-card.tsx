@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowRight } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import {
@@ -14,34 +15,11 @@ import {
 import type { ResumoAcordo } from "@/lib/acordos/resumo";
 import { pendingAgreementPipelineStep, agreementPipelineStepByKey } from "@/shared/lib/agreement-pipeline";
 
-const pillStatus: Record<
-  string,
-  { rotulo: string; fundo: string; texto: string; ponto: string }
-> = {
-  Aceita: {
-    rotulo: "Aceita",
-    fundo: "bg-badge-success-subtle",
-    texto: "text-badge-success-emphasis",
-    ponto: "bg-badge-success-emphasis",
-  },
-  "Em análise": {
-    rotulo: "Em análise",
-    fundo: "bg-[#fff3cd]",
-    texto: "text-[#856404]",
-    ponto: "bg-[#856404]",
-  },
-  Recusada: {
-    rotulo: "Recusada",
-    fundo: "bg-badge-danger-subtle",
-    texto: "text-badge-danger-emphasis",
-    ponto: "bg-badge-danger-emphasis",
-  },
-  Cancelada: {
-    rotulo: "Cancelada",
-    fundo: "bg-surface-subtle",
-    texto: "text-on-surface-variant",
-    ponto: "bg-on-surface-variant",
-  },
+const badgeStatus: Record<string, "success" | "secondary" | "error" | "neutral"> = {
+  Aceita: "success",
+  "Em análise": "secondary",
+  Recusada: "error",
+  Cancelada: "neutral",
 };
 
 const mensagemStatus: Record<string, string> = {
@@ -104,7 +82,7 @@ export function PropostaNegociacaoCard({
 }: Props) {
   const condominio = nomeCondominio(proposta.condominioId, cadastros);
   const unidade = identificacaoUnidade(proposta.unidadeId, cadastros);
-  const pill = pillStatus[proposta.status] ?? pillStatus["Em análise"]!;
+  const variantStatus = badgeStatus[proposta.status] ?? "secondary";
 
   const aceita = proposta.status === "Aceita";
   const emAtraso = aceita && (resumo?.parcelasVencidas ?? 0) > 0;
@@ -150,16 +128,13 @@ export function PropostaNegociacaoCard({
         className="flex min-h-0 flex-1 cursor-pointer flex-col gap-md text-left"
       >
       <div className="flex items-center justify-between gap-sm">
-        <span
-          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-body-sm font-medium ${pill.fundo} ${pill.texto}`}
-        >
-          <span className={`size-1.5 shrink-0 rounded-full ${pill.ponto}`} aria-hidden />
-          {pill.rotulo}
-        </span>
+        <Badge variant={variantStatus}>{proposta.status}</Badge>
         {rotuloEtapaPendente ? (
-          <span className="text-body-sm font-medium text-brass">Pendente: {rotuloEtapaPendente}</span>
+          <Badge variant="secondary" className="max-w-[55%] truncate">
+            Pendente: {rotuloEtapaPendente}
+          </Badge>
         ) : emAtraso ? (
-          <span className="text-body-sm font-medium text-error">Em atraso</span>
+          <Badge variant="error">Em atraso</Badge>
         ) : (
           <span className="size-4 shrink-0" aria-hidden />
         )}

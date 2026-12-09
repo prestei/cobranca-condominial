@@ -3,6 +3,9 @@ import { lerArquivoImportacao } from "@/lib/importacao-centro/leitura-arquivo";
 import { aplicarMotorValidacaoImportacao } from "@/lib/importacao-centro/motor-validacao";
 import type { InconsistenciaValidacao } from "@/lib/importacao-centro/motor-validacao/types";
 import type { ContextoLeituraImportacao } from "@/lib/importacao-centro/contexto-leitura-importacao";
+import { sincronizarLinhasConfirmacaoDebitos } from "@/lib/importacao-centro/adaptadores/debitos";
+import type { ContextoImportacaoDebitos } from "@/lib/importacao-centro/adaptadores/debitos";
+import type { DebitoImportRow } from "@/lib/importacoes/importar-debitos-planilha";
 import type {
   AdaptadorImportacao,
   LinhaConferencia,
@@ -74,7 +77,26 @@ export async function processarArquivoImportacao<TPayload, TContexto>(
   });
 
   const contexto = resolverContexto(adapter, opcoes);
-  const interpretadas = opcoes.parseadas ?? adapter.interpretarMatriz(matriz, contexto);
+
+  let parseadasSessao = opcoes.parseadas;
+  let linhasSessao = opcoes.linhasConferidas;
+  if (
+    opcoes.modo === "confirmacao" &&
+    opcoes.contextoSessao &&
+    parseadasSessao &&
+    adapter.modulo === "debitos"
+  ) {
+    const sincronizado = sincronizarLinhasConfirmacaoDebitos(
+      parseadasSessao as LinhaParseada<DebitoImportRow>[],
+      linhasSessao as LinhaConferencia<DebitoImportRow>[] | undefined,
+      contexto as ContextoImportacaoDebitos,
+      opcoes.contextoSessao as ContextoImportacaoDebitos,
+    );
+    parseadasSessao = sincronizado.parseadas;
+    linhasSessao = sincronizado.linhas;
+  }
+
+  const interpretadas = parseadasSessao ?? adapter.interpretarMatriz(matriz, contexto);
   const resultadoMotor = aplicarMotorValidacaoImportacao(interpretadas, {
     modulo: adapter.modulo,
     matriz,
@@ -86,8 +108,8 @@ export async function processarArquivoImportacao<TPayload, TContexto>(
   }
 
   const validadas = resultadoMotor.linhas;
-  let linhasInternas = opcoes.linhasConferidas ?? pipelineConferencia(validadas, adapter, contexto);
-  if (!opcoes.linhasConferidas && adapter.aposConferencia) {
+  let linhasInternas = linhasSessao ?? pipelineConferencia(validadas, adapter, contexto);
+  if (!linhasSessao && adapter.aposConferencia) {
     linhasInternas = adapter.aposConferencia(linhasInternas, contexto);
   }
 

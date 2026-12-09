@@ -39,7 +39,6 @@ function proposta(parcial: Partial<PropostaNegociacao> = {}): PropostaNegociacao
     acordoConfirmadoEm: "2026-12-07T11:00:00",
     acordoConfirmadoPorId: 2,
     termosAprovados: "ok",
-    minutaHtml: "",
     advogadoResponsavelId: 5,
     valorDividaOriginal: "100.00",
     valorDividaAtualizada: "100.00",

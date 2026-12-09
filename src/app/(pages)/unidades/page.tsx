@@ -96,6 +96,7 @@ import { WorkspaceShell } from "@/components/layout/workspace-shell";
 import { garantirCondominiosPersistidosNoServidor } from "@/lib/condominios/issued-amounts";
 import { useAuth } from "@/context/auth-context";
 import {
+  correspondeBuscaTexto,
   debitoEmAberto,
   debitoEmAbertoOperacional,
   debitoPrescrito,
@@ -356,13 +357,18 @@ function UnidadesPage() {
       const situacaoCobranca = situacaoCobrancaUnidade(item);
       const matchesCobranca = appliedCobranca === "todos" || situacaoCobranca === appliedCobranca;
       const matchesDebito = appliedDebito === "todos" || (appliedDebito === "devendo" ? emDebito : !emDebito);
-      const haystack = `${item.identificacao} ${item.bloco} ${nomeCondominio(item.condominioId, cadastros)}`.toLocaleLowerCase("pt-BR");
+      const matchesBusca =
+        query.length === 0 ||
+        correspondeBuscaTexto(appliedSearch, {
+          unidade: item,
+          condominio: nomeCondominio(item.condominioId, cadastros),
+        });
       return (
         matchesCondominio &&
         matchesStatus &&
         matchesCobranca &&
         matchesDebito &&
-        (query.length === 0 || haystack.includes(query))
+        matchesBusca
       );
     })
     .sort((a, b) => {

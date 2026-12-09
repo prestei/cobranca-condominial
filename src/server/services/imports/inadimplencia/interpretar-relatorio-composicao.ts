@@ -48,9 +48,9 @@ const COLUNAS_PADRAO_QUATRO: ColunaValor[] = ["valor", "juros", "multa", "total"
 
 const REGEX_MOEDA = /-?(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2}/g;
 const REGEX_PAGINA = /p[áa]gina\s+(\d+)\s+de\s+(\d+)/i;
-/** Unidade simples (`12 -`), bloco+apto (`002 01 -`, Daniel Jorge / Superlógica) ou código alfanumérico (`A-0104 -`). */
+/** Unidade simples (`12 -`), bloco+apto (`002 01 -` ou `001-05 -`, Daniel Jorge / Superlógica) ou código alfanumérico (`A-0104 -`). */
 const REGEX_UNIDADE =
-  /^(?:(?:unidade|apto|apartamento|sala)\s*:?\s*)?(?:([A-Z]{1,4}-\d{2,6})|(\d{2,6})\s+(\d{1,4})|(\d{2,6}))\s*[-–—]\s+(.+)$/i;
+  /^(?:(?:unidade|apto|apartamento|sala)\s*:?\s*)?(?:([A-Z]{1,4}-\d{2,6})|(\d{2,6})-(\d{1,4})|(\d{2,6})\s+(\d{1,4})|(\d{2,6}))\s*[-–—]\s*(.*)$/i;
 
 function compactar(linha: string): string {
   return linha.replace(/\t+/g, " ").replace(/\s+/g, " ").trim();
@@ -190,8 +190,18 @@ function linhaContinuacaoDescricao(linha: string): boolean {
 function codigoUnidadeComposicao(match: RegExpMatchArray): string {
   if (match[1]) return match[1].toUpperCase();
   if (match[2] && match[3]) return `${match[2]}-${match[3]}`;
-  if (match[4]) return match[4];
+  if (match[4] && match[5]) return `${match[4]}-${match[5]}`;
+  if (match[6]) return match[6];
   return "";
+}
+
+function linhaPareceNomeResponsavelComposicao(linha: string): boolean {
+  const s = compactar(linha);
+  if (s.length < 3 || s.length > 100 || /\d/.test(s)) return false;
+  if (extrairValoresFinais(s) || s.match(REGEX_UNIDADE)) return false;
+  if (/^(total|venc|emitido|p[áa]gina|rua|condom[ií]nio)\b/i.test(s)) return false;
+  if (/^\d{2}\/\d{2}/.test(s)) return false;
+  return /^[\p{L}\s'.()-]+$/u.test(s);
 }
 
 function matchUnidade(linha: string): { codigo: string; responsavel: string } | null {
@@ -199,11 +209,12 @@ function matchUnidade(linha: string): { codigo: string; responsavel: string } | 
   if (!s || extrairValoresFinais(s)) return null;
   const match = s.match(REGEX_UNIDADE);
   if (!match) return null;
-  const responsavel = match[5].trim();
-  if (responsavel.length < 3 || /\d{2}\/\d{2,4}/.test(responsavel)) return null;
+  const responsavel = (match[7] ?? "").trim();
+  if (responsavel.length >= 3 && /\d{2}\/\d{2,4}/.test(responsavel)) return null;
   const codigo = codigoUnidadeComposicao(match);
   if (!codigo) return null;
-  return { codigo, responsavel };
+  if (responsavel.length >= 3) return { codigo, responsavel };
+  return { codigo, responsavel: "" };
 }
 
 function nomeCondominioComposicao(linhas: string[]): string {
@@ -285,7 +296,17 @@ export function interpretarTextoRelatorioInadimplenciaComposicao(
     const unidade = matchUnidade(compacta);
     if (unidade) {
       unidadeAtual = unidade.codigo;
-      responsavelAtual = unidade.responsavel;
+      if (unidade.responsavel) {
+        responsavelAtual = unidade.responsavel;
+        continue;
+      }
+      const proxima = compactar(linhasTexto[i + 1] ?? "");
+      if (linhaPareceNomeResponsavelComposicao(proxima)) {
+        responsavelAtual = proxima;
+        i += 1;
+      } else {
+        responsavelAtual = "";
+      }
       continue;
     }
 

@@ -3,6 +3,7 @@ import {
   formatarMoeda,
   type Cadastros,
   type Condominio,
+  type Debito,
   type PropostaNegociacao,
 } from "@/data/catalogo";
 import { hojeIsoOperacional } from "@/lib/datetime/fuso-operacional";
@@ -47,6 +48,39 @@ function enderecoCondominio(item: Condominio | undefined): string {
     item.cep ? `CEP ${item.cep}` : "",
   ].filter((p) => p?.trim());
   return partes.join(" – ");
+}
+
+function competenciaDebito(debito: Debito): string {
+  const ref = debito.referencia?.trim() ?? "";
+  if (/^\d{2}\/\d{4}$/.test(ref)) return ref;
+  const parte = debito.dataVencimento.trim().split("T")[0] ?? "";
+  const [ano, mes] = parte.split("-");
+  if (ano && mes) return `${mes}/${ano}`;
+  return ref;
+}
+
+function periodoDebitos(proposta: PropostaNegociacao, cadastros: Cadastros): string {
+  const ids = new Set(proposta.debitoIds ?? []);
+  const debitos = cadastros.debitos.filter((item) => ids.has(item.id));
+  if (debitos.length === 0) return "—";
+  const competencias = debitos
+    .map(competenciaDebito)
+    .filter((item) => item.trim().length > 0)
+    .sort((a, b) => {
+      const [ma, ya] = a.split("/").map(Number);
+      const [mb, yb] = b.split("/").map(Number);
+      if (!ya || !yb || !ma || !mb) return a.localeCompare(b);
+      if (ya !== yb) return ya - yb;
+      return ma - mb;
+    });
+  if (competencias.length === 0) return "—";
+  const primeiro = competencias[0];
+  const ultimo = competencias[competencias.length - 1];
+  return primeiro === ultimo ? primeiro : `${primeiro} a ${ultimo}`;
+}
+
+function tituloUnidadeCredor(unidadeIdentificacao: string | undefined, nomeCredor: string | undefined): string {
+  return [unidadeIdentificacao?.trim(), nomeCredor?.trim()].filter(Boolean).join(" - ");
 }
 
 function composicaoDebitos(proposta: PropostaNegociacao, cadastros: Cadastros): string {
@@ -97,14 +131,18 @@ export function montarMapaVariaveisMinuta(ctx: ContextoPreenchimentoMinuta): Rec
     }
   }
 
+  const nomeCredor = condominio?.nome?.trim() ?? "";
+  const identificacaoUnidade = unidade?.identificacao?.trim() ?? "";
+
   return {
-    CREDOR_NOME: condominio?.nome?.trim() ?? "",
+    CREDOR_NOME: nomeCredor,
     CREDOR_CNPJ: condominio?.identificadorExterno?.trim() ?? "",
     CREDOR_ENDERECO: enderecoCondominio(condominio),
     DEVEDOR_NOME: responsavel?.nome?.trim() || resumo.devedorNome || "",
     DEVEDOR_DOCUMENTO: responsavel?.cpfCnpj?.trim() ?? "",
     DEVEDOR_ENDERECO: responsavel?.endereco?.trim() ?? "",
-    UNIDADE: unidade?.identificacao?.trim() ?? "",
+    UNIDADE: identificacaoUnidade,
+    UNIDADE_TITULO: tituloUnidadeCredor(identificacaoUnidade, nomeCredor),
     VALOR_DIVIDA_ORIGINAL: formatarMoeda(valorOriginal),
     VALOR_NEGOCIADO: formatarMoeda(valorNegociado),
     VALOR_NEGOCIADO_EXTENSO: valorMonetarioPorExtenso(valorNegociado),
@@ -118,6 +156,7 @@ export function montarMapaVariaveisMinuta(ctx: ContextoPreenchimentoMinuta): Rec
       ? formatarData(primeiroVencimento)
       : "—",
     COMPOSICAO_DEBITOS: composicaoDebitos(proposta, cadastros),
+    PERIODO_DEBITOS: periodoDebitos(proposta, cadastros),
     DATA_ATUAL: dataAcordoPorExtenso(hojeIsoOperacional()),
   };
 }

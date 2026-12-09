@@ -7,6 +7,7 @@ import {
   listGroupAccordionPanelFooterClassName,
   listGroupAccordionChevronClassName,
   inadimplenciaRelatorioEmbeddedTableContainerClassName,
+  inadimplenciaRelatorioEmbeddedTableContainerPaginadoClassName,
   listGroupEmbeddedTableContainerClassName,
   inadimplenciaRelatorioUnitSpacerRowClassName,
   inadimplenciaRelatorioCondominioIconClassName,
@@ -19,7 +20,7 @@ import {
   inadimplenciaUnitGroupRowClassName,
   inadimplenciaUnitSubtotalRowClassName,
 } from "@/components/ui/list-group-accordion";
-import { PAGE_SIZE, Pagination } from "@/components/ui/pagination";
+import { Pagination } from "@/components/ui/pagination";
 import {
   Table,
   TableActionsButton,
@@ -135,6 +136,33 @@ export type GrupoCondominioInadimplencia = {
   totais: TotaisDebitoRelatorio;
 };
 
+/** Alvo de lançamentos por página no painel expandido (cada unidade permanece inteira na mesma página). */
+const TAMANHO_ALVO_LANCAMENTOS_PAGINA_RELATORIO = 100;
+
+function paginarUnidadesRelatorioInadimplencia(
+  unidades: GrupoUnidadeInadimplencia[],
+  tamanhoAlvoLinhas: number,
+): GrupoUnidadeInadimplencia[][] {
+  if (unidades.length === 0) return [[]];
+
+  const paginas: GrupoUnidadeInadimplencia[][] = [];
+  let pagina: GrupoUnidadeInadimplencia[] = [];
+  let linhasNaPagina = 0;
+
+  for (const unidade of unidades) {
+    const qtdLinhas = unidade.debitos.length;
+    if (pagina.length > 0 && linhasNaPagina + qtdLinhas > tamanhoAlvoLinhas) {
+      paginas.push(pagina);
+      pagina = [];
+      linhasNaPagina = 0;
+    }
+    pagina.push(unidade);
+    linhasNaPagina += qtdLinhas;
+  }
+  if (pagina.length > 0) paginas.push(pagina);
+  return paginas.length > 0 ? paginas : [[]];
+}
+
 /** Um bloco por condomínio, na ordem do nome — base da paginação (1 página = 1 condomínio). */
 export function agruparDebitosPorCondominio(
   debitos: Debito[],
@@ -200,6 +228,8 @@ type Props = {
   destacarCondominios?: boolean;
   /** Remove borda/sombra do wrapper quando a tabela fica dentro do painel do condomínio. */
   embutida?: boolean;
+  /** `false` quando o painel usa paginação — evita scroll interno que esconde o total da unidade. */
+  rolagemInterna?: boolean;
   /** Rótulo da linha de totais no rodapé (ex.: visão Geral em todos os condomínios). */
   rotuloRodapeTotal?: string;
 };
@@ -226,6 +256,7 @@ export function InadimplenciaRelatorioDesktop({
   dataBase,
   destacarCondominios = false,
   embutida = false,
+  rolagemInterna = true,
   rotuloRodapeTotal = "Total do condomínio",
 }: Props) {
   let condominioAnterior: number | null = null;
@@ -235,7 +266,13 @@ export function InadimplenciaRelatorioDesktop({
       aria-label="Inadimplência por condomínio"
       showExport={false}
       fitContainer={embutida}
-      containerClassName={embutida ? inadimplenciaRelatorioEmbeddedTableContainerClassName : undefined}
+      containerClassName={
+        embutida
+          ? rolagemInterna
+            ? inadimplenciaRelatorioEmbeddedTableContainerClassName
+            : inadimplenciaRelatorioEmbeddedTableContainerPaginadoClassName
+          : undefined
+      }
     >
       {embutida ? (
         <colgroup>
@@ -362,7 +399,7 @@ export function InadimplenciaRelatorioDesktop({
                 key={`total-unidade-${grupo.unidadeId}`}
                 className={inadimplenciaUnitSubtotalRowClassName}
               >
-                <TableCell className="text-left text-body-sm font-semibold text-on-surface-variant">
+                <TableCell className="whitespace-nowrap text-left text-body-sm font-semibold text-on-surface-variant">
                   Total da unidade
                 </TableCell>
                 <TableCell />
@@ -553,12 +590,24 @@ function PainelCondominio({
   const [page, setPage] = useState(1);
   const qtdUnidades = condominio.unidades.length;
 
-  const pageCount = Math.max(1, Math.ceil(qtdUnidades / PAGE_SIZE));
-  const currentPage = Math.min(page, pageCount);
-  const unidadesPagina = useMemo(
-    () => condominio.unidades.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE),
-    [condominio.unidades, currentPage],
+  const paginasUnidades = useMemo(
+    () =>
+      paginarUnidadesRelatorioInadimplencia(
+        condominio.unidades,
+        TAMANHO_ALVO_LANCAMENTOS_PAGINA_RELATORIO,
+      ),
+    [condominio.unidades],
   );
+  const pageCount = Math.max(1, paginasUnidades.length);
+  const currentPage = Math.min(page, pageCount);
+  const unidadesPagina = paginasUnidades[currentPage - 1] ?? [];
+  const offsetUnidadesPagina = useMemo(() => {
+    let offset = 0;
+    for (let indice = 0; indice < currentPage - 1; indice += 1) {
+      offset += paginasUnidades[indice]?.length ?? 0;
+    }
+    return offset;
+  }, [paginasUnidades, currentPage]);
 
   useEffect(() => {
     setPage(1);
@@ -625,6 +674,7 @@ function PainelCondominio({
               dataBase={dataBase}
               destacarCondominios={false}
               embutida
+              rolagemInterna={false}
             />
           ) : (
             <InadimplenciaRelatorioMobile
@@ -634,7 +684,7 @@ function PainelCondominio({
               acoes={acoes}
               dataBase={dataBase}
               destacarCondominios={false}
-              pageOffset={(currentPage - 1) * PAGE_SIZE}
+              pageOffset={offsetUnidadesPagina}
               totalGrupos={qtdUnidades}
             />
           )}
@@ -643,6 +693,15 @@ function PainelCondominio({
               <Pagination
                 page={currentPage}
                 total={qtdUnidades}
+                pageCount={pageCount}
+                range={
+                  unidadesPagina.length > 0
+                    ? {
+                        from: offsetUnidadesPagina + 1,
+                        to: offsetUnidadesPagina + unidadesPagina.length,
+                      }
+                    : { from: 0, to: 0 }
+                }
                 onPageChange={setPage}
                 itemLabel={qtdUnidades === 1 ? "unidade encontrada" : "unidades encontradas"}
                 summaryMode="total"

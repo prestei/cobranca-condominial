@@ -1,6 +1,6 @@
 import { loadFullOperationalCadastros } from "@/lib/db/cadastros-scope";
 import { isErrorResponse, requirePermissao, requireSession } from "@/lib/api/require-auth";
-import { escopoCondominios } from "@/data/catalogo";
+import { correspondeBuscaTexto, escopoCondominios, nomeCondominio } from "@/data/catalogo";
 import { DebitoServiceError, obterIndicadoresDebitos, type DebitoFiltros } from "@/lib/debitos/service";
 import { hojeIsoOperacional } from "@/lib/datetime/fuso-operacional";
 
@@ -42,9 +42,29 @@ export async function GET(request: Request) {
     const matchesCidade = !cidade || cidade === "todas" || item.cidade.trim() === cidade;
     return matchesCondominio && matchesCidade;
   });
-  const unidadesCarteira = cadastros.unidades.filter((item) =>
-    condominiosNoFiltro.some((condominio) => condominio.id === item.condominioId),
-  ).length;
+  const responsaveisPorUnidade = new Map<number, string[]>();
+  if (filtros.busca) {
+    const respNomePorId = new Map(cadastros.responsaveis.map((item) => [item.id, item.nome]));
+    for (const vinculo of cadastros.vinculos) {
+      const nome = respNomePorId.get(vinculo.responsavelId);
+      if (!nome) continue;
+      const lista = responsaveisPorUnidade.get(vinculo.unidadeId) ?? [];
+      lista.push(nome);
+      responsaveisPorUnidade.set(vinculo.unidadeId, lista);
+    }
+  }
+  const unidadesCarteira = cadastros.unidades.filter((item) => {
+    if (!condominiosNoFiltro.some((condominio) => condominio.id === item.condominioId)) return false;
+    if (filtros.unidadeId && item.id !== filtros.unidadeId) return false;
+    if (filtros.busca) {
+      return correspondeBuscaTexto(filtros.busca, {
+        unidade: item,
+        condominio: nomeCondominio(item.condominioId, cadastros),
+        responsaveis: responsaveisPorUnidade.get(item.id),
+      });
+    }
+    return true;
+  }).length;
 
   try {
     const indicadores = await obterIndicadoresDebitos(session.userId, {

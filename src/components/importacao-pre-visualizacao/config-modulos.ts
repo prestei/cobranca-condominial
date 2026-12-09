@@ -1,5 +1,8 @@
 import { formatarMoeda } from "@/data/catalogo";
 import type { ColunaPreVisualizacaoImportacao } from "@/components/importacao-pre-visualizacao/types";
+import type { LinhaPreVisualizacaoImportacaoUi } from "@/components/importacao-pre-visualizacao/types";
+import { mesclarResumoLinhaImportacao } from "@/lib/importacao-centro/adaptadores/debitos-resumo";
+import { montarResumoContatoDeDadosOriginais } from "@/lib/importacao-centro/adaptadores/contatos-unidades-resumo";
 import { diasAtrasoLinhaPrevia } from "@/lib/importacoes/dias-atraso-linha-previa";
 
 function moeda(valor: string | undefined): string {
@@ -13,8 +16,21 @@ function texto(resumo: Record<string, string> | undefined, chave: string): strin
   return valor && valor.length > 0 ? valor : "—";
 }
 
+function resumoContatosPrevia(linha: LinhaPreVisualizacaoImportacaoUi): Record<string, string> {
+  return mesclarResumoLinhaImportacao(
+    linha.resumo,
+    linha.validacao?.dadosOriginais,
+    montarResumoContatoDeDadosOriginais,
+  );
+}
+
+function textoContatos(linha: LinhaPreVisualizacaoImportacaoUi, chave: string): string {
+  return texto(resumoContatosPrevia(linha), chave);
+}
+
 export const ROTULO_MODULO_IMPORTACAO: Record<string, string> = {
   debitos: "Inadimplência",
+  "contatos-unidades": "Contatos das unidades",
   condominios: "Condomínios",
   unidades: "Unidades",
   responsaveis: "Responsáveis",
@@ -155,6 +171,16 @@ const COLUNAS_PRE_VISUALIZACAO_RESPONSAVEIS: ColunaPreVisualizacaoImportacao[] =
   { id: "vinculo", rotulo: "Vínculo", valor: (l) => texto(l.resumo, "tipoVinculo") },
 ];
 
+const COLUNAS_PRE_VISUALIZACAO_CONTATOS: ColunaPreVisualizacaoImportacao[] = [
+  { id: "condominio", rotulo: "Condomínio", valor: (l) => textoContatos(l, "condominio") },
+  { id: "unidade", rotulo: "Unidade", valor: (l) => textoContatos(l, "unidade") },
+  { id: "responsavel", rotulo: "Nome", valor: (l) => textoContatos(l, "responsavel") },
+  { id: "telefone", rotulo: "Telefone", valor: (l) => textoContatos(l, "telefone") },
+  { id: "email", rotulo: "E-mail", valor: (l) => textoContatos(l, "email") },
+  { id: "tipo", rotulo: "Tipo", valor: (l) => textoContatos(l, "tipo") },
+  { id: "documento", rotulo: "CPF/CNPJ", valor: (l) => textoContatos(l, "documento") },
+];
+
 export function colunasPreVisualizacaoPorModulo(
   modulo: string,
   dataBase?: string,
@@ -169,6 +195,7 @@ export function colunasPreVisualizacaoPorModulo(
   if (modulo === "condominios") return COLUNAS_PRE_VISUALIZACAO_CONDOMINIOS;
   if (modulo === "unidades") return COLUNAS_PRE_VISUALIZACAO_UNIDADES;
   if (modulo === "responsaveis") return COLUNAS_PRE_VISUALIZACAO_RESPONSAVEIS;
+  if (modulo === "contatos-unidades") return COLUNAS_PRE_VISUALIZACAO_CONTATOS;
   return [
     {
       id: "resumo",

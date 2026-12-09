@@ -70,6 +70,13 @@ export async function findUserById(id: number): Promise<Usuario | null> {
   return row ? mapUserToUsuario(row) : null;
 }
 
+export async function registrarUltimoAcessoUsuario(userId: number): Promise<void> {
+  await prisma.user.update({
+    where: { id: userId },
+    data: { lastLoginAt: new Date() },
+  });
+}
+
 export async function findUserByLoginCode(codigo: string): Promise<Usuario | null> {
   if (!codigo.trim()) return null;
   const rows = await prisma.user.findMany({

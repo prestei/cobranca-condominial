@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Icon } from "@/components/ui/icon";
 import { Input, Switch } from "@/components/ui/input";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { EmptyState } from "@/components/ui/empty-state";
 import {
   Table,
   TableBody,
@@ -311,6 +312,18 @@ export default function DisparosWhatsappPage() {
     );
   }
 
+  const emptyState = (
+    <EmptyState
+      icon={<Icon icon={MessageCircle} size="lg" />}
+      title={painel?.config.ativo ? "Nenhum destino elegível" : "Nenhum candidato na fila"}
+      description={
+        painel?.config.ativo
+          ? "Confira se há débitos vencidos após o prazo do condomínio e unidades em cobrança ativa."
+          : "Ative condomínios em Configuração."
+      }
+    />
+  );
+
   return (
     <WorkspaceShell>
       <PageHeader
@@ -392,9 +405,7 @@ export default function DisparosWhatsappPage() {
           </TableHeader>
           <TableBody>
             {itens.length === 0 ? (
-              <TableEmpty colSpan={7}>
-                Nenhum candidato na fila. Ative o disparo e atualize os candidatos.
-              </TableEmpty>
+              <TableEmpty colSpan={7}>{emptyState}</TableEmpty>
             ) : (
               itens.map((item) => (
                 <TableRow key={item.id}>

@@ -5,12 +5,14 @@ import { extensoesPermitidas, type ModuloImportacaoArquivo } from "@/lib/importa
 const FORMATO_IMPORTACAO_CONDOMINIOS_V1 = "planilha-condominios-v1";
 const FORMATO_IMPORTACAO_UNIDADES_V1 = "planilha-unidades-v1";
 const FORMATO_IMPORTACAO_RESPONSAVEIS_V1 = "planilha-responsaveis-v1";
+const FORMATO_IMPORTACAO_CONTATOS_UNIDADES_V1 = "relatorio-contatos-unidades-v1";
 const FORMATO_IMPORTACAO_DEBITOS_V1 = "planilha-inadimplencia-v1";
 
 export type ModuloWizardImportacao = ModuloImportacaoArquivo;
 
 export const MODULOS_WIZARD_IMPORTACAO: ModuloWizardImportacao[] = [
   "debitos",
+  "contatos-unidades",
   "condominios",
   "unidades",
   "responsaveis",
@@ -31,6 +33,18 @@ export type ConfigWizardImportacao = {
 const ORIGEM_CARTEIRA = "Exportação da carteira";
 
 const CONFIG: Record<ModuloWizardImportacao, ConfigWizardImportacao> = {
+  "contatos-unidades": {
+    tituloSheet: "Importar contatos das unidades",
+    tituloBotao: "Importar contatos",
+    formato: FORMATO_IMPORTACAO_CONTATOS_UNIDADES_V1,
+    descricaoArquivo:
+      "PDF do relatório Contatos das unidades (Gestão Condominial). Atualiza telefone, e-mail e vínculos nos responsáveis já cadastrados.",
+    accept: ".pdf,application/pdf",
+    origens: [ORIGEM_CARTEIRA, "Outra administradora"],
+    origemPadraoCarteira: ORIGEM_CARTEIRA,
+    apiBase: "/api/importacoes/contatos-unidades",
+    suportaCorrecaoPrevia: false,
+  },
   debitos: {
     tituloSheet: "Importar inadimplência",
     tituloBotao: "Importar inadimplência",
@@ -116,6 +130,7 @@ import type { ModuloImportacaoArquivo } from "@/lib/importacoes/limites";
 
 const ROTULO_MODULO: Record<ModuloImportacaoArquivo, string> = {
   debitos: "inadimplência (débitos)",
+  "contatos-unidades": "contatos das unidades",
   condominios: "condomínios",
   unidades: "unidades",
   responsaveis: "responsáveis",
@@ -162,6 +177,9 @@ export function detectarModuloImportacaoPorConteudo(input: {
   matriz?: string[][];
   metadadosRelatorio?: MetadadosRelatorioInadimplenciaLido;
 }): ModuloImportacaoArquivo {
+  if (input.metadadosRelatorio?.tipo === FORMATO_IMPORTACAO_CONTATOS_UNIDADES_V1) {
+    return "contatos-unidades";
+  }
   if (input.metadadosRelatorio?.tipo) {
     return "debitos";
   }

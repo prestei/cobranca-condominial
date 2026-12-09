@@ -8,6 +8,12 @@ import type {
 } from "@/lib/importacao-centro/normalizacao-resultado";
 
 const EMAIL_BASICO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const IDENTIFICADOR_PROVISORIO_CONTATO_IMPORTACAO = /^IMPORT-CONT-[a-f0-9]+$/i;
+
+/** Hash interno quando o PDF não traz CPF/CNPJ — não é erro de normalização. */
+export function ehDocumentoProvisorioImportacaoContato(valor: string | undefined | null): boolean {
+  return IDENTIFICADOR_PROVISORIO_CONTATO_IMPORTACAO.test((valor ?? "").trim());
+}
 
 function originalDe(raw: string | undefined | null): string {
   return raw ?? "";
@@ -278,6 +284,12 @@ export function normalizarDecimalImportacao(
   };
 }
 
+/** Cadastro/gravação: remove máscara e mantém só dígitos (mín. 8). */
+export function telefoneSomenteDigitosParaGravacao(raw: string | undefined | null): string {
+  const digitos = (raw ?? "").replace(/\D/g, "");
+  return digitos.length >= 8 ? digitos : "";
+}
+
 /** Telefone → apenas dígitos (DDI opcional preservado nos dígitos). */
 export function normalizarTelefoneImportacao(
   raw: string | undefined | null,
@@ -338,6 +350,10 @@ export function normalizarCpfCnpjImportacao(
       return resultadoVazioObrigatorio(original, "Informe CPF ou CNPJ.");
     }
     return { original, normalizado: null, vazio: true };
+  }
+
+  if (ehDocumentoProvisorioImportacaoContato(trimmed)) {
+    return { original, normalizado: trimmed, vazio: false };
   }
 
   const digitos = trimmed.replace(/\D/g, "");

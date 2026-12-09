@@ -43,6 +43,12 @@ export const inadimplenciaRelatorioEmbeddedTableContainerClassName = [
   "[&_tbody_td[colspan]]:!text-start [&_tbody_td[colspan]>div]:!justify-between",
 ].join(" ");
 
+/** Mesmo layout embutido, sem altura máxima — paginação por unidade/lançamento na página. */
+export const inadimplenciaRelatorioEmbeddedTableContainerPaginadoClassName = [
+  "w-full min-w-0 max-w-full !rounded-none !border-0 bg-transparent !shadow-none",
+  "[&_tbody_td[colspan]]:!text-start [&_tbody_td[colspan]>div]:!justify-between",
+].join(" ");
+
 /** Cabeçalho da tabela embutida fixo ao rolar o painel do condomínio. */
 export const listGroupEmbeddedTableHeaderClassName =
   "[&_th]:sticky [&_th]:top-0 [&_th]:z-[1] [&_th]:bg-surface-subtle [&_th]:shadow-[inset_0_-1px_0_0_var(--color-border-subtle)]";

@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { MinutaEditorPage } from "@/components/minutas/minuta-editor-page";
+import { MinutaMetadadosPage } from "@/components/minutas/minuta-metadados-page";
 import { idMinutaEhPadraoFabrica } from "@/lib/minutas/ids";
 
 export default function MinutaEditarPage() {
@@ -20,5 +20,5 @@ export default function MinutaEditarPage() {
     return null;
   }
 
-  return <MinutaEditorPage minutaId={id} />;
+  return <MinutaMetadadosPage minutaId={id} />;
 }

@@ -75,6 +75,7 @@ export function parseCorpoPreviewImportacao(body: unknown): Omit<CorpoPreviewCon
   };
 }
 
+import { interpretarPdfContatosUnidades } from "@/lib/importacoes/contatos-unidades/interpretar-relatorio-contatos";
 import { interpretarPdfInadimplencia } from "@/lib/importacoes/inadimplencia/interpretar-relatorio-gestao-condominial";
 import { LIMITES_ARQUIVO_IMPORTACAO, type FormatoArquivoImportacao } from "@/lib/importacoes/limites";
 import { lerMatrizPlanilha, PlanilhaLimiteError } from "@/server/services/spreadsheet";
@@ -128,6 +129,21 @@ export async function lerConteudoPlanilha(
   formato: FormatoArquivoImportacao,
 ): Promise<ConteudoPlanilhaLido> {
   if (formato === "pdf") {
+    const contatos = await interpretarPdfContatosUnidades(buffer);
+    if (contatos?.matriz.length) {
+      return {
+        formato,
+        matriz: contatos.matriz,
+        quantidadeRegistros: contarRegistros(contatos.matriz),
+        metadadosRelatorio: {
+          tipo: contatos.formato,
+          condominioNome: contatos.condominioNome,
+          paginas: contatos.paginas,
+          inconsistencias: [],
+        },
+      };
+    }
+
     const relatorio = await interpretarPdfInadimplencia(buffer);
     if (relatorio?.matriz.length) {
       return {
@@ -144,7 +160,7 @@ export async function lerConteudoPlanilha(
       };
     }
     throw new LeituraArquivoImportacaoError(
-      "Não foi possível extrair o relatório de inadimplência deste PDF. Envie CSV/Excel ou um relatório com texto selecionável (Gestão Condominial ou Inadimplência com composição).",
+      "Não foi possível extrair o relatório deste PDF. Envie inadimplência ou contatos das unidades com texto selecionável.",
       "pdf_sem_texto",
     );
   }
