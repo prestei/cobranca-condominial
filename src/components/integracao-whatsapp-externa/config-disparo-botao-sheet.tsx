@@ -299,8 +299,8 @@ export function ConfigDisparoWhatsappBotaoSheet({
               </SheetHeaderLead>
               <SheetClose />
             </SheetHeader>
-            <SheetBody className="flex min-h-0 flex-1 flex-col gap-md">
-              <Tabs value={aba} onValueChange={setAba} className="flex min-h-0 flex-1 flex-col gap-md">
+            <SheetBody className="flex flex-col gap-md">
+              <Tabs value={aba} onValueChange={setAba} className="flex flex-col gap-md">
                 <TabsList className="shrink-0">
                   <TabsTrigger value="mensagens">Mensagens</TabsTrigger>
                   <TabsTrigger value="condominios">Condomínio ativo</TabsTrigger>
@@ -308,9 +308,9 @@ export function ConfigDisparoWhatsappBotaoSheet({
                 </TabsList>
                 <TabsContent
                   value="mensagens"
-                  className="flex min-h-0 flex-1 flex-col gap-md !bg-transparent !p-0"
+                  className="flex flex-col gap-md !bg-transparent !p-0"
                 >
-                  <div className="flex min-h-0 flex-1 flex-col gap-md overflow-y-auto">
+                  <div className="flex flex-col gap-md">
                       <div className="flex items-center justify-between gap-sm">
                         <label
                           htmlFor="disparo-whatsapp-mensagem"
@@ -410,7 +410,7 @@ export function ConfigDisparoWhatsappBotaoSheet({
                 </TabsContent>
                 <TabsContent
                   value="condominios"
-                  className="flex min-h-0 flex-1 flex-col gap-sm !bg-transparent !p-0"
+                  className="flex flex-col gap-sm !bg-transparent !p-0"
                 >
                   <p className="text-label-lg text-primary-container">
                     Ative os condomínios que devem entrar na fila de cobrança automática por WhatsApp.
@@ -442,7 +442,7 @@ export function ConfigDisparoWhatsappBotaoSheet({
                 </TabsContent>
                 <TabsContent
                   value="conexao"
-                  className="flex min-h-0 flex-1 flex-col !bg-transparent !p-0"
+                  className="flex flex-col !bg-transparent !p-0"
                 >
                   <ConexaoWhatsappExternaConteudo />
                 </TabsContent>

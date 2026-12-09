@@ -23,7 +23,9 @@ pm2 save
 sleep 6
 pm2 status
 SECRET=$(grep '^WHATSAPP_INTEGRATION_SECRET=' .env | cut -d= -f2-)
-curl -s -w "\nsignup:%{http_code}\n" -X POST -H "Authorization: Bearer ${SECRET}" \
-  http://127.0.0.1:3000/api/integrations/v1/whatsapp/connection/signup/start
 curl -s -w "\nhealth:%{http_code}\n" -H "Authorization: Bearer ${SECRET}" \
   http://127.0.0.1:3000/api/integrations/v1/whatsapp/health
+curl -s -w "\npost_templates:%{http_code}\n" -X POST -H "Authorization: Bearer ${SECRET}" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"deploy_route_probe","body":"probe"}' \
+  http://127.0.0.1:3000/api/integrations/v1/whatsapp/templates | tail -2
