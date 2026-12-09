@@ -40,6 +40,16 @@ export async function listImports(): Promise<Importacao[]> {
   return rows.map(mapImportToImportacao);
 }
 
+export async function findImportByProcessId(processId: string): Promise<Importacao | null> {
+  const trimmed = processId.trim();
+  if (!trimmed) return null;
+  const row = await prisma.import.findFirst({
+    where: { processId: trimmed },
+    orderBy: { id: "desc" },
+  });
+  return row ? mapImportToImportacao(row) : null;
+}
+
 export async function findImportById(id: number): Promise<Importacao | null> {
   const row = await prisma.import.findUnique({ where: { id } });
   return row ? mapImportToImportacao(row) : null;

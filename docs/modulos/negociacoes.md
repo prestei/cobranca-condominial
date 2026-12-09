@@ -54,6 +54,8 @@ Reutiliza o módulo **atendimentos** (palitagem na mesma carteira):
 | POST | `/api/propostas` | `atendimentos.criar` | Nova proposta — status **Em análise** |
 | GET | `/api/propostas/[id]` | `atendimentos.ler` | Detalhe |
 | PATCH | `/api/propostas/[id]` | Status: `negociacoes.confirmar` / `recusar` / `cancelar` conforme destino. Conteúdo (**Em análise** ou **Aceita**): `negociacoes.editar` ou `atendimentos.editar` | Status; `termosAprovados` obrigatório se **Aceita**. Ajuste: `valorProposto`, `valorEntrada`, `debitoIds`, `quantidadeParcelas`, `observacoes` |
+| GET/PATCH | `/api/propostas/[id]/minuta` | `negociacoes.ler` / `editar` | Gera HTML a partir do modelo (GET) ou salva `minuta_html` (PATCH) |
+| GET | `/api/propostas/[id]/minuta/download` | `negociacoes.ler` | Download `.doc` |
 | POST | `/api/propostas/[id]/assumir-juridicamente` | Perfil **advogado** + `juridico.editar` + `negociacoes.ler` | Registra advogado e data/hora da assunção, cria `legal_case_referral` (**Encaminhado**) e grava vínculo na proposta — **não** altera status do acordo |
 | POST | `/api/propostas/[id]/etapas` | `atendimentos.criar` **ou** `negociacoes.criar` **ou** `negociacoes.editar` | Body `{ step }` — conclui a etapa operacional atual (2–6) na ordem; etapa 1 é o **Confirmar acordo** |
 

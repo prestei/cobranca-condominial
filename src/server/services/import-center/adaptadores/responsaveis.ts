@@ -1,5 +1,10 @@
 import { agoraIso, escopoCondominios, escopoUnidades, nomeCondominio, proximoNumero, type Importacao, type Responsavel, type Vinculo } from "@/data/catalogo";
-import { getCadastros, registrarAuditoria, setResponsaveis, setVinculos } from "@/data/catalogo-store";
+import {
+  alocarIdResponsavel,
+  alocarIdVinculo,
+  registrarAuditoriaLeitura,
+  resolverIdRegistroImportacao,
+} from "@/lib/importacao-centro/contexto-leitura-importacao";
 import {
   chaveDuplicidadeResponsavelNoArquivo,
   detectarDuplicidadeResponsavel,
@@ -88,8 +93,8 @@ export const adaptadorImportacaoResponsaveis: AdaptadorImportacao<
   formato: FORMATO_IMPORTACAO_RESPONSAVEIS_V1,
   politicaAprovacao: { permitirImportacaoParcial: true, suportaTotalFinanceiro: false },
 
-  prepararContexto(userId) {
-    const cadastros = getCadastros();
+  prepararContexto(userId, leitura) {
+    const cadastros = leitura.cadastros;
     const condominios = escopoCondominios(cadastros, userId).map((item) => ({
       id: item.id,
       nome: item.nome,
@@ -103,12 +108,15 @@ export const adaptadorImportacaoResponsaveis: AdaptadorImportacao<
     const responsaveis = [...cadastros.responsaveis];
     const vinculos = [...cadastros.vinculos];
     return {
+      leitura,
       condominios,
       unidades,
       responsaveis,
       vinculos,
       responsaveisMutaveis: [...responsaveis],
       vinculosMutaveis: [...vinculos],
+      responsavelIdsNovos: new Set<number>(),
+      vinculoIdsNovos: new Set<number>(),
     };
   },
 
@@ -136,11 +144,11 @@ export const adaptadorImportacaoResponsaveis: AdaptadorImportacao<
     return classificarResponsavel(payload, contexto);
   },
 
-  arquivoJaImportado() {
+  arquivoJaImportado(_hash, _leitura) {
     return false;
   },
 
-  buscarImportacaoIdempotente() {
+  buscarImportacaoIdempotente(_hash, _leitura) {
     return undefined;
   },
 
@@ -152,10 +160,11 @@ export const adaptadorImportacaoResponsaveis: AdaptadorImportacao<
     let novoResponsavel = false;
 
     if (!responsavelId) {
-      const nextId = proximoNumero(contexto.responsaveisMutaveis.map((item) => item.id));
+      const nextId = alocarIdResponsavel(contexto.leitura);
       const novo: Responsavel = { id: nextId, ...payload.responsavel };
       contexto.responsaveisMutaveis = [...contexto.responsaveisMutaveis, novo];
       contexto.responsaveis.push(novo);
+      contexto.responsavelIdsNovos.add(nextId);
       responsavelId = nextId;
       novoResponsavel = true;
     }
@@ -177,7 +186,7 @@ export const adaptadorImportacaoResponsaveis: AdaptadorImportacao<
     );
     if (duplicado) return "ignorado";
 
-    const nextVinculoId = proximoNumero(contexto.vinculosMutaveis.map((item) => item.id));
+    const nextVinculoId = alocarIdVinculo(contexto.leitura);
     const vinculo: Vinculo = {
       id: nextVinculoId,
       unidadeId: payload.unidadeId,
@@ -188,17 +197,35 @@ export const adaptadorImportacaoResponsaveis: AdaptadorImportacao<
     };
     contexto.vinculosMutaveis = [...contexto.vinculosMutaveis, vinculo];
     contexto.vinculos.push(vinculo);
+    contexto.vinculoIdsNovos.add(nextVinculoId);
 
     return novoResponsavel ? "novo" : "atualizacao";
   },
 
-  finalizarPersistencia(contexto) {
-    setResponsaveis(contexto.responsaveisMutaveis);
-    setVinculos(contexto.vinculosMutaveis);
+  finalizarPersistencia() {},
+
+  montarEscopoPersistencia(contexto, importacao) {
+    return {
+      responsavelIds: [...contexto.responsavelIdsNovos],
+      vinculoIds: [...contexto.vinculoIdsNovos],
+      importacaoIds: [importacao.id],
+    };
   },
 
-  montarRegistroImportacao(input) {
-    const importacaoId = proximoNumero(getCadastros().importacoes.map((item) => item.id));
+  montarCadastrosGravacaoConfirmacao(contexto, importacao, { auditoriaNovos, atribuicoesNovos }) {
+    const respIds = contexto.responsavelIdsNovos;
+    const vincIds = contexto.vinculoIdsNovos;
+    return {
+      responsaveis: contexto.responsaveisMutaveis.filter((item) => respIds.has(item.id)),
+      vinculos: contexto.vinculosMutaveis.filter((item) => vincIds.has(item.id)),
+      importacoes: [importacao],
+      auditoria: auditoriaNovos,
+      atribuicoesCobranca: atribuicoesNovos,
+    };
+  },
+
+  montarRegistroImportacao(input, leitura) {
+    const importacaoId = resolverIdRegistroImportacao(leitura, input.processoId);
     const observacaoInterna = serializarObservacaoImportacao({
       hashArquivo: input.hashArquivo,
       formato: FORMATO_IMPORTACAO_RESPONSAVEIS_V1,
@@ -226,14 +253,9 @@ export const adaptadorImportacaoResponsaveis: AdaptadorImportacao<
     };
   },
 
-  registrarAuditoriaConfirmacao(
-    importacao,
-    contadores: ContadoresImportacao,
-    userId,
-    meta?: MetaExecucaoImportacao,
-    aprovacao?,
-  ) {
-    registrarAuditoria(
+  registrarAuditoriaConfirmacao(importacao, contadores, userId, leitura, meta?, aprovacao?) {
+    registrarAuditoriaLeitura(
+      leitura,
       {
         entidade: "import",
         registroId: String(importacao.id),

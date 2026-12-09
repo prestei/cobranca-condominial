@@ -375,6 +375,7 @@ export async function criarPropostaNegociacao(
     acordoConfirmadoEm: "",
     acordoConfirmadoPorId: null,
     termosAprovados: "",
+    minutaHtml: "",
     advogadoResponsavelId: advogadoId,
     valorDividaOriginal: dados.totais.original,
     valorDividaAtualizada: dados.totais.atualizado,

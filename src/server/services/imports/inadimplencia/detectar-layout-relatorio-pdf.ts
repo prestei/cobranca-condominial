@@ -21,7 +21,8 @@ export function textoPareceRelatorioInadimplenciaComposicao(texto: string): bool
     /\b(?:descri[cç][aã]o|hist[oó]rico)\b/i.test(compacto) &&
     /\bvalor\b/i.test(compacto);
   const lancamento = /\d{2}\/\d{2}\/\d{2,4}\s+\d{2}\/\d{2,4}\s+\d{3,}/.test(compacto);
-  const unidade = /(?:^|\n)\s*\d{2,6}\s*[-–—]\s+\p{L}/u.test(texto);
+  const unidade =
+    /(?:^|\n)\s*(?:\d{2,6}\s+\d{1,4}|\d{2,6}|[A-Z]{1,4}-\d{2,6})\s*[-–—]\s+\p{L}/u.test(texto);
   if (titulo && (cabecalho || lancamento || unidade)) return true;
   if (cabecalho && lancamento) return true;
   if (cabecalho && unidade && /atualizados\s+at[eé]|composi[cç][aã]o/i.test(compacto)) return true;

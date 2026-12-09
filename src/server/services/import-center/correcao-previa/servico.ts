@@ -16,6 +16,11 @@ import type { AdaptadorImportacao, LinhaConferencia, LinhaParseada, PreviewImpor
 import { ImportacaoCentroError } from "@/lib/importacao-centro/types";
 import { assertPermissaoAcaoImportacao } from "@/lib/importacoes/permissoes";
 import type { DebitoImportRow } from "@/lib/importacoes/importar-debitos-planilha";
+import type { ContextoLeituraImportacao } from "@/lib/importacao-centro/contexto-leitura-importacao";
+
+function leituraDoContextoImportacao<TContexto>(contexto: TContexto): ContextoLeituraImportacao {
+  return (contexto as { leitura: ContextoLeituraImportacao }).leitura;
+}
 
 export type EntradaRegistrarSessaoPrevia<TPayload, TContexto> = {
   sessaoPreviaId: string;
@@ -68,6 +73,7 @@ export function obterPreviewDaSessao<TPayload, TContexto>(
     arquivo: sessao.arquivo,
     adapter,
     contexto: sessao.contexto,
+    leitura: leituraDoContextoImportacao(sessao.contexto),
     linhas: sessao.linhasInternas,
     inconsistenciasArquivo: sessao.inconsistenciasArquivo,
   });
@@ -193,6 +199,7 @@ export async function corrigirLinhaPreviaDebitos(
     arquivo: sessao.arquivo,
     adapter,
     contexto: sessao.contexto,
+    leitura: leituraDoContextoImportacao(sessao.contexto),
     linhas: linhasInternas,
     inconsistenciasArquivo: sessao.inconsistenciasArquivo,
   });

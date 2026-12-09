@@ -31,6 +31,14 @@ function propostaToData(item: PropostaNegociacao, options?: { clearQueueWhenEmpt
     agreementConfirmedAt: item.acordoConfirmadoEm ? dateFromIsoDateTime(item.acordoConfirmadoEm) : null,
     agreementConfirmedById: item.acordoConfirmadoPorId,
     approvedTerms: texto(item.termosAprovados),
+    minutaHtml: texto(item.minutaHtml),
+    ...(item.minutaSalvaBase64 !== undefined
+      ? {
+          minutaPdf: item.minutaSalvaBase64
+            ? Buffer.from(item.minutaSalvaBase64, "base64")
+            : null,
+        }
+      : {}),
     responsibleLawyerUserId: item.advogadoResponsavelId,
     originalDebtAmount: item.valorDividaOriginal ? decimalFromString(item.valorDividaOriginal) : null,
     updatedDebtAmount: item.valorDividaAtualizada ? decimalFromString(item.valorDividaAtualizada) : null,

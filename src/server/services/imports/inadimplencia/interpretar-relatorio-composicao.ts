@@ -48,8 +48,9 @@ const COLUNAS_PADRAO_QUATRO: ColunaValor[] = ["valor", "juros", "multa", "total"
 
 const REGEX_MOEDA = /-?(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2}/g;
 const REGEX_PAGINA = /p[áa]gina\s+(\d+)\s+de\s+(\d+)/i;
+/** Unidade simples (`12 -`), bloco+apto (`002 01 -`, Daniel Jorge / Superlógica) ou código alfanumérico (`A-0104 -`). */
 const REGEX_UNIDADE =
-  /^(?:(?:unidade|apto|apartamento|sala)\s*:?\s*)?([A-Z]{1,4}-\d{2,6}|\d{2,6})\s*[-–—]\s+(.+)$/i;
+  /^(?:(?:unidade|apto|apartamento|sala)\s*:?\s*)?(?:([A-Z]{1,4}-\d{2,6})|(\d{2,6})\s+(\d{1,4})|(\d{2,6}))\s*[-–—]\s+(.+)$/i;
 
 function compactar(linha: string): string {
   return linha.replace(/\t+/g, " ").replace(/\s+/g, " ").trim();
@@ -186,14 +187,23 @@ function linhaContinuacaoDescricao(linha: string): boolean {
   return /^[\p{L}\s'.()-]+$/u.test(s);
 }
 
+function codigoUnidadeComposicao(match: RegExpMatchArray): string {
+  if (match[1]) return match[1].toUpperCase();
+  if (match[2] && match[3]) return `${match[2]}-${match[3]}`;
+  if (match[4]) return match[4];
+  return "";
+}
+
 function matchUnidade(linha: string): { codigo: string; responsavel: string } | null {
   const s = compactar(linha);
   if (!s || extrairValoresFinais(s)) return null;
   const match = s.match(REGEX_UNIDADE);
   if (!match) return null;
-  const responsavel = match[2].trim();
+  const responsavel = match[5].trim();
   if (responsavel.length < 3 || /\d{2}\/\d{2,4}/.test(responsavel)) return null;
-  return { codigo: match[1].toUpperCase(), responsavel };
+  const codigo = codigoUnidadeComposicao(match);
+  if (!codigo) return null;
+  return { codigo, responsavel };
 }
 
 function nomeCondominioComposicao(linhas: string[]): string {

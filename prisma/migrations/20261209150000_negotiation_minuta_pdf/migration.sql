@@ -1,0 +1,1 @@
+ALTER TABLE "negotiation_proposal" ADD COLUMN IF NOT EXISTS "minuta_pdf" BYTEA;

@@ -73,6 +73,21 @@ export async function listDebtsByCondominium(condominiumId: number): Promise<Deb
   return rows.map(mapDebtToDebito);
 }
 
+export async function nextDebtId(): Promise<number> {
+  const agg = await prisma.debt.aggregate({ _max: { id: true } });
+  return (agg._max.id ?? 0) + 1;
+}
+
+export async function listDebtsByCondominiumIds(condominiumIds: number[]): Promise<Debito[]> {
+  const ids = [...new Set(condominiumIds)].filter((id) => id > 0);
+  if (ids.length === 0) return [];
+  const rows = await prisma.debt.findMany({
+    where: { condominiumId: { in: ids } },
+    orderBy: { id: "asc" },
+  });
+  return rows.map(mapDebtToDebito);
+}
+
 export async function findDebtById(id: number): Promise<Debito | null> {
   const row = await prisma.debt.findUnique({ where: { id } });
   return row ? mapDebtToDebito(row) : null;

@@ -1,4 +1,5 @@
-import type { Importacao } from "@/data/catalogo";
+import type { AtribuicaoCobranca, Auditoria, Cadastros, Importacao } from "@/data/catalogo";
+import type { ContextoLeituraImportacao } from "@/lib/importacao-centro/contexto-leitura-importacao";
 import type { RegistroHistoricoCorrecaoPrevia } from "@/shared/types/import-preview-correction";
 import type { ConflitoImportacaoLinha, DecisaoLinhaImportacao } from "@/shared/types/import-duplicates";
 import type { InconsistenciaValidacao, RegistroValidadoImportacao } from "@/shared/types/import-validation";
@@ -94,6 +95,39 @@ export type MetaExecucaoImportacao = {
   userAgent?: string;
 };
 
+/** Entidades tocadas na confirmação — gravação parcial no PostgreSQL (importações grandes). */
+export type EscopoPersistenciaImportacao = {
+  condominioIds?: number[];
+  unidadeIds?: number[];
+  responsavelIds?: number[];
+  vinculoIds?: number[];
+  debitoIdsNovos?: number[];
+  debitoIdsAtualizados?: number[];
+  importacaoIds?: number[];
+  auditoriaIds?: number[];
+  atribuicaoCobrancaIds?: number[];
+};
+
+/** Somente entidades enviadas ao PostgreSQL na confirmação (sem snapshot do catálogo inteiro). */
+export type CadastrosGravacaoImportacao = Partial<
+  Pick<
+    Cadastros,
+    | "condominios"
+    | "unidades"
+    | "responsaveis"
+    | "vinculos"
+    | "debitos"
+    | "importacoes"
+    | "auditoria"
+    | "atribuicoesCobranca"
+  >
+>;
+
+export type ExtrasGravacaoConfirmacaoImportacao = {
+  auditoriaNovos: Auditoria[];
+  atribuicoesNovos: AtribuicaoCobranca[];
+};
+
 export type PoliticaAprovacaoModuloImportacao = {
   permitirImportacaoParcial: boolean;
   suportaTotalFinanceiro: boolean;
@@ -121,7 +155,7 @@ export interface AdaptadorImportacao<TPayload, TContexto> {
   readonly formato: string;
   readonly politicaAprovacao?: PoliticaAprovacaoModuloImportacao;
 
-  prepararContexto(userId: number): TContexto;
+  prepararContexto(userId: number, leitura: ContextoLeituraImportacao): TContexto;
 
   interpretarMatriz(matriz: string[][], contexto: TContexto): LinhaParseada<TPayload>[];
 
@@ -134,9 +168,9 @@ export interface AdaptadorImportacao<TPayload, TContexto> {
     contexto: TContexto,
   ): Pick<LinhaConferencia<TPayload>, "situacao" | "mensagem" | "resumo">;
 
-  arquivoJaImportado(hashArquivo: string): boolean;
+  arquivoJaImportado(hashArquivo: string, leitura: ContextoLeituraImportacao): boolean;
 
-  buscarImportacaoIdempotente(hashArquivo: string): Importacao | undefined;
+  buscarImportacaoIdempotente(hashArquivo: string, leitura: ContextoLeituraImportacao): Importacao | undefined;
 
   persistirLinha(
     payload: TPayload,
@@ -166,12 +200,13 @@ export interface AdaptadorImportacao<TPayload, TContexto> {
       decisoes?: DecisaoLinhaImportacao[];
       correcoesPrevia?: RegistroHistoricoCorrecaoPrevia[];
     };
-  }): Importacao;
+  }, leitura: ContextoLeituraImportacao): Importacao;
 
   registrarAuditoriaConfirmacao(
     importacao: Importacao,
     contadores: ContadoresImportacao,
     userId: number,
+    leitura: ContextoLeituraImportacao,
     meta?: MetaExecucaoImportacao,
     aprovacao?: DadosAprovacaoImportacao,
   ): void;
@@ -183,6 +218,7 @@ export interface AdaptadorImportacao<TPayload, TContexto> {
       origem: string;
       execucao?: MetaExecucaoImportacao;
       modo?: "preview" | "confirmacao";
+      leitura: ContextoLeituraImportacao;
     },
   ): void | Promise<void>;
 
@@ -203,5 +239,14 @@ export interface AdaptadorImportacao<TPayload, TContexto> {
     userId: number,
     linhas: LinhaConferencia<TPayload>[],
     input: EntradaConfirmacaoImportacao,
+    contexto: TContexto,
   ): void;
+
+  montarEscopoPersistencia(contexto: TContexto, importacao: Importacao): EscopoPersistenciaImportacao;
+
+  montarCadastrosGravacaoConfirmacao(
+    contexto: TContexto,
+    importacao: Importacao,
+    extras: ExtrasGravacaoConfirmacaoImportacao,
+  ): CadastrosGravacaoImportacao;
 }

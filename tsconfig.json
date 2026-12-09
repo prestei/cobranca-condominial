@@ -152,6 +152,15 @@
       "@/lib/cargos/service": [
         "./src/server/services/roles/service"
       ],
+      "@/lib/minutas/*": [
+        "./src/server/services/minutas/*"
+      ],
+      "@/lib/minutas": [
+        "./src/server/services/minutas/service"
+      ],
+      "@/lib/minutas/service": [
+        "./src/server/services/minutas/service"
+      ],
       "@/lib/distribuicao/*": [
         "./src/server/services/distribution/*"
       ],

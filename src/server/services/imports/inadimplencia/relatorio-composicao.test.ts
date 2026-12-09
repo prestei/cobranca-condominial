@@ -21,6 +21,26 @@ Venc. Comp. Descrição Valor Multa Juros Total
 Total 100,00 2,00 1,00 103,00
 `;
 
+const TEXTO_UNIDADE_BLOCO_APTO = `
+W002C CONDOMÍNIO RESIDENCIAL FLORATTA (17)
+Inadimplência com composição (detalhado)
+Valores atualizados até 08/12/2026
+
+002 01 - Luara de Oliveira Feitosa
+
+ Venc. Comp. Cód. Descrição Valor Juros Multa Atualiz. Honor. Total
+ 10/11/26 11/2026 604156 Cotas do Mês 265,00 2,52 5,30 0,00 54,56 327,38
+ Total 265,00 2,52 5,30 0,00 54,56 327,38
+`;
+
+test("composição lê unidade bloco + apartamento (002 01 - responsável)", () => {
+  const relatorio = interpretarTextoRelatorioInadimplenciaComposicao(TEXTO_UNIDADE_BLOCO_APTO);
+  assert.equal(relatorio.linhas.length, 1);
+  assert.equal(relatorio.linhas[0]?.unidade, "002-01");
+  assert.equal(relatorio.linhas[0]?.responsavel, "Luara de Oliveira Feitosa");
+  assert.equal(relatorio.linhas[0]?.categoria, "Cotas do Mês");
+});
+
 test("composição aceita cabeçalho reordenado, ano com dois dígitos e unidade numérica", () => {
   const relatorio = interpretarTextoRelatorioInadimplenciaComposicao(TEXTO_COLUNAS_FORA_DE_ORDEM);
   assert.equal(relatorio.formato, FORMATO_IMPORTACAO_RELATORIO_INADIMPLENCIA_COMPOSICAO_V1);

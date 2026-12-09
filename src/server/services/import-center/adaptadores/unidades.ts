@@ -1,5 +1,10 @@
-import { agoraIso, escopoCondominios, nomeCondominio, proximoNumero, SITUACAO_COBRANCA_PADRAO, type Importacao, type Unidade } from "@/data/catalogo";
-import { getCadastros, registrarAuditoria, setUnidades } from "@/data/catalogo-store";
+import { agoraIso, escopoCondominios, nomeCondominio, SITUACAO_COBRANCA_PADRAO, type Importacao, type Unidade } from "@/data/catalogo";
+import {
+  alocarIdUnidade,
+  registrarAuditoriaLeitura,
+  resolverIdRegistroImportacao,
+  type ContextoLeituraImportacao,
+} from "@/lib/importacao-centro/contexto-leitura-importacao";
 import { interpretarPlanilhaUnidades } from "@/lib/unidades/importar-planilha";
 import type { UnidadeInput } from "@/lib/unidades/service";
 import { serializarObservacaoImportacao } from "@/lib/importacoes/hash-arquivo";
@@ -19,9 +24,11 @@ import type {
 export const FORMATO_IMPORTACAO_UNIDADES_V1 = "planilha-unidades-v1";
 
 export type ContextoImportacaoUnidades = {
+  leitura: ContextoLeituraImportacao;
   condominios: Array<{ id: number; nome: string; status?: string }>;
   unidades: Unidade[];
   unidadesMutaveis: Unidade[];
+  unidadeIdsNovos: Set<number>;
 };
 
 function classificarUnidade(
@@ -46,15 +53,15 @@ export const adaptadorImportacaoUnidades: AdaptadorImportacao<UnidadeInput, Cont
   formato: FORMATO_IMPORTACAO_UNIDADES_V1,
   politicaAprovacao: { permitirImportacaoParcial: true, suportaTotalFinanceiro: false },
 
-  prepararContexto(userId) {
-    const cadastros = getCadastros();
+  prepararContexto(userId, leitura) {
+    const cadastros = leitura.cadastros;
     const condominios = escopoCondominios(cadastros, userId).map((item) => ({
       id: item.id,
       nome: item.nome,
       status: item.status,
     }));
     const unidades = [...cadastros.unidades];
-    return { condominios, unidades, unidadesMutaveis: [...unidades] };
+    return { leitura, condominios, unidades, unidadesMutaveis: [...unidades], unidadeIdsNovos: new Set<number>() };
   },
 
   interpretarMatriz(matriz, contexto): LinhaParseada<UnidadeInput>[] {
@@ -77,17 +84,17 @@ export const adaptadorImportacaoUnidades: AdaptadorImportacao<UnidadeInput, Cont
     return classificarUnidade(payload, contexto);
   },
 
-  arquivoJaImportado() {
+  arquivoJaImportado(_hash, _leitura) {
     return false;
   },
 
-  buscarImportacaoIdempotente() {
+  buscarImportacaoIdempotente(_hash, _leitura) {
     return undefined;
   },
 
   persistirLinha(payload, situacao, contexto) {
     if (situacao !== "novo") return "ignorado";
-    const nextId = proximoNumero(contexto.unidadesMutaveis.map((item) => item.id));
+    const nextId = alocarIdUnidade(contexto.leitura);
     const nova: Unidade = {
       id: nextId,
       condominioId: payload.condominioId,
@@ -99,15 +106,31 @@ export const adaptadorImportacaoUnidades: AdaptadorImportacao<UnidadeInput, Cont
     };
     contexto.unidadesMutaveis = [...contexto.unidadesMutaveis, nova];
     contexto.unidades.push(nova);
+    contexto.unidadeIdsNovos.add(nextId);
     return "novo";
   },
 
-  finalizarPersistencia(contexto) {
-    setUnidades(contexto.unidadesMutaveis);
+  finalizarPersistencia() {},
+
+  montarEscopoPersistencia(contexto, importacao) {
+    return {
+      unidadeIds: [...contexto.unidadeIdsNovos],
+      importacaoIds: [importacao.id],
+    };
   },
 
-  montarRegistroImportacao(input) {
-    const importacaoId = proximoNumero(getCadastros().importacoes.map((item) => item.id));
+  montarCadastrosGravacaoConfirmacao(contexto, importacao, { auditoriaNovos, atribuicoesNovos }) {
+    const ids = contexto.unidadeIdsNovos;
+    return {
+      unidades: contexto.unidadesMutaveis.filter((item) => ids.has(item.id)),
+      importacoes: [importacao],
+      auditoria: auditoriaNovos,
+      atribuicoesCobranca: atribuicoesNovos,
+    };
+  },
+
+  montarRegistroImportacao(input, leitura) {
+    const importacaoId = resolverIdRegistroImportacao(leitura, input.processoId);
     const observacaoInterna = serializarObservacaoImportacao({
       hashArquivo: input.hashArquivo,
       formato: FORMATO_IMPORTACAO_UNIDADES_V1,
@@ -133,14 +156,9 @@ export const adaptadorImportacaoUnidades: AdaptadorImportacao<UnidadeInput, Cont
     };
   },
 
-  registrarAuditoriaConfirmacao(
-    importacao,
-    contadores: ContadoresImportacao,
-    userId,
-    meta?: MetaExecucaoImportacao,
-    aprovacao?,
-  ) {
-    registrarAuditoria(
+  registrarAuditoriaConfirmacao(importacao, contadores, userId, leitura, meta?, aprovacao?) {
+    registrarAuditoriaLeitura(
+      leitura,
       {
         entidade: "import",
         registroId: String(importacao.id),

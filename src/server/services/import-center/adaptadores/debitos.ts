@@ -2,13 +2,17 @@ import {
   agoraIso,
   escopoCondominios,
   nomeCondominio,
-  proximoNumero,
   SITUACAO_INADIMPLENCIA_ATIVA,
   situacaoCobrancaUnidade,
   type Debito,
   type Importacao,
 } from "@/data/catalogo";
-import { getCadastros, registrarAuditoria, setDebitos, setUnidades } from "@/data/catalogo-store";
+import {
+  alocarIdDebito,
+  registrarAuditoriaLeitura,
+  resolverIdRegistroImportacao,
+  type ContextoLeituraImportacao,
+} from "@/lib/importacao-centro/contexto-leitura-importacao";
 import { situacaoDestinoAposDebitoEmAberto } from "@/lib/debitos/promover-unidade-cobranca";
 import {
   chaveDuplicidadeDebitoNoArquivo,
@@ -27,20 +31,24 @@ import { montarCamposHistoricoFinal } from "@/lib/importacao-centro/historico-au
 import { resolverSituacaoFinalImportacao, importacaoConcluidaOuParcial } from "@/lib/importacao-centro/situacao-importacao";
 import { parseObservacaoImportacao } from "@/lib/importacoes/hash-arquivo";
 import {
+  atualizarCadastrosLeituraImportacaoDebitos,
   provisionarCadastrosImportacaoDebitos,
-  reidratarCatalogoCadastralImportacaoDebitos,
   registrarProvisionamentoPendenteObservacao,
 } from "@/lib/importacoes/inadimplencia/provisionar-cadastros-debitos";
 import { dispararDistribuicaoAutomaticaSeAtivada } from "@/lib/distribuicao/service";
 import { assertEscopoGravacaoImportacaoDebitos } from "@/lib/importacoes/permissoes";
 import type {
   AdaptadorImportacao,
+  CadastrosGravacaoImportacao,
   ContadoresImportacao,
+  EscopoPersistenciaImportacao,
+  ExtrasGravacaoConfirmacaoImportacao,
   LinhaConferencia,
   LinhaParseada,
 } from "@/lib/importacao-centro/types";
 
 export type ContextoImportacaoDebitos = {
+  leitura: ContextoLeituraImportacao;
   condominios: Array<{ id: number; nome: string; identificadorExterno: string; status?: string }>;
   unidades: Array<{
     id: number;
@@ -56,6 +64,8 @@ export type ContextoImportacaoDebitos = {
   idsCondominioEscopo: Set<number>;
   /** Unidades que receberam débito novo/atualizado nesta confirmação → entram em cobrança. */
   unidadeIdsComDebitoImportado: Set<number>;
+  debitoIdsNovos: Set<number>;
+  debitoIdsAtualizados: Set<number>;
   formatoDetectado?: string;
   /** Data a que se referem os valores do arquivo (`AAAA-MM-DD`). */
   dataBase?: string;
@@ -63,8 +73,8 @@ export type ContextoImportacaoDebitos = {
 };
 
 /** Código da unidade (ex.: MB-0102) — sem prefixar o condomínio (já vai em `condominio`). */
-export function identificacaoUnidadeResumoDebito(unidadeId: number): string {
-  const unidade = getCadastros().unidades.find((item) => item.id === unidadeId);
+export function identificacaoUnidadeResumoDebito(unidadeId: number, leitura?: ContextoLeituraImportacao): string {
+  const unidade = leitura?.cadastros.unidades.find((item) => item.id === unidadeId);
   const codigo = unidade?.identificacao?.trim();
   return codigo && codigo.length > 0 ? codigo : "—";
 }
@@ -119,16 +129,28 @@ function debitoEquivalente(a: Debito, row: DebitoImportRow): boolean {
 function classificarDebitoContraBase(
   row: DebitoImportRow,
   debitos: Debito[],
+  leitura: ContextoLeituraImportacao,
 ): Pick<LinhaConferencia<DebitoImportRow>, "situacao" | "mensagem" | "resumo" | "conflito"> {
   const detecao = detectarDuplicidadeDebito(row, debitos);
   const mapeado = situacaoAPartirDaDetecao(detecao, { manualProtegido: detecao.manualProtegido });
-  return { ...mapeado, resumo: montarResumoLinhaDebitoImportacao(row) };
+  return {
+    ...mapeado,
+    resumo: {
+      ...montarResumoLinhaDebitoImportacao(row),
+      unidade: identificacaoUnidadeResumoDebito(row.unidadeId, leitura),
+    },
+  };
 }
 
-function aplicarRow(debitos: Debito[], row: DebitoImportRow, origem: string): { debitos: Debito[]; acao: "novo" | "atualizacao" | "ignorado" } {
+function aplicarRow(
+  debitos: Debito[],
+  row: DebitoImportRow,
+  origem: string,
+  leitura: ContextoLeituraImportacao,
+): { debitos: Debito[]; acao: "novo" | "atualizacao" | "ignorado" } {
   const { debito: existente } = encontrarDebitoCorrespondente(debitos, row);
   if (!existente) {
-    const nextId = proximoNumero(debitos.map((item) => item.id));
+    const nextId = alocarIdDebito(leitura);
     const novo: Debito = {
       id: nextId,
       ...row,
@@ -171,8 +193,58 @@ function aplicarRow(debitos: Debito[], row: DebitoImportRow, origem: string): { 
   };
 }
 
-function importacaoConcluidaComHash(hash: string): boolean {
-  return getCadastros().importacoes.some((item) => {
+function escopoPersistenciaImportacaoDebitos(
+  contexto: ContextoImportacaoDebitos,
+  importacao: Importacao,
+): EscopoPersistenciaImportacao {
+  const meta = parseObservacaoImportacao(importacao.observacaoInterna);
+  const prov = meta.provisionamentoPrevia;
+  const condominioIds = new Set<number>(prov?.condominioIds ?? []);
+  const unidadeIds = new Set<number>([...contexto.unidadeIdsComDebitoImportado, ...(prov?.unidadeIds ?? [])]);
+  for (const id of [...contexto.debitoIdsNovos, ...contexto.debitoIdsAtualizados]) {
+    const debito = contexto.debitosMutaveis.find((item) => item.id === id);
+    if (!debito) continue;
+    condominioIds.add(debito.condominioId);
+    unidadeIds.add(debito.unidadeId);
+  }
+  return {
+    debitoIdsNovos: [...contexto.debitoIdsNovos],
+    debitoIdsAtualizados: [...contexto.debitoIdsAtualizados],
+    condominioIds: [...condominioIds],
+    unidadeIds: [...unidadeIds],
+    responsavelIds: prov?.responsavelIds,
+    vinculoIds: prov?.vinculoIds,
+    importacaoIds: [importacao.id],
+  };
+}
+
+function montarGravacaoConfirmacaoDebitos(
+  contexto: ContextoImportacaoDebitos,
+  importacao: Importacao,
+  extras: ExtrasGravacaoConfirmacaoImportacao,
+): CadastrosGravacaoImportacao {
+  const escopo = escopoPersistenciaImportacaoDebitos(contexto, importacao);
+  const idsDebito = new Set([...(escopo.debitoIdsNovos ?? []), ...(escopo.debitoIdsAtualizados ?? [])]);
+  const cadastros = contexto.leitura.cadastros;
+  const pick = <T extends { id: number }>(lista: T[], ids?: number[]) => {
+    if (!ids?.length) return [] as T[];
+    const permitidos = new Set(ids);
+    return lista.filter((item) => permitidos.has(item.id));
+  };
+  return {
+    condominios: pick(cadastros.condominios, escopo.condominioIds),
+    unidades: pick(cadastros.unidades, escopo.unidadeIds),
+    responsaveis: pick(cadastros.responsaveis, escopo.responsavelIds),
+    vinculos: pick(cadastros.vinculos, escopo.vinculoIds),
+    debitos: contexto.debitosMutaveis.filter((item) => idsDebito.has(item.id)),
+    importacoes: [importacao],
+    auditoria: extras.auditoriaNovos,
+    atribuicoesCobranca: extras.atribuicoesNovos,
+  };
+}
+
+function importacaoConcluidaComHash(hash: string, leitura: ContextoLeituraImportacao): boolean {
+  return leitura.efeitos.importacoes.some((item) => {
     if (item.tipo !== "debitos" || !importacaoConcluidaOuParcial(item.status)) return false;
     const meta = parseObservacaoImportacao(item.observacaoInterna);
     if (meta.hashArquivo !== hash) return false;
@@ -188,8 +260,8 @@ export const adaptadorImportacaoDebitos: AdaptadorImportacao<DebitoImportRow, Co
     formato: FORMATO_IMPORTACAO_DEBITOS_V1,
     politicaAprovacao: { permitirImportacaoParcial: true, suportaTotalFinanceiro: true },
 
-  prepararContexto(userId) {
-    const cadastros = getCadastros();
+  prepararContexto(userId, leitura) {
+    const cadastros = leitura.cadastros;
     const idsCondominioEscopo = new Set(escopoCondominios(cadastros, userId).map((item) => item.id));
     // Resolução após provisionamento: catálogo completo. A carteira do atendente não inclui
     // condomínio/unidade criados nesta importação — filtrar só pelo escopo gerava
@@ -211,12 +283,15 @@ export const adaptadorImportacaoDebitos: AdaptadorImportacao<DebitoImportRow, Co
     // Débitos existentes só do escopo operacional (não sobrescrever carteira alheia na atualização).
     const debitos = cadastros.debitos.filter((item) => idsCondominioEscopo.has(item.condominioId));
     return {
+      leitura,
       condominios,
       unidades,
       debitos,
       debitosMutaveis: [...debitos],
       idsCondominioEscopo,
       unidadeIdsComDebitoImportado: new Set<number>(),
+      debitoIdsNovos: new Set<number>(),
+      debitoIdsAtualizados: new Set<number>(),
       formatoDetectado: FORMATO_IMPORTACAO_DEBITOS_V1,
       inconsistenciasRelatorio: [],
     };
@@ -243,13 +318,13 @@ export const adaptadorImportacaoDebitos: AdaptadorImportacao<DebitoImportRow, Co
   },
 
   classificarContraBase(payload, contexto) {
-    return classificarDebitoContraBase(payload, contexto.debitos);
+    return classificarDebitoContraBase(payload, contexto.debitos, contexto.leitura);
   },
 
   arquivoJaImportado: importacaoConcluidaComHash,
 
-  buscarImportacaoIdempotente(hash) {
-    const item = getCadastros().importacoes.find((registro) => {
+  buscarImportacaoIdempotente(hash, leitura) {
+    const item = leitura.efeitos.importacoes.find((registro) => {
       const metaObs = parseObservacaoImportacao(registro.observacaoInterna);
       return (
         registro.tipo === "debitos" && importacaoConcluidaOuParcial(registro.status) && metaObs.hashArquivo === hash
@@ -264,37 +339,36 @@ export const adaptadorImportacaoDebitos: AdaptadorImportacao<DebitoImportRow, Co
 
   persistirLinha(payload, situacao, contexto, meta) {
     if (situacao !== "novo" && situacao !== "atualizacao") return "ignorado";
-    const resultado = aplicarRow(contexto.debitosMutaveis, payload, meta.origem);
+    const correspondente = encontrarDebitoCorrespondente(contexto.debitosMutaveis, payload);
+    const resultado = aplicarRow(contexto.debitosMutaveis, payload, meta.origem, contexto.leitura);
     contexto.debitosMutaveis = resultado.debitos;
     if (resultado.acao === "novo" || resultado.acao === "atualizacao") {
       contexto.unidadeIdsComDebitoImportado.add(payload.unidadeId);
+      if (resultado.acao === "novo") {
+        const idCriado = resultado.debitos.reduce((max, item) => Math.max(max, item.id), 0);
+        if (idCriado > 0) contexto.debitoIdsNovos.add(idCriado);
+      }
+      if (resultado.acao === "atualizacao" && correspondente.debito) {
+        contexto.debitoIdsAtualizados.add(correspondente.debito.id);
+      }
     }
     return resultado.acao;
   },
 
-  finalizarPersistencia(contexto, meta) {
-    const idsMerge = new Set(contexto.idsCondominioEscopo);
-    for (const debito of contexto.debitosMutaveis) {
-      idsMerge.add(debito.condominioId);
-    }
-    setDebitos((current) => {
-      const foraDoEscopo = current.filter((item) => !idsMerge.has(item.condominioId));
-      return [...foraDoEscopo, ...contexto.debitosMutaveis].sort(
-        (a, b) => b.dataVencimento.localeCompare(a.dataVencimento) || a.id - b.id,
-      );
-    });
+  montarEscopoPersistencia: escopoPersistenciaImportacaoDebitos,
 
-    // Só após gravar débitos a unidade entra na fila — evita "Sem débitos" após prévia sem confirmação.
+  montarCadastrosGravacaoConfirmacao: montarGravacaoConfirmacaoDebitos,
+
+  finalizarPersistencia(contexto, meta) {
     const idsPromover = contexto.unidadeIdsComDebitoImportado;
-    if (idsPromover.size === 0) return;
-    setUnidades((current) =>
-      current.map((item) => {
+    if (idsPromover.size > 0) {
+      contexto.leitura.cadastros.unidades = contexto.leitura.cadastros.unidades.map((item) => {
         if (!idsPromover.has(item.id)) return item;
         const destino = situacaoDestinoAposDebitoEmAberto(item);
         if (!destino) return item;
         return { ...item, situacao: destino };
-      }),
-    );
+      });
+    }
 
     // Início automático de atendimento: se a distribuição automática estiver ativa, atribui RE
     // às unidades da importação que entraram/permanecem sem responsável.
@@ -310,11 +384,11 @@ export const adaptadorImportacaoDebitos: AdaptadorImportacao<DebitoImportRow, Co
     }
   },
 
-  montarRegistroImportacao(input) {
+  montarRegistroImportacao(input, leitura) {
     const rascunho = input.processoId
-      ? getCadastros().importacoes.find((item) => item.processoId === input.processoId)
+      ? leitura.efeitos.importacoes.find((item) => item.processoId === input.processoId)
       : undefined;
-    const importacaoId = rascunho?.id ?? proximoNumero(getCadastros().importacoes.map((item) => item.id));
+    const importacaoId = rascunho?.id ?? resolverIdRegistroImportacao(leitura, input.processoId);
     const metaRascunho = rascunho ? parseObservacaoImportacao(rascunho.observacaoInterna) : undefined;
 
     const situacao = resolverSituacaoFinalImportacao({
@@ -354,9 +428,10 @@ export const adaptadorImportacaoDebitos: AdaptadorImportacao<DebitoImportRow, Co
     const persistirNoBanco = meta.modo === "confirmacao";
     const resultado = await provisionarCadastrosImportacaoDebitos(matriz, meta.userId, meta.origem, meta.execucao, {
       persistirNoBanco,
+      leitura: meta.leitura,
     });
     registrarProvisionamentoPendenteObservacao(resultado, persistirNoBanco);
-    await reidratarCatalogoCadastralImportacaoDebitos();
+    await atualizarCadastrosLeituraImportacaoDebitos(meta.leitura);
   },
 
   aplicarMetadadosLeitura(contexto, entrada) {
@@ -391,12 +466,18 @@ export const adaptadorImportacaoDebitos: AdaptadorImportacao<DebitoImportRow, Co
     return enriquecerLinhasConferenciaDebitos(linhas);
   },
 
-  assertAntesDePersistir(userId, linhas, input) {
-    assertEscopoGravacaoImportacaoDebitos(userId, linhas, input.linhasIgnoradas);
+  assertAntesDePersistir(userId, linhas, input, contexto) {
+    assertEscopoGravacaoImportacaoDebitos(
+      userId,
+      linhas,
+      input.linhasIgnoradas,
+      contexto.leitura.cadastros,
+    );
   },
 
-  registrarAuditoriaConfirmacao(importacao, contadores: ContadoresImportacao, userId, meta, aprovacao) {
-    registrarAuditoria(
+  registrarAuditoriaConfirmacao(importacao, contadores, userId, leitura, meta, aprovacao) {
+    registrarAuditoriaLeitura(
+      leitura,
       {
         entidade: "import",
         registroId: String(importacao.id),

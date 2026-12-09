@@ -1,0 +1,18 @@
+export const MARCADORES_MINUTA = [
+  { token: "[CREDOR_NOME]", rotulo: "Nome do condomínio (credor)" },
+  { token: "[CREDOR_CNPJ]", rotulo: "CNPJ do condomínio" },
+  { token: "[CREDOR_ENDERECO]", rotulo: "Endereço do condomínio" },
+  { token: "[DEVEDOR_NOME]", rotulo: "Nome do devedor" },
+  { token: "[DEVEDOR_DOCUMENTO]", rotulo: "CPF/CNPJ do devedor" },
+  { token: "[DEVEDOR_ENDERECO]", rotulo: "Endereço do devedor" },
+  { token: "[UNIDADE]", rotulo: "Identificação da unidade" },
+  { token: "[VALOR_DIVIDA_ORIGINAL]", rotulo: "Valor original da dívida" },
+  { token: "[VALOR_NEGOCIADO]", rotulo: "Valor negociado" },
+  { token: "[VALOR_NEGOCIADO_EXTENSO]", rotulo: "Valor negociado por extenso" },
+  { token: "[VALOR_ENTRADA]", rotulo: "Valor de entrada" },
+  { token: "[QTD_PARCELAS]", rotulo: "Quantidade de parcelas" },
+  { token: "[VALOR_PARCELA]", rotulo: "Valor da parcela" },
+  { token: "[PRIMEIRO_VENCIMENTO]", rotulo: "Primeiro vencimento" },
+  { token: "[COMPOSICAO_DEBITOS]", rotulo: "Composição dos débitos" },
+  { token: "[DATA_ATUAL]", rotulo: "Data atual" },
+] as const;

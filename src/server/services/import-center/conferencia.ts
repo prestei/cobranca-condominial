@@ -1,5 +1,6 @@
 import type { InconsistenciaValidacao } from "@/lib/importacao-centro/motor-validacao/types";
 import { montarResumoAprovacaoImportacao } from "@/lib/importacao-centro/resumo-aprovacao";
+import type { ContextoLeituraImportacao } from "@/lib/importacao-centro/contexto-leitura-importacao";
 import type {
   AdaptadorImportacao,
   ContadoresImportacao,
@@ -45,6 +46,7 @@ export function montarPreview<TPayload, TContexto>(
     arquivo: string;
     adapter: AdaptadorImportacao<TPayload, TContexto>;
     contexto: TContexto;
+    leitura: ContextoLeituraImportacao;
     linhas: LinhaConferencia<TPayload>[];
     inconsistenciasArquivo?: InconsistenciaValidacao[];
   },
@@ -69,7 +71,7 @@ export function montarPreview<TPayload, TContexto>(
     origem: params.origem,
     quantidadeRegistros: params.linhas.length,
     contadores,
-    arquivoJaImportado: params.adapter.arquivoJaImportado(params.hashArquivo),
+    arquivoJaImportado: params.adapter.arquivoJaImportado(params.hashArquivo, params.leitura),
     dataBase,
     inconsistenciasArquivo,
     linhas: params.linhas.map((item) => ({

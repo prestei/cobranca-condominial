@@ -4,6 +4,7 @@ import { useCadastrosStatus } from "@/context/cadastros-context";
 import {
   forwardRef,
   useCallback,
+  useEffect,
   useId,
   useImperativeHandle,
   useMemo,
@@ -57,6 +58,12 @@ import { ImportacaoResultado } from "@/components/importacao-aprovacao/importaca
 import type { DecisaoLinhaImportacao } from "@/lib/importacao-centro/detecao-duplicidades/types";
 import { normalizarSituacaoImportacao } from "@/shared/lib/importacao";
 import type { RetomadaImportacaoHistorico } from "@/shared/types/import-history";
+import {
+  lerRascunhoImportacaoLocal,
+  limparRascunhoImportacaoLocal,
+  salvarRascunhoImportacaoLocal,
+  type RascunhoImportacaoLocal,
+} from "@/shared/lib/rascunho-importacao-local";
 
 const etapas = ["Arquivo", "Conferência", "Resultado"] as const;
 
@@ -114,7 +121,7 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
 
   const configModulo = useMemo(() => configWizardImportacao(moduloWizard), [moduloWizard]);
 
-  function resetWizardForModulo(modulo: ModuloWizardImportacao) {
+  function resetWizardForModulo(modulo: ModuloWizardImportacao, opts?: { manterRascunhoLocal?: boolean }) {
     setModuloWizard(modulo);
     setStep(0);
     const cfg = configWizardImportacao(modulo);
@@ -134,7 +141,64 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
     setCienciaParcial(false);
     setConfirmacaoJaEnviada(false);
     setProcessando(false);
+    if (!opts?.manterRascunhoLocal && sessao?.id) {
+      limparRascunhoImportacaoLocal(sessao.id);
+    }
   }
+
+  async function sincronizarPreviaServidorAPartirDoRascunho(rascunho: RascunhoImportacaoLocal): Promise<void> {
+    const cfg = configWizardImportacao(rascunho.moduloWizard);
+    try {
+      const response = await fetch(`${cfg.apiBase}/preview`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          origem: rascunho.origem,
+          arquivo: rascunho.nomeArquivo,
+          processoId: rascunho.processoId,
+          hashArquivo: rascunho.hashRecebimento || rascunho.preview.hashArquivo,
+        }),
+      });
+      const body = (await response.json()) as { preview?: PreviewImportacaoModulo; error?: string };
+      if (response.ok && body.preview) setPreview(body.preview);
+    } catch {
+      /* mantém snapshot local */
+    }
+  }
+
+  useEffect(() => {
+    const uid = sessao?.id;
+    if (!uid || step !== 1 || !preview || !processoId.trim()) return;
+    salvarRascunhoImportacaoLocal(uid, {
+      moduloWizard,
+      step: 1,
+      origem,
+      nomeArquivo,
+      processoId,
+      hashRecebimento,
+      preview,
+      dataBaseImportacao,
+      dataHoraPrevia,
+      linhasIgnoradas,
+      confirmacaoMarcada,
+      cienciaParcial,
+    });
+  }, [
+    sessao?.id,
+    step,
+    moduloWizard,
+    origem,
+    nomeArquivo,
+    processoId,
+    hashRecebimento,
+    preview,
+    dataBaseImportacao,
+    dataHoraPrevia,
+    linhasIgnoradas,
+    confirmacaoMarcada,
+    cienciaParcial,
+  ]);
 
   function resetWizard() {
     resetWizardForModulo(moduloWizard);
@@ -179,7 +243,29 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
 
   useImperativeHandle(ref, () => ({
     abrir(modulo = moduloInicial) {
-      resetWizardForModulo(moduloTravado ? moduloInicial : modulo);
+      const alvo = moduloTravado ? moduloInicial : modulo;
+      const uid = sessao?.id ?? 0;
+      const rascunho = uid > 0 ? lerRascunhoImportacaoLocal(uid) : null;
+      if (rascunho && rascunho.moduloWizard === alvo) {
+        setModuloWizard(rascunho.moduloWizard);
+        setOrigem(rascunho.origem);
+        setNomeArquivo(rascunho.nomeArquivo);
+        setProcessoId(rascunho.processoId);
+        setHashRecebimento(rascunho.hashRecebimento);
+        setPreview(rascunho.preview);
+        setDataBaseImportacao(rascunho.dataBaseImportacao);
+        setDataHoraPrevia(rascunho.dataHoraPrevia);
+        setLinhasIgnoradas(rascunho.linhasIgnoradas);
+        setConfirmacaoMarcada(rascunho.confirmacaoMarcada);
+        setCienciaParcial(rascunho.cienciaParcial);
+        setConfirmacaoJaEnviada(false);
+        setResultado(null);
+        setStep(1);
+        setSheetOpen(true);
+        void sincronizarPreviaServidorAPartirDoRascunho(rascunho);
+        return;
+      }
+      resetWizardForModulo(alvo);
       setSheetOpen(true);
     },
     async retomar(retomada) {
@@ -470,6 +556,7 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
         });
         return;
       }
+      if (sessao?.id) limparRascunhoImportacaoLocal(sessao.id);
       setResultado(body.resultado);
       setStep(2);
       if (

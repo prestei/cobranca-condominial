@@ -1,5 +1,10 @@
-import { agoraIso, opcoesAdvogadosResponsaveis, proximoNumero, type Condominio, type Importacao } from "@/data/catalogo";
-import { getCadastros, registrarAuditoria, setCondominios } from "@/data/catalogo-store";
+import { agoraIso, opcoesAdvogadosResponsaveis, type Condominio, type Importacao } from "@/data/catalogo";
+import {
+  alocarIdCondominio,
+  registrarAuditoriaLeitura,
+  resolverIdRegistroImportacao,
+  type ContextoLeituraImportacao,
+} from "@/lib/importacao-centro/contexto-leitura-importacao";
 import {
   interpretarPlanilhaCondominios,
   type CondominioImportPayload,
@@ -22,10 +27,12 @@ import type {
 export const FORMATO_IMPORTACAO_CONDOMINIOS_V1 = "planilha-condominios-v1";
 
 export type ContextoImportacaoCondominios = {
+  leitura: ContextoLeituraImportacao;
   advogadosValidos: string[];
   condominios: Condominio[];
   condominiosMutaveis: Condominio[];
   identificadoresEmUso: Set<string>;
+  condominioIdsNovos: Set<number>;
 };
 
 function classificarCondominio(
@@ -49,18 +56,23 @@ function classificarCondominio(
   };
 }
 
-export function criarContextoImportacaoCondominios(advogadosValidos: string[]): ContextoImportacaoCondominios {
-  const condominios = [...getCadastros().condominios];
+export function criarContextoImportacaoCondominios(
+  leitura: ContextoLeituraImportacao,
+  advogadosValidos: string[],
+): ContextoImportacaoCondominios {
+  const condominios = [...leitura.cadastros.condominios];
   const identificadoresEmUso = new Set(
     condominios
       .map((item) => chaveIdentificadorExterno(item.identificadorExterno))
       .filter((item): item is string => Boolean(item)),
   );
   return {
+    leitura,
     advogadosValidos,
     condominios,
     condominiosMutaveis: [...condominios],
     identificadoresEmUso,
+    condominioIdsNovos: new Set<number>(),
   };
 }
 
@@ -71,10 +83,10 @@ export const adaptadorImportacaoCondominios: AdaptadorImportacao<CondominioImpor
     formato: FORMATO_IMPORTACAO_CONDOMINIOS_V1,
     politicaAprovacao: { permitirImportacaoParcial: true, suportaTotalFinanceiro: false },
 
-    prepararContexto(userId) {
+    prepararContexto(userId, leitura) {
       void userId;
-      const advogadosValidos = opcoesAdvogadosResponsaveis(getCadastros());
-      return criarContextoImportacaoCondominios(advogadosValidos);
+      const advogadosValidos = opcoesAdvogadosResponsaveis(leitura.cadastros);
+      return criarContextoImportacaoCondominios(leitura, advogadosValidos);
     },
 
     interpretarMatriz(matriz, contexto): LinhaParseada<CondominioImportPayload>[] {
@@ -102,30 +114,46 @@ export const adaptadorImportacaoCondominios: AdaptadorImportacao<CondominioImpor
       return classificacao;
     },
 
-    arquivoJaImportado() {
+    arquivoJaImportado(_hash, _leitura) {
       return false;
     },
 
-    buscarImportacaoIdempotente() {
+    buscarImportacaoIdempotente(_hash, _leitura) {
       return undefined;
     },
 
     persistirLinha(payload, situacao, contexto) {
       if (situacao !== "novo") return "ignorado";
-      const nextId = proximoNumero(contexto.condominiosMutaveis.map((item) => item.id));
+      const nextId = alocarIdCondominio(contexto.leitura);
       const novo: Condominio = { id: nextId, ...payload };
       contexto.condominiosMutaveis = [...contexto.condominiosMutaveis, novo];
+      contexto.condominioIdsNovos.add(nextId);
       const ext = chaveIdentificadorExterno(payload.identificadorExterno);
       if (ext) contexto.identificadoresEmUso.add(ext);
       return "novo";
     },
 
-    finalizarPersistencia(contexto) {
-      setCondominios(contexto.condominiosMutaveis);
+    finalizarPersistencia() {},
+
+    montarEscopoPersistencia(contexto, importacao) {
+      return {
+        condominioIds: [...contexto.condominioIdsNovos],
+        importacaoIds: [importacao.id],
+      };
     },
 
-    montarRegistroImportacao(input) {
-      const importacaoId = proximoNumero(getCadastros().importacoes.map((item) => item.id));
+    montarCadastrosGravacaoConfirmacao(contexto, importacao, { auditoriaNovos, atribuicoesNovos }) {
+      const ids = contexto.condominioIdsNovos;
+      return {
+        condominios: contexto.condominiosMutaveis.filter((item) => ids.has(item.id)),
+        importacoes: [importacao],
+        auditoria: auditoriaNovos,
+        atribuicoesCobranca: atribuicoesNovos,
+      };
+    },
+
+    montarRegistroImportacao(input, leitura) {
+      const importacaoId = resolverIdRegistroImportacao(leitura, input.processoId);
       const observacaoInterna = serializarObservacaoImportacao({
         hashArquivo: input.hashArquivo,
         formato: FORMATO_IMPORTACAO_CONDOMINIOS_V1,
@@ -152,10 +180,12 @@ export const adaptadorImportacaoCondominios: AdaptadorImportacao<CondominioImpor
       importacao,
       contadores: ContadoresImportacao,
       userId,
+      leitura,
       meta?: MetaExecucaoImportacao,
       aprovacao?: import("@/lib/importacao-centro/types").DadosAprovacaoImportacao,
     ) {
-      registrarAuditoria(
+      registrarAuditoriaLeitura(
+        leitura,
         {
           entidade: "import",
           registroId: String(importacao.id),

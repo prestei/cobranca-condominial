@@ -12,6 +12,7 @@ const admin: PermissoesCargo = {
   importacoes: { ler: true, criar: true, editar: true, excluir: true },
   usuarios: { ler: true, criar: true, editar: true, excluir: true },
   cargos: { ler: true, criar: true, editar: true, excluir: true },
+  minutas: { ler: true, criar: true, editar: true, excluir: true },
   auditoria: { ler: true },
   disparos_whatsapp: { ler: true, editar: true },
   negociacoes: { ler: true, criar: true, editar: true, confirmar: true, recusar: true, cancelar: true },
@@ -27,6 +28,7 @@ const atendente: PermissoesCargo = {
   importacoes: { ler: true, criar: true, editar: true },
   disparos_whatsapp: { ler: true, editar: true },
   juridico: { criar: true },
+  minutas: { ler: true },
 };
 
 const advogado: PermissoesCargo = {
@@ -38,6 +40,7 @@ const advogado: PermissoesCargo = {
   juridico: { ler: true, criar: true, editar: true },
   relatorios: { ler: true, exportar: true },
   negociacoes: { ler: true, criar: true, editar: true, confirmar: true, recusar: true, cancelar: true },
+  minutas: { ler: true, editar: true },
 };
 
 export const PERMISSAO_JSON_ADMIN = serializarPermissoes(admin);

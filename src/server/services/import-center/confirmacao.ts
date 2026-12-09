@@ -1,12 +1,9 @@
 import { agoraIso } from "@/data/catalogo";
-import { executarTransacaoCatalogo } from "@/data/catalogo-store";
-import { loadFullOperationalCadastros } from "@/lib/db/cadastros-scope";
-import { runWithCatalogAsync } from "@/lib/db/request-catalog";
+import { criarContextoLeituraImportacao } from "@/lib/importacao-centro/contexto-leitura-importacao";
 import { validarAprovacao } from "@/lib/importacao-centro/aprovacao";
 import {
   anexarAcaoConfirmacao,
   aplicarDataBaseNaImportacao,
-  registrarHistoricoImportacao,
 } from "@/lib/importacao-centro/historico-auditoria";
 import { executarPersistenciaAprovada } from "@/lib/importacao-centro/persistencia";
 import { processarArquivoImportacao } from "@/lib/importacao-centro/processamento";
@@ -47,8 +44,7 @@ function resultadoIdempotente(
 }
 
 /**
- * Confirmação transacional (Ticket 10): revalida arquivo e base, reaplica duplicidades, grava em bloco único
- * (escopo AsyncLocalStorage → `saveOperationalState` / Prisma) e registra histórico + auditoria após sucesso.
+ * Confirmação: revalida arquivo, persiste via Prisma (escopo do adaptador) — sem catálogo em memória global.
  */
 export type OverridesConfirmacaoPrevia<TPayload, TContexto> = {
   linhasConferidas?: LinhaConferencia<TPayload>[];
@@ -70,11 +66,14 @@ export async function executarConfirmacaoImportacaoTransacional<TPayload, TConte
   const arquivo = arquivoPadrao(entrada.arquivo, `importacao-${adapter.modulo}.csv`);
   const chaveBloqueio = `${adapter.tipoImportacao}:${hashArquivo}`;
 
-  const catalogoInicial = await loadFullOperationalCadastros();
-
   return comBloqueioConfirmacaoImportacao(chaveBloqueio, async () => {
-    return runWithCatalogAsync(catalogoInicial, async () => {
+    const leitura = await criarContextoLeituraImportacao(
+      adapter.modulo as import("@/lib/db/cadastros-scope").ModuloPipelineImportacao,
+      userId,
+    );
+
     const processado = await processarArquivoImportacao(adapter, {
+      leitura,
       modo: "confirmacao",
       userId,
       origem,
@@ -96,7 +95,7 @@ export async function executarConfirmacaoImportacaoTransacional<TPayload, TConte
       confirmacaoExplicita: input.confirmacaoExplicita ?? true,
     };
     const resumoAprovacao = validarAprovacao(preview, entradaConfirmacao, adapter.modulo);
-    adapter.assertAntesDePersistir?.(userId, linhasConferidas, entradaConfirmacao);
+    adapter.assertAntesDePersistir?.(userId, linhasConferidas, entradaConfirmacao, contexto);
 
     const dadosAprovacao: DadosAprovacaoImportacao = {
       confirmacaoExplicita: true,
@@ -106,47 +105,48 @@ export async function executarConfirmacaoImportacaoTransacional<TPayload, TConte
       importacaoParcial: resumoAprovacao.importacaoParcial,
     };
 
-    const existenteAntes = adapter.buscarImportacaoIdempotente(hashArquivo);
+    const existenteAntes = adapter.buscarImportacaoIdempotente(hashArquivo, leitura);
     if (existenteAntes) {
-      anexarAcaoConfirmacao(existenteAntes, userId, true, meta);
+      anexarAcaoConfirmacao(existenteAntes, userId, true, meta, leitura);
       adapter.registrarAuditoriaConfirmacao(
         existenteAntes,
         preview.contadores,
         userId,
+        leitura,
         meta,
         dadosAprovacao,
       );
       return resultadoIdempotente(preview, existenteAntes);
     }
 
-    const resultado = executarTransacaoCatalogo(() => {
-      const existenteNaTransacao = adapter.buscarImportacaoIdempotente(hashArquivo);
-      if (existenteNaTransacao) {
-        return resultadoIdempotente(preview, existenteNaTransacao);
-      }
+    const existenteNaTransacao = adapter.buscarImportacaoIdempotente(hashArquivo, leitura);
+    if (existenteNaTransacao) {
+      return resultadoIdempotente(preview, existenteNaTransacao);
+    }
 
-      const { contadores, relatorio } = executarPersistenciaAprovada(
-        adapter,
-        contexto,
-        linhasConferidas,
-        validadas,
-        { origem, arquivo, userId },
-        input.decisoesLinha,
-        input.linhasIgnoradas,
-      );
+    const { contadores, relatorio } = executarPersistenciaAprovada(
+      adapter,
+      contexto,
+      linhasConferidas,
+      validadas,
+      { origem, arquivo, userId },
+      input.decisoesLinha,
+      input.linhasIgnoradas,
+    );
 
-      adapter.finalizarPersistencia(contexto, { userId, origem, arquivo, ...meta });
+    adapter.finalizarPersistencia(contexto, { userId, origem, arquivo, ...meta });
 
-      const relatorioFinal = {
-        ...relatorio,
-        correcoesPrevia:
-          overrides?.historicoCorrecoes && overrides.historicoCorrecoes.length > 0
-            ? overrides.historicoCorrecoes
-            : undefined,
-      };
+    const relatorioFinal = {
+      ...relatorio,
+      correcoesPrevia:
+        overrides?.historicoCorrecoes && overrides.historicoCorrecoes.length > 0
+          ? overrides.historicoCorrecoes
+          : undefined,
+    };
 
-      const importacao = aplicarDataBaseNaImportacao(
-        adapter.montarRegistroImportacao({
+    const importacao = aplicarDataBaseNaImportacao(
+      adapter.montarRegistroImportacao(
+        {
           userId,
           origem,
           arquivo,
@@ -157,21 +157,30 @@ export async function executarConfirmacaoImportacaoTransacional<TPayload, TConte
           importacaoParcial: resumoAprovacao.importacaoParcial,
           aprovacao: dadosAprovacao,
           relatorio: relatorioFinal,
-        }),
-        input.dataBase ?? preview.dataBase,
-      );
+        },
+        leitura,
+      ),
+      input.dataBase ?? preview.dataBase,
+    );
 
-      registrarHistoricoImportacao(importacao);
-      anexarAcaoConfirmacao(importacao, userId, false, meta);
-      adapter.registrarAuditoriaConfirmacao(importacao, contadores, userId, meta, dadosAprovacao);
+    anexarAcaoConfirmacao(importacao, userId, false, meta, leitura);
+    adapter.registrarAuditoriaConfirmacao(importacao, contadores, userId, leitura, meta, dadosAprovacao);
 
-      return { importacao, contadores, idempotente: false } satisfies ResultadoConfirmacaoCentral;
+    const resultado: ResultadoConfirmacaoCentral = { importacao, contadores, idempotente: false };
+
+    const escopoBase = adapter.montarEscopoPersistencia(contexto, resultado.importacao!);
+    const gravacao = adapter.montarCadastrosGravacaoConfirmacao(contexto, resultado.importacao!, {
+      auditoriaNovos: leitura.efeitos.auditoriaNovos,
+      atribuicoesNovos: leitura.efeitos.atribuicoesNovos,
     });
-
-    // Persistência definitiva no PostgreSQL (tabelas normalizadas).
-    const { getCadastros } = await import("@/data/catalogo-store");
-    const { saveOperationalState } = await import("@/lib/db/repositories/catalog-persist");
-    const gravou = await saveOperationalState(getCadastros());
+    const gravou = await (
+      await import("@/lib/db/repositories/catalog-persist")
+    ).saveImportConfirmationToPostgres(gravacao, {
+      ...escopoBase,
+      importacaoIds: [...new Set([...(escopoBase.importacaoIds ?? []), resultado.importacao!.id])],
+      auditoriaIds: leitura.efeitos.auditoriaNovos.map((item) => item.id),
+      atribuicaoCobrancaIds: leitura.efeitos.atribuicoesNovos.map((item) => item.id),
+    });
     if (!gravou) {
       throw new ImportacaoCentroError(
         "Não foi possível gravar a importação no banco de dados. Tente novamente ou contate o suporte.",
@@ -183,8 +192,11 @@ export async function executarConfirmacaoImportacaoTransacional<TPayload, TConte
       const { reavaliarQuitacaoESituacaoUnidade } = await import("@/lib/debitos/settlement-sync");
       const ctx = contexto as {
         debitosMutaveis?: Array<{ unidadeId: number }>;
+        unidadeIdsComDebitoImportado?: Set<number>;
       };
-      const unitIds = new Set((ctx.debitosMutaveis ?? []).map((item) => item.unidadeId));
+      const unitIds = ctx.unidadeIdsComDebitoImportado?.size
+        ? ctx.unidadeIdsComDebitoImportado
+        : new Set((ctx.debitosMutaveis ?? []).map((item) => item.unidadeId));
       for (const unitId of unitIds) {
         try {
           await reavaliarQuitacaoESituacaoUnidade(unitId, {
@@ -195,13 +207,11 @@ export async function executarConfirmacaoImportacaoTransacional<TPayload, TConte
             observacao: "Reavaliação após importação de débitos (T28)",
           });
         } catch (error) {
-          // A gravação já foi persistida; não falhar a confirmação por erro secundário de sincronização.
           console.error("[importacao] reavaliação pós-débitos falhou para unidade", unitId, error);
         }
       }
     }
 
     return resultado;
-    });
   });
 }

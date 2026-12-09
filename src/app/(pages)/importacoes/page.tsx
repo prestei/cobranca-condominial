@@ -79,6 +79,12 @@ import {
   normalizarSituacaoImportacao,
   rotuloSituacaoImportacao,
 } from "@/lib/importacao-centro/situacao-importacao";
+import {
+  lerRascunhoImportacaoLocal,
+  limparRascunhoImportacaoLocal,
+  salvarRascunhoImportacaoLocal,
+  type RascunhoImportacaoLocal,
+} from "@/shared/lib/rascunho-importacao-local";
 
 const etapas = ["Arquivo", "Conferência", "Resultado"] as const;
 const rotuloTipo: Record<string, string> = {
@@ -138,6 +144,7 @@ function ImportacoesPage() {
   const [hashRecebimento, setHashRecebimento] = useState("");
   const [moduloWizard, setModuloWizard] = useState<ModuloWizardImportacao>("debitos");
   const [preview, setPreview] = useState<PreviewImportacaoModulo | null>(null);
+  const [linhasIgnoradas, setLinhasIgnoradas] = useState<number[]>([]);
   const [dataBaseImportacao, setDataBaseImportacao] = useState("");
   const [dataHoraPrevia, setDataHoraPrevia] = useState("");
   const [resultado, setResultado] = useState<ResultadoConfirmacaoModulo | null>(null);
@@ -159,6 +166,39 @@ function ImportacoesPage() {
   useEffect(() => {
     void recarregarImportacoes();
   }, [recarregarImportacoes]);
+
+  useEffect(() => {
+    const uid = sessao?.id;
+    if (!uid || step !== 1 || !preview || !processoId.trim()) return;
+    salvarRascunhoImportacaoLocal(uid, {
+      moduloWizard,
+      step: 1,
+      origem,
+      nomeArquivo,
+      processoId,
+      hashRecebimento,
+      preview,
+      dataBaseImportacao,
+      dataHoraPrevia,
+      linhasIgnoradas,
+      confirmacaoMarcada,
+      cienciaParcial,
+    });
+  }, [
+    sessao?.id,
+    step,
+    moduloWizard,
+    origem,
+    nomeArquivo,
+    processoId,
+    hashRecebimento,
+    preview,
+    dataBaseImportacao,
+    dataHoraPrevia,
+    linhasIgnoradas,
+    confirmacaoMarcada,
+    cienciaParcial,
+  ]);
 
   const configModulo = useMemo(() => configWizardImportacao(moduloWizard), [moduloWizard]);
 
@@ -235,7 +275,7 @@ function ImportacoesPage() {
     setPage(1);
   }
 
-  function resetWizardForModulo(modulo: ModuloWizardImportacao) {
+  function resetWizardForModulo(modulo: ModuloWizardImportacao, opts?: { manterRascunhoLocal?: boolean }) {
     setModuloWizard(modulo);
     setStep(0);
     const cfg = configWizardImportacao(modulo);
@@ -244,6 +284,7 @@ function ImportacoesPage() {
     setProcessoId("");
     setHashRecebimento("");
     setPreview(null);
+    setLinhasIgnoradas([]);
     setDataBaseImportacao("");
     setDataHoraPrevia("");
     setResultado(null);
@@ -252,13 +293,72 @@ function ImportacoesPage() {
     setConfirmacaoMarcada(false);
     setCienciaParcial(false);
     setConfirmacaoJaEnviada(false);
+    if (!opts?.manterRascunhoLocal && sessao?.id) {
+      limparRascunhoImportacaoLocal(sessao.id);
+    }
   }
 
   function resetWizard() {
     resetWizardForModulo(moduloWizard);
   }
 
+  async function sincronizarPreviaServidorAPartirDoRascunho(rascunho: RascunhoImportacaoLocal): Promise<boolean> {
+    const cfg = configWizardImportacao(rascunho.moduloWizard);
+    try {
+      const response = await fetch(`${cfg.apiBase}/preview`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          origem: rascunho.origem,
+          arquivo: rascunho.nomeArquivo,
+          processoId: rascunho.processoId,
+          hashArquivo: rascunho.hashRecebimento || rascunho.preview.hashArquivo,
+        }),
+      });
+      const body = (await response.json()) as { preview?: PreviewImportacaoModulo; error?: string };
+      if (!response.ok || !body.preview) {
+        toast({
+          variant: "warning",
+          title: "Conferência local",
+          description: body.error ?? "Valide o arquivo de novo se for corrigir linhas.",
+        });
+        return false;
+      }
+      setPreview(body.preview);
+      return true;
+    } catch {
+      toast({
+        variant: "warning",
+        title: "Conferência local",
+        description: "Não foi possível sincronizar com o servidor. Valide o arquivo de novo para editar linhas.",
+      });
+      return false;
+    }
+  }
+
   function openCreate(modulo: ModuloWizardImportacao = "debitos") {
+    const uid = sessao?.id ?? 0;
+    const rascunho = uid > 0 ? lerRascunhoImportacaoLocal(uid) : null;
+    if (rascunho && rascunho.moduloWizard === modulo) {
+      setModuloWizard(rascunho.moduloWizard);
+      setOrigem(rascunho.origem);
+      setNomeArquivo(rascunho.nomeArquivo);
+      setProcessoId(rascunho.processoId);
+      setHashRecebimento(rascunho.hashRecebimento);
+      setPreview(rascunho.preview);
+      setDataBaseImportacao(rascunho.dataBaseImportacao);
+      setDataHoraPrevia(rascunho.dataHoraPrevia);
+      setLinhasIgnoradas(rascunho.linhasIgnoradas);
+      setConfirmacaoMarcada(rascunho.confirmacaoMarcada);
+      setCienciaParcial(rascunho.cienciaParcial);
+      setConfirmacaoJaEnviada(false);
+      setResultado(null);
+      setStep(1);
+      setSheetOpen(true);
+      void sincronizarPreviaServidorAPartirDoRascunho(rascunho);
+      return;
+    }
     resetWizardForModulo(modulo);
     setSheetOpen(true);
   }
@@ -643,6 +743,7 @@ function ImportacoesPage() {
           confirmacaoExplicita: true,
           cienciaImportacaoParcial: preview.resumoAprovacao.importacaoParcial ? cienciaParcial : undefined,
           dataBase: dataBaseImportacao || undefined,
+          linhasIgnoradas: linhasIgnoradas.length > 0 ? linhasIgnoradas : undefined,
         }),
       });
       const body = (await response.json()) as {
@@ -669,6 +770,7 @@ function ImportacoesPage() {
       if (body.responsaveis || body.vinculos) {
         void refetch()
       }
+      if (sessao?.id) limparRascunhoImportacaoLocal(sessao.id);
       setResultado(body.resultado);
       setStep(2);
       await recarregarImportacoes();
@@ -1026,6 +1128,7 @@ function ImportacoesPage() {
                       sessaoPreviaId={preview.sessaoPreviaId ?? processoId}
                       hashArquivo={preview.hashArquivo}
                       onPreviewAtualizado={setPreview}
+                      onLinhasIgnoradasChange={setLinhasIgnoradas}
                       permissaoCorrigir={configModulo.suportaCorrecaoPrevia && podeCorrigirPrevia}
                       podeContinuarAprovacao={avancoPrevia.pode}
                       motivoBloqueioContinuar={avancoPrevia.motivo}

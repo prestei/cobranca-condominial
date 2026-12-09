@@ -13,6 +13,7 @@ import {
   Plus,
   Printer,
   Scale,
+  FileText,
   ScrollText,
   User,
   Wallet,

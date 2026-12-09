@@ -1,9 +1,9 @@
-import { Cadastros } from "@/data/catalogo";
+import { Cadastros, escopoCondominios } from "@/data/catalogo";
 import { listRoles, listUsers } from "@/lib/db/repositories/identity-repository";
 import { listCondominiums } from "@/lib/db/repositories/condominium-repository";
 import { listUnits } from "@/lib/db/repositories/unit-repository";
 import { listCollectionAssignments } from "@/lib/db/repositories/collection-repository";
-import { listDebts } from "@/lib/db/repositories/debt-repository";
+import { listDebts, listDebtsByCondominiumIds } from "@/lib/db/repositories/debt-repository";
 import { listServiceTickets } from "@/lib/db/repositories/service-ticket-repository";
 import { listNegotiationProposals, listAgreementInstallments, listAgreementPayments } from "@/lib/db/repositories/negotiation-repository";
 import { listLegalReferrals, listLegalDocuments } from "@/lib/db/repositories/legal-repository";
@@ -49,6 +49,29 @@ export async function loadCadastrosForScope(): Promise<Cadastros> {
     unidades,
     atribuicoesCobranca,
   };
+}
+
+export type ModuloPipelineImportacao = "debitos" | "condominios" | "unidades" | "responsaveis";
+
+/** Catálogo mínimo para prévia/confirmação de importação (sem carregar débitos fora do escopo). */
+export async function loadCadastrosParaPipelineImportacao(
+  modulo: ModuloPipelineImportacao,
+  userId: number,
+): Promise<Cadastros> {
+  if (modulo === "debitos") {
+    const [base, importacoes, responsaveis, vinculos] = await Promise.all([
+      loadCadastrosForScope(),
+      listImports(),
+      listResponsibleParties(),
+      listUnitLinks(),
+    ]);
+    const parcial: Cadastros = { ...base, ...vazioEscopo, importacoes, responsaveis, vinculos };
+    const idsEscopo = escopoCondominios(parcial, userId).map((item) => item.id);
+    const debitos = await listDebtsByCondominiumIds(idsEscopo);
+    return { ...parcial, debitos };
+  }
+  const [base, importacoes] = await Promise.all([loadCadastrosForScope(), listImports()]);
+  return { ...base, ...vazioEscopo, importacoes };
 }
 
 /** Carrega cadastros operacionais completos para relatórios, dashboard e fila. */

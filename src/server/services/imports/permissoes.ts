@@ -1,5 +1,5 @@
 import { escopoCondominios } from "@/data/catalogo";
-import { getCadastros } from "@/data/catalogo-store";
+import type { Cadastros } from "@/data/catalogo";
 import { linhaSeraGravada } from "@/lib/importacao-centro/pre-visualizacao";
 import type { LinhaConferencia } from "@/lib/importacao-centro/types";
 import { ImportacaoCentroError } from "@/lib/importacao-centro/types";
@@ -68,8 +68,11 @@ export function condominioProvisionadoNaImportacaoDebitos(condominio: {
 }
 
 /** Escopo operacional + cadastros auxiliares provisionados nesta/outras importações de inadimplência. */
-export function condominioPermitidoNaGravacaoImportacaoDebitos(userId: number, condominioId: number): boolean {
-  const cadastros = getCadastros();
+export function condominioPermitidoNaGravacaoImportacaoDebitos(
+  userId: number,
+  condominioId: number,
+  cadastros: Cadastros,
+): boolean {
   if (escopoCondominios(cadastros, userId).some((item) => item.id === condominioId)) {
     return true;
   }
@@ -81,13 +84,14 @@ export function condominioPermitidoNaGravacaoImportacaoDebitos(userId: number, c
 export function assertEscopoGravacaoImportacaoDebitos(
   userId: number,
   linhas: LinhaConferencia<DebitoImportRow>[],
-  linhasIgnoradas?: number[],
+  linhasIgnoradas: number[] | undefined,
+  cadastros: Cadastros,
 ): void {
   const ignoradas = new Set(linhasIgnoradas ?? []);
   for (const linha of linhas) {
     if (!linha.payload || !linhaSeraGravada(linha, ignoradas)) continue;
     const condominioId = linha.payload.condominioId;
-    if (!condominioPermitidoNaGravacaoImportacaoDebitos(userId, condominioId)) {
+    if (!condominioPermitidoNaGravacaoImportacaoDebitos(userId, condominioId, cadastros)) {
       throw new ImportacaoCentroError(
         "Não é permitido aprovar importação com registros fora do seu escopo de condomínios.",
         403,

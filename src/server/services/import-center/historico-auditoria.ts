@@ -1,5 +1,9 @@
-import { agoraIso, proximoNumero, type Importacao } from "@/data/catalogo";
-import { getCadastros, registrarAuditoria, setImportacoes } from "@/data/catalogo-store";
+import { agoraIso, type Importacao } from "@/data/catalogo";
+import {
+  registrarAuditoriaLeitura,
+  type ContextoLeituraImportacao,
+} from "@/lib/importacao-centro/contexto-leitura-importacao";
+import { findImportByProcessId, nextImportId, upsertImport } from "@/lib/db/repositories/import-repository";
 import type { AcaoAuditoriaImportacao, RegistroAcaoImportacao } from "@/lib/importacao-centro/historico-types";
 import type { ResumoAprovacaoImportacao } from "@/lib/importacao-centro/resumo-aprovacao";
 import {
@@ -55,7 +59,7 @@ export function anexarProvisionamentoPreviaImportacao(
   const observacaoInterna = serializarObservacaoImportacao(
     mergeObservacaoImportacao(meta, { provisionamentoPrevia }),
   );
-  return atualizarImportacaoPorId(importacao.id, { ...importacao, observacaoInterna }) ?? { ...importacao, observacaoInterna };
+  return { ...importacao, observacaoInterna };
 }
 
 export type { AcaoAuditoriaImportacao, RegistroAcaoImportacao } from "@/lib/importacao-centro/historico-types";
@@ -75,69 +79,27 @@ export function aplicarDataBaseNaImportacao(importacao: Importacao, dataBase?: s
   };
 }
 
-/**
- * Persiste o registro de importação no histórico (tabela `import`).
- */
-export function registrarHistoricoImportacao(importacao: Importacao): void {
-  const existente = importacao.processoId
-    ? getCadastros().importacoes.find((item) => item.processoId === importacao.processoId)
-    : undefined;
-  if (existente) {
-    atualizarImportacaoPorId(existente.id, importacao);
-    return;
-  }
-  setImportacoes((current) => [importacao, ...current]);
-}
-
-function atualizarImportacaoPorId(id: number, patch: Importacao): Importacao | null {
-  let atualizado: Importacao | null = null;
-  setImportacoes((current) =>
-    current.map((item) => {
-      if (item.id !== id) return item;
-      atualizado = { ...item, ...patch, id: item.id };
-      return atualizado;
-    }),
-  );
-  return atualizado;
-}
-
-function buscarPorProcessoId(processoId: string): Importacao | undefined {
-  return getCadastros().importacoes.find((item) => item.processoId === processoId);
-}
-
-export function obterImportacaoPorId(id: number): Importacao | undefined {
-  return getCadastros().importacoes.find((item) => item.id === id);
-}
-
-export function registrarAcaoImportacao(
-  importacaoId: number,
+export function registrarAcaoImportacaoInPlace(
+  importacao: Importacao,
   acao: AcaoAuditoriaImportacao,
   userId: number,
   detalhe?: string,
 ): void {
   const registro: RegistroAcaoImportacao = { acao, usuarioId: userId, em: agoraIso(), detalhe };
-  setImportacoes((current) =>
-    current.map((item) => {
-      if (item.id !== importacaoId) return item;
-      const meta = parseObservacaoImportacao(item.observacaoInterna);
-      const acoes = [...(meta.acoes ?? []), registro];
-      return {
-        ...item,
-        observacaoInterna: serializarObservacaoImportacao(mergeObservacaoImportacao(meta, { acoes })),
-      };
-    }),
-  );
+  const meta = parseObservacaoImportacao(importacao.observacaoInterna);
+  const acoes = [...(meta.acoes ?? []), registro];
+  importacao.observacaoInterna = serializarObservacaoImportacao(mergeObservacaoImportacao(meta, { acoes }));
 }
 
-export function criarImportacaoEmProcessamento(params: {
+export async function criarImportacaoEmProcessamento(params: {
   processoId: string;
   userId: number;
   modulo: string;
   arquivo: string;
   quantidadeRegistros?: number;
   hashArquivo?: string;
-}): Importacao {
-  const existente = buscarPorProcessoId(params.processoId);
+}): Promise<Importacao> {
+  const existente = await findImportByProcessId(params.processoId);
   if (existente && !importacaoConcluidaOuParcial(existente.status)) {
     return existente;
   }
@@ -159,7 +121,7 @@ export function criarImportacaoEmProcessamento(params: {
   });
 
   const importacao: Importacao = {
-    id: proximoNumero(getCadastros().importacoes.map((item) => item.id)),
+    id: await nextImportId(),
     processoId: params.processoId,
     origem: "",
     tipo: params.modulo,
@@ -178,11 +140,10 @@ export function criarImportacaoEmProcessamento(params: {
     aprovadoEm: null,
   };
 
-  setImportacoes((current) => [importacao, ...current]);
-  return importacao;
+  return upsertImport(importacao);
 }
 
-export function registrarPreviaImportacao(params: {
+export async function registrarPreviaImportacao(params: {
   processoId: string;
   userId: number;
   modulo: string;
@@ -194,10 +155,10 @@ export function registrarPreviaImportacao(params: {
   resumoAprovacao?: ResumoAprovacaoImportacao;
   relatorio?: MetaObservacaoImportacao["relatorio"];
   dataBase?: string;
-}): Importacao {
-  let alvo = buscarPorProcessoId(params.processoId);
+}): Promise<Importacao> {
+  let alvo = await findImportByProcessId(params.processoId);
   if (!alvo) {
-    alvo = criarImportacaoEmProcessamento({
+    alvo = await criarImportacaoEmProcessamento({
       processoId: params.processoId,
       userId: params.userId,
       modulo: params.modulo,
@@ -240,22 +201,20 @@ export function registrarPreviaImportacao(params: {
     params.contadores.manualProtegido +
     params.contadores.revisoes;
 
-  return (
-    atualizarImportacaoPorId(alvo.id, {
-      ...alvo,
-      origem: params.origem,
-      arquivo: params.arquivo,
-      status: "Aguardando conferencia",
-      quantidadeRegistros: String(params.quantidadeRegistros),
-      quantidadeIgnorados: String(ignorados),
-      quantidadeErros: String(params.contadores.erros),
-      observacaoInterna,
-    }) ?? alvo
-  );
+  return {
+    ...alvo,
+    origem: params.origem,
+    arquivo: params.arquivo,
+    status: "Aguardando conferencia",
+    quantidadeRegistros: String(params.quantidadeRegistros),
+    quantidadeIgnorados: String(ignorados),
+    quantidadeErros: String(params.contadores.erros),
+    observacaoInterna,
+  };
 }
 
-export function registrarAprovacaoPendente(processoId: string, userId: number): Importacao | null {
-  const alvo = buscarPorProcessoId(processoId);
+export async function registrarAprovacaoPendente(processoId: string, userId: number): Promise<Importacao | null> {
+  const alvo = await findImportByProcessId(processoId);
   if (!alvo) return null;
   const agora = agoraIso();
   const meta = parseObservacaoImportacao(alvo.observacaoInterna);
@@ -264,15 +223,13 @@ export function registrarAprovacaoPendente(processoId: string, userId: number): 
     usuarioId: userId,
     em: agora,
   };
-  return (
-    atualizarImportacaoPorId(alvo.id, {
-      ...alvo,
-      status: "Aguardando aprovacao",
-      observacaoInterna: serializarObservacaoImportacao(
-        mergeObservacaoImportacao(meta, { acoes: [...(meta.acoes ?? []), acao] }),
-      ),
-    }) ?? null
-  );
+  return {
+    ...alvo,
+    status: "Aguardando aprovacao",
+    observacaoInterna: serializarObservacaoImportacao(
+      mergeObservacaoImportacao(meta, { acoes: [...(meta.acoes ?? []), acao] }),
+    ),
+  };
 }
 
 export function montarCamposHistoricoFinal(params: {
@@ -346,22 +303,30 @@ export function anexarAcaoConfirmacao(
   importacao: Importacao,
   userId: number,
   idempotente: boolean,
-  meta?: MetaExecucaoImportacao,
+  meta: MetaExecucaoImportacao | undefined,
+  leitura: ContextoLeituraImportacao,
 ): void {
   const acao: AcaoAuditoriaImportacao = idempotente ? "confirmacao_idempotente" : "confirmacao_gravada";
-  registrarAcaoImportacao(importacao.id, acao, userId, idempotente ? "Reconfirmação do mesmo arquivo" : undefined);
-  registrarAuditoriaImportacaoConfirmacao(importacao, userId, meta, acao);
+  registrarAcaoImportacaoInPlace(
+    importacao,
+    acao,
+    userId,
+    idempotente ? "Reconfirmação do mesmo arquivo" : undefined,
+  );
+  registrarAuditoriaImportacaoConfirmacao(importacao, userId, leitura, meta, acao);
 }
 
 export function registrarAuditoriaImportacaoConfirmacao(
   importacao: Importacao,
   userId: number,
+  leitura: ContextoLeituraImportacao,
   meta: MetaExecucaoImportacao | undefined,
   acao: AcaoAuditoriaImportacao,
   contadores?: ContadoresImportacao,
 ): void {
   const metaObs = parseObservacaoImportacao(importacao.observacaoInterna);
-  registrarAuditoria(
+  registrarAuditoriaLeitura(
+    leitura,
     {
       entidade: "import",
       registroId: String(importacao.id),

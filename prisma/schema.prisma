@@ -77,6 +77,7 @@ model User {
   proposalsHomologated       NegotiationProposal[] @relation("ProposalHomologatedBy")
   negotiationNextStepDecisions NegotiationNextStepDecision[] @relation("NextStepDecisionUser")
   negotiationNextStepResponsible NegotiationNextStepDecision[] @relation("NextStepDecisionResponsible")
+  agreementMinutaTemplatesCreated AgreementMinutaTemplate[] @relation("AgreementMinutaCreatedBy")
 
   @@map("user")
 }
@@ -389,6 +390,8 @@ model NegotiationProposal {
   forwardedByUserId        Int?      @map("forwarded_by_id")
   homologatedAt            DateTime? @map("homologated_at")
   homologatedByUserId      Int?      @map("homologated_by_id")
+  minutaHtml               String?   @map("minuta_html") @db.Text
+  minutaPdf                Bytes?    @map("minuta_pdf")
 
   condominium      Condominium              @relation(fields: [condominiumId], references: [id])
   unit             Unit                     @relation(fields: [unitId], references: [id])
@@ -615,6 +618,22 @@ model AppSetting {
   updatedAt DateTime @default(now()) @map("atualizado_em") @db.Timestamptz(6)
 
   @@map("app_setting")
+}
+
+model AgreementMinutaTemplate {
+  id                String   @id @db.VarChar(64)
+  title             String   @map("titulo") @db.VarChar(255)
+  type              String   @map("tipo") @db.VarChar(64)
+  contentHtml       String   @map("conteudo_html") @db.Text
+  isDefault         Boolean  @default(false) @map("padrao")
+  condominiumsJson  String?  @map("condominios_json") @db.Text
+  createdAt         DateTime @default(now()) @map("criado_em")
+  updatedAt         DateTime @default(now()) @updatedAt @map("atualizado_em")
+  createdById       Int?     @map("criado_por_id")
+
+  createdBy User? @relation("AgreementMinutaCreatedBy", fields: [createdById], references: [id])
+
+  @@map("agreement_minuta_template")
 }
 
 model WhatsappDisparoLote {

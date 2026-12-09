@@ -257,6 +257,8 @@ export function mapProposalToProposta(row: NegotiationProposal): PropostaNegocia
     acordoConfirmadoEm: row.agreementConfirmedAt ? isoDateTime(row.agreementConfirmedAt) : "",
     acordoConfirmadoPorId: row.agreementConfirmedById,
     termosAprovados: row.approvedTerms ?? "",
+    minutaHtml: row.minutaHtml ?? "",
+    minutaSalva: (row.minutaPdf?.byteLength ?? 0) > 0,
     advogadoResponsavelId: row.responsibleLawyerUserId ?? null,
     valorDividaOriginal: row.originalDebtAmount != null ? money(row.originalDebtAmount) : "",
     valorDividaAtualizada: row.updatedDebtAmount != null ? money(row.updatedDebtAmount) : "",

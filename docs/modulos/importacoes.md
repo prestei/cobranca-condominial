@@ -47,7 +47,7 @@ Quem executa fica registrado em `import.usuario_id` (colaborador logado).
 
 - Tabela `import`: origem, tipo (`debitos`), arquivo, `processo_id` (UUID do envio), status (ciclo completo — ver Ticket 11), quantidades (processados, importados, atualizados, ignorados, erros), `iniciado_em`, `usuario_id` (quem iniciou), `usuario_aprovacao_id`, `aprovado_em`, `observacao_interna` (JSON: hash, formato, relatório, resumo de inconsistências, resultado financeiro da prévia, trilha de ações).
 - Tabela `debt`: débitos criados ou atualizados pela importação; **não** remove débitos ausentes do arquivo.
-- **Persistência:** a importação grava no **PostgreSQL** via `salvarCatalogoNoPostgres` na **confirmação**. Na prévia de débitos, o provisionamento cadastral fica só no escopo da requisição (não grava condomínio/unidade no banco). Na confirmação, condomínio, unidade, responsável e débitos persistem juntos. Unidade nova fica em **Sem cobrança** até gravar débitos; então passa a **Em cobrança**. Importação em “Em conferência” não altera cadastros nem carteira. Unidades já em cobrança sem lançamentos na base aparecem como **Aguardando débitos** (não “Em dia”/quitada).
+- **Persistência:** na **confirmação**, `saveImportConfirmationToPostgres` grava no PostgreSQL **somente** condomínios/unidades/responsáveis/vínculos/débitos e o registro da importação tocados naquele fluxo (sem reescrever o catálogo nem apagar o que já existe). Na prévia de débitos, o provisionamento cadastral fica só no escopo da requisição (não grava condomínio/unidade no banco). Unidade nova fica em **Sem cobrança** até gravar débitos; então passa a **Em cobrança**. Importação em “Em conferência” não altera cadastros nem carteira. Unidades já em cobrança sem lançamentos na base aparecem como **Aguardando débitos** (não “Em dia”/quitada).
 
 ## API e contratos
 
@@ -115,7 +115,8 @@ Arquivos inválidos são recusados **antes** da validação de registros de neg�
 | Identificador | UUID `processoId` por envio (`armazenamento-temporario.ts`) |
 | Armazenamento | Diretório temporário do SO (`os.tmpdir()/lc-importacoes/`), diretório `0700`, arquivo `0600` com nome `{uuid}.bin` — **fora** de `public/` |
 | Leitura | Parsers próprios (CSV/XML, ZIP OOXML restrito com limites de descompressão, PDF texto). Não abre o arquivo no Excel/LibreOffice e não executa macros |
-| Retenção | 1 hora; limpeza periódica (memória + órfãos em disco), após confirmação e ao excluir o histórico |
+| Retenção | 1 hora no servidor (arquivo temporário + sessão de correção em memória); na conferência o navegador guarda um **rascunho** em `localStorage` (mesmo prazo) para retomar visualização/edição |
+| Rascunho no cliente | `shared/lib/rascunho-importacao-local.ts` — prévia, linhas ignoradas e flags de aprovação; **removido** após confirmação bem-sucedida ou abandono explícito do wizard |
 | Erros técnicos | `log-tecnico.ts` (JSON no stderr, sem conteúdo do arquivo nem nome original) |
 | Falhas na UI | Mensagem retornada em `{ error }` no `POST /api/importacoes/arquivo` e exibida no wizard |
 
@@ -167,7 +168,7 @@ Testes da arquitetura: `src/lib/importacao-centro/arquitetura.test.ts`, `importa
 
 ### Correção na pré-visualização (Ticket 08)
 
-- Sessão em memória (`correcao-previa/sessao.ts`), vinculada ao `processoId` do upload, retém linhas parseadas e conferidas até confirmação ou expiração (mesma retenção do arquivo temporário).
+- Sessão em memória (`correcao-previa/sessao.ts`), vinculada ao `processoId` do upload, retém matriz/parse/conferência para `POST …/preview/corrigir` até confirmação ou expiração (1 h). O **snapshot da prévia** na UI também fica em `localStorage` enquanto o operador só visualiza/edita; ao confirmar, grava-se no PostgreSQL e limpa-se rascunho local, sessão de correção e arquivo temporário.
 - Campos editáveis em débitos: identificação (`condominioNome`, `unidadeIdentificacao`, `responsavel`, `descricao`), competência e vencimento (`referencia`, `dataVencimento`) e componentes financeiros (`valorOriginal`, `multa`, `juros`, `correcao`, `valorAtualizado`). Na conferência, qualquer célula dessas colunas pode ser clicada para editar inline — inclusive **Unidade** na tabela agrupada por unidade; **Detalhes** mantém o mesmo fluxo com revalidação em lote.
 - Cada correção passa por normalização monetária, **revalidação** no motor (`revalidar-linha.ts`), nova detecção de duplicidade no arquivo e nova classificação na base; `dadosOriginais` da planilha não são alterados.
 - Histórico: `RegistroHistoricoCorrecaoPrevia` (original, corrigido, usuário, data, resultado da revalidação); na confirmação, entradas são serializadas em `observacaoInterna.relatorio.correcoesPrevia` do registro `import`.

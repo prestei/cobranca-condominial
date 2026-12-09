@@ -190,6 +190,12 @@ export type PropostaNegociacao = {
   acordoConfirmadoEm: string;
   acordoConfirmadoPorId: number | null;
   termosAprovados: string;
+  /** @deprecated persistência antiga em HTML; use minutaSalva. */
+  minutaHtml: string;
+  /** Indica PDF da minuta salvo nesta proposta. */
+  minutaSalva?: boolean;
+  /** Base64 do PDF — só para persistência no servidor. */
+  minutaSalvaBase64?: string;
   /** Advogado responsável pelo condomínio no momento do registro. */
   advogadoResponsavelId: number | null;
   /** Soma dos débitos vinculados (valor original / atualizado). */

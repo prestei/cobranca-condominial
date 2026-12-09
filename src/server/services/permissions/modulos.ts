@@ -81,6 +81,12 @@ export const MODULOS_PERMISSAO = [
     acoes: ["ler", "criar", "editar", "excluir"] as const,
   },
   {
+    id: "minutas",
+    label: "Minutas",
+    description: "Modelos de termo de acordo e vínculo por condomínio.",
+    acoes: ["ler", "criar", "editar", "excluir"] as const,
+  },
+  {
     id: "auditoria",
     label: "Auditoria",
     description: "Histórico de alterações no sistema.",
@@ -112,6 +118,7 @@ export const ROTAS_MODULO: Array<{ prefix: string; modulo: ModuloPermissao }> = 
   { prefix: "/importacoes", modulo: "importacoes" },
   { prefix: "/usuarios", modulo: "usuarios" },
   { prefix: "/cargos", modulo: "cargos" },
+  { prefix: "/minutas", modulo: "minutas" },
   { prefix: "/auditoria", modulo: "auditoria" },
   { prefix: "/disparos-whatsapp", modulo: "disparos_whatsapp" },
 ];

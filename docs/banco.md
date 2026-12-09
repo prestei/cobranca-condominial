@@ -2,9 +2,7 @@
 
 Modelo lógico do sistema de cobrança condominial. O desenho é genérico: os tipos abaixo valem para o motor que for escolhido. Campo JSON vira `JSONB` no PostgreSQL.
 
-**Persistência:** **Prisma** é a fonte da verdade do schema (`prisma/schema.prisma`). `npx prisma migrate deploy` aplica `prisma/migrations/*.sql`. Tabelas normalizadas cobrem identidade (`role`/`user`), operacional, atendimentos, negociações, jurídico, distribuição, notificações e `app_setting`. A UI lê via `GET /api/catalog` e repositórios Prisma; gravação em lote usa `saveCatalogBulkToPostgres` (`src/lib/db/repositories/catalog-bulk-persist.ts`). O catálogo em memória existe **apenas** no escopo do pipeline de importação (AsyncLocalStorage), não como cache durável da aplicação. A tabela `catalogo_snapshot` foi removida (migration `20261110130000_drop_catalogo_snapshot`). Não há módulos raw `catalogo-pg` / `operacional-pg` / `pool` no `src/`. Sem Docker e sem arquivo `.data` como fonte da verdade.
-
-**Proteção anti-perda:** `saveCatalogBulkToPostgres` recusa sobrescrever linhas operacionais existentes por um estado operacional vazio; cadeia de persistência serializada e flush no `SIGTERM` (restart/deploy).
+**Persistência:** **Prisma** é a fonte da verdade do schema (`prisma/schema.prisma`). `npx prisma migrate deploy` aplica `prisma/migrations/*.sql`. Tabelas normalizadas cobrem identidade (`role`/`user`), operacional, atendimentos, negociações, jurídico, distribuição, notificações e `app_setting`. A UI lê via `GET /api/catalog` e repositórios Prisma. Confirmação de importação grava só o escopo tocado via `saveImportConfirmationToPostgres` (`src/server/repositories/catalog-bulk-persist.ts`); **não** existe gravação de catálogo inteiro nem remoção de linhas “órfãs”. O AsyncLocalStorage na importação é escopo de request para validação (catálogo mínimo via `loadCadastrosParaPipelineImportacao`), não fonte da verdade. A tabela `catalogo_snapshot` foi removida (migration `20261110130000_drop_catalogo_snapshot`). Sem Docker e sem arquivo `.data` como fonte da verdade.
 
 | Tabela | Papel |
 | --- | --- |
@@ -19,6 +17,7 @@ Modelo lógico do sistema de cobrança condominial. O desenho é genérico: os t
 | [negotiation_proposal](#negotiation_proposal) | Proposta de negociação / acordo (T15) |
 | [negotiation_proposal_debt](#negotiation_proposal_debt) | Débitos vinculados à proposta + snapshot financeiro (T25) |
 | [negotiation_proposal_debt_financial_change](#negotiation_proposal_debt_financial_change) | Histórico de alteração financeira do vínculo (T25) |
+| [agreement_minuta_template](#agreement_minuta_template) | Modelo de minuta de acordo (HTML) |
 | [agreement_installment](#agreement_installment) | Parcelas previstas do acordo confirmado (T16) |
 | [agreement_payment](#agreement_payment) | Pagamentos vinculados a parcelas de acordo (T16) |
 | [collection_assignment](#collection_assignment) | Responsável vigente na fila (unidade → atendente) |
@@ -322,6 +321,8 @@ Proposta de negociação (T15). Não representa pagamento recebido. Protótipo: 
 | acordo_confirmado_em | TIMESTAMP | sim | | Preenchido quando status = Aceita |
 | acordo_confirmado_por_id | INT | sim | FK → user.id | Quem confirmou o acordo |
 | termos_aprovados | TEXT | sim | | Termos textuais do acordo confirmado |
+| minuta_html | TEXT | sim | | Legado (não usado na geração atual) |
+| minuta_pdf | BYTEA | sim | | PDF da minuta salva nesta proposta |
 | advogado_responsavel_id | INT | sim | FK → user.id | Advogado do condomínio no registro |
 | valor_divida_original | DECIMAL(12,2) | sim | | Snapshot soma valor original dos débitos |
 | valor_divida_atualizada | DECIMAL(12,2) | sim | | Snapshot soma valor atualizado |
@@ -375,6 +376,22 @@ Limites de negociação por advogado (`usuario_id` = PK). Padrões: 30% desconto
 | parcelas_maximas | INT | não | | Máximo de parcelas na proposta |
 | atualizado_em | TIMESTAMPTZ | não | | |
 | atualizado_por_id | INT | sim | FK → user.id | Administradora |
+
+## agreement_minuta_template
+
+Modelos de minuta (HTML) para termos de acordo. Ver [minutas.md](modulos/minutas.md).
+
+| Coluna | Tipo | Nulo | Restrição | Descrição |
+| --- | --- | --- | --- | --- |
+| id | VARCHAR(64) | não | PK | UUID |
+| titulo | VARCHAR | não | | Nome do modelo |
+| tipo | VARCHAR | não | | Ex.: `termo_acordo_extrajudicial` |
+| conteudo_html | TEXT | não | | Corpo formatado |
+| padrao | BOOLEAN | não | único parcial `WHERE padrao` | Minuta padrão da carteira |
+| condominios_json | TEXT | sim | | Array JSON de IDs; vazio se padrão |
+| criado_em | TIMESTAMP | não | | |
+| atualizado_em | TIMESTAMP | não | | |
+| criado_por_id | INT | sim | FK → user.id | |
 
 ## agreement_installment
 

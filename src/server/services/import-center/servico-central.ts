@@ -4,7 +4,9 @@ import {
   encerrarSessaoPrevia,
   obterEstadoSessaoPreviaParaConfirmacao,
 } from "@/lib/importacao-centro/correcao-previa/servico";
+import { criarContextoLeituraImportacao } from "@/lib/importacao-centro/contexto-leitura-importacao";
 import { processarArquivoImportacao } from "@/lib/importacao-centro/processamento";
+import type { ModuloPipelineImportacao } from "@/lib/db/cadastros-scope";
 import { obterAdaptadorImportacao } from "@/lib/importacao-centro/registro-adaptadores";
 import { validarEntradaLeitura } from "@/lib/importacao-centro/validacao";
 import { anexarProvisionamentoPreviaImportacao, registrarPreviaImportacao } from "@/lib/importacao-centro/historico-auditoria";
@@ -59,7 +61,9 @@ export async function previewImportacaoCentral<TPayload, TContexto>(
   const hashArquivo = entrada.hashArquivo;
   const arquivo = arquivoPadrao(entrada.arquivo, `importacao-${adapter.modulo}.csv`);
 
+  const leitura = await criarContextoLeituraImportacao(adapter.modulo as ModuloPipelineImportacao, userId);
   const processado = await processarArquivoImportacao(adapter, {
+    leitura,
     modo: "preview",
     userId,
     origem,
@@ -72,7 +76,7 @@ export async function previewImportacaoCentral<TPayload, TContexto>(
 
   const sessaoPreviaId = entrada.processoId?.trim() || undefined;
   if (sessaoPreviaId) {
-    let registroPrevia = registrarPreviaImportacao({
+    let registroPrevia = await registrarPreviaImportacao({
       processoId: sessaoPreviaId,
       userId,
       modulo: adapter.modulo,

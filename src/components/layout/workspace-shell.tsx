@@ -10,6 +10,7 @@ import {
   ClipboardList,
   DoorOpen,
   FileBarChart,
+  FileText,
   FileUp,
   HelpCircle,
   LayoutDashboard,

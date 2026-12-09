@@ -11,6 +11,7 @@ import { AcordoAcompanhamentoBlock } from "@/components/negociacoes/acordo-acomp
 import { AcordoEtapasBlock } from "@/components/negociacoes/acordo-etapas-block";
 import { PropostaDetalheResumo } from "@/components/negociacoes/proposta-detalhe-resumo";
 import { PropostaEdicaoSheet } from "@/components/negociacoes/proposta-edicao-sheet";
+import { PropostaMinutaSheet } from "@/components/negociacoes/proposta-minuta-sheet";
 import { useCadastros, useCadastrosStatus } from "@/context/cadastros-context";
 import { usePermissao } from "@/hooks/use-permissao";
 import { podeDecidirStatusProposta } from "@/lib/negociacoes/helpers";

@@ -2,6 +2,7 @@ import { montarPreview, pipelineConferencia } from "@/lib/importacao-centro/conf
 import { lerArquivoImportacao } from "@/lib/importacao-centro/leitura-arquivo";
 import { aplicarMotorValidacaoImportacao } from "@/lib/importacao-centro/motor-validacao";
 import type { InconsistenciaValidacao } from "@/lib/importacao-centro/motor-validacao/types";
+import type { ContextoLeituraImportacao } from "@/lib/importacao-centro/contexto-leitura-importacao";
 import type {
   AdaptadorImportacao,
   LinhaConferencia,
@@ -14,6 +15,7 @@ import type {
 export type ModoProcessamentoImportacao = "preview" | "confirmacao";
 
 export type OpcoesProcessamentoImportacao<TPayload, TContexto> = {
+  leitura: ContextoLeituraImportacao;
   modo: ModoProcessamentoImportacao;
   userId: number;
   origem: string;
@@ -41,7 +43,7 @@ function resolverContexto<TPayload, TContexto>(
   adapter: AdaptadorImportacao<TPayload, TContexto>,
   opcoes: OpcoesProcessamentoImportacao<TPayload, TContexto>,
 ): TContexto {
-  const preparado = adapter.prepararContexto(opcoes.userId);
+  const preparado = adapter.prepararContexto(opcoes.userId, opcoes.leitura);
   if (adapter.aplicarMetadadosLeitura) {
     return adapter.aplicarMetadadosLeitura(preparado, {
       metadadosRelatorio: opcoes.metadadosRelatorio,
@@ -68,6 +70,7 @@ export async function processarArquivoImportacao<TPayload, TContexto>(
     origem: opcoes.origem,
     execucao: opcoes.metaExecucao,
     modo: opcoes.modo,
+    leitura: opcoes.leitura,
   });
 
   const contexto = resolverContexto(adapter, opcoes);
@@ -97,6 +100,7 @@ export async function processarArquivoImportacao<TPayload, TContexto>(
     arquivo: opcoes.arquivo,
     adapter: adapterPreview,
     contexto,
+    leitura: opcoes.leitura,
     linhas: linhasInternas,
     inconsistenciasArquivo: resultadoMotor.inconsistenciasArquivo,
   });
