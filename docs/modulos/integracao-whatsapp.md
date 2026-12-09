@@ -39,7 +39,8 @@ Prefixo: **`/api/integrations/v1/whatsapp`**
 | Método | Path (sufixo) | Uso |
 |--------|------|-----|
 | GET | `/health` | Conexão oficial ativa |
-| GET | `/templates` | Templates aprovados |
+| GET | `/templates` | Lista templates (aprovados e pendentes) |
+| POST | `/templates` | Envia corpo de mensagem para aprovação na Meta (`name`, `body`, `language`) |
 | POST | `/messages` | Envio em lote (`items[]`) |
 | GET | `/signup-config` | App/Config ID Meta para cadastro incorporado |
 | GET | `/connection` | Status da conexão oficial |
@@ -62,8 +63,9 @@ Código no assistente: `src/server/integrations/external/`
 1. Job horário (`job-candidatos.ts`) sincroniza candidatos se `disparo_whatsapp.ativo` em `app_setting` (ligado quando há ao menos um condomínio marcado em **Condomínio ativo** na configuração).
 2. Candidato: débito em aberto da unidade na fila de cobrança com status de prazo `term_reached` ou `term_exceeded` (prazo do condomínio, padrão 60 dias).
 3. Administradora revisa em `/disparos-whatsapp`, desmarca ou corrige telefone.
-4. **Enviar selecionados** chama o assistente com template Meta e variáveis `nome`, `condominio`, `unidade`.
-5. Idempotência: chave `whatsapp_disparo:{unidade}:{debito}:{diasPrazo}:prazo` — não reenvia após status `enviado`.
+4. **Configuração → Mensagens:** lista de **processos** (catálogo em `src/shared/constants/disparo-whatsapp-mensagem.ts`), cada um com modelo editável e status Meta próprio. A mensagem **usada na fila** desta tela é `cobranca_prazo` (`PROCESSO_DISPARO_USADO_NA_FILA`). Ao salvar, se o texto não bater com template **aprovado**, o cobrança chama `POST /templates` no assistente; fica **em aprovação** e **bloqueada** até a Meta responder (sincronização ao abrir `/disparos-whatsapp`).
+5. **Enviar selecionados** exige mensagem **aprovada**; chama o assistente com template Meta e variáveis `nome`, `condominio`, `unidade`.
+6. Idempotência: chave `whatsapp_disparo:{unidade}:{debito}:{diasPrazo}:prazo` — não reenvia após status `enviado`.
 
 ## Worker externo (gateway no cobrança)
 

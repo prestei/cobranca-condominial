@@ -183,8 +183,11 @@ export function useMetaWhatsappEmbeddedSignup({ meta, onComplete }: Options) {
       credentials: "same-origin",
     });
     if (!start.ok) {
-      const data = await start.json();
-      throw new Error(data.error ?? "Não foi possível iniciar o cadastro.");
+      const data = (await start.json()) as { error?: string; message?: string };
+      if (data.error === "signup_start_failed") {
+        throw new Error("Não foi possível iniciar o cadastro. Atualize a página e tente de novo.");
+      }
+      throw new Error(data.message ?? data.error ?? "Não foi possível iniciar o cadastro.");
     }
 
     const FB = await waitForFbSdk();

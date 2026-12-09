@@ -22,7 +22,7 @@ type AtalhosContatoAtendenteProps = {
   identificacao: string;
   bloco?: string | null;
   compacto?: boolean;
-  /** Botões horizontais grandes do mock da tela de Atendimentos. */
+  /** Botões horizontais grandes da tela de Atendimentos. */
   operacao?: boolean;
   onIniciar: (canal: Extract<CanalAtalhoContato, "WhatsApp" | "E-mail">) => void;
 };

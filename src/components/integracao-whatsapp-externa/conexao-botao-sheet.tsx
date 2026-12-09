@@ -139,14 +139,17 @@ export function ConexaoWhatsappExternaBotaoSheet({ podeEditar, onConexaoAlterada
   const telefoneFormatado = conexao?.display_phone ? formatarTelefone(conexao.display_phone) : "—";
   const motivoConectarDesabilitado = !podeEditar
     ? "Seu cargo não inclui permissão para alterar a conexão."
-    : payload?.integracaoBackendConfigurada !== true
-      ? "Configure o assistente WhatsApp no servidor."
-      : payload?.meta?.configurado !== true
-        ? "Configure META_APP_ID e META_EMBEDDED_CONFIG_ID no servidor do assistente WhatsApp."
-        : !sdkPronto
-          ? "Aguarde o carregamento do cadastro Meta."
+    : !carregando && payload && payload.integracaoBackendConfigurada !== true
+      ? "Integração com o assistente não configurada no servidor (WHATSAPP_ASSISTANT_API_URL e WHATSAPP_ASSISTANT_INTEGRATION_SECRET)."
+      : !carregando && payload?.meta?.configurado && !sdkPronto && !conectado
+          ? "Aguardando o SDK da Meta…"
           : null;
-  const conectarAtivo = motivoConectarDesabilitado === null && !conectado;
+  const conectarAtivo =
+    podeEditar &&
+    payload?.integracaoBackendConfigurada === true &&
+    payload?.meta?.configurado === true &&
+    sdkPronto &&
+    !conectado;
 
   return (
     <>
@@ -201,18 +204,6 @@ export function ConexaoWhatsappExternaBotaoSheet({ podeEditar, onConexaoAlterada
             <SheetClose />
           </SheetHeader>
           <SheetBody className="flex flex-col gap-md">
-            {!payload?.integracaoBackendConfigurada ? (
-              <p className="text-body-sm text-on-surface-variant">
-                Configure `WHATSAPP_ASSISTANT_API_URL` e `WHATSAPP_ASSISTANT_INTEGRATION_SECRET` no cobrança.
-              </p>
-            ) : null}
-
-            {payload?.integracaoBackendConfigurada && !payload.meta.configurado ? (
-              <p className="text-body-sm text-on-surface-variant">
-                Configure as credenciais Meta no servidor do assistente WhatsApp (integração externa).
-              </p>
-            ) : null}
-
             <Table aria-label="Contas WhatsApp conectadas">
               <TableHeader>
                 <TableRow>
@@ -242,7 +233,7 @@ export function ConexaoWhatsappExternaBotaoSheet({ podeEditar, onConexaoAlterada
               </TableBody>
             </Table>
           </SheetBody>
-          <SheetFooter className="flex-col items-stretch gap-sm sm:flex-row sm:justify-end">
+          <SheetFooter>
             <Button type="button" variant="ghost" onClick={() => void recarregar()} disabled={carregando}>
               Atualizar
             </Button>

@@ -12,6 +12,8 @@ type PaginationProps = {
   pageSize?: number;
   /** Texto após o total (ex.: «colaboradores» → «1–6 de 6 colaboradores»). */
   itemLabel?: string;
+  /** `range` (padrão): intervalo na página; `total`: só o total com `itemLabel`. */
+  summaryMode?: "range" | "total";
 };
 
 function itemClass(current: boolean) {
@@ -25,7 +27,14 @@ function itemClass(current: boolean) {
   ].join(" ");
 }
 
-export function Pagination({ page, total, onPageChange, pageSize = PAGE_SIZE, itemLabel }: PaginationProps) {
+export function Pagination({
+  page,
+  total,
+  onPageChange,
+  pageSize = PAGE_SIZE,
+  itemLabel,
+  summaryMode = "range",
+}: PaginationProps) {
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
   const current = Math.min(Math.max(page, 1), pageCount);
   const from = total === 0 ? 0 : (current - 1) * pageSize + 1;
@@ -50,8 +59,9 @@ export function Pagination({ page, total, onPageChange, pageSize = PAGE_SIZE, it
       className="flex flex-col items-end gap-sm min-[768px]:flex-row min-[768px]:items-center min-[768px]:justify-between"
     >
       <p className="text-body-sm text-on-surface-variant tabular-nums">
-        {from}–{to} de {total}
-        {itemLabel ? ` ${itemLabel}` : null}
+        {summaryMode === "total"
+          ? `${total}${itemLabel ? ` ${itemLabel}` : ""}`
+          : `${from}–${to} de ${total}${itemLabel ? ` ${itemLabel}` : ""}`}
       </p>
       <div className="flex items-center gap-xs">
         <button

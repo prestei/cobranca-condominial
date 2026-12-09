@@ -24,7 +24,13 @@ import { SkeletonListPage } from "@/components/ui/skeleton";
 import {
   ConfigDisparoWhatsappBotaoSheet,
   type ConfigDisparoWhatsappForm,
+  type MensagemDisparoSalva,
 } from "@/components/integracao-whatsapp-externa/config-disparo-botao-sheet";
+import {
+  CATALOGO_PROCESSOS_DISPARO_WHATSAPP,
+  PROCESSO_DISPARO_USADO_NA_FILA,
+  type MensagemStatusDisparoWhatsapp,
+} from "@/shared/constants/disparo-whatsapp-mensagem";
 import { ConexaoWhatsappExternaBotaoSheet } from "@/components/integracao-whatsapp-externa/conexao-botao-sheet";
 
 type ItemDisparo = {
@@ -49,6 +55,12 @@ type PainelDisparo = {
     languageCode: string;
     variaveisOrdem: string[];
     condominiosAtivos: number[];
+    processoMensagemAtivo?: string;
+    mensagemStatus?: "aprovada" | "em_aprovacao" | "rascunho";
+    mensagensPorProcesso?: Record<
+      string,
+      { mensagem: string; templateName: string; mensagemStatus: string }
+    >;
   };
   integracaoConfigurada: boolean;
   lote: {
@@ -58,6 +70,29 @@ type PainelDisparo = {
     itens: ItemDisparo[];
   } | null;
 };
+
+function normalizarMensagensConfigPainel(config: PainelDisparo["config"]): Record<string, MensagemDisparoSalva> {
+  const mapa: Record<string, MensagemDisparoSalva> = {};
+  for (const item of CATALOGO_PROCESSOS_DISPARO_WHATSAPP) {
+    const row = config.mensagensPorProcesso?.[item.id];
+    let mensagemStatus: MensagemStatusDisparoWhatsapp = "rascunho";
+    if (row?.mensagemStatus === "aprovada" || row?.mensagemStatus === "em_aprovacao") {
+      mensagemStatus = row.mensagemStatus;
+    } else if (item.id === PROCESSO_DISPARO_USADO_NA_FILA && config.templateName?.trim()) {
+      mensagemStatus = "aprovada";
+    }
+    mapa[item.id] = {
+      mensagem:
+        row?.mensagem ??
+        (item.id === PROCESSO_DISPARO_USADO_NA_FILA ? (config.mensagem ?? "") : ""),
+      templateName:
+        row?.templateName ??
+        (item.id === PROCESSO_DISPARO_USADO_NA_FILA ? (config.templateName ?? "") : ""),
+      mensagemStatus,
+    };
+  }
+  return mapa;
+}
 
 export default function DisparosWhatsappPage() {
   const { toast } = useToast();
@@ -76,14 +111,21 @@ export default function DisparosWhatsappPage() {
     setCarregando(true);
     try {
       const resDisparos = await fetch("/api/integracao-whatsapp/disparos", { credentials: "same-origin" });
-      if (resDisparos.ok) {
-        const data = (await resDisparos.json()) as PainelDisparo;
-        setPainel(data);
+      const data = (await resDisparos.json()) as PainelDisparo & { error?: string };
+      if (!resDisparos.ok) {
+        throw new Error(data.error ?? "Não foi possível carregar os disparos.");
       }
+      setPainel(data);
+    } catch (error) {
+      toast({
+        variant: "error",
+        title: "Disparo de cobrança",
+        description: error instanceof Error ? error.message : "Falha ao carregar a tela.",
+      });
     } finally {
       setCarregando(false);
     }
-  }, []);
+  }, [toast]);
 
   useEffect(() => {
     void carregar();
@@ -100,7 +142,18 @@ export default function DisparosWhatsappPage() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Falha ao salvar");
-      toast({ variant: "success", title: "Configuração salva" });
+      const processo =
+        (typeof form.processoEdicaoMensagem === "string" && form.processoEdicaoMensagem.trim()) ||
+        PROCESSO_DISPARO_USADO_NA_FILA;
+      const statusSalvo = data.config?.mensagensPorProcesso?.[processo]?.mensagemStatus;
+      toast({
+        variant: "success",
+        title: statusSalvo === "em_aprovacao" ? "Enviado para aprovação na Meta" : "Configuração salva",
+        description:
+          statusSalvo === "em_aprovacao"
+            ? "A mensagem ficará bloqueada para edição até a Meta aprovar."
+            : undefined,
+      });
       await carregar();
     } catch (error) {
       toast({
@@ -201,9 +254,8 @@ export default function DisparosWhatsappPage() {
               config={
                 painel
                   ? {
-                      mensagem: painel.config.mensagem ?? "",
-                      templateName: painel.config.templateName,
                       condominiosAtivos: painel.config.condominiosAtivos ?? [],
+                      mensagensPorProcesso: normalizarMensagensConfigPainel(painel.config),
                     }
                   : null
               }

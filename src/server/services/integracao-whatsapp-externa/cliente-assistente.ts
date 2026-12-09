@@ -112,6 +112,23 @@ export async function listarTemplatesIntegracaoWhatsapp() {
   return request<WhatsappAssistantTemplate[]>(`${ASSISTENTE_WHATSAPP_API_V1}/templates`);
 }
 
+export async function solicitarAprovacaoTemplateIntegracaoWhatsapp(payload: {
+  name: string;
+  body: string;
+  language?: string;
+  category?: string;
+}) {
+  return request<WhatsappAssistantTemplate>(`${ASSISTENTE_WHATSAPP_API_V1}/templates`, {
+    method: "POST",
+    body: JSON.stringify({
+      name: payload.name,
+      body: payload.body,
+      language: payload.language ?? "pt_BR",
+      category: payload.category ?? "UTILITY",
+    }),
+  });
+}
+
 export type MetaSignupPublicConfig = {
   configurado: boolean;
   appId: string;

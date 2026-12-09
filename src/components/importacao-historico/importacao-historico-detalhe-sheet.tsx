@@ -223,7 +223,7 @@ export function ImportacaoHistoricoDetalheSheet({
           )}
         </SheetBody>
         {!carregando && importacao ? (
-          <SheetFooter className="flex flex-wrap justify-end gap-sm">
+          <SheetFooter>
             {retomada?.disponivel && onRetomar ? (
               <Button type="button" onClick={onRetomar} disabled={retomando}>
                 {retomando ? "Abrindo…" : "Retomar conferência"}

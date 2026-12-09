@@ -17,6 +17,8 @@ export async function PATCH(request: Request) {
     languageCode?: string;
     variaveisOrdem?: string[];
     condominiosAtivos?: number[];
+    processoMensagemAtivo?: string;
+    processoEdicaoMensagem?: string;
   };
   try {
     body = (await request.json()) as typeof body;

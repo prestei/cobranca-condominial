@@ -60,12 +60,14 @@ A matriz na tela lista **todas** as ações possíveis por módulo (incluindo CR
 | Atendimentos | ✓ | ✓ | ✓ | — | — |
 | Negociações | ✓ | ✓ | — | — | — |
 | Inadimplência | ✓ | — | — | — | — |
+| Condomínios | ✓ | — | — | — | — |
+| Unidades | ✓ | — | — | — | — |
 | Importações | ✓ | ✓ | ✓ | — | — |
 | *Demais módulos* | — | — | — | — | — |
 
 **Início:** `DashboardAtendenteView` apenas — saudação, quatro KPIs do dia, próximos retornos, ações rápidas (sem gráficos administrativos).
 
-**Menu:** Rotina (Início, Atendimentos, Minha agenda, Notificações) + Cobrança (Inadimplência consulta, Negociações, Importações) + Ajuda.
+**Menu:** Rotina (Início, Atendimentos, Minha agenda, Notificações) + Cobrança (Inadimplência consulta, Negociações, Importações, Disparo de cobrança) + Carteira (Condomínios, Unidades) + Ajuda.
 
 **Negociações (decisão de proposta):** confirmar acordo (**Em análise**) — marcado no cargo Atendente. Recusar e cancelar não vêm de fábrica.
 
@@ -101,6 +103,7 @@ A matriz na tela lista **todas** as ações possíveis por módulo (incluindo CR
 | `garantirIdentidadeInicialPg` | Grava cargos se tabela vazia; repara JSON `{}` |
 | `docs/reference/dump-role-user.sql` | Snapshot de referência (não é migration) |
 | `prisma/migrations/20261207131000_role_factory_permission_updates` | Matriz de fábrica: importações e `negociacoes.confirmar` no Atendente; `confirmar`/`recusar`/`cancelar` no Administrador e Advogado |
+| `prisma/migrations/20261208220000_atendente_condominios_unidades_ler` | Atendente: `condominios.ler` e `unidades.ler` |
 
 ## Login de demonstração
 

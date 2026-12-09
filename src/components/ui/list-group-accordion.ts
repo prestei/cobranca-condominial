@@ -34,11 +34,38 @@ export const listGroupAccordionPanelFooterClassName = "w-full px-md";
 
 /** Tabela embutida no acordeão (sem borda/sombra/fundo próprio). */
 export const listGroupEmbeddedTableContainerClassName =
-  "w-full min-w-0 max-w-full rounded-none border-0 bg-transparent shadow-none [&_thead_th:last-child]:!static [&_thead_th:last-child]:!right-auto [&_thead_th:last-child]:!z-auto [&_thead_th:last-child]:!border-l-0 [&_thead_th:last-child]:!w-auto [&_thead_th:last-child]:!min-w-0 [&_thead_th:last-child]:!pr-md [&_thead_th:last-child]:!text-end [&_tbody_td:last-child]:!static [&_tbody_td:last-child]:!right-auto [&_tbody_td:last-child]:!z-auto [&_tbody_td:last-child]:!border-l-0 [&_tbody_td:last-child]:!w-auto [&_tbody_td:last-child]:!min-w-0 [&_tbody_td:last-child]:!pr-md [&_tbody_td:last-child>div]:!justify-end";
+  "w-full min-w-0 max-w-full rounded-none border-0 bg-transparent shadow-none [&_thead_th:last-child]:!static [&_thead_th:last-child]:!right-auto [&_thead_th:last-child]:!z-auto [&_thead_th:last-child]:!border-l-0 [&_thead_th:last-child]:!w-auto [&_thead_th:last-child]:!min-w-0 [&_thead_th:last-child]:!pr-md [&_thead_th:last-child]:!text-end [&_tbody_td:last-child:not([colspan])]:!static [&_tbody_td:last-child:not([colspan])]:!right-auto [&_tbody_td:last-child:not([colspan])]:!z-auto [&_tbody_td:last-child:not([colspan])]:!border-l-0 [&_tbody_td:last-child:not([colspan])]:!w-auto [&_tbody_td:last-child:not([colspan])]:!min-w-0 [&_tbody_td:last-child:not([colspan])]:!pr-md [&_tbody_td:last-child:not([colspan])>div]:!justify-end";
+
+/** Container do relatório financeiro embutido — scroll + cabeçalho sticky. */
+export const inadimplenciaRelatorioEmbeddedTableContainerClassName = [
+  "w-full min-w-0 max-w-full !rounded-none !border-0 bg-transparent !shadow-none",
+  "max-h-[min(70vh,42rem)] !overflow-auto",
+  "[&_tbody_td[colspan]]:!text-start [&_tbody_td[colspan]>div]:!justify-between",
+].join(" ");
 
 /** Cabeçalho da tabela embutida fixo ao rolar o painel do condomínio. */
 export const listGroupEmbeddedTableHeaderClassName =
   "[&_th]:sticky [&_th]:top-0 [&_th]:z-[1] [&_th]:bg-surface-subtle [&_th]:shadow-[inset_0_-1px_0_0_var(--color-border-subtle)]";
+
+/** Cabeçalho do relatório financeiro de inadimplência — barra verde com texto claro. */
+export const inadimplenciaRelatorioEmbeddedTableHeaderClassName =
+  "!bg-primary-container [&_tr]:border-0 [&_th]:sticky [&_th]:top-0 [&_th]:z-10 [&_th]:!border-0 [&_th]:!bg-primary-container [&_th]:!text-on-primary [&_th]:shadow-[0_1px_0_0_rgb(255_255_255/12%)] [&_th]:font-semibold";
+
+/** Cabeçalho do card por condomínio (relatório financeiro). */
+export const inadimplenciaRelatorioPanelHeaderToggleClassName =
+  "flex w-full cursor-pointer items-center gap-md bg-surface-card px-md py-md text-left transition-[filter] hover:brightness-[0.98] focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass min-[768px]:grid min-[768px]:grid-cols-[minmax(0,1fr)_auto_auto] min-[768px]:items-center";
+
+/** Ícone do condomínio no relatório financeiro. */
+export const inadimplenciaRelatorioCondominioIconClassName =
+  "flex size-10 shrink-0 items-center justify-center rounded-full bg-primary-container text-on-primary";
+
+/** Ícone da unidade no relatório financeiro. */
+export const inadimplenciaRelatorioUnitIconClassName =
+  "flex size-8 shrink-0 items-center justify-center rounded-md bg-gold-subtle text-brass";
+
+/** Corpo do painel expandido — tabela colada ao cabeçalho (sem recuo superior). */
+export const inadimplenciaRelatorioPanelBodyClassName =
+  "flex min-w-0 w-full flex-col gap-0 border-t border-border-subtle px-md pb-md pt-0 md:px-0";
 
 /** Ícone do condomínio no acordeão — círculo primário (relatório de inadimplência). */
 export const listGroupAccordionCondominiumIconClassName =
@@ -53,9 +80,45 @@ export const listGroupEmbeddedTableScrollClassName =
 
 export const listGroupEmbeddedTableRowClassName = "border-b border-border-subtle";
 
-/** Faixa de agrupamento por unidade no relatório de inadimplência. */
-export const inadimplenciaUnitGroupRowClassName =
-  "border-y border-primary-fixed/20 bg-primary-fixed/15 hover:bg-primary-fixed/15";
+/** Célula colspan no corpo da tabela embutida (evita alinhar à direita como coluna de ações). */
+export const listGroupEmbeddedTableFullWidthCellClassName =
+  "!text-start [&>div]:!justify-start";
+
+/** Espaço entre blocos de unidade no relatório financeiro. */
+export const inadimplenciaRelatorioUnitSpacerRowClassName =
+  "!border-b-0 border-0 hover:bg-transparent [&_td]:h-lg [&_td]:border-0 [&_td]:bg-transparent [&_td]:p-0";
+
+const inadimplenciaUnitBlockInsetClassName =
+  "[&_td:first-child]:pl-lg [&_td:last-child]:pr-lg";
+
+const inadimplenciaUnitBlockSidesClassName =
+  "[&_td:last-child]:border-r [&_td]:border-border-subtle/45";
+
+/** Cabeçalho do bloco por unidade. */
+export const inadimplenciaUnitGroupRowClassName = [
+  "border-y-0 bg-gold-subtle/55 hover:bg-gold-subtle/55",
+  inadimplenciaUnitBlockInsetClassName,
+  inadimplenciaUnitBlockSidesClassName,
+  "[&_td]:border-t [&_td:first-child]:rounded-tl-lg [&_td:last-child]:rounded-tr-lg",
+].join(" ");
+
+/** Lançamentos dentro do bloco de unidade. */
+export const inadimplenciaUnitDebitoRowClassName = [
+  "border-y-0 bg-surface-card hover:bg-gold-subtle/20",
+  inadimplenciaUnitBlockInsetClassName,
+  inadimplenciaUnitBlockSidesClassName,
+].join(" ");
+
+/** Subtotal do bloco de unidade. */
+export const inadimplenciaUnitSubtotalRowClassName = [
+  "border-y-0 bg-surface-container-low hover:bg-surface-container-low",
+  inadimplenciaUnitBlockInsetClassName,
+  inadimplenciaUnitBlockSidesClassName,
+  "[&_td]:border-b [&_td:first-child]:rounded-bl-lg [&_td:last-child]:rounded-br-lg",
+].join(" ");
+
+/** Rodapé com total do condomínio / geral no relatório embutido. */
+export const inadimplenciaRelatorioRodapeTotalRowClassName = "bg-gold-subtle hover:bg-gold-subtle";
 
 /** Linha de débito no relatório — fundo claro e hover discreto. */
 export const inadimplenciaDebitoRowClassName =

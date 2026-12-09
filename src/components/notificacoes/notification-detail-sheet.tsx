@@ -139,7 +139,7 @@ export function NotificationDetailSheet({
           </SheetPanel>
         </SheetBody>
 
-        <SheetFooter className="flex flex-wrap gap-sm sm:justify-end">
+        <SheetFooter>
           {atual.urlRegistro ? (
             <Button
               type="button"

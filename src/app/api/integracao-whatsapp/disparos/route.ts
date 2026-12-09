@@ -7,6 +7,14 @@ export async function GET() {
   const denied = await requirePermissao(session, "disparos_whatsapp", "ler");
   if (denied) return denied;
 
-  const painel = await obterPainelDisparoWhatsapp();
-  return Response.json(painel);
+  try {
+    const painel = await obterPainelDisparoWhatsapp();
+    return Response.json(painel);
+  } catch (error) {
+    console.error("[whatsapp-disparo] GET painel:", error);
+    return Response.json(
+      { error: "Não foi possível carregar o painel de disparos." },
+      { status: 500 },
+    );
+  }
 }

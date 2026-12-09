@@ -10,6 +10,7 @@ import {
   integracaoWhatsappAssistenteConfigurada,
   listarTemplatesIntegracaoWhatsapp,
   obterConfigCadastroMetaAssistente,
+  solicitarAprovacaoTemplateIntegracaoWhatsapp,
   salvarProgressoCadastroWhatsappIntegracao,
 } from "./cliente-assistente";
 
@@ -91,6 +92,25 @@ export async function despacharWorkerWhatsappExterno(
         return Response.json(await consultarConexaoIntegracaoWhatsapp());
       case "GET templates":
         return Response.json(await listarTemplatesIntegracaoWhatsapp());
+      case "POST templates": {
+        const row = (body ?? {}) as Record<string, unknown>;
+        const texto = typeof row.body === "string" ? row.body.trim() : "";
+        const name = typeof row.name === "string" ? row.name.trim() : "";
+        if (!texto || !name) {
+          return Response.json(
+            { error: "missing_fields", message: "Informe name e body do template." },
+            { status: 400 },
+          );
+        }
+        return Response.json(
+          await solicitarAprovacaoTemplateIntegracaoWhatsapp({
+            name,
+            body: texto,
+            language: typeof row.language === "string" ? row.language : undefined,
+            category: typeof row.category === "string" ? row.category : undefined,
+          }),
+        );
+      }
       case "POST connection/signup/start":
         return Response.json(await iniciarCadastroWhatsappIntegracao());
       case "POST connection/disconnect":

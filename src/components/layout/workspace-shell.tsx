@@ -133,6 +133,13 @@ const secoesAtendente: Array<{ title: string; links: NavLink[] }> = [
     ],
   },
   {
+    title: "Carteira",
+    links: [
+      { href: "/condominios", label: "Condomínios", icon: Building2, modulo: "condominios" },
+      { href: "/unidades", label: "Unidades", icon: DoorOpen, modulo: "unidades" },
+    ],
+  },
+  {
     title: "Conta",
     links: [{ href: "/ajuda", label: "Ajuda e suporte", icon: HelpCircle, modulo: "dashboard" }],
   },

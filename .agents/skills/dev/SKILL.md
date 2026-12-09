@@ -15,6 +15,27 @@ Skill única do repositório. Prioridade: **menor diff correto**, **zero poluiç
 4. **Português** — UI, mensagens, validação e documentação em **pt-BR**. Código: seguir o arquivo vizinho.
 5. **Padrão do projeto** — Copiar estilo, imports, tipos e erros do trecho mais parecido.
 6. **Não poluir** — Sem dependência nova, `utils/` genérico, barrel `index.ts`, comentários óbvios ou tipos duplicados em `src/shared/types/`.
+7. **Cópia de produto** — Texto voltado ao usuário do sistema (UI, toast, tooltip, `title`/`description`, ajuda inline, mensagens de API expostas ao cliente) é **linguagem de negócio**, curta e acionável. **Nunca** embutir contexto técnico nem “justificar” estado, bloqueio ou pendência.
+
+## Texto de produto (inviolável)
+
+Aplica-se a qualquer string que o operador final vê na interface.
+
+**Proibido** (salvo pedido **explícito** do usuário para incluir isso):
+
+- Instruções de deploy, publicação de API, repositório ou serviço externo.
+- Caminhos de rota (`/api/...`), nomes de pacote, repo ou ambiente (`whatsapp-assistant`, `.env`, `META_*`, `WHATSAPP_*`, etc.).
+- Explicações do tipo “ainda não disponibiliza”, “falta implementar no X”, “configure Y no servidor”.
+- Hipóteses, cenários alternativos ou parágrafos que educam o desenvolvedor dentro da UI.
+- Concatenar motivo técnico “porque” o botão está desabilitado — só o que o operador pode **fazer** (ex.: falar com quem administra o escritório).
+
+**Permitido / padrão:**
+
+- Indisponível ou não configurado → mensagem neutra e curta (ex.: “Integração indisponível. Peça ao administrador do escritório.”).
+- Sem permissão → citar **permissão ou cargo** em termos de negócio, não variável de ambiente.
+- Detalhe técnico (causa, passos de infra, contrato entre serviços) → **`docs/modulos/<slug>.md`** ou na conversa com o solicitante **somente quando ele pedir**.
+
+Ao alterar fluxos existentes que já violam esta regra, **substituir** o texto técnico por cópia de produto; não copiar o anti-padrão para código novo.
 
 ## Antes de escrever código
 
@@ -79,9 +100,13 @@ Sem doc obrigatória quando o comportamento documentado não mudou (ajustar doc 
 
 Pedido × feito; arquivos; docs tocados; comandos e resultado; sugestões fora do escopo **sem implementar**.
 
+Na resposta ao solicitante: **sem** blocos justificando decisões, arquitetura ou “por que não deu” — a menos que ele peça explicitamente. Não repetir na conversa strings técnicas que foram removidas da UI.
+
 ## Anti-padrões
 
 - Micro funções e abstração antes da segunda repetição real.
 - Duplicar `ui/` com Tailwind local.
 - Alterar `globals.css` / `app-shell` / `ui/button.tsx` por causa de uma tela.
 - Strings de produto em inglês.
+- Tooltip, toast ou motivo de botão desabilitado com API, `.env`, deploy ou status interno de outro serviço.
+- Justificar bloqueio na UI com hipótese (“se o assistente…”, “publique…”, “META_* pode estar…”).

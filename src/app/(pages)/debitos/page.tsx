@@ -9,11 +9,7 @@ import {
 } from "@/components/importacao-wizard/importacao-wizard-sheet";
 import {
   agruparDebitosPorCondominio,
-  agruparDebitosPorUnidade,
   InadimplenciaPorCondominioLista,
-  InadimplenciaRelatorioDesktop,
-  InadimplenciaRelatorioMobile,
-  somarTotaisDebitos,
 } from "@/components/debitos/inadimplencia-relatorio-table";
 import {
   Building2,
@@ -45,7 +41,6 @@ import { InadimplenciaHistoricoPainel } from "@/components/debitos/inadimplencia
 import { InadimplenciaRecorteListagem } from "@/components/debitos/inadimplencia-recorte-listagem";
 import { InadimplenciaRecortePorCondominioLista } from "@/components/debitos/inadimplencia-recorte-por-condominio-lista";
 import { InadimplenciaRecorteSituacaoTabs } from "@/components/debitos/inadimplencia-recorte-situacao-tabs";
-import { InadimplenciaVisaoListagemTabs } from "@/components/debitos/inadimplencia-visao-listagem-tabs";
 import { HistoricoUnidadeSheet } from "@/components/unidades/historico-unidade-sheet";
 import { Button } from "@/components/ui/button";
 import { CardMetric } from "@/components/ui/card-metric";
@@ -86,8 +81,7 @@ import {
   SheetHeaderText,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { Tabs, TabsContent } from "@/components/ui/tabs";
-import { ResponsiveTable, TableDataBar, type TableExportFormat, type TableSortDirection } from "@/components/ui/table";
+import { ResponsiveTable, TableDataBar, type TableExportFormat } from "@/components/ui/table";
 import { useToast } from "@/components/ui/toast";
 import { WorkspaceShell } from "@/components/layout/workspace-shell";
 import {
@@ -101,7 +95,6 @@ import {
   diasDeAtraso,
   formatarData,
   formatarMoeda,
-  grupoDebito,
   hojeIso,
   escopoCondominios,
   escopoUnidades,
@@ -154,8 +147,6 @@ import {
 import { exportarCsv, exportarExcel, exportarPdf } from "@/lib/exportar";
 
 const etapas = ["Identificação", "Valores e acréscimos", "Pagamento"] as const;
-type SortKey = "referencia" | "unidade" | "grupo" | "vencimento" | "dias" | "status" | "original" | "atualizado";
-type VisaoListagem = "geral" | "condominio";
 type ErroCampo =
   | "condominioId"
   | "unidadeId"
@@ -295,11 +286,8 @@ function DebitosPage() {
   const [appliedSituacaoCobranca, setAppliedSituacaoCobranca] = useState("todas");
   const [situacaoInadimplencia, setSituacaoInadimplencia] = useState("todas");
   const [appliedSituacaoInadimplencia, setAppliedSituacaoInadimplencia] = useState("todas");
-  const [visao, setVisao] = useState<VisaoListagem>("condominio");
   const [recorteSituacao, setRecorteSituacao] = useState<RecorteListagemInadimplenciaId>("em_aberto");
   const [visaoGrafico, setVisaoGrafico] = useState<VisaoGraficoPainel>("situacao");
-  const [sortKey, setSortKey] = useState<SortKey>("vencimento");
-  const [sortDirection, setSortDirection] = useState<Exclude<TableSortDirection, "none">>("desc");
   const [page, setPage] = useState(1);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
@@ -465,48 +453,17 @@ function DebitosPage() {
           );
         })
         .sort((a, b) => {
-          if (visao === "condominio") {
-            const condo = nomeCondominio(a.condominioId, cadastros).localeCompare(
-              nomeCondominio(b.condominioId, cadastros),
-              "pt-BR",
-            );
-            if (condo !== 0) return condo;
-            const unidade = nomeUnidade(a.unidadeId, cadastros).localeCompare(
-              nomeUnidade(b.unidadeId, cadastros),
-              "pt-BR",
-            );
-            if (unidade !== 0) return unidade;
-            return a.dataVencimento.localeCompare(b.dataVencimento);
-          }
-          const factor = sortDirection === "asc" ? 1 : -1;
-          const diasDe = (item: Debito) =>
-            item.dataVencimento && item.dataVencimento <= appliedDataBase
-              ? diasDeAtraso(item.dataVencimento, appliedDataBase)
-              : -1;
-          if (sortKey === "atualizado") return (Number(a.valorAtualizado) - Number(b.valorAtualizado)) * factor;
-          if (sortKey === "original") return (Number(a.valorOriginal) - Number(b.valorOriginal)) * factor;
-          if (sortKey === "dias") return (diasDe(a) - diasDe(b)) * factor;
-          const left =
-            sortKey === "unidade"
-              ? nomeUnidade(a.unidadeId, cadastros)
-              : sortKey === "grupo"
-                ? grupoDebito(a.descricao)
-                : sortKey === "vencimento"
-                  ? a.dataVencimento
-                  : sortKey === "status"
-                    ? a.status
-                    : a.referencia;
-          const right =
-            sortKey === "unidade"
-              ? nomeUnidade(b.unidadeId, cadastros)
-              : sortKey === "grupo"
-                ? grupoDebito(b.descricao)
-                : sortKey === "vencimento"
-                  ? b.dataVencimento
-                  : sortKey === "status"
-                    ? b.status
-                    : b.referencia;
-          return left.localeCompare(right, "pt-BR") * factor;
+          const condo = nomeCondominio(a.condominioId, cadastros).localeCompare(
+            nomeCondominio(b.condominioId, cadastros),
+            "pt-BR",
+          );
+          if (condo !== 0) return condo;
+          const unidade = nomeUnidade(a.unidadeId, cadastros).localeCompare(
+            nomeUnidade(b.unidadeId, cadastros),
+            "pt-BR",
+          );
+          if (unidade !== 0) return unidade;
+          return a.dataVencimento.localeCompare(b.dataVencimento);
         }),
     [
       debitos,
@@ -521,10 +478,7 @@ function DebitosPage() {
       appliedSituacaoInadimplencia,
       query,
       cadastros,
-      visao,
-      sortDirection,
       appliedDataBase,
-      sortKey,
     ],
   );
 
@@ -542,11 +496,9 @@ function DebitosPage() {
     });
   }, [visible, appliedCodigoRe, cadastros]);
 
-  const usarRelatorioCondominio = visao === "condominio" && recorteSituacao === "em_aberto";
-  const usarRelatorioGeral = visao === "geral" && recorteSituacao === "em_aberto";
-  const usarRelatorioFinanceiroEmAberto = usarRelatorioCondominio || usarRelatorioGeral;
-  const usarRecortePorCondominio = visao === "condominio" && recorteSituacao !== "em_aberto";
-  const destacarCondominiosGeral = visao === "geral" && recorteSituacao !== "em_aberto";
+  const usarRelatorioCondominio = recorteSituacao === "em_aberto";
+  const usarRelatorioFinanceiroEmAberto = usarRelatorioCondominio;
+  const usarRecortePorCondominio = recorteSituacao !== "em_aberto";
   const unidadeHistoricoPainel =
     recorteSituacao === "historico" && appliedUnidadeId !== "todas" ? Number(appliedUnidadeId) : null;
 
@@ -565,42 +517,11 @@ function DebitosPage() {
   );
   const descricaoPrazoCondominio = (condominioId: number) =>
     delinquencyTrackingDaysCaptionForCondominiumId(condominioId, cadastros);
-  const itensRecorteListagem = useMemo(() => {
-    if (!destacarCondominiosGeral) return visibleComRe;
-    return [...visibleComRe].sort((a, b) => {
-      const condo = nomeCondominio(a.condominioId, cadastros).localeCompare(
-        nomeCondominio(b.condominioId, cadastros),
-        "pt-BR",
-      );
-      if (condo !== 0) return condo;
-      const unidade = nomeUnidade(a.unidadeId, cadastros).localeCompare(
-        nomeUnidade(b.unidadeId, cadastros),
-        "pt-BR",
-      );
-      if (unidade !== 0) return unidade;
-      return a.dataVencimento.localeCompare(b.dataVencimento);
-    });
-  }, [visibleComRe, destacarCondominiosGeral, cadastros]);
+  const itensRecorteListagem = visibleComRe;
 
-  const gruposUnidadeGeral = useMemo(
-    () => (usarRelatorioGeral ? agruparDebitosPorUnidade(visibleComRe, cadastros) : []),
-    [usarRelatorioGeral, visibleComRe, cadastros],
-  );
-  const totaisRelatorioGeral = useMemo(
-    () =>
-      usarRelatorioGeral
-        ? somarTotaisDebitos(visibleComRe)
-        : { valor: 0, juros: 0, multa: 0, correcao: 0, projRec: 0 },
-    [usarRelatorioGeral, visibleComRe],
-  );
-
-  const paginationListLength = usarRelatorioGeral ? gruposUnidadeGeral.length : itensRecorteListagem.length;
-  const pageCount = Math.max(1, Math.ceil(paginationListLength / PAGE_SIZE));
+  const pageCount = Math.max(1, Math.ceil(itensRecorteListagem.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
   const pageRows = itensRecorteListagem.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
-  const gruposUnidadePagina = usarRelatorioGeral
-    ? gruposUnidadeGeral.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
-    : [];
   const condominioFiltrado =
     appliedCondominioId !== "todos"
       ? cadastros.condominios.find((item) => String(item.id) === appliedCondominioId)
@@ -1547,24 +1468,8 @@ function DebitosPage() {
           }}
         />
 
-        <Tabs
-          value={visao}
-          onValueChange={(value) => {
-            setVisao(value as VisaoListagem);
-            setPage(1);
-          }}
-          defaultValue="condominio"
-          className="flex flex-col gap-md"
-        >
-          <div className="flex flex-col gap-sm border-b border-border-subtle min-[768px]:flex-row min-[768px]:items-end min-[768px]:justify-between">
-            <InadimplenciaVisaoListagemTabs
-              className="min-w-0 w-full flex-1"
-              value={visao}
-              onValueChange={(next) => {
-                setVisao(next);
-                setPage(1);
-              }}
-            />
+        <section className="flex flex-col gap-md">
+          <div className="flex flex-col gap-sm border-b border-border-subtle min-[768px]:flex-row min-[768px]:items-end min-[768px]:justify-end">
             <TableDataBar
               className="w-full shrink-0 justify-end pb-sm min-[768px]:w-auto"
               onExport={aoExportar}
@@ -1598,7 +1503,7 @@ function DebitosPage() {
             />
           ) : null}
 
-          <TabsContent value="condominio" className="flex flex-col gap-md !bg-transparent !p-0">
+          <div className="flex flex-col gap-md">
             {usarRelatorioCondominio ? (
               <ResponsiveTable
                 desktop={desktopTableCondominio}
@@ -1664,64 +1569,8 @@ function DebitosPage() {
                 ) : null}
               </>
             )}
-          </TabsContent>
-          <TabsContent value="geral" className="flex flex-col gap-md !bg-transparent !p-0">
-            {usarRelatorioGeral ? (
-              <>
-                <div className="hidden min-[768px]:block">
-                  <InadimplenciaRelatorioDesktop
-                    grupos={gruposUnidadePagina}
-                    totalGeral={totaisRelatorioGeral}
-                    emptyState={emptyState}
-                    acoes={acoes}
-                    dataBase={appliedDataBase}
-                    destacarCondominios
-                    rotuloRodapeTotal="Total geral"
-                  />
-                </div>
-                <div className="min-[768px]:hidden">
-                  <InadimplenciaRelatorioMobile
-                    grupos={gruposUnidadePagina}
-                    totalGeral={totaisRelatorioGeral}
-                    emptyState={emptyState}
-                    acoes={acoes}
-                    dataBase={appliedDataBase}
-                    destacarCondominios
-                    rotuloRodapeTotal="Total geral"
-                    pageOffset={(currentPage - 1) * PAGE_SIZE}
-                    totalGrupos={gruposUnidadeGeral.length}
-                  />
-                </div>
-                {gruposUnidadeGeral.length > 0 ? (
-                  <Pagination page={currentPage} total={gruposUnidadeGeral.length} onPageChange={setPage} />
-                ) : null}
-              </>
-            ) : (
-              <>
-                <InadimplenciaRecorteListagem
-                  recorte={recorteSituacao}
-                  itens={itensRecorteListagem}
-                  pageRows={pageRows}
-                  cadastros={cadastros}
-                  dataBase={appliedDataBase}
-                  negociacaoPorDebito={negociacaoPorDebito}
-                  emptyState={emptyState}
-                  acoes={acoes}
-                  currentPage={currentPage}
-                  total={itensRecorteListagem.length}
-                  pageSize={PAGE_SIZE}
-                  destacarCondominios={destacarCondominiosGeral}
-                  onAbrirHistoricoUnidade={
-                    recorteSituacao === "historico" ? (id) => setHistoricoUnidadeId(id) : undefined
-                  }
-                />
-                {itensRecorteListagem.length > 0 ? (
-                  <Pagination page={currentPage} total={itensRecorteListagem.length} onPageChange={setPage} />
-                ) : null}
-              </>
-            )}
-          </TabsContent>
-        </Tabs>
+          </div>
+        </section>
         </>
         )}
       </PageContent>

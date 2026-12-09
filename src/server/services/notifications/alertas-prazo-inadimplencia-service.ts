@@ -45,13 +45,6 @@ export class AlertasPrazoInadimplenciaServiceError extends Error {
 
 let configMemoria: AlertasPrazoInadimplenciaConfig = configPadraoAlertasPrazo();
 
-/** Somente testes — simula falha ao persistir notificação de prazo. */
-let simularFalhaPersistenciaPrazo = false;
-
-export function setSimularFalhaNotificacaoPrazo(ativo: boolean) {
-  simularFalhaPersistenciaPrazo = ativo;
-}
-
 async function persistirNotificacaoPrazo(
   input: Omit<NotificacaoInterna, "id" | "criadoEm" | "lidaEm">,
 ): Promise<NotificacaoInterna | null> {
@@ -60,18 +53,6 @@ async function persistirNotificacaoPrazo(
   }
   const existente = await findInternalNotificationByIdempotencyKey(input.chaveIdempotencia);
   if (existente) return existente;
-
-  if (simularFalhaPersistenciaPrazo) {
-    await prependNotificationFailure({
-      id: await nextNotificationFailureId(),
-      chaveIdempotencia: input.chaveIdempotencia,
-      evento: input.evento,
-      destinatarioId: input.destinatarioId,
-      erro: "Falha simulada do alerta de prazo.",
-      ocorridoEm: agoraIso(),
-    });
-    return null;
-  }
 
   try {
     const salvo = await createInternalNotification({
@@ -230,9 +211,4 @@ export async function processarAlertasPrazoInadimplencia(
   }
 
   return { candidatos, emitidas, ignoradas };
-}
-
-/** Apenas testes — restaura config padrão em memória. */
-export function resetConfigAlertasPrazoParaTestes() {
-  configMemoria = configPadraoAlertasPrazo();
 }

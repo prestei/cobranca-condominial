@@ -9,6 +9,7 @@ export {
   integracaoWhatsappAssistenteConfigurada,
   integracaoWhatsappConfigurada,
   listarTemplatesIntegracaoWhatsapp,
+  solicitarAprovacaoTemplateIntegracaoWhatsapp,
   salvarProgressoCadastroWhatsappIntegracao,
   type WhatsappAssistantHealth,
   type WhatsappAssistantSendResult,
