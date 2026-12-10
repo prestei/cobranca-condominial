@@ -10,6 +10,7 @@ Preencher no **Google Docs** os marcadores `[CREDOR_NOME]`, `[DEVEDOR_NOME]`, et
 | --- | --- |
 | `google-apps-script/termo-acordo-confissao-divida/Code.gs` | Código do projeto Apps Script |
 | `google-apps-script/termo-acordo-confissao-divida/appsscript.json` | Manifesto (fuso, API Docs avançada) |
+| `google-apps-script/termo-acordo-confissao-divida/cdp/` | Auxiliares opcionais (sync no editor Monaco via automação; não vão para o Google) |
 
 ## Instalação no documento
 
@@ -42,9 +43,11 @@ Resposta JSON:
 
 - `propostaId`, `tituloModelo`
 - `variaveis` — mapa chave → texto (substituição `[CHAVE]` via Docs API)
-- `anexoComposicaoDebitos` — linhas e totais do **Anexo I** (tabela inserida pelo script no marcador `[ANEXO_COMPOSICAO_DEBITOS]`)
+- `anexoComposicaoDebitos` — linhas e totais do **Anexo I** (mesmo layout do relatório de inadimplência **com composição**: Venc., Comp., Cód., Descrição, Valor, Juros, Multa, Atualiz., Honor., Total; fonte 7,5 pt no Google Docs), inserida no marcador `[ANEXO_COMPOSICAO_DEBITOS]`
 
-No modelo, deixe **somente** o texto `[ANEXO_COMPOSICAO_DEBITOS]` onde deve entrar a tabela (o script remove o marcador e insere a tabela formatada).
+No modelo, deixe **somente** o texto `[ANEXO_COMPOSICAO_DEBITOS]` onde deve entrar a tabela (o script remove o marcador, apaga tabelas de exemplo abaixo do anexo e insere a tabela formatada). Após preencher, o alerta do menu mostra `Build script: anexo-composicao-v2-…` — se não aparecer, o código no Google ainda está desatualizado.
+
+**Sincronizar o editor do Apps Script** com o repositório: copie o conteúdo de `google-apps-script/termo-acordo-confissao-divida/Code.gs` ou execute no console do editor (Monaco) o conteúdo de `google-apps-script/termo-acordo-confissao-divida/cdp/cdp-sync-expr.txt`. Reimplante o aplicativo da Web depois de alterar `doPost`.
 
 O documento não pode ser um termo já preenchido de outro caso (texto fixo). Troque credor, devedor, valores e datas pelos marcadores `[CREDOR_NOME]`, `[DEVEDOR_NOME]`, `[VALOR_NEGOCIADO]`, etc., conforme a lista em **Minutas** no sistema.
 

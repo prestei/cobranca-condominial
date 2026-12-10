@@ -101,11 +101,11 @@ export function SkeletonMetrics({
   );
 
   if (!withStatus) {
-    return <div className={className}>{body}</div>;
+    return <div className={`w-full min-w-0 ${className}`}>{body}</div>;
   }
 
   return (
-    <SkeletonStatus label={label} className={className}>
+    <SkeletonStatus label={label} className={`w-full min-w-0 ${className}`}>
       {body}
     </SkeletonStatus>
   );
@@ -114,7 +114,7 @@ export function SkeletonMetrics({
 export function SkeletonFilterBar({ className = "" }: { className?: string }) {
   return (
     <div
-      className={`rounded-xl border border-border-subtle bg-surface-subtle p-md ${className}`}
+      className={`w-full min-w-0 rounded-xl border border-border-subtle bg-surface-subtle p-md ${className}`}
       aria-hidden="true"
     >
       <div className="grid grid-cols-1 gap-md min-[480px]:grid-cols-2 min-[768px]:grid-cols-4">
@@ -146,25 +146,28 @@ export function SkeletonTable({
   label?: string;
   withStatus?: boolean;
 }) {
+  const colunasGrid = { gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` } as const;
+
   const body = (
     <>
-      <div className="hidden overflow-hidden rounded-xl border border-border-subtle bg-surface-card min-[768px]:block">
-        <div className="flex gap-md border-b border-border-subtle bg-surface-subtle px-md py-sm">
+      <div className="hidden w-full min-w-0 max-w-full overflow-x-auto rounded-xl border border-border-subtle bg-surface-card min-[768px]:block">
+        <div
+          className="grid w-full min-w-0 gap-md border-b border-border-subtle bg-surface-subtle px-md py-sm"
+          style={colunasGrid}
+        >
           {Array.from({ length: cols }, (_, index) => (
-            <Skeleton key={index} className="h-3 flex-1" />
+            <Skeleton key={index} className="h-3 min-w-0 w-full" />
           ))}
         </div>
-        <div className="flex flex-col">
+        <div className="flex min-w-0 flex-col">
           {Array.from({ length: rows }, (_, row) => (
             <div
               key={row}
-              className="flex gap-md border-b border-border-subtle/40 px-md py-md last:border-b-0"
+              className="grid w-full min-w-0 gap-md border-b border-border-subtle/40 px-md py-md last:border-b-0"
+              style={colunasGrid}
             >
               {Array.from({ length: cols }, (_, col) => (
-                <Skeleton
-                  key={col}
-                  className={`h-3.5 flex-1 ${col === 0 ? "max-w-[40%]" : ""}`}
-                />
+                <Skeleton key={col} className="h-3.5 min-w-0 w-full" />
               ))}
             </div>
           ))}
@@ -189,11 +192,11 @@ export function SkeletonTable({
   );
 
   if (!withStatus) {
-    return <div className={className}>{body}</div>;
+    return <div className={`w-full min-w-0 ${className}`}>{body}</div>;
   }
 
   return (
-    <SkeletonStatus label={label} className={className}>
+    <SkeletonStatus label={label} className={`w-full min-w-0 ${className}`}>
       {body}
     </SkeletonStatus>
   );
@@ -218,7 +221,7 @@ export function SkeletonListPage({
   className?: string;
 }) {
   return (
-    <SkeletonStatus label={label} className={`flex flex-col gap-lg ${className}`}>
+    <SkeletonStatus label={label} className={`flex w-full min-w-0 flex-col gap-lg ${className}`}>
       {showFilters ? <SkeletonFilterBar /> : null}
       {showMetrics ? <SkeletonMetrics count={metrics} withStatus={false} /> : null}
       <SkeletonTable rows={rows} cols={cols} withStatus={false} />

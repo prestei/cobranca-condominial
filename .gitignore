@@ -11,3 +11,10 @@ __pycache__/
 *.pyc
 deploy/runtime/upstream
 deploy/runtime/active-slot
+
+# Artefatos temporários de sync CDP (use google-apps-script/termo-acordo-confissao-divida/cdp/)
+/.cdp-*
+/.b64-p*.txt
+/.tmp-code-gs.b64
+/.gas-code-escaped.json
+/.patch-block.json

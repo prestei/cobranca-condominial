@@ -5,7 +5,14 @@ export const PROCESSO_DISPARO_COBRANCA_PRAZO = "cobranca_prazo";
 
 export const PROCESSO_DISPARO_USADO_NA_FILA = PROCESSO_DISPARO_COBRANCA_PRAZO;
 
-export type MensagemStatusDisparoWhatsapp = "aprovada" | "em_aprovacao" | "rascunho";
+export type MensagemStatusDisparoWhatsapp = "aprovada" | "em_aprovacao" | "rascunho" | "recusada";
+
+export const ROTULO_STATUS_MENSAGEM_DISPARO_WHATSAPP: Record<MensagemStatusDisparoWhatsapp, string> = {
+  rascunho: "Rascunho",
+  em_aprovacao: "Em aprovação na Meta",
+  aprovada: "Aprovada",
+  recusada: "Recusada pela Meta",
+};
 
 export type DefinicaoProcessoDisparoWhatsapp = {
   id: string;

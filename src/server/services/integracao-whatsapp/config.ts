@@ -115,7 +115,14 @@ export function normalizarDisparoWhatsappConfig(config: DisparoWhatsappConfig): 
 }
 
 function parseMensagemStatus(raw: unknown): MensagemStatusDisparoWhatsapp {
-  if (raw === "aprovada" || raw === "em_aprovacao" || raw === "rascunho") return raw;
+  if (
+    raw === "aprovada" ||
+    raw === "em_aprovacao" ||
+    raw === "rascunho" ||
+    raw === "recusada"
+  ) {
+    return raw;
+  }
   return "rascunho";
 }
 

@@ -539,9 +539,11 @@ function DebitosPage() {
     });
   }, [visible, appliedCodigoRe, cadastros]);
 
-  const usarRelatorioCondominio = recorteSituacao === "em_aberto";
+  const usarRelatorioCondominio =
+    recorteSituacao === "em_aberto" || recorteSituacao === "em_negociacao";
   const usarRelatorioFinanceiroEmAberto = usarRelatorioCondominio;
-  const usarRecortePorCondominio = recorteSituacao !== "em_aberto";
+  const usarRecortePorCondominio =
+    recorteSituacao !== "em_aberto" && recorteSituacao !== "em_negociacao";
   const unidadeHistoricoPainel =
     recorteSituacao === "historico" && appliedUnidadeId !== "todas" ? Number(appliedUnidadeId) : null;
 

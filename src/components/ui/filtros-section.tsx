@@ -39,7 +39,7 @@ export function FiltrosSection({
   }, [defaultOpen]);
 
   return (
-    <section className={`flex flex-col gap-0 ${className ?? ""}`.trim()}>
+    <section className={`flex w-full min-w-0 flex-col gap-0 ${className ?? ""}`.trim()}>
       <h2 className="text-label-lg text-on-surface">
         <button
           type="button"

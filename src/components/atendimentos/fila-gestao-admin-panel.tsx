@@ -628,7 +628,9 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
   }
 
   return (
-    <div className={`flex min-h-0 flex-1 flex-col gap-md overflow-y-auto p-md min-[768px]:gap-lg ${className ?? ""}`}>
+    <div
+      className={`flex min-h-0 min-w-0 w-full max-w-full flex-1 flex-col gap-md overflow-x-hidden overflow-y-auto p-md min-[768px]:gap-lg ${className ?? ""}`}
+    >
       <section aria-label="Indicadores da fila">
         {carregando ? (
           <SkeletonMetrics count={3} desktopCols={3} label="Carregando indicadores da fila" />

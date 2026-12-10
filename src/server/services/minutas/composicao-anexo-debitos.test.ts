@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { Cadastros, Debito, PropostaNegociacao } from "@/data/catalogo";
-import { montarAnexoComposicaoDebitos } from "@/lib/minutas/composicao-anexo-debitos";
+import {
+  COLUNAS_ANEXO_COMPOSICAO_DEBITOS,
+  montarAnexoComposicaoDebitos,
+} from "@/lib/minutas/composicao-anexo-debitos";
 
 function debitoBase(partial: Partial<Debito> & Pick<Debito, "id">): Debito {
   return {
@@ -11,12 +14,12 @@ function debitoBase(partial: Partial<Debito> & Pick<Debito, "id">): Debito {
     referencia: partial.referencia ?? "06/2026",
     descricao: partial.descricao ?? "Cotas do Mês",
     dataVencimento: partial.dataVencimento ?? "2026-06-10",
-    valor: partial.valor ?? "215.62",
-    valorOriginal: partial.valorOriginal ?? "215.62",
-    multa: partial.multa ?? "4.31",
-    juros: partial.juros ?? "1.00",
+    valor: partial.valor ?? "310.00",
+    valorOriginal: partial.valorOriginal ?? "310.00",
+    multa: partial.multa ?? "6.20",
+    juros: partial.juros ?? "14.89",
     correcao: partial.correcao ?? "0.00",
-    valorAtualizado: partial.valorAtualizado ?? "220.93",
+    valorAtualizado: partial.valorAtualizado ?? "397.31",
     status: partial.status ?? "Aberto",
     dataPagamento: partial.dataPagamento ?? "",
     valorPago: partial.valorPago ?? "",
@@ -35,14 +38,33 @@ function debitoBase(partial: Partial<Debito> & Pick<Debito, "id">): Debito {
 }
 
 describe("montarAnexoComposicaoDebitos", () => {
-  test("ordena por vencimento e preenche colunas", () => {
+  test("espelha colunas do relatório com composição", () => {
+    assert.equal(COLUNAS_ANEXO_COMPOSICAO_DEBITOS.length, 10);
+    assert.deepEqual(COLUNAS_ANEXO_COMPOSICAO_DEBITOS, [
+      "Venc.",
+      "Comp.",
+      "Cód.",
+      "Descrição",
+      "Valor",
+      "Juros",
+      "Multa",
+      "Atualiz.",
+      "Honor.",
+      "Total",
+    ]);
+  });
+
+  test("ordena por vencimento e formata como no PDF da administradora", () => {
     const cadastros = {
       debitos: [
         debitoBase({
           id: 2,
           dataVencimento: "2026-07-10",
           referencia: "07/2026",
-          identificadorExterno: "454167",
+          descricao: "Água",
+          valorAtualizado: "63.11",
+          valor: "49.40",
+          valorOriginal: "49.40",
         }),
         debitoBase({ id: 1 }),
       ],
@@ -53,8 +75,14 @@ describe("montarAnexoComposicaoDebitos", () => {
 
     assert.equal(anexo.tituloUnidade, "132 - Fulano");
     assert.equal(anexo.linhas.length, 2);
-    assert.equal(anexo.linhas[0]?.vencimento, "10/06/26");
-    assert.equal(anexo.linhas[0]?.competencia, "06/2026");
-    assert.notEqual(anexo.totais.total, "0,00");
+    assert.equal(anexo.linhas[0]?.venc, "10/06/26");
+    assert.equal(anexo.linhas[0]?.comp, "06/2026");
+    assert.equal(anexo.linhas[0]?.cod, "448011");
+    assert.equal(anexo.linhas[0]?.descricao, "Cotas do Mês");
+    assert.equal(anexo.linhas[0]?.valor, "310,00");
+    assert.equal(anexo.linhas[0]?.honor, "66,22");
+    assert.equal(anexo.linhas[0]?.total, "397,31");
+    assert.doesNotMatch(anexo.linhas[0]?.valor ?? "", /R\$/u);
+    assert.equal(anexo.totais.total, "460,42");
   });
 });

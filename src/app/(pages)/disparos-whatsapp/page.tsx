@@ -121,7 +121,7 @@ type PainelDisparo = {
     variaveisOrdem: string[];
     condominiosAtivos: number[];
     processoMensagemAtivo?: string;
-    mensagemStatus?: "aprovada" | "em_aprovacao" | "rascunho";
+    mensagemStatus?: "aprovada" | "em_aprovacao" | "rascunho" | "recusada";
     mensagensPorProcesso?: Record<
       string,
       { mensagem: string; templateName: string; mensagemStatus: string }
@@ -141,7 +141,11 @@ function normalizarMensagensConfigPainel(config: PainelDisparo["config"]): Recor
   for (const item of CATALOGO_PROCESSOS_DISPARO_WHATSAPP) {
     const row = config.mensagensPorProcesso?.[item.id];
     let mensagemStatus: MensagemStatusDisparoWhatsapp = "rascunho";
-    if (row?.mensagemStatus === "aprovada" || row?.mensagemStatus === "em_aprovacao") {
+    if (
+      row?.mensagemStatus === "aprovada" ||
+      row?.mensagemStatus === "em_aprovacao" ||
+      row?.mensagemStatus === "recusada"
+    ) {
       mensagemStatus = row.mensagemStatus;
     } else if (item.id === PROCESSO_DISPARO_USADO_NA_FILA && config.templateName?.trim()) {
       mensagemStatus = "aprovada";
@@ -213,13 +217,25 @@ export default function DisparosWhatsappPage() {
         (typeof form.processoEdicaoMensagem === "string" && form.processoEdicaoMensagem.trim()) ||
         PROCESSO_DISPARO_USADO_NA_FILA;
       const statusSalvo = data.config?.mensagensPorProcesso?.[processo]?.mensagemStatus;
+      const tituloToast =
+        statusSalvo === "em_aprovacao"
+          ? "Enviado para aprovação na Meta"
+          : statusSalvo === "aprovada"
+            ? "Mensagem aprovada"
+            : statusSalvo === "recusada"
+              ? "Modelo recusado pela Meta"
+              : "Configuração salva";
       toast({
-        variant: "success",
-        title: statusSalvo === "em_aprovacao" ? "Enviado para aprovação na Meta" : "Configuração salva",
+        variant: statusSalvo === "recusada" ? "error" : "success",
+        title: tituloToast,
         description:
           statusSalvo === "em_aprovacao"
             ? "A mensagem ficará bloqueada para edição até a Meta aprovar."
-            : undefined,
+            : statusSalvo === "aprovada"
+              ? "O texto já pode ser usado nos disparos da fila."
+              : statusSalvo === "recusada"
+                ? "Ajuste o texto em Configuração e envie novamente para aprovação."
+                : undefined,
       });
       await carregar();
     } catch (error) {
@@ -307,7 +323,19 @@ export default function DisparosWhatsappPage() {
   if (carregando && !painel) {
     return (
       <WorkspaceShell>
-        <SkeletonListPage />
+        <PageHeader
+          title="Disparo de cobrança"
+          description="Revise os destinos elegíveis (prazo de inadimplência do condomínio) antes do envio pelo template Meta."
+          icon={MessageCircle}
+        />
+        <PageContent className="flex flex-col gap-lg">
+          <SkeletonListPage
+            showMetrics={false}
+            showFilters={false}
+            cols={7}
+            label="Carregando disparos"
+          />
+        </PageContent>
       </WorkspaceShell>
     );
   }

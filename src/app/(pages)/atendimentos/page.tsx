@@ -183,14 +183,10 @@ function AtendimentosPage() {
   }
 
   const corpoFila = (
-    <div
-      className={`flex w-full flex-col bg-surface-card ${
-        visaoGestao ? "min-h-0 flex-1 overflow-hidden" : "min-h-0 w-full flex-1 overflow-hidden"
-      }`}
-    >
+    <div className="flex min-h-0 min-w-0 w-full max-w-full flex-1 flex-col overflow-hidden bg-surface-card">
       <OperacionalAtendimentosPanel />
       <FilaCobrancasPanel
-        className={visaoGestao ? "w-full" : "min-h-0 w-full flex-1 overflow-hidden"}
+        className="min-h-0 min-w-0 w-full max-w-full flex-1 overflow-hidden"
         onAbrirRegistrarContato={abrirRegistrarContato}
       />
     </div>
@@ -199,7 +195,7 @@ function AtendimentosPage() {
   return (
     <WorkspaceShell>
       {visaoGestao ? (
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-surface-card">
+        <div className="flex min-h-0 min-w-0 w-full max-w-full flex-1 flex-col overflow-hidden bg-surface-card">
           <PageHeader
             icon={ClipboardList}
             title="Atendimentos"
@@ -215,7 +211,7 @@ function AtendimentosPage() {
           {corpoFila}
         </div>
       ) : visaoAdvogado ? (
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-surface-card">
+        <div className="flex min-h-0 min-w-0 w-full max-w-full flex-1 flex-col overflow-hidden bg-surface-card">
           <PageHeader
             icon={Scale}
             title={copy.tituloPagina}

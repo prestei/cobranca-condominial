@@ -107,6 +107,11 @@ function statusTemplateEmAprovacao(status: string) {
   return valor === "PENDING" || valor === "IN_APPEAL";
 }
 
+function statusTemplateRecusado(status: string) {
+  const valor = status.trim().toUpperCase();
+  return valor === "REJECTED" || valor === "DISABLED" || valor === "DELETED";
+}
+
 function gerarNomeTemplateDisparo(processoId: string) {
   const sufixo = Date.now().toString(36);
   const base = processoId.replace(/[^a-z0-9_]/gi, "_").toLowerCase() || "disparo";
@@ -119,8 +124,18 @@ function patchSincronizacaoMetaProcesso(
 ): Partial<ReturnType<typeof obterMensagemProcessoDisparo>> | null {
   if (mensagemProc.mensagemStatus !== "em_aprovacao" && mensagemProc.templateName.trim()) {
     const atual = templates.find((item) => item.name === mensagemProc.templateName);
+    if (atual && statusTemplateAprovado(atual.status)) {
+      return {
+        mensagem: corpoMetaParaMensagemDisparo(atual.body),
+        templateName: atual.name,
+        mensagemStatus: "aprovada",
+      };
+    }
     if (atual && statusTemplateEmAprovacao(atual.status)) {
       return { mensagemStatus: "em_aprovacao" };
+    }
+    if (atual && statusTemplateRecusado(atual.status)) {
+      return { mensagemStatus: "recusada" };
     }
     return null;
   }
@@ -143,6 +158,9 @@ function patchSincronizacaoMetaProcesso(
   }
   if (statusTemplateEmAprovacao(template.status)) {
     return { templateName: template.name, mensagemStatus: "em_aprovacao" };
+  }
+  if (statusTemplateRecusado(template.status)) {
+    return { mensagemStatus: "recusada" };
   }
   return null;
 }

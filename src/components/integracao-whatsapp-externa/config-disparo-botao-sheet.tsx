@@ -21,6 +21,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/context/auth-context";
 import { useCadastros } from "@/context/cadastros-context";
 import { condominioAtivo, primeiroNome } from "@/data/catalogo";
@@ -56,6 +57,7 @@ import {
   envolverFormatacaoWhatsappEditor,
   mensagemModeloExibicaoDisparo,
   PROCESSO_DISPARO_COBRANCA_PRAZO,
+  ROTULO_STATUS_MENSAGEM_DISPARO_WHATSAPP,
   VARIAVEIS_INSERCAO_TEMPLATE_DISPARO_WHATSAPP,
   type MensagemStatusDisparoWhatsapp,
 } from "@/shared/constants/disparo-whatsapp-mensagem";
@@ -120,6 +122,25 @@ function iconeVariavelTemplate(chave: string): LucideIcon {
   return ICONE_VARIAVEL_DISPARO[chave] ?? Variable;
 }
 
+function variantBadgeStatusMensagemDisparo(
+  status: MensagemStatusDisparoWhatsapp,
+): "secondary" | "success" | "error" | "neutral" {
+  switch (status) {
+    case "aprovada":
+      return "success";
+    case "em_aprovacao":
+      return "secondary";
+    case "recusada":
+      return "error";
+    default:
+      return "neutral";
+  }
+}
+
+function statusPermiteEnvioMeta(status: MensagemStatusDisparoWhatsapp) {
+  return status === "rascunho" || status === "recusada";
+}
+
 export function ConfigDisparoWhatsappBotaoSheet({
   podeEditar,
   config,
@@ -133,6 +154,9 @@ export function ConfigDisparoWhatsappBotaoSheet({
   const [sheetAberto, setSheetAberto] = useState(false);
   const [aba, setAba] = useState("mensagens");
   const processoId = PROCESSO_DISPARO_COBRANCA_PRAZO;
+  const definicaoProcesso =
+    CATALOGO_PROCESSOS_DISPARO_WHATSAPP.find((item) => item.id === processoId) ??
+    CATALOGO_PROCESSOS_DISPARO_WHATSAPP[0];
   const [rascunhoMensagem, setRascunhoMensagem] = useState<string | null>(null);
   const [condominiosAtivos, setCondominiosAtivos] = useState<number[]>([]);
   const [menuVariavelAberto, setMenuVariavelAberto] = useState(false);
@@ -179,12 +203,17 @@ export function ConfigDisparoWhatsappBotaoSheet({
     }
   }, [sheetAberto, config, processoId]);
 
-  const temAlteracaoMensagem =
+  const mensagemSalva = mensagemPersistida(processoId, mapaSalvo).trim();
+  const textoMensagemAlterado = mensagemSalva
+    ? textoProcessoAtual !== mensagemSalva
+    : textoProcessoAtual.trim() !== mensagemModeloExibicaoDisparo(processoId).trim();
+  const submeterMensagemParaMeta =
     !mensagemBloqueada &&
-    textoProcessoAtual !== mensagemPersistida(processoId, mapaSalvo);
+    textoProcessoAtual.trim() !== "" &&
+    (textoMensagemAlterado || statusPermiteEnvioMeta(mensagemStatusAtual));
   const condominiosSalvos = config?.condominiosAtivos ?? [];
-  const temAlteracao =
-    temAlteracaoMensagem || !conjuntosCondominiosIguais(condominiosAtivos, condominiosSalvos);
+  const alteracaoCondominios = !conjuntosCondominiosIguais(condominiosAtivos, condominiosSalvos);
+  const temAlteracao = submeterMensagemParaMeta || alteracaoCondominios;
 
   function atualizarTextoProcesso(texto: string) {
     setRascunhoMensagem(texto);
@@ -273,11 +302,7 @@ export function ConfigDisparoWhatsappBotaoSheet({
                 condominiosAtivos,
                 processoEdicaoMensagem: processoId,
               };
-              if (
-                aba === "mensagens" &&
-                temAlteracaoMensagem &&
-                !mensagemBloqueada
-              ) {
+              if (aba === "mensagens" && submeterMensagemParaMeta) {
                 payload.mensagem = textoProcessoAtual;
               }
               void onSalvar(payload)
@@ -391,19 +416,36 @@ export function ConfigDisparoWhatsappBotaoSheet({
                         placeholder="Texto enviado à Meta para este processo…"
                         onChange={(event) => atualizarTextoProcesso(event.target.value)}
                       />
+                    <div className="flex flex-wrap items-center justify-end gap-sm">
+                      <Badge variant={variantBadgeStatusMensagemDisparo(mensagemStatusAtual)}>
+                        {ROTULO_STATUS_MENSAGEM_DISPARO_WHATSAPP[mensagemStatusAtual]}
+                      </Badge>
+                      {definicaoProcesso.usadaNaFila ? (
+                        <Badge variant="secondary">Usada na fila</Badge>
+                      ) : null}
+                    </div>
                     <MensagemDisparoPreviewWhatsapp
                       texto={textoProcessoAtual}
                       nomeColaborador={nomeColaboradorPreview}
                     />
-                    {mensagemBloqueada ? (
+                    {mensagemStatusAtual === "aprovada" ? (
+                      <Alert variant="success">
+                        Este texto está aprovado. Você pode disparar mensagens na fila. Se alterar o texto, será
+                        necessária nova aprovação.
+                      </Alert>
+                    ) : mensagemStatusAtual === "recusada" ? (
+                      <Alert variant="error">
+                        A Meta recusou este modelo. Ajuste o texto e envie novamente para aprovação.
+                      </Alert>
+                    ) : mensagemBloqueada ? (
                       <Alert variant="warning">
-                        Em aprovação: não é possível editar este processo. Você pode configurar outros processos ou os
-                        condomínios ativos.
+                        Em aprovação: não é possível editar até a Meta responder. A situação atualiza ao reabrir esta
+                        tela ou ao atualizar a lista de disparos.
                       </Alert>
                     ) : (
                       <Alert variant="info">
-                        O WhatsApp precisa aprovar este texto antes dos disparos. Ao salvar, ele segue para análise, que
-                        pode levar até 24 horas.
+                        Revise o texto e use &quot;Enviar para aprovação&quot; para submeter à Meta (pode levar até 24
+                        horas).
                       </Alert>
                     )}
                   </div>
@@ -459,7 +501,7 @@ export function ConfigDisparoWhatsappBotaoSheet({
                 saveLabel={
                   salvando
                     ? "Salvando…"
-                    : aba === "mensagens" && temAlteracaoMensagem && !mensagemBloqueada
+                    : aba === "mensagens" && submeterMensagemParaMeta
                       ? "Enviar para aprovação"
                       : "Salvar"
                 }
