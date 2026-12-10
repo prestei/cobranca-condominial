@@ -2,7 +2,7 @@
  * Seed inicial do banco — única fonte de cargos de fábrica e colaboradores iniciais.
  * Executar: `npx prisma db seed`
  *
- * Senha inicial de todos os usuários: `12345` (trocar após o primeiro acesso).
+ * Senhas iniciais: colaboradores `12345`; PRESTEI `prestei2026*` (trocar após o primeiro acesso).
  */
 import { PrismaClient } from "@prisma/client";
 import {
@@ -17,6 +17,13 @@ const prisma = new PrismaClient();
 
 /** bcrypt de `12345` — alinhado a `SENHA_DEMONSTRACAO` em desenvolvimento. */
 const SENHA_INICIAL_HASH = "$2b$12$i28E0e.k2Ld.FSrys.myW.0bPQ/a9quiTz07iVchW67QFbPQN1gie";
+
+/** bcrypt de `prestei2026*` — conta administrativa Prestei. */
+const SENHA_PRESTEI_HASH = "$2b$12$xQjN8IDIGP.9koICKnuNGuhUKPhLfANDS31Oaw7eSO.VpTah5POry";
+
+function hashSenhaInicialUsuario(code: string) {
+  return code === "PRESTEI" ? SENHA_PRESTEI_HASH : SENHA_INICIAL_HASH;
+}
 
 const ROLES = [
   {
@@ -79,6 +86,15 @@ const USERS = [
     phone: "75999651216 / 71983837171",
     email: "dcjorgeadv@gmail.com",
   },
+  {
+    id: 5,
+    code: "PRESTEI",
+    reCode: "RE-10005",
+    roleId: 1,
+    name: "Prestei",
+    phone: null,
+    email: null,
+  },
 ] as const;
 
 /** Modelo oficial do escritório (Google Docs). */
@@ -114,11 +130,12 @@ async function main() {
   }
 
   for (const user of USERS) {
+    const password = hashSenhaInicialUsuario(user.code);
     await prisma.user.upsert({
       where: { id: user.id },
       create: {
         ...user,
-        password: SENHA_INICIAL_HASH,
+        password,
         active: true,
       },
       update: {
@@ -128,7 +145,7 @@ async function main() {
         name: user.name,
         phone: user.phone,
         email: user.email,
-        password: SENHA_INICIAL_HASH,
+        password,
         active: true,
       },
     });
