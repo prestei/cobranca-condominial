@@ -11,6 +11,10 @@ import {
 } from "@/data/catalogo";
 import { debitoInadimplenciaAtiva } from "@/lib/debitos/operational-situation";
 import { unidadeEmNegociacaoOperacionalFromUnidade } from "@/lib/debitos/settlement-rules";
+import {
+  situacaoOperacionalFilaComNegociacao,
+  unidadeTemPropostaEmFluxoAtendimento,
+} from "@/shared/lib/negociacao-fila-reflexo";
 
 /** Critério de inclusão na fila operacional de `/atendimentos` (cobrança ativa, fora de acordo confirmado / Aceita). */
 export function unidadeElegivelFilaAtendimento(
@@ -23,7 +27,7 @@ export function unidadeElegivelFilaAtendimento(
 }
 
 /** Situação operacional exibida na coluna Situação da fila de atendimentos (distinta de `unit.situacao`). */
-export const SITUACOES_FILA_OPERACIONAL = ["Novo", "Em cobrança", "Em negociação"] as const;
+export const SITUACOES_FILA_OPERACIONAL = ["Novo", "Em cobrança", "Em negociação", "Revisar situação"] as const;
 
 export type SituacaoFilaOperacional = (typeof SITUACOES_FILA_OPERACIONAL)[number];
 
@@ -45,21 +49,33 @@ export function variantBadgeSituacaoFila(
       return "secondary";
     case "Em negociação":
       return "success";
+    case "Revisar situação":
+      return "error";
   }
 }
 
-/** Prioridade: negociação → atribuído → novo na carteira. */
+/** Prioridade: negociação → atribuído ou com palitagem → novo na carteira. */
 export function situacaoOperacionalFila(
   cadastros: Cadastros,
   unidade: Unidade,
   temAtribuicaoVigente: boolean,
 ): SituacaoFilaOperacional {
-  if (unidadeEmNegociacaoOperacionalFromUnidade(cadastros, unidade)) return "Em negociação";
-  if (temAtribuicaoVigente) return "Em cobrança";
-  return "Novo";
+  return situacaoOperacionalFilaComNegociacao(cadastros, unidade, temAtribuicaoVigente);
 }
 
-/** Rótulo compacto na fila (hoje = só hora; ontem; demais = data sem hora). */
+/** Coluna «Último atendimento» em tabelas da fila: data (dd/mm/aaaa) e horário quando persistido no ISO. */
+export function formatarDataHoraUltimoAtendimentoFila(iso: string | null | undefined): string {
+  if (!iso?.trim()) return "";
+  const dataDia = iso.slice(0, 10);
+  const hora = iso.includes("T") ? iso.slice(11, 16) : "";
+  const [year, month, day] = dataDia.split("-");
+  if (!year || !month || !day) return "";
+  const data = `${day}/${month}/${year}`;
+  if (hora) return `${data} · ${hora}`;
+  return data;
+}
+
+/** Rótulo compacto na fila do atendente (hoje = só hora; ontem; demais = data sem hora). */
 export function formatarDataHoraLista(iso: string | null | undefined): string {
   if (!iso?.trim()) return "";
   const dataDia = iso.slice(0, 10);
@@ -137,14 +153,12 @@ export function debitosAbertosParaProposta(cadastros: Cadastros, unidadeId: numb
   return debitosInadimplenciaAtivaUnidade(cadastros, unidadeId).filter(debitoEmAberto);
 }
 
-/** Unidade com proposta em análise (recorte «Com proposta» na fila do atendente). */
+/** Unidade com proposta em análise ou pendente (recorte «Com proposta» na fila do atendente). */
 export function unidadeComPropostaEmAnalise(
   cadastros: Pick<Cadastros, "propostasNegociacao">,
   unidadeId: number,
 ): boolean {
-  return cadastros.propostasNegociacao.some(
-    (item) => item.unidadeId === unidadeId && item.status === "Em análise",
-  );
+  return unidadeTemPropostaEmFluxoAtendimento(cadastros, unidadeId);
 }
 
 /** Sem palitagem nem proposta — destaque tipo conversa não lida na fila do atendente. */

@@ -1,4 +1,5 @@
 import type { SituacaoFilaOperacional } from "@/shared/lib/fila-helpers";
+import type { FilaNegociacaoResumo } from "@/shared/lib/negociacao-fila-reflexo";
 
 export type FilaCobrancaItem = {
   unidadeId: number;
@@ -16,6 +17,8 @@ export type FilaCobrancaItem = {
   proximoRetorno: string | null;
   proximoRetornoAtendimentoId: string | null;
   retornoSituacao: string;
+  /** Proposta em andamento vinculada à unidade (Painel de Atendimento). */
+  negociacao: FilaNegociacaoResumo | null;
 };
 
 export type FilaCobrancaResumo = {

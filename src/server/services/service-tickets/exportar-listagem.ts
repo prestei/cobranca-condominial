@@ -1,5 +1,5 @@
 import type { TableExportFormat } from "@/components/ui/table";
-import { rotuloIdentificacaoUnidade } from "@/shared/lib/fila-helpers";
+import { formatarDataHoraUltimoAtendimentoFila, rotuloIdentificacaoUnidade } from "@/shared/lib/fila-helpers";
 import { exportarCsv, exportarExcel, exportarPdf } from "@/lib/exportar";
 
 type ToastApi = (options: {
@@ -72,7 +72,7 @@ export function linhasFilaExport(
     item.nomeAtendente && item.codigoRe
       ? `${item.nomeAtendente} (${item.codigoRe})`
       : item.codigoRe ?? "—",
-    item.ultimoAtendimento ? formatarData(item.ultimoAtendimento) : "—",
+    item.ultimoAtendimento ? formatarDataHoraUltimoAtendimentoFila(item.ultimoAtendimento) || "—" : "—",
     item.proximoRetorno ? formatarData(item.proximoRetorno) : "—",
     item.retornoSituacao || "—",
   ]);

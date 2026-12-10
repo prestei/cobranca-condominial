@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { FormField, Select, Textarea } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
-import { formatarMoeda, type PropostaNegociacao } from "@/data/catalogo";
+import { advogadosResponsaveisCondominio, formatarMoeda, type PropostaNegociacao } from "@/data/catalogo";
 import type { AcaoProximoPassoNegociacao, DestinoAnaliseNegociacao } from "@/data/catalogo";
 import { useCadastros } from "@/context/cadastros-context";
 import { usePermissao } from "@/hooks/use-permissao";
@@ -74,7 +74,10 @@ export function NegociacaoProximoPassoDialog({
     return cadastros.condominios.find((item) => item.id === proposta.condominioId);
   }, [cadastros.condominios, proposta]);
 
-  const advogadosOpcoes = condominio?.advogados ?? [];
+  const advogadosOpcoes = useMemo(
+    () => (condominio ? advogadosResponsaveisCondominio(cadastros, condominio) : []),
+    [cadastros, condominio],
+  );
 
   useEffect(() => {
     if (!open) {

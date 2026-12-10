@@ -734,6 +734,7 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
                         setPreview(proximo);
                         setDecisoesLinha([]);
                       }}
+                      linhasIgnoradas={linhasIgnoradas}
                       onLinhasIgnoradasChange={setLinhasIgnoradas}
                       permissaoCorrigir={configModulo.suportaCorrecaoPrevia && podeCorrigirPrevia}
                       podeContinuarAprovacao={avancoPrevia.pode}

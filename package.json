@@ -8,7 +8,7 @@
     "build": "next build",
     "start": "next start",
     "clean": "node --input-type=module -e \"import fs from 'fs'; fs.rmSync('.next',{recursive:true,force:true}); try{fs.unlinkSync('tsconfig.tsbuildinfo')}catch{}\"",
-    "test": "node --import tsx --test src/test/unit/fuso-operacional.test.ts src/test/unit/agreement-pipeline.test.ts src/test/unit/fila-atendimento-negociacao.test.ts src/test/unit/agrupar-retornos-por-unidade.test.ts src/test/unit/integracao-whatsapp-elegibilidade.test.ts src/server/services/minutas/minutas-regras.test.ts src/server/services/minutas/composicao-anexo-debitos.test.ts src/test/fluxos-permissoes.integracao.test.ts src/test/conferencia-indicadores.integracao.test.ts",
+    "test": "node --import tsx --test src/test/unit/fuso-operacional.test.ts src/test/unit/agreement-pipeline.test.ts src/test/unit/fila-atendimento-negociacao.test.ts src/test/unit/negociacao-fila-reflexo.test.ts src/test/unit/atendimento-sync-espelho.test.ts src/test/unit/agrupar-retornos-por-unidade.test.ts src/test/unit/integracao-whatsapp-elegibilidade.test.ts src/server/services/minutas/minutas-regras.test.ts src/server/services/minutas/composicao-anexo-debitos.test.ts src/test/fluxos-permissoes.integracao.test.ts src/test/conferencia-indicadores.integracao.test.ts",
     "vps:subir": "py deploy/vps.py subir",
     "vps:push": "py deploy/vps.py push"
   },

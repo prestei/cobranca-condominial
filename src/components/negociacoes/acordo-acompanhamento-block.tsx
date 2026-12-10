@@ -16,8 +16,9 @@ import { parcelasElegiveisParaPagamento, type ResumoAcordo } from "@/lib/acordos
 import { aplicarMascaraMoedaPtBr } from "@/lib/moeda-input";
 import {
   centavosMonetarios,
+  datasVencimentoMensais,
+  distribuirValorEmParcelas,
   monetarioDeCentavos,
-  sugerirValorProximaParcela,
 } from "@/lib/negociacoes/parcelamento";
 
 type ModoAcordoAcompanhamento = "completo" | "nova-parcela" | "registrar-pagamento";
@@ -53,6 +54,37 @@ function valorMoedaParaCampo(valor: string): string {
   return aplicarMascaraMoedaPtBr(String(cent));
 }
 
+function montarParcelasCronogramaInclusao(input: {
+  numeroInicial: number;
+  quantidade: number;
+  valorTotalMascarado: string;
+  primeiroVencimento: string;
+}): { numero: number; valorPrevisto: string; vencimentoEm: string }[] | null {
+  const { numeroInicial, quantidade, valorTotalMascarado, primeiroVencimento } = input;
+  const valorCent = centavosMonetarios(valorTotalMascarado);
+  if (
+    valorCent <= 0 ||
+    !Number.isFinite(quantidade) ||
+    quantidade < 1 ||
+    !Number.isFinite(numeroInicial) ||
+    numeroInicial < 1 ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(primeiroVencimento.trim())
+  ) {
+    return null;
+  }
+  try {
+    const valores = distribuirValorEmParcelas(monetarioDeCentavos(valorCent), quantidade);
+    const datas = datasVencimentoMensais(primeiroVencimento.trim(), quantidade);
+    return valores.map((valorApi, index) => ({
+      numero: numeroInicial + index,
+      valorPrevisto: valorMoedaParaCampo(valorApi),
+      vencimentoEm: datas[index] ?? primeiroVencimento.trim(),
+    }));
+  } catch {
+    return null;
+  }
+}
+
 export function AcordoAcompanhamentoBlock({
   propostaId,
   quantidadeParcelas,
@@ -73,7 +105,9 @@ export function AcordoAcompanhamentoBlock({
   const podeIncluirParcela = podeRegistrar || podeCorrigir;
 
   const [novaNumero, setNovaNumero] = useState("1");
+  /** Valor total (saldo restante) distribuído pelo número de parcelas informado. */
   const [novaValor, setNovaValor] = useState("");
+  const [novaQuantidadeParcelas, setNovaQuantidadeParcelas] = useState("1");
   const [novaVencimento, setNovaVencimento] = useState("");
 
   const [parcelaPagamentoId, setParcelaPagamentoId] = useState("");
@@ -122,8 +156,15 @@ export function AcordoAcompanhamentoBlock({
       const proximoNumero = payload.resumo.parcelas.reduce((max, item) => Math.max(max, item.numero), 0) + 1;
       setNovaNumero(String(proximoNumero));
       const ativas = parcelasAtivasDoResumo(payload.resumo);
-      const sugerido = sugerirValorProximaParcela(payload.resumo.valorParcelavel, ativas, quantidadeParcelas);
-      setNovaValor(valorMoedaParaCampo(sugerido));
+      const somaAtivasCent = ativas.reduce((sum, item) => sum + centavosMonetarios(item.valorPrevisto), 0);
+      const alvoCent = centavosMonetarios(payload.resumo.valorParcelavel);
+      const restanteCent = Math.max(0, alvoCent - somaAtivasCent);
+      setNovaValor(valorMoedaParaCampo(monetarioDeCentavos(restanteCent)));
+      const faltam =
+        quantidadeParcelas && quantidadeParcelas > ativas.length
+          ? quantidadeParcelas - ativas.length
+          : 1;
+      setNovaQuantidadeParcelas(String(Math.max(1, faltam)));
     } finally {
       setLoading(false);
     }
@@ -145,17 +186,44 @@ export function AcordoAcompanhamentoBlock({
     }
   }, [parcelaPagamentoId, resumo]);
 
+  const valorParcelaCalculadoApi = useMemo(() => {
+    const valorCent = centavosMonetarios(novaValor);
+    const quantidade = Number(novaQuantidadeParcelas.replace(/\D/g, ""));
+    if (valorCent <= 0 || !Number.isFinite(quantidade) || quantidade < 1) return "";
+    try {
+      const valores = distribuirValorEmParcelas(monetarioDeCentavos(valorCent), quantidade);
+      return valores[0] ?? "";
+    } catch {
+      return "";
+    }
+  }, [novaValor, novaQuantidadeParcelas]);
+
+  const valorParcelaCalculado = valorParcelaCalculadoApi ? formatarMoeda(valorParcelaCalculadoApi) : "";
+
+  const parcelasParaIncluir = useMemo(
+    () =>
+      montarParcelasCronogramaInclusao({
+        numeroInicial: Number(novaNumero),
+        quantidade: Number(novaQuantidadeParcelas.replace(/\D/g, "")),
+        valorTotalMascarado: novaValor,
+        primeiroVencimento: novaVencimento,
+      }),
+    [novaNumero, novaQuantidadeParcelas, novaValor, novaVencimento],
+  );
+
   async function registrarParcela() {
     if (!podeIncluirParcela) return;
+    if (!parcelasParaIncluir?.length) {
+      toast({ variant: "error", title: "Parcela", description: "Revise valor, quantidade e data de vencimento." });
+      return;
+    }
     setSalvando(true);
     try {
       const response = await fetch(`/api/propostas/${propostaId}/parcelas`, {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          parcelas: [{ numero: Number(novaNumero), valorPrevisto: novaValor, vencimentoEm: novaVencimento }],
-        }),
+        body: JSON.stringify({ parcelas: parcelasParaIncluir }),
       });
       const payload = (await response.json()) as { error?: string; parcelas?: ResumoAcordo["parcelas"]; resumo?: ResumoAcordo };
       if (!response.ok || !payload.resumo) {
@@ -164,9 +232,20 @@ export function AcordoAcompanhamentoBlock({
       }
       if (payload.parcelas) void refetch()
       setResumo(payload.resumo);
+      const proximoNumero = payload.resumo.parcelas.reduce((max, item) => Math.max(max, item.numero), 0) + 1;
+      setNovaNumero(String(proximoNumero));
       setNovaValor("");
+      setNovaQuantidadeParcelas("1");
       setNovaVencimento("");
-      toast({ variant: "success", title: "Parcela registrada" });
+      const quantidadeIncluida = parcelasParaIncluir.length;
+      toast({
+        variant: "success",
+        title: quantidadeIncluida > 1 ? "Parcelas registradas" : "Parcela registrada",
+        description:
+          quantidadeIncluida > 1
+            ? `${quantidadeIncluida} parcelas incluídas no cronograma.`
+            : undefined,
+      });
       onChanged?.();
       onConcluido?.();
     } finally {
@@ -245,16 +324,9 @@ export function AcordoAcompanhamentoBlock({
   const camposNovaParcela =
     podeIncluirParcela ? (
       <div className="flex flex-col gap-md">
-        <FormField label="Número da parcela">
-          <Input
-            id={`${formId}-numero`}
-            value={novaNumero}
-            onChange={(event) => setNovaNumero(event.target.value)}
-            inputMode="numeric"
-          />
-        </FormField>
         <FormField label="Valor (R$)">
           <Input
+            id={`${formId}-valor`}
             icon={Wallet}
             value={novaValor}
             onChange={(event) => setNovaValor(aplicarMascaraMoedaPtBr(event.target.value))}
@@ -262,12 +334,37 @@ export function AcordoAcompanhamentoBlock({
             placeholder="0,00"
           />
         </FormField>
-        <FormField label="Vencimento">
+        <FormField label="Número de parcelas">
           <Input
+            id={`${formId}-quantidade`}
+            value={novaQuantidadeParcelas}
+            onChange={(event) => setNovaQuantidadeParcelas(event.target.value.replace(/\D/g, ""))}
+            inputMode="numeric"
+            placeholder="Ex.: 5"
+          />
+        </FormField>
+        <FormField label="Valor de cada parcela">
+          <Input
+            icon={Wallet}
+            value={valorParcelaCalculado}
+            readOnly
+            tabIndex={-1}
+            aria-readonly="true"
+            className="cursor-default bg-surface-container text-on-surface-variant"
+          />
+        </FormField>
+        <FormField label="Data de vencimento">
+          <Input
+            id={`${formId}-vencimento`}
             type="date"
             value={novaVencimento}
             onChange={(event) => setNovaVencimento(event.target.value)}
           />
+          {Number(novaQuantidadeParcelas.replace(/\D/g, "")) > 1 ? (
+            <p className="mt-xs text-body-sm text-on-surface-variant">
+              As {novaQuantidadeParcelas} parcelas serão criadas com vencimentos mensais a partir desta data.
+            </p>
+          ) : null}
         </FormField>
       </div>
     ) : null;
@@ -355,8 +452,7 @@ export function AcordoAcompanhamentoBlock({
       )
     ) : null;
 
-  const parcelaInvalida =
-    !novaNumero.trim() || !novaValor.trim() || !novaVencimento.trim() || Number.isNaN(Number(novaNumero));
+  const parcelaInvalida = !parcelasParaIncluir?.length;
   const pagamentoInvalido = !parcelaPagamentoId || !valorPagamento.trim() || !dataPagamento.trim();
 
   if (loading) {

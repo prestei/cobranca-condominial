@@ -1,5 +1,7 @@
 import type { LinhaConferencia, LinhaParseada, SituacaoLinhaImportacao } from "@/lib/importacao-centro/types";
 
+export const MENSAGEM_LINHA_DUPLICADA_NO_ARQUIVO = "Linha duplicada no mesmo arquivo.";
+
 /**
  * Detecta linhas repetidas dentro do mesmo arquivo (antes da classificação na base).
  */
@@ -27,7 +29,7 @@ export function marcarDuplicidadesNoArquivo<TPayload>(
       resultado.push({
         linha: item.linha,
         situacao: "duplicado",
-        mensagem: "Linha duplicada no mesmo arquivo.",
+        mensagem: MENSAGEM_LINHA_DUPLICADA_NO_ARQUIVO,
         payload: item.payload,
         validacao: item.validacao,
       });

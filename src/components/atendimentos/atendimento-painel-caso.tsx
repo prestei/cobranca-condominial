@@ -28,6 +28,7 @@ import {
   rotuloSituacaoFila,
   variantBadgeSituacaoFila,
 } from "@/shared/lib/fila-helpers";
+import { FilaNegociacaoIndicador } from "@/components/atendimentos/fila-negociacao-indicador";
 import type { FilaCobrancaItem } from "@/shared/types/fila";
 
 type Props = {
@@ -156,6 +157,7 @@ export function AtendimentoPainelCaso({
             </h2>
             <ChipSituacao situacao={item.situacao} />
           </div>
+          <FilaNegociacaoIndicador negociacao={item.negociacao} className="mt-0.5 max-[1023px]:line-clamp-2" />
           <p
             className="text-body-sm text-on-surface-variant max-[1023px]:line-clamp-2 min-[1024px]:truncate"
             title={partesSubtitulo.join(" · ")}

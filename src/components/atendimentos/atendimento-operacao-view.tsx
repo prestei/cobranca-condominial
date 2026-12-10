@@ -9,8 +9,10 @@ import { SkeletonAtendimentosOperacao } from "@/components/ui/skeleton";
 import { nomeCondominio } from "@/data/catalogo";
 import { useCadastros } from "@/context/cadastros-context";
 import { contatoResponsavelDaUnidade } from "@/lib/contato-responsavel";
+import { FilaNegociacaoIndicador } from "@/components/atendimentos/fila-negociacao-indicador";
 import {
   formatarDataHoraLista,
+  formatarDataHoraUltimoAtendimentoFila,
   rotuloIdentificacaoUnidade,
   unidadeAguardandoPrimeiroContato,
   unidadeComPropostaEmAnalise,
@@ -58,6 +60,13 @@ type IndicadorStatusFila = {
 };
 
 function indicadorStatusFila(item: FilaCobrancaItem, copy: CopyAtendimentoOperacao): IndicadorStatusFila {
+  if (item.negociacao) {
+    return {
+      rotulo: item.negociacao.indicador,
+      icone: Handshake,
+      circulo: "bg-primary-container text-on-primary",
+    };
+  }
   if (temRetornoAgendado(item)) {
     if (item.retornoSituacao === "atrasado") {
       return {
@@ -284,7 +293,11 @@ export function AtendimentoOperacaoView({
               ) : null}
               {itensFiltrados.map((item) => {
                 const ativo = selecionadaId === item.unidadeId;
-                const rotuloDataHora = formatarDataHoraLista(referenciaDataHoraLista(item));
+                const refData = referenciaDataHoraLista(item);
+                const rotuloDataHora =
+                  refData && item.ultimoAtendimento?.trim() && refData === item.ultimoAtendimento.trim()
+                    ? formatarDataHoraUltimoAtendimentoFila(item.ultimoAtendimento)
+                    : formatarDataHoraLista(refData);
                 const nomeResponsavel = contatoResponsavelDaUnidade(cadastros, item.unidadeId).nome.trim();
                 const condominio = nomeCondominio(item.condominioId, cadastros);
                 const status = indicadorStatusFila(item, copy);
@@ -382,6 +395,7 @@ export function AtendimentoOperacaoView({
                           </span>
                         )}
                       </p>
+                      <FilaNegociacaoIndicador negociacao={item.negociacao} className="mt-0.5 truncate" />
                       {visaoAdvogado && item.codigoRe ? (
                         <p className="mt-0.5 truncate text-[11px] font-medium uppercase tracking-wide text-on-surface-variant">
                           Equipe de cobrança · {item.codigoRe}

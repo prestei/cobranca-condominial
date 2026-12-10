@@ -68,7 +68,7 @@ const INDICADORES_RESUMO: Array<{
   },
   {
     chave: "seraoIgnorados",
-    rotulo: "Ignorados",
+    rotulo: "Já na base",
     icone: Ban,
     iconeBoxClass: "bg-surface-subtle text-on-surface-variant",
   },
@@ -86,6 +86,29 @@ const INDICADORES_RESUMO: Array<{
   },
 ];
 
+function destaquesGravacaoResumo(resumo: ResumoAprovacaoImportacao): string | null {
+  const partes: string[] = [];
+  if (resumo.seraoIgnorados > 0) {
+    partes.push(
+      `${resumo.seraoIgnorados} registro(s) já existem iguais no cadastro — a confirmação não grava de novo`,
+    );
+  }
+  if (resumo.seraoDuplicadosNoArquivo > 0) {
+    partes.push(
+      `${resumo.seraoDuplicadosNoArquivo} linha(s) repetida(s) no arquivo — só a primeira de cada grupo será gravada`,
+    );
+  }
+  if (resumo.seraoEmRevisao > 0) {
+    partes.push(
+      `${resumo.seraoEmRevisao} em revisão por diferença com a base — ficam de fora até você decidir na confirmação`,
+    );
+  } else if (resumo.registrosAtencao > 0 && resumo.seraoIgnorados === 0) {
+    partes.push(`${resumo.registrosAtencao} com aviso na linha — confira na tabela antes de confirmar`);
+  }
+  if (partes.length === 0) return null;
+  return partes.join(". ") + ".";
+}
+
 export function ImportacaoAprovacao({
   resumo,
   cienciaParcial,
@@ -94,6 +117,7 @@ export function ImportacaoAprovacao({
 }: ImportacaoAprovacaoProps) {
   const baseId = useId();
   const moduloRotulo = ROTULO_MODULO_IMPORTACAO[resumo.moduloDestino] ?? resumo.moduloDestino;
+  const destaquesGravacao = destaquesGravacaoResumo(resumo);
 
   return (
     <div className="flex flex-col gap-md">
@@ -129,6 +153,9 @@ export function ImportacaoAprovacao({
               </>
             ) : null}
           </p>
+          {destaquesGravacao ? (
+            <p className="mt-sm text-body-sm leading-snug text-on-surface-variant">{destaquesGravacao}</p>
+          ) : null}
         </div>
 
         <dl className="grid grid-cols-2 gap-sm p-md min-[480px]:grid-cols-3 min-[768px]:grid-cols-4 min-[1200px]:grid-cols-7">
@@ -188,8 +215,11 @@ export function ImportacaoAprovacao({
               onChange={(event) => onCienciaParcialChange(event.target.checked)}
             />
             <span>
-              Estou ciente de que parte dos registros do arquivo não será gravada nesta importação (
-              {resumo.registrosErro + resumo.seraoIgnorados} ficarão de fora).
+              Estou ciente de que {resumo.exclusoesPorProblema} registro(s) não serão gravados por erro ou revisão
+              {resumo.seraoIgnorados > 0
+                ? ` e ${resumo.seraoIgnorados} já constam iguais na base (sem duplicar)`
+                : ""}
+              .
             </span>
           </label>
         </div>

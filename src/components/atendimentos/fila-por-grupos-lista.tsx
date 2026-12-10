@@ -45,7 +45,9 @@ import {
 } from "@/components/ui/table";
 import { formatarData, nomeCondominio, type Cadastros } from "@/data/catalogo";
 import type { CanalAtalhoContato } from "@/lib/contato-responsavel";
+import { FilaNegociacaoIndicador } from "@/components/atendimentos/fila-negociacao-indicador";
 import {
+  formatarDataHoraUltimoAtendimentoFila,
   formatarProximoRetorno,
   rotuloIdentificacaoUnidade,
   rotuloSituacaoFila,
@@ -335,10 +337,11 @@ function TabelaDesktop({
                     <CelulaInadimplenciaExpansivel item={item} alinhamento="start" />
                   </TableCell>
                   <TableCell className="align-middle whitespace-nowrap">
-                    <div className="flex justify-start">
+                    <div className="flex flex-col items-start gap-0.5">
                       <Badge variant={variantBadgeSituacaoFila(item.situacao)}>
                         {rotuloSituacaoFila(item.situacao)}
                       </Badge>
+                      <FilaNegociacaoIndicador negociacao={item.negociacao} className="max-w-[14rem] truncate text-[11px]" />
                     </div>
                   </TableCell>
                   {modo === "condominio" ? (
@@ -375,8 +378,10 @@ function TabelaDesktop({
                       </div>
                     </TableCell>
                   ) : null}
-                  <TableCell className="text-on-surface-variant">
-                    {item.ultimoAtendimento ? formatarData(item.ultimoAtendimento) : "—"}
+                  <TableCell className="text-on-surface-variant tabular-nums">
+                    {item.ultimoAtendimento
+                      ? formatarDataHoraUltimoAtendimentoFila(item.ultimoAtendimento) || "—"
+                      : "—"}
                   </TableCell>
                   <TableCell className="align-middle">
                     <div className="flex justify-start">
@@ -499,9 +504,15 @@ function TabelaMobile({
                   <p className="text-label-sm uppercase text-on-surface-variant">Inadimplência</p>
                   <CelulaInadimplenciaExpansivel item={item} alinhamento="start" />
                 </div>
-                <Badge variant={variantBadgeSituacaoFila(item.situacao)} className="shrink-0">
-                  {rotuloSituacaoFila(item.situacao)}
-                </Badge>
+                <div className="flex shrink-0 flex-col items-end gap-0.5">
+                  <Badge variant={variantBadgeSituacaoFila(item.situacao)} className="shrink-0">
+                    {rotuloSituacaoFila(item.situacao)}
+                  </Badge>
+                  <FilaNegociacaoIndicador
+                    negociacao={item.negociacao}
+                    className="max-w-[10rem] truncate text-end text-[11px]"
+                  />
+                </div>
               </div>
               <div className="grid grid-cols-2 gap-sm text-body-sm">
                 {modo === "condominio" && visaoGeral ? (
@@ -518,7 +529,7 @@ function TabelaMobile({
                       {modo === "atendente"
                         ? nomeCondominio(item.condominioId, cadastros)
                         : item.ultimoAtendimento
-                          ? formatarData(item.ultimoAtendimento)
+                          ? formatarDataHoraUltimoAtendimentoFila(item.ultimoAtendimento) || "—"
                           : "—"}
                     </p>
                   </div>

@@ -1,5 +1,6 @@
 import {
   escopoCondominios,
+  nomesAdvogadosUsuarios,
   opcoesAdvogadosResponsaveis,
   SITUACAO_COBRANCA_PADRAO,
   statusCondominio,
@@ -125,16 +126,20 @@ function nomeResponsavelEquivalente(a: string, b: string): boolean {
   return na === nb;
 }
 
-/** Prefere o próprio usuário quando ele é opção válida de advogado; senão o primeiro da lista. */
+/** Prefere o próprio usuário quando ele é opção válida de advogado; senão o primeiro colaborador Advogado cadastrado. */
 function resolverAdvogadosProvisionamento(userId: number, leitura: ContextoLeituraImportacao): string[] {
   const cadastros = leitura.cadastros;
-  const opcoes = opcoesAdvogadosResponsaveis(cadastros);
-  if (opcoes.length === 0) return [];
-  const usuario = cadastros.usuarios.find((item) => item.id === userId);
-  if (usuario?.nome && opcoes.includes(usuario.nome)) {
-    return [usuario.nome];
+  const usuariosAdv = nomesAdvogadosUsuarios(cadastros);
+  if (usuariosAdv.length > 0) {
+    const usuario = cadastros.usuarios.find((item) => item.id === userId);
+    const nome = usuario?.nome?.trim();
+    if (nome && usuariosAdv.includes(nome)) {
+      return [nome];
+    }
+    return [usuariosAdv[0]!];
   }
-  return [opcoes[0]!];
+  const opcoes = opcoesAdvogadosResponsaveis(cadastros);
+  return opcoes.length > 0 ? [opcoes[0]!] : [];
 }
 
 function localizarResponsavelExistente(

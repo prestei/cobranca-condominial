@@ -4,6 +4,7 @@ import type { Cadastros, PropostaNegociacao, Unidade } from "@/data/catalogo";
 import { emptyAgreementPipelineFields } from "@/shared/lib/agreement-pipeline";
 import { unidadeElegivelFilaAtendimento } from "@/shared/lib/fila-helpers";
 import { unidadeEmNegociacaoOperacionalFromUnidade } from "@/lib/debitos/settlement-rules";
+import { situacaoOperacionalFila } from "@/shared/lib/fila-helpers";
 
 function unidade(parcial: Partial<Unidade> = {}): Unidade {
   return {
@@ -76,6 +77,13 @@ describe("fila de atendimento com proposta em análise", () => {
     } as Cadastros;
     assert.equal(unidadeEmNegociacaoOperacionalFromUnidade(base, item), false);
     assert.equal(unidadeElegivelFilaAtendimento(item, base), true);
+  });
+
+  test("proposta em análise reflete situação Em negociação na fila (sem confundir com status da proposta)", () => {
+    const item = unidade();
+    const base = cadastros([proposta()]);
+    assert.equal(situacaoOperacionalFila(base, item, true), "Em negociação");
+    assert.equal(situacaoOperacionalFila(base, item, false), "Em negociação");
   });
 
   test("acordo aceito tira a unidade da fila de atendimentos", () => {

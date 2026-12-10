@@ -1,9 +1,10 @@
 import {
+  advogadoPermitidoEncaminhamentoCondominio,
   advogadoPrincipalCondominio,
   agoraIso,
   debitoEmAberto,
   formatarMoeda,
-  opcoesAdvogadosResponsaveis,
+  nomesAdvogadosUsuarios,
   statusEncaminhamentoJuridico,
   type DocumentoJuridico,
   type EncaminhamentoJuridico,
@@ -160,16 +161,19 @@ async function validarAdvogadoResponsavel(condominioId: number, nome: string) {
     throw new JuridicoServiceError("Condomínio não encontrado.", 404);
   }
   const cadastros = await loadCadastrosForScope();
-  const permitidos = new Set(opcoesAdvogadosResponsaveis(cadastros));
   const advogado = nome.trim();
   if (!advogado) {
     throw new JuridicoServiceError("Informe o advogado responsável.", 400);
   }
-  if (!permitidos.has(advogado)) {
-    throw new JuridicoServiceError("Advogado responsável inválido.", 400);
-  }
-  if (!condominio.advogados.includes(advogado)) {
-    throw new JuridicoServiceError("O advogado deve estar vinculado ao condomínio.", 400);
+  if (!advogadoPermitidoEncaminhamentoCondominio(cadastros, condominio, advogado)) {
+    const cadastrados = nomesAdvogadosUsuarios(cadastros);
+    if (cadastrados.length > 0 && !cadastrados.includes(advogado)) {
+      throw new JuridicoServiceError("Advogado responsável inválido.", 400);
+    }
+    throw new JuridicoServiceError(
+      "O advogado deve estar vinculado ao condomínio. Atualize os responsáveis em Condomínios ou em Colaboradores.",
+      400,
+    );
   }
   return advogado;
 }

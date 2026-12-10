@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
 import {
+  advogadosResponsaveisCondominio,
   debitoEmAberto,
   formatarData,
   formatarMoeda,
@@ -107,7 +108,10 @@ export function EncaminhamentoJuridicoSheet({
     return cadastros.condominios.find((item) => item.id === condominioId);
   }, [cadastros.condominios, condominioId]);
 
-  const advogadosOpcoes = condominio?.advogados ?? [];
+  const advogadosOpcoes = useMemo(
+    () => (condominio ? advogadosResponsaveisCondominio(cadastros, condominio) : []),
+    [cadastros, condominio],
+  );
 
   const debitosUnidade = useMemo(() => {
     if (unidadeId === null) return [];
@@ -175,11 +179,11 @@ export function EncaminhamentoJuridicoSheet({
       setDetalhe(null);
       return;
     }
-    if (condominio?.advogados[0]) {
-      setAdvogadoResponsavel(condominio.advogados[0]);
+    if (advogadosOpcoes[0]) {
+      setAdvogadoResponsavel(advogadosOpcoes[0]);
     }
     void carregar();
-  }, [carregar, condominio?.advogados, encaminhamentoId, unidadeId]);
+  }, [advogadosOpcoes, carregar, encaminhamentoId, unidadeId]);
 
   useEffect(() => {
     if (unidadeId === null || encaminhamentoId) return;

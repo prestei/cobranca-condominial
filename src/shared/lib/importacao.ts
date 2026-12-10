@@ -86,13 +86,9 @@ export function indicadorLinhaPreVisualizacao(
   if (item.situacao === "erro") return "erro";
   const motor: ResultadoValidacaoImportacao | undefined = item.validacao?.resultado;
   if (motor === "erro") return "erro";
-  if (item.situacao === "duplicado" && motor === "valido") return "valido";
-  if (
-    item.situacao === "duplicado" ||
-    item.situacao === "manual_protegido" ||
-    item.situacao === "revisao" ||
-    motor === "atencao"
-  ) {
+  /** Igual ao cadastro: será pulado na gravação, mas os dados do arquivo estão ok — não sinalizar como revisão. */
+  if (item.situacao === "duplicado") return "valido";
+  if (item.situacao === "manual_protegido" || item.situacao === "revisao" || motor === "atencao") {
     return "atencao";
   }
   if (item.situacao === "ignorado") return "atencao";

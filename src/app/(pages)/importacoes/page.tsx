@@ -1189,6 +1189,7 @@ function ImportacoesPage() {
                       sessaoPreviaId={preview.sessaoPreviaId ?? processoId}
                       hashArquivo={preview.hashArquivo}
                       onPreviewAtualizado={setPreview}
+                      linhasIgnoradas={linhasIgnoradas}
                       onLinhasIgnoradasChange={setLinhasIgnoradas}
                       permissaoCorrigir={configModulo.suportaCorrecaoPrevia && podeCorrigirPrevia}
                       podeContinuarAprovacao={avancoPrevia.pode}

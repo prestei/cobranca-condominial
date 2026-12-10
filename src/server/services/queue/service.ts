@@ -12,6 +12,12 @@ import {
   situacaoRetorno,
 } from "@/data/catalogo";
 import { situacaoOperacionalFila } from "@/lib/fila/fila-helpers";
+import {
+  consolidarUltimoAtendimentoUnidade,
+  propostaEmFluxoAtendimento,
+  resumoNegociacaoFilaUnidade,
+} from "@/shared/lib/negociacao-fila-reflexo";
+import { repararEspelhosAtendimentoPropostasEmFluxo } from "@/lib/negociacoes/atendimento-sync";
 import { atendimentoComRetornoAberto } from "@/lib/fila/fila-helpers";
 import { unidadeElegivelFilaAtendimento } from "@/lib/fila/fila-helpers";
 import { debitoInadimplenciaAtiva } from "@/lib/debitos/operational-situation";
@@ -81,7 +87,7 @@ function resumoAtendimentosUnidade(cadastros: Cadastros, unidadeId: number) {
   const proximo = pendentesRetorno[0];
   const proximoRetorno = proximo?.dataProximaAcao ?? null;
   return {
-    ultimoAtendimento: ultimo,
+    ultimoAtendimento: consolidarUltimoAtendimentoUnidade(cadastros, unidadeId, ultimo),
     proximoRetorno,
     proximoRetornoAtendimentoId: proximo?.id ?? null,
     retornoSituacao: proximoRetorno ? situacaoRetorno(proximoRetorno) : "",
@@ -108,6 +114,7 @@ function montarItem(cadastros: Cadastros, unidade: Unidade): FilaCobrancaItem {
     proximoRetorno: atend.proximoRetorno,
     proximoRetornoAtendimentoId: atend.proximoRetornoAtendimentoId,
     retornoSituacao: atend.retornoSituacao,
+    negociacao: resumoNegociacaoFilaUnidade(cadastros, unidade.id),
   };
 }
 
@@ -231,8 +238,19 @@ function ordenarFila(cadastros: Cadastros, lista: FilaCobrancaItem[], filtros?: 
 }
 
 export async function listarFilaCobranca(userId: number, filtros?: FilaCobrancaFiltros): Promise<FilaCobrancaItem[]> {
-  const cadastros = await loadFullOperationalCadastros();
-  const base = unidadesBase(cadastros, userId).map((u) => montarItem(cadastros, u));
+  let cadastros = await loadFullOperationalCadastros();
+  const unidades = unidadesBase(cadastros, userId);
+  const idsUnidadesFila = new Set(unidades.map((item) => item.id));
+  const propostasReparo = cadastros.propostasNegociacao.filter(
+    (item) => idsUnidadesFila.has(item.unidadeId) && propostaEmFluxoAtendimento(item.status),
+  );
+  if (propostasReparo.length > 0) {
+    const reparados = await repararEspelhosAtendimentoPropostasEmFluxo(propostasReparo);
+    if (reparados > 0) {
+      cadastros = await loadFullOperationalCadastros();
+    }
+  }
+  const base = unidades.map((u) => montarItem(cadastros, u));
   return ordenarFila(cadastros, aplicarFiltros(cadastros, base, filtros, userId), filtros);
 }
 

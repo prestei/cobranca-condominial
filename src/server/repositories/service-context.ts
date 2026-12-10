@@ -3,7 +3,9 @@ import { escopoCondominios, escopoUnidades } from "@/data/catalogo";
 import { loadCadastrosForScope } from "@/lib/db/cadastros-scope";
 import { findOpenAssignmentByUnit } from "@/lib/db/repositories/collection-repository";
 import { findCondominiumById } from "@/lib/db/repositories/condominium-repository";
+import { listLegalReferrals } from "@/lib/db/repositories/legal-repository";
 import { findUnitById } from "@/lib/db/repositories/unit-repository";
+import { nomesAdvogadosUsuarios } from "@/data/catalogo";
 
 let escopoCache: { at: number; data: Cadastros } | null = null;
 const ESCOPO_TTL_MS = 2_000;
@@ -24,12 +26,32 @@ export function invalidateServiceContextCache() {
 
 export async function scopeCondominiumIds(userId: number): Promise<Set<number>> {
   const cadastros = await cadastrosEscopo();
-  return new Set(escopoCondominios(cadastros, userId).map((item) => item.id));
+  const ids = new Set(escopoCondominios(cadastros, userId).map((item) => item.id));
+
+  const usuario = cadastros.usuarios.find((item) => item.id === userId);
+  const nomeAdvogado = usuario?.nome?.trim() ?? "";
+  if (nomeAdvogado && nomesAdvogadosUsuarios(cadastros).includes(nomeAdvogado)) {
+    const encaminhamentos = await listLegalReferrals();
+    for (const item of encaminhamentos) {
+      if (item.advogadoResponsavel.trim() === nomeAdvogado) {
+        ids.add(item.condominioId);
+      }
+    }
+  }
+
+  return ids;
 }
 
 export async function scopeUnitIds(userId: number): Promise<Set<number>> {
   const cadastros = await cadastrosEscopo();
-  return new Set(escopoUnidades(cadastros, userId).map((item) => item.id));
+  const ids = new Set(escopoUnidades(cadastros, userId).map((item) => item.id));
+  const idsCondominio = await scopeCondominiumIds(userId);
+  for (const unidade of cadastros.unidades) {
+    if (idsCondominio.has(unidade.condominioId)) {
+      ids.add(unidade.id);
+    }
+  }
+  return ids;
 }
 
 export async function scopedCondominiums(userId: number) {

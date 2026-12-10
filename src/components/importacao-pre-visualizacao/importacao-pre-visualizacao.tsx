@@ -1,7 +1,7 @@
 "use client";
 
-import { Fragment, useId, useMemo, useState } from "react";
-import { DoorOpen } from "lucide-react";
+import { Fragment, useEffect, useId, useMemo, useState } from "react";
+import { DoorOpen, Trash2 } from "lucide-react";
 import {
   inadimplenciaRelatorioEmbeddedTableContainerClassName,
   inadimplenciaRelatorioEmbeddedTableHeaderClassName,
@@ -61,6 +61,12 @@ const indicadorDotClass: Record<string, string> = {
   erro: "bg-status-critical",
 };
 
+const indicadorDotTitulo: Record<string, string> = {
+  valido: "Válido",
+  atencao: "Atenção — confira a linha",
+  erro: "Erro",
+};
+
 function responsavelGrupoUnidadePrevia(linha: LinhaPreVisualizacaoImportacaoUi): string | null {
   const responsavel = linha.resumo?.responsavel?.trim();
   if (responsavel && responsavel !== "—") return responsavel;
@@ -98,6 +104,11 @@ const stickyHeadStatusClassInadimplencia =
   "sticky left-0 z-[11] w-10 min-w-10! max-w-10! !bg-primary-container";
 const stickyHeadLinhaClassInadimplencia =
   "sticky left-10 z-[11] w-14 min-w-14! max-w-14! !bg-primary-container tabular-nums shadow-[4px_0_8px_-4px_rgba(18,33,58,0.18)]";
+
+/** Mesmo padrão de `TableActionsCell` (design-system). */
+const acoesLinhaCellEmbutidaClassName = "w-14 shrink-0 whitespace-nowrap bg-inherit px-sm";
+const acoesLinhaCellScrollClassName =
+  "w-14 shrink-0 whitespace-nowrap border-l border-border-subtle/30 bg-surface-card px-sm sticky right-0 z-[1] group-hover/row:bg-gold-subtle/25";
 
 /** Código da unidade para agrupamento (aceita legado "Condomínio · MB-0102"). */
 function chaveUnidadeGrupo(linha: LinhaPreVisualizacaoImportacaoUi): string {
@@ -238,7 +249,8 @@ export type ImportacaoPreVisualizacaoProps = {
   sessaoPreviaId?: string;
   hashArquivo: string;
   onPreviewAtualizado?: (preview: PreviewImportacaoModulo) => void;
-  /** Linhas que o usuário marcou para ignorar (somente conferência até suporte na confirmação). */
+  linhasIgnoradas?: number[];
+  /** Linhas que o usuário marcou para ignorar na conferência (não serão gravadas). */
   onLinhasIgnoradasChange?: (linhas: number[]) => void;
   /** Sem `importacoes.editar` o usuário só consulta a prévia. */
   permissaoCorrigir?: boolean;
@@ -254,6 +266,7 @@ export function ImportacaoPreVisualizacao({
   sessaoPreviaId,
   hashArquivo,
   onPreviewAtualizado,
+  linhasIgnoradas,
   onLinhasIgnoradasChange,
   permissaoCorrigir = true,
   podeContinuarAprovacao = true,
@@ -263,8 +276,26 @@ export function ImportacaoPreVisualizacao({
   const dataBaseFieldId = useId();
   const { toast } = useToast();
   const [page, setPage] = useState(1);
-  const [ignoradas, setIgnoradas] = useState<Set<number>>(() => new Set());
+  const [ignoradas, setIgnoradas] = useState<Set<number>>(() => new Set(linhasIgnoradas ?? []));
   const [salvandoCorrecao, setSalvandoCorrecao] = useState(false);
+
+  useEffect(() => {
+    if (linhasIgnoradas === undefined) return;
+    setIgnoradas(new Set(linhasIgnoradas));
+  }, [linhasIgnoradas]);
+
+  const exibirColunaExcluir = permissaoCorrigir;
+  const colSpanColunasFixas = exibirColunaExcluir ? 3 : 2;
+
+  function alternarIgnorarLinha(numeroLinha: number) {
+    setIgnoradas((atual) => {
+      const proximo = new Set(atual);
+      if (proximo.has(numeroLinha)) proximo.delete(numeroLinha);
+      else proximo.add(numeroLinha);
+      onLinhasIgnoradasChange?.([...proximo].sort((a, b) => a - b));
+      return proximo;
+    });
+  }
   const [celulaAtiva, setCelulaAtiva] = useState<{ linha: number; colunaId: string } | null>(null);
 
   const colunas = useMemo(
@@ -441,13 +472,23 @@ export function ImportacaoPreVisualizacao({
 
       <section className="flex flex-col gap-md">
         <Table
-          className="min-w-[72rem] text-body-sm"
+          className={agruparPorUnidade ? "text-body-sm" : "min-w-[72rem] text-body-sm"}
           showExport={false}
           fitContainer={agruparPorUnidade}
           containerClassName={
             agruparPorUnidade ? inadimplenciaRelatorioEmbeddedTableContainerClassName : undefined
           }
         >
+          {agruparPorUnidade ? (
+            <colgroup>
+              <col className="w-10" />
+              <col className="w-14" />
+              {colunasVisiveis.map((coluna) => (
+                <col key={coluna.id} />
+              ))}
+              {exibirColunaExcluir ? <col className="w-14" /> : null}
+            </colgroup>
+          ) : null}
             <TableHeader
               className={
                 agruparPorUnidade
@@ -482,11 +523,17 @@ export function ImportacaoPreVisualizacao({
                     {coluna.rotulo}
                   </TableHead>
                 ))}
+                {exibirColunaExcluir ? (
+                  <TableHead
+                    actions
+                    className={agruparPorUnidade ? "!border-0 !bg-primary-container !text-on-primary" : undefined}
+                  />
+                ) : null}
               </TableRow>
             </TableHeader>
             <TableBody>
               {pageRows.length === 0 ? (
-                <TableEmpty colSpan={colunasVisiveis.length + 2}>
+                <TableEmpty colSpan={colunasVisiveis.length + colSpanColunasFixas}>
                   Nenhum registro na prévia.
                 </TableEmpty>
               ) : (
@@ -496,7 +543,7 @@ export function ImportacaoPreVisualizacao({
                   const exibirCabecalhoGrupo = agruparPorUnidade && unidadeAtual !== unidadeAnterior;
                   const condominioGrupo = item.resumo?.condominio?.trim();
                   const qtdGrupo = contagemPorUnidade.get(unidadeAtual) ?? 0;
-                  const colSpanTotal = colunasVisiveis.length + 2;
+                  const colSpanTotal = colunasVisiveis.length + colSpanColunasFixas;
                   const precisaEspacoAntesGrupo = exibirCabecalhoGrupo && unidadeAnterior !== null;
                   const indiceGlobalLinha = offsetGlobalPrimeiraLinhaPagina + indiceNaPagina;
                   const responsavelGrupo = responsavelGrupoUnidadeNasLinhas(linhasOrdenadas, indiceGlobalLinha);
@@ -582,7 +629,7 @@ export function ImportacaoPreVisualizacao({
                         <TableCell className={stickyStatusClass}>
                           <span
                             className={`inline-block size-2.5 rounded-full shadow-sm ${indicadorDotClass[item.indicador]}`}
-                            title={item.indicador}
+                            title={indicadorDotTitulo[item.indicador] ?? item.indicador}
                             aria-hidden
                           />
                         </TableCell>
@@ -625,6 +672,32 @@ export function ImportacaoPreVisualizacao({
                           </TableCell>
                           );
                         })}
+                        {exibirColunaExcluir ? (
+                          <TableCell
+                            align="center"
+                            className={
+                              agruparPorUnidade
+                                ? acoesLinhaCellEmbutidaClassName
+                                : acoesLinhaCellScrollClassName
+                            }
+                            onClick={(event) => event.stopPropagation()}
+                          >
+                            <div className="flex justify-center">
+                              <button
+                                type="button"
+                                className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-status-critical transition-colors hover:bg-surface-subtle hover:text-error focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
+                                onClick={() => alternarIgnorarLinha(item.linha)}
+                                aria-label={
+                                  item.ignoradoPeloUsuario
+                                    ? `Desfazer exclusão da linha ${item.linha}`
+                                    : `Excluir linha ${item.linha} da importação`
+                                }
+                              >
+                                <Icon icon={Trash2} size="sm" aria-hidden />
+                              </button>
+                            </div>
+                          </TableCell>
+                        ) : null}
                       </TableRow>
                       {fimGrupoUnidadeNaPagina && subtotalFinanceiroPorUnidade && totaisUnidade ? (
                         <TableRow
@@ -677,6 +750,16 @@ export function ImportacaoPreVisualizacao({
                             }
                             return <TableCell key={coluna.id} />;
                           })}
+                          {exibirColunaExcluir ? (
+                            <TableCell
+                              align="center"
+                              className={
+                                agruparPorUnidade
+                                  ? acoesLinhaCellEmbutidaClassName
+                                  : acoesLinhaCellScrollClassName
+                              }
+                            />
+                          ) : null}
                         </TableRow>
                       ) : null}
                     </Fragment>

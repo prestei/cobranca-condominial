@@ -1,6 +1,6 @@
 import {
   agoraIso,
-  condominioAtendeAdvogado,
+  condominioVinculadoAoAdvogado,
   debitoEmAbertoOperacional,
   statusPropostaNegociacao,
   type PropostaNegociacao,
@@ -42,6 +42,10 @@ import { encerrarCarteiraVigente } from "@/lib/atendimentos/wallet";
 import { restaurarCarteiraAposRecusaNegociacao } from "@/lib/atendimentos/wallet";
 import { formalizarFinanceiroNegociacao } from "@/lib/debitos/negotiation-financial-sync";
 import { reavaliarQuitacaoESituacaoUnidade } from "@/lib/debitos/settlement-sync";
+import {
+  registrarAtendimentoEspelhoProposta,
+  registrarAtendimentoEspelhoStatusProposta,
+} from "@/lib/negociacoes/atendimento-sync";
 
 export class PropostaNegociacaoServiceError extends Error {
   constructor(
@@ -146,7 +150,14 @@ async function propostaVisivelParaUsuario(userId: number, proposta: PropostaNego
   if (proposta.advogadoResponsavelId === userId) return true;
   if (temPermissao(perm, "negociacoes", "ler") && usuario) {
     const condominio = cadastros.condominios.find((item) => item.id === proposta.condominioId);
-    if (condominio && condominioAtendeAdvogado(condominio, usuario.nome)) return true;
+    if (
+      condominio &&
+      condominioVinculadoAoAdvogado(cadastros, condominio, usuario.nome, {
+        encaminhamentos: cadastros.encaminhamentosJuridicos,
+      })
+    ) {
+      return true;
+    }
   }
 
   if (temPermissao(perm, "atendimentos", "ler")) {
@@ -390,6 +401,7 @@ export async function criarPropostaNegociacao(
   };
 
   const criada = await createNegotiationProposal(registro);
+  await registrarAtendimentoEspelhoProposta(userId, criada, "criada", meta);
   await writeAuditLog({
     entity: "negotiation_proposal",
     recordId: criada.id,
@@ -571,6 +583,7 @@ export async function atualizarStatusPropostaNegociacao(
   };
 
   const salvo = await updateNegotiationProposal(atualizado);
+  await registrarAtendimentoEspelhoStatusProposta(userId, salvo, anterior.status, meta);
   await writeAuditLog({
     entity: "negotiation_proposal",
     recordId: id,

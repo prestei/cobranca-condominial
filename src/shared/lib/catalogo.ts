@@ -800,20 +800,102 @@ export function condominioAtendeAdvogado(item: Condominio, advogado: string) {
   return item.advogados.some((nome) => nome.trim() === alvo);
 }
 
+/**
+ * Condomínio visível para o advogado: vínculo explícito no cadastro ou encaminhamento/proposta atribuída,
+ * com tolerância quando o condomínio ainda tem nomes legados sem colaborador correspondente.
+ */
+export function condominioVinculadoAoAdvogado(
+  cadastros: { usuarios: Usuario[]; cargos: Cargo[] },
+  item: Condominio,
+  advogado: string,
+  opcoes?: { encaminhamentos?: Array<{ condominioId: number; advogadoResponsavel: string }> },
+): boolean {
+  const alvo = advogado.trim();
+  if (!alvo) return false;
+  if (condominioAtendeAdvogado(item, alvo)) return true;
+
+  if (opcoes?.encaminhamentos?.some(
+    (enc) => enc.condominioId === item.id && enc.advogadoResponsavel.trim() === alvo,
+  )) {
+    return true;
+  }
+
+  const cadastrados = new Set(nomesAdvogadosUsuarios(cadastros));
+  if (!cadastrados.has(alvo)) return false;
+
+  const vinculadosReais = item.advogados.filter((nome) => cadastrados.has(nome.trim()));
+  if (vinculadosReais.length > 0) return false;
+
+  const temNomeLegadoSemUsuario = item.advogados.some((nome) => {
+    const n = nome.trim();
+    return n && !cadastrados.has(n);
+  });
+  return temNomeLegadoSemUsuario && cadastrados.size === 1 && cadastrados.has(alvo);
+}
+
 export function condominioAtivo(item: Condominio) {
   return item.status === "Ativo";
 }
 
-/** Advogados que podem ser vinculados ao condomínio (carteira + colaboradores com cargo Advogado). */
-export function opcoesAdvogadosResponsaveis(cadastros: { usuarios: Usuario[]; cargos: Cargo[] }) {
+/** Nomes dos colaboradores ativos com cargo Advogado (fonte primária para encaminhamentos). */
+export function nomesAdvogadosUsuarios(cadastros: { usuarios: Usuario[]; cargos: Cargo[] }): string[] {
   const idsAdvogado = new Set(
     cadastros.cargos.filter((item) => item.nome === "Advogado").map((item) => item.id),
   );
-  const nomesUsuarios = cadastros.usuarios
-    .filter((item) => idsAdvogado.has(item.cargoId))
-    .map((item) => item.nome.trim())
-    .filter(Boolean);
+  return [
+    ...new Set(
+      cadastros.usuarios
+        .filter((item) => idsAdvogado.has(item.cargoId) && item.ativo !== false)
+        .map((item) => item.nome.trim())
+        .filter(Boolean),
+    ),
+  ].sort((a, b) => a.localeCompare(b, "pt-BR"));
+}
+
+/** Advogados que podem ser vinculados ao condomínio (carteira + colaboradores com cargo Advogado). */
+export function opcoesAdvogadosResponsaveis(cadastros: { usuarios: Usuario[]; cargos: Cargo[] }) {
+  const nomesUsuarios = nomesAdvogadosUsuarios(cadastros);
   return [...new Set([...advogados, ...nomesUsuarios])].sort((a, b) => a.localeCompare(b, "pt-BR"));
+}
+
+/**
+ * Opções de advogado para encaminhamento jurídico / negociação no condomínio.
+ * Prioriza usuários cadastrados cujo nome consta no condomínio; se o vínculo só tiver nomes legados (sem usuário), usa advogados reais do sistema.
+ */
+export function advogadosResponsaveisCondominio(
+  cadastros: { usuarios: Usuario[]; cargos: Cargo[] },
+  condominio: Pick<Condominio, "advogados">,
+): string[] {
+  const cadastrados = new Set(nomesAdvogadosUsuarios(cadastros));
+  const vinculados = condominio.advogados
+    .map((item) => item.trim())
+    .filter((nome) => nome && cadastrados.has(nome));
+  if (vinculados.length > 0) {
+    return vinculados.sort((a, b) => a.localeCompare(b, "pt-BR"));
+  }
+
+  const usuariosAdv = nomesAdvogadosUsuarios(cadastros);
+  const temFantasmaLegado = condominio.advogados.some((nome) => {
+    const alvo = nome.trim();
+    return alvo && !cadastrados.has(alvo);
+  });
+  if (temFantasmaLegado && usuariosAdv.length === 1) {
+    return usuariosAdv;
+  }
+
+  return condominio.advogados.map((item) => item.trim()).filter(Boolean);
+}
+
+/** Valida nome de advogado para encaminhamento em um condomínio (espelha regra do serviço jurídico). */
+export function advogadoPermitidoEncaminhamentoCondominio(
+  cadastros: { usuarios: Usuario[]; cargos: Cargo[] },
+  condominio: Pick<Condominio, "advogados">,
+  nomeAdvogado: string,
+): boolean {
+  const alvo = nomeAdvogado.trim();
+  if (!alvo) return false;
+  const opcoes = advogadosResponsaveisCondominio(cadastros, condominio);
+  return opcoes.includes(alvo);
 }
 
 /** Unidades com atribuição de cobrança vigente para o atendente (carteira RE). */
@@ -851,7 +933,10 @@ export function escopoCondominios(cadastros: Cadastros, usuarioId?: number): Con
     return cadastros.condominios;
   }
   if (temPermissao(perm, "condominios", "ler")) {
-    return cadastros.condominios.filter((item) => condominioAtendeAdvogado(item, usuario.nome));
+    const encaminhamentos = cadastros.encaminhamentosJuridicos ?? [];
+    return cadastros.condominios.filter((item) =>
+      condominioVinculadoAoAdvogado(cadastros, item, usuario.nome, { encaminhamentos }),
+    );
   }
   if (temPermissao(perm, "atendimentos", "ler")) {
     const idsCondominio = new Set(

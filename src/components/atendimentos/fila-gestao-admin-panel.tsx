@@ -102,7 +102,9 @@ import {
   exportarListagem,
   linhasFilaExport,
 } from "@/lib/atendimentos/exportar-listagem";
+import { FilaNegociacaoIndicador } from "@/components/atendimentos/fila-negociacao-indicador";
 import {
+  formatarDataHoraUltimoAtendimentoFila,
   formatarProximoRetorno,
   rotuloIdentificacaoUnidade,
   rotuloSituacaoFila,
@@ -1000,10 +1002,14 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
                                 <CelulaInadimplenciaExpansivel item={item} />
                               </TableCell>
                               <TableCell align="center" className="align-middle whitespace-nowrap">
-                                <div className="flex justify-center">
+                                <div className="flex flex-col items-center gap-0.5">
                                   <Badge variant={variantBadgeSituacaoFila(item.situacao)}>
                                     {rotuloSituacaoFila(item.situacao)}
                                   </Badge>
+                                  <FilaNegociacaoIndicador
+                                    negociacao={item.negociacao}
+                                    className="max-w-[12rem] truncate text-center text-[11px]"
+                                  />
                                 </div>
                               </TableCell>
                               {visaoGeral ? (
@@ -1026,8 +1032,10 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
                                   </div>
                                 </TableCell>
                               )}
-                              <TableCell align="center" className="text-on-surface-variant">
-                                {item.ultimoAtendimento ? formatarData(item.ultimoAtendimento) : "—"}
+                              <TableCell align="center" className="text-on-surface-variant tabular-nums">
+                                {item.ultimoAtendimento
+                                  ? formatarDataHoraUltimoAtendimentoFila(item.ultimoAtendimento) || "—"
+                                  : "—"}
                               </TableCell>
                               <TableCell align="center" className="align-middle">
                                 <div className="flex justify-center">
@@ -1115,9 +1123,15 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
                                     <p className="text-label-sm uppercase text-on-surface-variant">Inadimplência</p>
                                     <CelulaInadimplenciaExpansivel item={item} alinhamento="start" />
                                   </div>
-                                  <Badge variant={variantBadgeSituacaoFila(item.situacao)} className="shrink-0">
-                                    {rotuloSituacaoFila(item.situacao)}
-                                  </Badge>
+                                  <div className="flex shrink-0 flex-col items-end gap-0.5">
+                                    <Badge variant={variantBadgeSituacaoFila(item.situacao)} className="shrink-0">
+                                      {rotuloSituacaoFila(item.situacao)}
+                                    </Badge>
+                                    <FilaNegociacaoIndicador
+                                      negociacao={item.negociacao}
+                                      className="max-w-[10rem] truncate text-end text-[11px]"
+                                    />
+                                  </div>
                                 </div>
                                 <div className="grid grid-cols-2 gap-sm text-body-sm">
                                   {visaoGeral ? (
@@ -1132,7 +1146,7 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
                                       <p className="text-label-sm uppercase text-on-surface-variant">Último</p>
                                       <p className="text-body-md text-on-surface">
                                         {item.ultimoAtendimento
-                                          ? formatarData(item.ultimoAtendimento)
+                                          ? formatarDataHoraUltimoAtendimentoFila(item.ultimoAtendimento) || "—"
                                           : "—"}
                                       </p>
                                     </div>

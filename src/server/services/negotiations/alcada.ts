@@ -1,12 +1,13 @@
 import {
   NEGOCIACAO_DESCONTO_MAX_PADRAO,
   NEGOCIACAO_PARCELAS_MAX_PADRAO,
-  advogadoPrincipalCondominio,
+  advogadosResponsaveisCondominio,
   persistedDebtBalanceAmount,
   type Condominio,
   type Debito,
   type RegraNegociacaoAdvogado,
 } from "@/data/catalogo";
+import { loadCadastrosForScope } from "@/lib/db/cadastros-scope";
 import { findCondominiumById } from "@/lib/db/repositories/condominium-repository";
 import { getLawyerNegotiationRuleEffective } from "@/lib/db/repositories/lawyer-negotiation-rule-repository";
 import { listUsers } from "@/lib/db/repositories/identity-repository";
@@ -80,7 +81,8 @@ export function validarAlcadaNegociacao(
 export async function resolverAdvogadoResponsavelId(condominioId: number): Promise<number | null> {
   const condominio = await findCondominiumById(condominioId);
   if (!condominio) return null;
-  const nomePrincipal = advogadoPrincipalCondominio(condominio as Condominio).trim();
+  const cadastros = await loadCadastrosForScope();
+  const nomePrincipal = advogadosResponsaveisCondominio(cadastros, condominio as Condominio)[0]?.trim();
   if (!nomePrincipal) return null;
   const usuarios = await listUsers();
   const advogado = usuarios.find((item) => item.nome.trim() === nomePrincipal && item.ativo !== false);
