@@ -471,7 +471,7 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
         onSelect: () => setConcluirAtendimentoId(item.proximoRetornoAtendimentoId),
       });
     }
-    if (visaoGeral && selecionadas.size === 0) {
+    if (visaoGeral) {
       lista.push({
         label: "Atribuir responsável",
         icon: Share2,
@@ -629,7 +629,7 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
 
   return (
     <div
-      className={`flex min-h-0 min-w-0 w-full max-w-full flex-1 flex-col gap-md overflow-x-hidden overflow-y-auto p-md min-[768px]:gap-lg ${className ?? ""}`}
+      className={`flex min-h-0 min-w-0 w-full max-w-full flex-1 flex-col gap-md overflow-y-auto px-md pb-md pt-0 min-[768px]:gap-lg min-[768px]:px-8 min-[768px]:pb-lg ${className ?? ""}`}
     >
       <section aria-label="Indicadores da fila">
         {carregando ? (
@@ -720,15 +720,6 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
         <SkeletonTable rows={8} cols={visaoGeral ? 9 : 8} label="Carregando fila de cobranças" />
       ) : (
         <>
-          {visaoGeral && selecionadas.size > 0 ? (
-            <div className="flex flex-wrap items-center gap-sm">
-              <Button type="button" size="sm" onClick={() => setSheetAtribuirOpen(true)}>
-                <Icon icon={Share2} size="sm" />
-                Atribuir selecionadas ({selecionadas.size})
-              </Button>
-            </div>
-          ) : null}
-
           <Tabs
             value={visao}
             onValueChange={(value) => {
@@ -736,9 +727,9 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
               setPage(1);
             }}
             defaultValue={visaoGeral ? "atendente" : "condominio"}
-            className="flex flex-col gap-md"
+            className="flex min-w-0 w-full max-w-full flex-col gap-md"
           >
-            <div className="flex flex-col gap-sm border-b border-border-subtle min-[768px]:flex-row min-[768px]:items-end min-[768px]:justify-between">
+            <div className="flex min-w-0 w-full max-w-full flex-col gap-sm border-b border-border-subtle min-[768px]:flex-row min-[768px]:items-end min-[768px]:justify-between">
               <FilaVisaoListagemTabs
                 className="min-w-0 w-full flex-1"
                 value={visao}
@@ -756,7 +747,7 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
               />
             </div>
 
-            <TabsContent value="condominio" className="flex flex-col gap-md !bg-transparent !p-0">
+            <TabsContent value="condominio" className="flex min-w-0 w-full max-w-full flex-col gap-md !bg-transparent !p-0">
               <ResponsiveTable
                 onExport={(formato) => void aoExportar(formato)}
                 onImport={abrirImportacao}
@@ -806,7 +797,7 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
             </TabsContent>
 
             {visaoGeral ? (
-              <TabsContent value="atendente" className="flex flex-col gap-md !bg-transparent !p-0">
+              <TabsContent value="atendente" className="flex min-w-0 w-full max-w-full flex-col gap-md !bg-transparent !p-0">
                 <ResponsiveTable
                   onExport={(formato) => void aoExportar(formato)}
                   onImport={abrirImportacao}
@@ -846,7 +837,7 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
               </TabsContent>
             ) : null}
 
-            <TabsContent value="geral" className="flex flex-col gap-md !bg-transparent !p-0">
+            <TabsContent value="geral" className="flex min-w-0 w-full max-w-full flex-col gap-md !bg-transparent !p-0">
               {total === 0 ? (
                 <ResponsiveTable
                   onExport={(formato) => void aoExportar(formato)}
@@ -863,7 +854,7 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
                   mobile={<TableMobileEmpty>Nenhuma cobrança na fila.</TableMobileEmpty>}
                 />
               ) : (
-                <div className="flex flex-col gap-sm min-[768px]:overflow-hidden min-[768px]:rounded-xl min-[768px]:border min-[768px]:border-border-subtle min-[768px]:bg-surface-card min-[768px]:shadow-card">
+                <div className="flex min-w-0 w-full max-w-full flex-col gap-sm min-[768px]:overflow-hidden min-[768px]:rounded-xl min-[768px]:border min-[768px]:border-border-subtle min-[768px]:bg-surface-card min-[768px]:shadow-card">
                   <ResponsiveTable
                     onExport={(formato) => void aoExportar(formato)}
                     onImport={abrirImportacao}

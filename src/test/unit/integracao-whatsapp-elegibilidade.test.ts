@@ -5,8 +5,10 @@ import {
   listarCandidatosDisparoWhatsapp,
 } from "@/lib/integracao-whatsapp/elegibilidade";
 import {
+  MENSAGEM_MODELO_DISPARO_COBRANCA_PRAZO,
   mensagemDisparoParaCorpoMeta,
   corpoMetaParaMensagemDisparo,
+  prepararCorpoMetaDisparo,
   textoPreviewMensagemDisparoWhatsapp,
   saudacaoHorarioDisparoWhatsapp,
   envolverFormatacaoWhatsappEditor,
@@ -107,18 +109,18 @@ describe("disparo-whatsapp conversão de variáveis no texto", () => {
 
   it("converte nome do colaborador para parâmetro Meta", () => {
     const meta = mensagemDisparoParaCorpoMeta("Aqui é [NOME DO COLABORADOR], do escritório.");
-    assert.equal(meta, "Aqui é {{2}}, do escritório.");
+    assert.equal(meta, "Aqui é {{1}}, do escritório.");
   });
 
   it("aceita marcador legado [NOME] do colaborador", () => {
     const meta = mensagemDisparoParaCorpoMeta("Aqui é [NOME], do escritório.");
-    assert.equal(meta, "Aqui é {{2}}, do escritório.");
+    assert.equal(meta, "Aqui é {{1}}, do escritório.");
   });
 
   it("converte marcadores do editor para parâmetros Meta", () => {
     const editor = "Olá [NOME DO CONDOMÍNO], unidade [UNIDADE] do [NOME DO CONDOMÍNIO].";
     const meta = mensagemDisparoParaCorpoMeta(editor);
-    assert.equal(meta, "Olá {{3}}, unidade {{5}} do {{4}}.");
+    assert.equal(meta, "Olá {{1}}, unidade {{3}} do {{2}}.");
   });
 
   it("substitui marcadores por exemplo na pré-visualização", () => {
@@ -131,8 +133,18 @@ describe("disparo-whatsapp conversão de variáveis no texto", () => {
 
   it("reverte parâmetros Meta para marcadores do editor", () => {
     const original = "[NOME DO CONDOMÍNIO] — unidade [UNIDADE], ref. [REFERÊNCIA DO DÉBITO].";
-    const editor = corpoMetaParaMensagemDisparo(mensagemDisparoParaCorpoMeta(original));
+    const { corpo, ordemUsada } = prepararCorpoMetaDisparo(original);
+    const editor = corpoMetaParaMensagemDisparo(corpo, ordemUsada);
     assert.equal(editor, original);
+  });
+
+  it("renumera variáveis do modelo padrão sem lacunas para a Meta", () => {
+    const { corpo, ordemUsada } = prepararCorpoMetaDisparo(MENSAGEM_MODELO_DISPARO_COBRANCA_PRAZO);
+    const indices = [...corpo.matchAll(/\{\{(\d+)\}\}/g)].map((match) => Number(match[1]));
+    const max = Math.max(...indices);
+    assert.equal(indices.length, max);
+    assert.ok(max <= ordemUsada.length);
+    assert.ok(ordemUsada.length >= 5);
   });
 });
 

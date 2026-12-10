@@ -7,10 +7,10 @@ import type { NotificacaoInterna } from "@/data/catalogo";
 import Link from "next/link";
 import {
   Bell,
+  ChevronDown,
   HelpCircle,
   LogOut,
   Menu,
-  MoreVertical,
   Smartphone,
   UserRound,
   X,
@@ -224,14 +224,15 @@ type AppShellBrandProps = {
 
 export function AppShellBrand({ className }: AppShellBrandProps) {
   return (
-    <div
-      className={`sticky top-0 z-10 flex h-16 shrink-0 items-center border-b border-[#31496C] bg-primary-container px-[14px] ${className ?? ""}`}
-    >
-      <img
-        src="/logo-daniel-jorge.webp"
-        alt="Daniel Jorge Advocacia"
-        className="h-10 w-auto max-w-full object-contain object-left"
-      />
+    <div className={`flex h-16 shrink-0 items-center gap-sm px-[18px] ${className ?? ""}`}>
+      <span className="relative size-9 shrink-0 overflow-hidden rounded-xl bg-primary">
+        <img
+          src="/logo-daniel-jorge.webp"
+          alt=""
+          className="absolute top-1/2 left-0 h-9 w-auto max-w-none -translate-y-1/2 [mix-blend-mode:screen]"
+        />
+      </span>
+      <span className="truncate text-[15px] font-semibold tracking-tight text-on-primary">Daniel Jorge</span>
     </div>
   );
 }
@@ -259,7 +260,7 @@ export function AppShellNavSection({
   ...props
 }: AppShellNavSectionProps) {
   return (
-    <div className={`flex flex-col ${className ?? ""}`} {...props}>
+    <div className={`flex flex-col gap-0.5 ${className ?? ""}`} {...props}>
       <p className="px-[14px] pb-xs pt-[18px] text-label-sm font-bold uppercase tracking-[0.14em] text-[#8FA3BF]">
         {title}
       </p>
@@ -330,8 +331,8 @@ export function AppShellNavLink({
       href={href}
       onClick={handleClick}
       aria-current={active ? "page" : undefined}
-      className={`relative flex min-h-11 items-center gap-md rounded-[10px] px-[14px] text-[15px] font-medium text-[#C3CFDF] transition-colors hover:bg-[#26395A] hover:text-on-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass ${
-        active ? "bg-primary-hover font-semibold text-on-primary before:absolute before:bottom-[10px] before:left-[-14px] before:top-[10px] before:w-1 before:rounded-r before:bg-brass before:content-['']" : ""
+      className={`relative flex min-h-10 items-center gap-md rounded-xl px-3 text-[15px] font-medium text-[#C3CFDF] transition-colors hover:bg-white/10 hover:text-on-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass ${
+        active ? "bg-white/15 font-semibold text-on-primary" : ""
       } ${className ?? ""}`}
     >
       {icon ? <Icon icon={icon} size="md" className="text-current" /> : null}
@@ -421,119 +422,37 @@ function AppShellHeader({
         </AppShellIconButton>
 
         {user ? (
-          <div className="flex min-w-0 items-center gap-sm px-xs">
-            {user.avatarUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element -- data URL / avatar local
-              <img
-                src={user.avatarUrl}
-                alt=""
-                className="size-10 shrink-0 rounded-full object-cover"
-                aria-hidden="true"
-              />
-            ) : (
-              <span
-                className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-primary-container text-label-md font-bold text-on-primary"
-                aria-hidden="true"
-              >
-                {user.initials}
-              </span>
-            )}
-            <span className="truncate text-[15px] font-semibold text-[#1B2A41]">{user.name}</span>
-          </div>
-        ) : headerPage ? (
-          <div className="flex min-w-0 items-center gap-sm">
-            <span
-              className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#EDF1F6] text-primary-container"
-              aria-hidden="true"
-            >
-              <Icon icon={headerPage.icon} size="sm" />
-            </span>
-            <p className="truncate text-body-lg font-bold leading-tight text-[#12213A]">{headerPage.label}</p>
-          </div>
-        ) : null}
-      </div>
-
-      <div className="flex shrink-0 items-center gap-sm">
-        <div className="flex items-center gap-0 rounded-xl border border-border-subtle bg-[#F4F7FB] px-0.5">
-          <AppShellIconButton label="Ajuda">
-            <HelpCircle className="size-[22px]" strokeWidth={1.8} aria-hidden="true" />
-          </AppShellIconButton>
-
-          <div className="relative">
-            <AppShellIconButton
-              label={notificationCount > 0 ? `Notificações, ${notificationCount} novas` : "Notificações"}
-              onClick={onToggleNotif}
-              aria-expanded={notifOpen}
-            >
-              <Bell className="size-[22px]" strokeWidth={1.8} aria-hidden="true" />
-              {notificationCount > 0 ? (
-                <span className="absolute right-1 top-[5px] flex min-h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-surface-card bg-status-critical px-[4px] text-[11px] font-bold leading-none text-on-primary">
-                  {notificationCount}
-                </span>
-              ) : null}
-            </AppShellIconButton>
-
-            {notifOpen ? (
-              <div
-                className="absolute right-0 top-full z-30 w-[380px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-[14px] border border-[#E3E8EF] bg-surface-card shadow-modal"
-                role="dialog"
-                aria-label="Notificações"
-              >
-                <div className="flex items-center justify-between px-md py-sm">
-                  <p className="text-body-lg font-bold text-on-surface">Notificações</p>
-                  <button
-                    type="button"
-                    className="text-body-md font-semibold text-primary-container disabled:opacity-50"
-                    disabled={notificationCount === 0 || !onMarcarTodasNotificacoesLidas}
-                    onClick={() => onMarcarTodasNotificacoesLidas?.()}
-                  >
-                    Marcar como lidas
-                  </button>
-                </div>
-                {notificacoesCarregando ? (
-                  <div className="border-t border-[#EEF1F6]">
-                    <SkeletonInlineList rows={3} label="Carregando notificações" />
-                  </div>
-                ) : notificacoes.length === 0 ? (
-                  <p className="border-t border-[#EEF1F6] px-md py-sm text-body-sm text-on-surface-variant">
-                    Nenhuma notificação recente.
-                  </p>
-                ) : (
-                  notificacoes.map((item) => (
-                    <AppShellNotificationItem
-                      key={item.id}
-                      dotClassName={corDotNotificacao(item.evento)}
-                      title={item.titulo}
-                      description={`${notificationCardSummary(item.descricao, item.evento as NotificacaoInterna["evento"])}${item.relativo ? ` · ${item.relativo}` : ""}`}
-                      unread={!item.lida}
-                      onClick={() => onAbrirNotificacao?.(item.id)}
-                    />
-                  ))
-                )}
-                <Link
-                  href="/notificacoes"
-                  className="flex min-h-11 w-full items-center justify-center border-t border-[#EEF1F6] text-body-md font-semibold text-primary-container hover:bg-[#F8FAFC]"
-                >
-                  Ver todas as notificações
-                </Link>
-              </div>
-            ) : null}
-          </div>
-        </div>
-
-        {user ? (
-          <div className="relative">
-            <AppShellIconButton
-              label={`Menu da conta de ${user.name}`}
-              onClick={onToggleUser}
+          <div className="relative min-w-0">
+            <button
+              type="button"
+              className="flex min-w-0 items-center gap-sm rounded-full py-1 pr-2 pl-1 text-left hover:bg-[#F4F7FB] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
               aria-expanded={userOpen}
+              aria-haspopup="menu"
+              aria-label={`Menu da conta de ${user.name}`}
+              onClick={onToggleUser}
             >
-              <MoreVertical className="size-[22px]" strokeWidth={1.8} aria-hidden="true" />
-            </AppShellIconButton>
-
+              {user.avatarUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element -- data URL / avatar local
+                <img
+                  src={user.avatarUrl}
+                  alt=""
+                  className="size-10 shrink-0 rounded-full object-cover"
+                  aria-hidden="true"
+                />
+              ) : (
+                <span
+                  className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-primary-container text-label-md font-bold text-on-primary"
+                  aria-hidden="true"
+                >
+                  {user.initials}
+                </span>
+              )}
+              <span className="truncate text-[15px] font-semibold text-[#1B2A41]">{user.name}</span>
+              <ChevronDown className="size-4 shrink-0 text-[#52607A]" aria-hidden="true" />
+            </button>
             {userOpen ? (
               <div
-                className="absolute right-0 top-full z-30 w-[260px] overflow-hidden rounded-[14px] border border-[#E3E8EF] bg-surface-card shadow-modal"
+                className="absolute left-0 top-full z-30 mt-xs w-[260px] overflow-hidden rounded-[14px] border border-[#E3E8EF] bg-surface-card shadow-modal"
                 role="menu"
                 aria-label="Conta"
               >
@@ -589,7 +508,84 @@ function AppShellHeader({
               </div>
             ) : null}
           </div>
+        ) : headerPage ? (
+          <div className="flex min-w-0 items-center gap-sm">
+            <span
+              className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#EDF1F6] text-primary-container"
+              aria-hidden="true"
+            >
+              <Icon icon={headerPage.icon} size="sm" />
+            </span>
+            <p className="truncate text-body-lg font-bold leading-tight text-[#12213A]">{headerPage.label}</p>
+          </div>
         ) : null}
+      </div>
+
+      <div className="flex shrink-0 items-center gap-sm">
+        <Link href="/ajuda" aria-label="Ajuda" className={headerIconButtonClassName}>
+          <HelpCircle className="size-[22px]" strokeWidth={1.8} aria-hidden="true" />
+        </Link>
+
+        <div className="relative">
+            <AppShellIconButton
+              label={notificationCount > 0 ? `Notificações, ${notificationCount} novas` : "Notificações"}
+              onClick={onToggleNotif}
+              aria-expanded={notifOpen}
+            >
+              <Bell className="size-[22px]" strokeWidth={1.8} aria-hidden="true" />
+              {notificationCount > 0 ? (
+                <span className="absolute -right-1 -top-1 flex min-h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-surface-card bg-status-critical px-[4px] text-[11px] font-bold leading-none text-on-primary">
+                  {notificationCount}
+                </span>
+              ) : null}
+            </AppShellIconButton>
+
+            {notifOpen ? (
+              <div
+                className="absolute right-0 top-full z-30 w-[380px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-[14px] border border-[#E3E8EF] bg-surface-card shadow-modal"
+                role="dialog"
+                aria-label="Notificações"
+              >
+                <div className="flex items-center justify-between px-md py-sm">
+                  <p className="text-body-lg font-bold text-on-surface">Notificações</p>
+                  <button
+                    type="button"
+                    className="text-body-md font-semibold text-primary-container disabled:opacity-50"
+                    disabled={notificationCount === 0 || !onMarcarTodasNotificacoesLidas}
+                    onClick={() => onMarcarTodasNotificacoesLidas?.()}
+                  >
+                    Marcar como lidas
+                  </button>
+                </div>
+                {notificacoesCarregando ? (
+                  <div className="border-t border-[#EEF1F6]">
+                    <SkeletonInlineList rows={3} label="Carregando notificações" />
+                  </div>
+                ) : notificacoes.length === 0 ? (
+                  <p className="border-t border-[#EEF1F6] px-md py-sm text-body-sm text-on-surface-variant">
+                    Nenhuma notificação recente.
+                  </p>
+                ) : (
+                  notificacoes.map((item) => (
+                    <AppShellNotificationItem
+                      key={item.id}
+                      dotClassName={corDotNotificacao(item.evento)}
+                      title={item.titulo}
+                      description={`${notificationCardSummary(item.descricao, item.evento as NotificacaoInterna["evento"])}${item.relativo ? ` · ${item.relativo}` : ""}`}
+                      unread={!item.lida}
+                      onClick={() => onAbrirNotificacao?.(item.id)}
+                    />
+                  ))
+                )}
+                <Link
+                  href="/notificacoes"
+                  className="flex min-h-11 w-full items-center justify-center border-t border-[#EEF1F6] text-body-md font-semibold text-primary-container hover:bg-[#F8FAFC]"
+                >
+                  Ver todas as notificações
+                </Link>
+              </div>
+            ) : null}
+        </div>
       </div>
       </>
       )}
@@ -663,6 +659,9 @@ function AppShellMenuLink({
   );
 }
 
+const headerIconButtonClassName =
+  "relative inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border-subtle bg-surface-card text-[#33415C] hover:bg-[#F4F7FB] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass";
+
 function AppShellIconButton({
   label,
   children,
@@ -682,7 +681,7 @@ function AppShellIconButton({
       aria-label={label}
       aria-expanded={ariaExpanded}
       onClick={onClick}
-      className={`relative inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-[10px] border-0 bg-transparent text-[#33415C] hover:bg-[#EDF1F6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass ${className ?? ""}`}
+      className={`${headerIconButtonClassName} ${className ?? ""}`}
     >
       {children}
     </button>

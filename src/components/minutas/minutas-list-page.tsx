@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ExternalLink, FileText, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -14,6 +14,7 @@ import { useToast } from "@/components/ui/toast";
 import { WorkspaceShell } from "@/components/layout/workspace-shell";
 import { useAuth } from "@/context/auth-context";
 import { usePermissao } from "@/hooks/use-permissao";
+import { MinutaEditarSheet } from "@/components/minutas/minuta-editar-sheet";
 import { MinutaNovoSheet } from "@/components/minutas/minuta-novo-sheet";
 import { TIPOS_MINUTA_UI } from "@/shared/constants/minuta-marcadores";
 
@@ -41,6 +42,7 @@ function rotuloTipo(tipo: string) {
 
 export function MinutasListPage({ inicial }: MinutasListPageProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { toast } = useToast();
   const toastRef = useRef(toast);
   toastRef.current = toast;
@@ -57,6 +59,10 @@ export function MinutasListPage({ inicial }: MinutasListPageProps) {
   const [erroListagem, setErroListagem] = useState(inicial?.status === "erro" ? inicial.mensagem : "");
   const [excluirId, setExcluirId] = useState<string | null>(null);
   const [sheetNovoOpen, setSheetNovoOpen] = useState(false);
+  const [sheetEditarOpen, setSheetEditarOpen] = useState(false);
+  const [editarPadrao, setEditarPadrao] = useState(false);
+  const [editarMinutaId, setEditarMinutaId] = useState<string | undefined>();
+  const processouEditarQuery = useRef(false);
 
   const carregar = useCallback(async () => {
     setLoading(true);
@@ -79,6 +85,39 @@ export function MinutasListPage({ inicial }: MinutasListPageProps) {
       setLoading(false);
     }
   }, []);
+
+  useEffect(() => {
+    const editar = searchParams?.get("editar");
+    if (!editar) {
+      processouEditarQuery.current = false;
+      return;
+    }
+    if (processouEditarQuery.current) return;
+    processouEditarQuery.current = true;
+    if (editar === "padrao") {
+      setEditarPadrao(true);
+      setEditarMinutaId(undefined);
+    } else {
+      setEditarPadrao(false);
+      setEditarMinutaId(editar);
+    }
+    setSheetEditarOpen(true);
+    const params = new URLSearchParams(searchParams?.toString() ?? "");
+    params.delete("editar");
+    const query = params.toString();
+    router.replace(query ? `/minutas?${query}` : "/minutas", { scroll: false });
+  }, [router, searchParams]);
+
+  function abrirEditar(item: MinutaListItem) {
+    if (item.padrao) {
+      setEditarPadrao(true);
+      setEditarMinutaId(undefined);
+    } else {
+      setEditarPadrao(false);
+      setEditarMinutaId(item.id);
+    }
+    setSheetEditarOpen(true);
+  }
 
   useEffect(() => {
     if (listagemServidorPronta) return;
@@ -200,9 +239,7 @@ export function MinutasListPage({ inicial }: MinutasListPageProps) {
                         type="button"
                         size="sm"
                         variant="secondary"
-                        onClick={() =>
-                          router.push(item.padrao ? "/minutas/padrao/editar" : `/minutas/${item.id}/editar`)
-                        }
+                        onClick={() => abrirEditar(item)}
                       >
                         <Icon icon={Pencil} size="sm" />
                         {item.padrao ? "Configurar padrão" : "Editar cadastro"}
@@ -235,6 +272,16 @@ export function MinutasListPage({ inicial }: MinutasListPageProps) {
         <MinutaNovoSheet
           open={sheetNovoOpen}
           onOpenChange={setSheetNovoOpen}
+          onSaved={() => void carregar()}
+        />
+      : null}
+
+      {podeEditar ?
+        <MinutaEditarSheet
+          open={sheetEditarOpen}
+          onOpenChange={setSheetEditarOpen}
+          padraoFabrica={editarPadrao}
+          minutaId={editarMinutaId}
           onSaved={() => void carregar()}
         />
       : null}

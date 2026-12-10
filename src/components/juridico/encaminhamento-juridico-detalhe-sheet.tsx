@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { Scale } from "lucide-react";
+import { Scale, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { FormSteps } from "@/components/ui/form-steps";
 import { Icon } from "@/components/ui/icon";
 import {
@@ -11,6 +12,7 @@ import {
   SheetClose,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetFooterForm,
   SheetForm,
   SheetHeader,
@@ -88,7 +90,7 @@ export function EncaminhamentoJuridicoDetalheSheet({
     item!.status !== "Aguardando aprovação" &&
     item!.status !== "Rejeitado";
 
-  const exibirRodapeAcao = podeRegistrarAcao && aba === "acao";
+  const exibirSalvarAcao = podeRegistrarAcao && aba === "acao";
 
   function handleSalvo() {
     onSalvo?.();
@@ -117,10 +119,10 @@ export function EncaminhamentoJuridicoDetalheSheet({
 
         {item ? (
           <SheetForm
-            className="min-h-0 flex-1"
+            className="flex min-h-0 flex-1 flex-col"
             onSubmit={(event) => {
               event.preventDefault();
-              if (exibirRodapeAcao) {
+              if (exibirSalvarAcao) {
                 void acaoFormRef.current?.submit();
               }
             }}
@@ -149,13 +151,20 @@ export function EncaminhamentoJuridicoDetalheSheet({
                 onAtualizado={handleAtualizado}
               />
             </SheetBody>
-            {exibirRodapeAcao ? (
+            {exibirSalvarAcao ? (
               <SheetFooterForm
                 onClose={() => onOpenChange(false)}
                 saveLabel={salvandoAcao ? "Salvando…" : "Salvar ação"}
                 saveDisabled={salvandoAcao}
               />
-            ) : null}
+            ) : (
+              <SheetFooter>
+                <Button type="button" variant="outline" className="gap-sm" onClick={() => onOpenChange(false)}>
+                  <X className="size-4 shrink-0" strokeWidth={2.5} aria-hidden />
+                  Fechar
+                </Button>
+              </SheetFooter>
+            )}
           </SheetForm>
         ) : null}
       </SheetContent>

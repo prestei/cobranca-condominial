@@ -19,7 +19,7 @@ Rota inicial (`/`) com indicadores operacionais **por perfil** (administradora, 
 
 | Perfil | Detecção (servidor) | Conteúdo principal |
 | --- | --- | --- |
-| **Administradora** | `usuarios.criar` | Carteira completa, fila de cobranças, inadimplência (KPIs incluindo **% valor** e **% unidades**), operação dos últimos 7 dias, retornos da equipe (RE) |
+| **Administradora** | `usuarios.criar` | Carteira completa, fila de cobranças, inadimplência (KPIs incluindo **% valor** e **% unidades**), condomínios com mais débito e ranking dos atendentes no período selecionado na home (taxa de resposta, sem nota de satisfação), operação no período |
 | **Atendente** | demais com `atendimentos.ler` | Home exclusiva (sem `PageHeader` padrão): saudação + online no mesmo padrão tipográfico do `PageHeader` (`text-headline-lg` + descrição `text-body-sm`), 4 métricas do dia (**Pendentes / Na fila / Atendimentos hoje / Taxa de resposta**), **Próximos atendimentos** com **Atender** e painel **Ações rápidas**. Sem gráficos, central de pendências nem tabelas extras nesta rota — detalhe fica em `/atendimentos`. Nome na saudação e no header vem de `usuarioSessaoApp` com fallback para `session.nome` (JWT), pois o catálogo do browser não lista colaboradores sem `usuarios.ler`. |
 | **Advogado** | `juridico.ler` + `condominios.ler` | Condomínios vinculados, indicadores de débitos no escopo, ranking por condomínio, resumo jurídico |
 
@@ -46,7 +46,7 @@ Não há tabela própria de dashboard; valores monetários usam totais persistid
 | GET | `/api/dashboard/busca` | `dashboard.ler` | `{ busca: BuscaGlobalResultado }` — query: `q` (mín. 2 caracteres). Categorias: RE, condomínios, unidades, cobranças na carteira, atendimentos. Escopo e permissões por categoria (`condominios.ler`, `unidades.ler`, `atendimentos.ler`). |
 | GET | `/api/dashboard/export` | `dashboard.ler` + `atendimentos.ler` | CSV/XLS (`formato=csv\|xls`) — query: `listagem=fila\|atendimentos` + parâmetros opcionais de recorte (`periodo`, `de`/`ate`, `condominioId`, etc.; ver `src/lib/dashboard/filtros.ts`). Colunas monetárias só com `debitos.ler`; RE em vez de nome pessoal; meta com data/hora e filtros; limite 5.000 linhas; auditoria `dashboard_export`. |
 
-Query opcional em `GET /api/dashboard`: `dataBase`, `limiteDias` (mesma validação dos indicadores de débitos).
+Query opcional em `GET /api/dashboard`: `dataBase`, `limiteDias` (mesma validação dos indicadores de débitos); `operacaoDe` e `operacaoAte` (intervalo AAAA-MM-DD dos atendimentos da equipe — o mesmo recorte do seletor de período na home administrativa).
 
 `DashboardPayload` é união discriminada por `perfil`: `administradora` | `atendente` | `advogado`. Inclui `dataBase`, `limiteDias`, `cargoNome`, `meta.geradoEm` e blocos descritos na tabela de perfis acima.
 

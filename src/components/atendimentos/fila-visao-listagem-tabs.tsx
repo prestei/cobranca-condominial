@@ -16,33 +16,36 @@ type Props = {
   variant?: "card" | "toolbar";
 };
 
+const filaVisaoIconBadgeClassName = "bg-primary-fixed/50 text-primary-container";
+const filaVisaoAbaAtivaClassName = "border-primary-container";
+const filaVisaoAbaInativaHoverClassName =
+  "hover:border-primary-container/35 hover:bg-primary-fixed/15 hover:text-on-surface";
+
 const ITEM_CONDOMINIO: ListagemRecorteTabItem = {
   id: "condominio",
   label: "Por condomínio",
   icon: Building2,
-  iconBadgeClassName: "bg-primary-container text-on-primary-container",
-  activeBorderClassName: "border-primary-container",
-  inactiveHoverClassName:
-    "hover:border-primary-container/35 hover:bg-primary-fixed/15 hover:text-on-surface",
+  iconBadgeClassName: filaVisaoIconBadgeClassName,
+  activeBorderClassName: filaVisaoAbaAtivaClassName,
+  inactiveHoverClassName: filaVisaoAbaInativaHoverClassName,
 };
 
 const ITEM_ATENDENTE: ListagemRecorteTabItem = {
   id: "atendente",
   label: "Por atendente",
   icon: User,
-  iconBadgeClassName: "bg-primary-fixed/50 text-primary-container",
-  activeBorderClassName: "border-primary-container",
-  inactiveHoverClassName:
-    "hover:border-primary-container/35 hover:bg-primary-fixed/15 hover:text-on-surface",
+  iconBadgeClassName: filaVisaoIconBadgeClassName,
+  activeBorderClassName: filaVisaoAbaAtivaClassName,
+  inactiveHoverClassName: filaVisaoAbaInativaHoverClassName,
 };
 
 const ITEM_GERAL: ListagemRecorteTabItem = {
   id: "geral",
   label: "Geral",
   icon: List,
-  iconBadgeClassName: "bg-surface-subtle text-on-surface-variant",
-  activeBorderClassName: "border-brass",
-  inactiveHoverClassName: "hover:border-brass/40 hover:bg-gold-subtle/60 hover:text-on-surface",
+  iconBadgeClassName: filaVisaoIconBadgeClassName,
+  activeBorderClassName: filaVisaoAbaAtivaClassName,
+  inactiveHoverClassName: filaVisaoAbaInativaHoverClassName,
 };
 
 export function FilaVisaoListagemTabs({

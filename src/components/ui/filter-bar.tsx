@@ -244,7 +244,7 @@ export function FilterBar({
 
   if (variant === "toolbar") {
     const toolbarDesktopGridClass =
-      "hidden min-[768px]:grid min-[768px]:grid-cols-2 min-[768px]:gap-md min-[1024px]:grid-cols-4 min-[768px]:rounded-xl min-[768px]:border min-[768px]:border-border-subtle min-[768px]:bg-surface-card min-[768px]:p-md min-[768px]:shadow-card";
+      "hidden min-w-0 w-full max-w-full min-[768px]:grid min-[768px]:grid-cols-2 min-[768px]:gap-md min-[1024px]:grid-cols-4 min-[768px]:rounded-xl min-[768px]:border min-[768px]:border-border-subtle min-[768px]:bg-surface-card min-[768px]:p-md min-[768px]:shadow-card";
 
     const desktopToolbar = (
       <FilterShell useFormElement={useFormElement} onApply={onApply} className={toolbarDesktopGridClass}>
@@ -298,7 +298,7 @@ export function FilterBar({
         <FilterShell
           useFormElement={useFormElement}
           onApply={onApply}
-          className={`${fieldsGridClass} rounded-xl border border-border-subtle bg-surface-card p-md shadow-card`}
+          className={`${fieldsGridClass} min-w-0 w-full max-w-full rounded-xl border border-border-subtle bg-surface-card p-md shadow-card`}
         >
           {!hideSearch ? (
             <div className={`relative ${fieldCellClass}`}>
@@ -440,7 +440,7 @@ export function FilterBar({
       className={
         defaultMobile === "grid"
           ? `hidden min-[768px]:grid ${desktopColsClassName[desktopCols]} min-[768px]:gap-md min-[768px]:rounded-lg min-[768px]:border min-[768px]:border-border-subtle min-[768px]:bg-surface-subtle min-[768px]:p-md`
-          : `${fieldsGridClass} rounded-lg border border-border-subtle bg-surface-subtle p-md`
+          : `${fieldsGridClass} min-w-0 w-full max-w-full rounded-lg border border-border-subtle bg-surface-subtle p-md`
       }
     >
       {!hideSearch ? (

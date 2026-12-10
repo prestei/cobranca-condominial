@@ -9,11 +9,13 @@ export async function GET(request: Request) {
 
   const { searchParams } = new URL(request.url);
   const dataBase = searchParams.get("dataBase")?.trim();
+  const operacaoDe = searchParams.get("operacaoDe")?.trim();
+  const operacaoAte = searchParams.get("operacaoAte")?.trim();
   const limiteRaw = Number(searchParams.get("limiteDias"));
   const limiteDias = Number.isFinite(limiteRaw) && limiteRaw >= 1 ? limiteRaw : undefined;
 
   try {
-    const dashboard = await obterDashboard(session.userId, { dataBase, limiteDias });
+    const dashboard = await obterDashboard(session.userId, { dataBase, limiteDias, operacaoDe, operacaoAte });
     return Response.json({ dashboard });
   } catch (error) {
     if (error instanceof DashboardServiceError) {

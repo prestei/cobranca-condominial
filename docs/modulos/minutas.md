@@ -14,9 +14,9 @@ Cadastrar qual **Google Docs** usar como modelo de termo (**padrão** ou **por c
 
 | Rota | Descrição |
 | --- | --- |
-| `/minutas` | Listagem em cards; **Novo modelo** abre sheet lateral |
-| `/minutas/padrao/editar` | Link do documento padrão |
-| `/minutas/[id]/editar` | Edição de cadastro (não edita o texto do termo) |
+| `/minutas` | Listagem em cards; **Novo modelo** e **Configurar padrão** / **Editar cadastro** abrem sheet lateral |
+| `/minutas/padrao/editar` | Redireciona para `/minutas?editar=padrao` (compatibilidade) |
+| `/minutas/[id]/editar` | Redireciona para `/minutas?editar=<id>` (compatibilidade) |
 
 ## Permissões
 

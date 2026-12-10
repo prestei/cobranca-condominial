@@ -37,6 +37,7 @@ import {
 import {
   corpoMetaParaMensagemDisparo,
   mensagemDisparoParaCorpoMeta,
+  prepararCorpoMetaDisparo,
   saudacaoHorarioDisparoWhatsapp,
 } from "@/shared/constants/disparo-whatsapp-mensagem";
 import { digitosTelefone } from "@/lib/telefone";
@@ -121,12 +122,13 @@ function gerarNomeTemplateDisparo(processoId: string) {
 function patchSincronizacaoMetaProcesso(
   mensagemProc: ReturnType<typeof obterMensagemProcessoDisparo>,
   templates: Awaited<ReturnType<typeof listarTemplatesIntegracaoWhatsapp>>,
+  variaveisOrdem: readonly string[],
 ): Partial<ReturnType<typeof obterMensagemProcessoDisparo>> | null {
   if (mensagemProc.mensagemStatus !== "em_aprovacao" && mensagemProc.templateName.trim()) {
     const atual = templates.find((item) => item.name === mensagemProc.templateName);
     if (atual && statusTemplateAprovado(atual.status)) {
       return {
-        mensagem: corpoMetaParaMensagemDisparo(atual.body),
+        mensagem: corpoMetaParaMensagemDisparo(atual.body, variaveisOrdem),
         templateName: atual.name,
         mensagemStatus: "aprovada",
       };
@@ -151,7 +153,7 @@ function patchSincronizacaoMetaProcesso(
 
   if (statusTemplateAprovado(template.status)) {
     return {
-      mensagem: corpoMetaParaMensagemDisparo(template.body),
+      mensagem: corpoMetaParaMensagemDisparo(template.body, variaveisOrdem),
       templateName: template.name,
       mensagemStatus: "aprovada",
     };
@@ -190,7 +192,7 @@ async function sincronizarStatusMensagemComMeta(config: DisparoWhatsappConfig): 
   for (const processoId of Object.keys(atual.mensagensPorProcesso)) {
     const mensagemProc = obterMensagemProcessoDisparo(atual, processoId);
     if (mensagemProc.mensagemStatus !== "em_aprovacao") continue;
-    const patch = patchSincronizacaoMetaProcesso(mensagemProc, templates);
+    const patch = patchSincronizacaoMetaProcesso(mensagemProc, templates, atual.variaveisOrdem);
     if (!patch) continue;
     atual = definirMensagemProcessoDisparo(atual, processoId, patch);
     mudou = true;
@@ -433,7 +435,7 @@ export async function atualizarConfigDisparoWhatsapp(patch: AtualizarConfigDispa
     }
 
     const textoEditor = patch.mensagem.trim();
-    const corpoMeta = mensagemDisparoParaCorpoMeta(textoEditor, atual.variaveisOrdem);
+    const { corpo: corpoMeta, ordemUsada } = prepararCorpoMetaDisparo(textoEditor);
     if (!textoEditor) {
       atual = definirMensagemProcessoDisparo(atual, processoId, {
         mensagem: "",
@@ -447,6 +449,9 @@ export async function atualizarConfigDisparoWhatsapp(patch: AtualizarConfigDispa
         mensagemStatus: "rascunho",
       });
     } else {
+      if (ordemUsada.length > 0) {
+        atual = { ...atual, variaveisOrdem: ordemUsada };
+      }
       const template = await resolverTemplateMetaPeloTexto(corpoMeta);
       if (template && statusTemplateAprovado(template.status)) {
         atual = definirMensagemProcessoDisparo(atual, processoId, {

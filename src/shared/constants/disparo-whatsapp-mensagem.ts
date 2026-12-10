@@ -120,7 +120,7 @@ export const TOKEN_EDITOR_VARIAVEL_DISPARO_WHATSAPP: Record<
 /** Marcador antigo do colaborador; não confundir com `[NOME DO CONDOMÍNIO]` / `[NOME DO CONDOMÍNO]`. */
 const REGEX_MARCADOR_LEGADO_NOME_COLABORADOR = /\[NOME\](?!\s+DO)/g;
 
-export function mensagemDisparoParaCorpoMeta(
+function substituirMarcadoresCorpoMetaBruto(
   texto: string,
   ordem: readonly string[] = ORDEM_VARIAVEIS_DISPARO_WHATSAPP,
 ): string {
@@ -139,6 +139,53 @@ export function mensagemDisparoParaCorpoMeta(
     resultado = resultado.split(item.de).join(item.para);
   }
   return resultado;
+}
+
+/** A Meta exige {{1}}…{{n}} sem lacunas; renumera e devolve a ordem das chaves usadas no corpo. */
+export function compactarIndicesCorpoMetaDisparo(
+  corpo: string,
+  ordemCompleta: readonly string[] = ORDEM_VARIAVEIS_DISPARO_WHATSAPP,
+): { corpo: string; ordemUsada: string[] } {
+  const indicesUsados = [
+    ...new Set(
+      [...corpo.matchAll(/\{\{(\d+)\}\}/g)]
+        .map((match) => Number.parseInt(match[1], 10))
+        .filter((indice) => Number.isFinite(indice) && indice > 0),
+    ),
+  ].sort((a, b) => a - b);
+
+  if (indicesUsados.length === 0) {
+    return { corpo, ordemUsada: [] };
+  }
+
+  const ordemUsada = indicesUsados
+    .map((indice) => ordemCompleta[indice - 1])
+    .filter((chave): chave is string => typeof chave === "string" && chave.length > 0);
+
+  const mapaNovo = new Map(indicesUsados.map((antigo, posicao) => [antigo, posicao + 1]));
+  let resultado = corpo;
+  for (const antigo of [...indicesUsados].sort((a, b) => b - a)) {
+    const novo = mapaNovo.get(antigo);
+    if (novo == null) continue;
+    resultado = resultado.split(`{{${antigo}}}`).join(`{{__META_${novo}__}}`);
+  }
+  resultado = resultado.replace(/\{\{__META_(\d+)__\}\}/g, "{{$1}}");
+  return { corpo: resultado, ordemUsada };
+}
+
+export function prepararCorpoMetaDisparo(
+  texto: string,
+  ordem: readonly string[] = ORDEM_VARIAVEIS_DISPARO_WHATSAPP,
+): { corpo: string; ordemUsada: string[] } {
+  const bruto = substituirMarcadoresCorpoMetaBruto(texto, ordem);
+  return compactarIndicesCorpoMetaDisparo(bruto, ordem);
+}
+
+export function mensagemDisparoParaCorpoMeta(
+  texto: string,
+  ordem: readonly string[] = ORDEM_VARIAVEIS_DISPARO_WHATSAPP,
+): string {
+  return prepararCorpoMetaDisparo(texto, ordem).corpo;
 }
 
 export function corpoMetaParaMensagemDisparo(

@@ -1,4 +1,4 @@
-import { debitoAbertoNaData, diasDeAtraso, escopoCondominios, escopoUnidades, faixasAtraso, type Cadastros, grupoDebito, gruposDebito, hojeIso, LIMITE_AMIGAVEL_DIAS, type Debito } from "@/data/catalogo";
+import { debitoAbertoNaData, diasDeAtraso, escopoCondominios, escopoUnidades, faixasAtraso, iniciaisNome, type Cadastros, grupoDebito, gruposDebito, hojeIso, LIMITE_AMIGAVEL_DIAS, type Debito } from "@/data/catalogo";
 import {
   delinquencyTrackingDaysForCondominiumId,
   isAboveDelinquencyTrackingLimit,
@@ -91,12 +91,32 @@ function periodoUltimos7Dias(hoje: string) {
   return { inicio, fim };
 }
 
-async function calcularOperacaoSemana(userId: number, hoje: string): Promise<DashboardOperacaoSemana> {
-  const periodo = periodoUltimos7Dias(hoje);
-  const atendimentos = (await listarAtendimentos(userId)).filter((item) => {
-    const dia = item.dataHora.slice(0, 10);
-    return dia >= periodo.inicio && dia <= periodo.fim;
-  });
+function atendimentoNoPeriodo(dia: string, periodo: { inicio: string; fim: string }) {
+  if (periodo.inicio && dia < periodo.inicio) return false;
+  if (periodo.fim && dia > periodo.fim) return false;
+  return true;
+}
+
+function resolverPeriodoOperacao(
+  input: { operacaoDe?: string; operacaoAte?: string } | undefined,
+  hoje: string,
+): { inicio: string; fim: string } {
+  const inicio = input?.operacaoDe?.trim() ?? "";
+  const fim = input?.operacaoAte?.trim() ?? "";
+  if (inicio || fim) {
+    return { inicio, fim: fim || hoje };
+  }
+  return periodoUltimos7Dias(hoje);
+}
+
+async function calcularOperacaoSemana(
+  userId: number,
+  periodo: { inicio: string; fim: string },
+): Promise<DashboardOperacaoSemana> {
+  const todosAtendimentos = await listarAtendimentos(userId);
+  const atendimentos = todosAtendimentos.filter((item) =>
+    atendimentoNoPeriodo(item.dataHora.slice(0, 10), periodo),
+  );
   const responderam = atendimentos.filter((item) => item.respondeu === "Sim").length;
   const taxaResposta = atendimentos.length ? (responderam / atendimentos.length) * 100 : null;
   const unidadesContatadas = new Set(atendimentos.map((item) => item.unidadeId)).size;
@@ -139,6 +159,30 @@ async function calcularOperacaoSemana(userId: number, hoje: string): Promise<Das
     }
   }
 
+  const porUsuario = new Map<number, { atendimentos: number; respostas: number; resolvidos: number }>();
+  for (const item of atendimentos) {
+    const atual = porUsuario.get(item.usuarioId) ?? { atendimentos: 0, respostas: 0, resolvidos: 0 };
+    atual.atendimentos += 1;
+    if (item.respondeu === "Sim") atual.respostas += 1;
+    if (item.status === "Resolvido") atual.resolvidos += 1;
+    porUsuario.set(item.usuarioId, atual);
+  }
+  const cadastros = cadastrosDash();
+  const colaboradores = [...porUsuario.entries()]
+    .map(([usuarioId, contagem]) => {
+      const nome = cadastros.usuarios.find((item) => item.id === usuarioId)?.nome?.trim() || "Sem nome";
+      return {
+        usuarioId,
+        nome,
+        iniciais: iniciaisNome(nome),
+        atendimentos: contagem.atendimentos,
+        respostas: contagem.respostas,
+        resolvidos: contagem.resolvidos,
+        taxaResposta: contagem.atendimentos > 0 ? (contagem.respostas / contagem.atendimentos) * 100 : null,
+      };
+    })
+    .sort((a, b) => b.atendimentos - a.atendimentos || (b.taxaResposta ?? -1) - (a.taxaResposta ?? -1));
+
   return {
     periodo,
     contatos: atendimentos.length,
@@ -147,6 +191,7 @@ async function calcularOperacaoSemana(userId: number, hoje: string): Promise<Das
     unidadesContatadas,
     retornosPendentes,
     serie,
+    colaboradores,
   };
 }
 
@@ -358,7 +403,7 @@ async function resumoNegociacoesAdvogado(userId: number): Promise<DashboardNegoc
 
 export async function obterDashboard(
   userId: number,
-  input?: { dataBase?: string; limiteDias?: number },
+  input?: { dataBase?: string; limiteDias?: number; operacaoDe?: string; operacaoAte?: string },
 ): Promise<DashboardPayload> {
   cadastrosDashboard = await loadFullOperationalCadastros();
   const perm = permissoesDoUsuarioId(userId, cadastrosDashboard);
@@ -372,6 +417,7 @@ export async function obterDashboard(
       ? input.limiteDias
       : LIMITE_AMIGAVEL_DIAS;
   const hoje = hojeIso();
+  const periodoOperacao = resolverPeriodoOperacao(input, hoje);
   const perfil = resolverPerfil(userId);
   const cargoNome = cargoDoUsuario(userId);
   const comum = { dataBase, limiteDias, cargoNome, meta: metaDashboard(dataBase, limiteDias) };
@@ -390,7 +436,7 @@ export async function obterDashboard(
       ...comum,
       indicadores,
       fila: await resumoFilaCobranca(userId),
-      operacao: await calcularOperacaoSemana(userId, hoje),
+      operacao: await calcularOperacaoSemana(userId, periodoOperacao),
       retornos: await retornosPendentesDashboard(userId),
       rankingCondominio: (await rankingCondominios(userId, dataBase, limiteDias)).slice(0, 12),
       porGrupo: distribuicaoGrupos(debitos, totalAberto),
@@ -402,7 +448,7 @@ export async function obterDashboard(
   }
 
   if (perfil === "atendente") {
-    const operacao = await calcularOperacaoSemana(userId, hoje);
+    const operacao = await calcularOperacaoSemana(userId, periodoOperacao);
     const atendimentosHoje = (await listarAtendimentos(userId)).filter(
       (item) => item.dataHora.slice(0, 10) === hoje,
     ).length;

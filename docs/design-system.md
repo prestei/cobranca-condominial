@@ -21,7 +21,7 @@ Importar primitivos de `@/components/ui/...` e layout de `@/components/layout/..
 | `ValorEmitidoCampo` | `debitos/valor-emitido-campo.tsx` | Valor total emitido no mês da data-base (um condomínio filtrado em `/debitos`): denominador do % de inadimplência (valor). |
 | `Badge` | `ui/badge.tsx` | Etiquetas. Variantes: `primary`, `secondary`, `neutral` (fundo claro, texto escuro), `success`, `error` (subtle: fundo claro + texto emphasis; `secondary` usa `badge-secondary-*`, alinhado ao navy). |
 | `Tabs`, `TabsList`, `TabsTrigger`, `TabsContent` | `ui/tabs.tsx` | Navegação por abas (client component). |
-| `CardMetric` | `ui/card-metric.tsx` | Cartão de métrica compacto (`p-md`, ícone `size-9` em caixa `rounded-lg`). Ordem fixa: **valor** (`text-metric` / 22px bold) → **rótulo** (`text-body-md` / 14px) → **detalhe** (`text-body-sm` / 12px, opcional). Sem faixa lateral. Sempre `w-full` (preenche a coluna; não encolhe ao conteúdo). Grid típico **4 colunas** no desktop. |
+| `CardMetric` | `ui/card-metric.tsx` | Cartão de métrica compacto (`p-md`, ícone `size-9` em caixa `rounded-lg`). Ordem fixa: **valor** (`text-metric` / 22px bold) → **rótulo** (`text-body-md` / 14px) → **detalhe** (`text-body-sm` / 12px, opcional). Variante `resumo` (home administrativa): ícone circular à esquerda, valor, rótulo e tendência alinhados à esquerda. Sem faixa lateral. Sempre `w-full`. Grid típico **4 colunas** no desktop; o resumo da home usa **3**. |
 | `CardMetricRow` | `ui/card-metric-row.tsx` | Linha de `CardMetric`: carrossel com snap no mobile (avanço automático a cada 5s e pontos de posição); grid no desktop com colunas de **largura igual** (`desktopCols`, padrão **4**). Respeita `prefers-reduced-motion` (sem autoplay). |
 | `KpiMobileCard` | `ui/kpi-mobile-card.tsx` | Mesmo padrão visual do `CardMetric` para listagens mobile (&lt;768px). |
 | `GraficoBarras`, `GraficoColunas`, `GraficoEmpilhado`, `GraficoRosca`, `GraficoLinha`, `GraficoLinhasMultiplas`, `GraficoMisto`, `Sparkline` | `ui/charts.tsx` | Gráficos de relatório e da home. Crescem ao entrar na tela e de novo quando `chave` muda. Sem dados, recebem o vazio da página. `GraficoMisto` combina barras (eixo esquerdo) e linha com pontos (eixo direito). `GraficoLinhasMultiplas` e `Sparkline` alimentam o painel de inadimplência por situação. |
@@ -37,7 +37,7 @@ Importar primitivos de `@/components/ui/...` e layout de `@/components/layout/..
 | `MatrizPermissoesCargo` | `cargos/matriz-permissoes-cargo.tsx` | Permissões do cargo no sheet `/cargos`: contador e barra de progresso, **Restaurar padrão** / **Desmarcar tudo**, cartão por área e checkboxes (Consultar, Cadastrar, Alterar, Excluir, Exportar dados). |
 | `FormSteps` | `ui/form-steps.tsx` | Indicador das etapas de um formulário grande dentro do `Sheet`. |
 | `ToastProvider`, `useToast` | `ui/toast.tsx` | Notificações temporárias; envolver a app com `ToastProvider` (ver `app/providers.tsx`). O viewport usa a Popover API (top layer) para permanecer acima de `Sheet` e `Dialog` nativos (`showModal`). |
-| `AppShell`, `AppShellSidebar`, `AppShellNavLink`, … | `layout/app-shell.tsx` | Modelo clássico: sidebar navy, top bar, drawer mobile (961px). |
+| `AppShell`, `AppShellSidebar`, `AppShellNavLink`, … | `layout/app-shell.tsx` | Modelo clássico: sidebar navy, item ativo em pílula clara, marca compacta, top bar com conta à esquerda e atalhos circulares à direita, drawer mobile (961px). |
 | `WorkspaceShell` | `layout/workspace-shell.tsx` | Casca das telas internas: `AppShell` com cobrança, carteira, análise e operação. Relatórios fica em Análise. |
 | `PageHeader`, `PageContent` | `layout/page-header.tsx` | Título com ícone Lucide opcional (`icon`) em caixa `size-9` arredondada (`bg-primary-fixed/40 text-primary-container`), descrição opcional (`text-body-sm`, bloco até `max-w-2xl`) e ações. Layout em flex: texto não encolhe com títulos curtos; ações à direita no desktop. |
 | `AtalhosContatoAtendente` | `atendimentos/atalhos-contato-atendente.tsx` | Só visão **Atendente** na fila: titular + botões **WhatsApp** (secondary/brass) e **E-mail** (outline brass); `compacto` na tabela desktop. Abre `wa.me`/`mailto` e dispara o sheet de palitagem — sem envio pelo servidor. |
@@ -272,7 +272,7 @@ O texto mostra o intervalo visível (`1–20 de 35`). As setas, sem rótulo, fic
 | `SkeletonListPage` | Listagem: filtros + métricas + tabela. |
 | `SkeletonTable` | Só a tabela / cards mobile. |
 | `SkeletonMetrics` | Linha de `CardMetric`. |
-| `SkeletonDashboard` | Dashboard / produtividade (métricas + painéis). |
+| `SkeletonDashboard` | Home administrativa (cabeçalho, 6 métricas resumo, roscas, equipe); `layout="compact"` para grade genérica. |
 | `SkeletonCardList` | Lista em cards (notificações). |
 | `SkeletonForm` | Corpo de Sheet / formulário. |
 | `SkeletonTimeline` | Histórico / linha do tempo (cartões no fundo `surface-subtle`, como os eventos). |

@@ -64,6 +64,85 @@ export function SkeletonMetricCard({ className = "" }: { className?: string }) {
   );
 }
 
+function SkeletonMetricResumoCard() {
+  return (
+    <div className="flex h-full w-full min-w-0 flex-col rounded-2xl border border-border-subtle bg-surface-card p-lg shadow-card">
+      <div className="flex items-start gap-md">
+        <Skeleton className="size-11 shrink-0 rounded-full" />
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <Skeleton className="h-7 w-28" />
+          <Skeleton className="h-3.5 w-36" />
+          <Skeleton className="mt-0.5 h-3 w-44" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SkeletonPainelGraficoHome({
+  tipo,
+  comAcao,
+}: {
+  tipo: "rosca" | "barras" | "ranking" | "tabela";
+  comAcao?: boolean;
+}) {
+  return (
+    <div className="flex min-w-0 flex-col gap-lg rounded-2xl border border-border-subtle bg-surface-card p-lg shadow-card">
+      <div className="flex items-start justify-between gap-md">
+        <div className="flex min-w-0 flex-col gap-xs">
+          <Skeleton className="h-5 w-48 max-w-full" />
+          <Skeleton className="h-3 w-56 max-w-full" />
+        </div>
+        {comAcao ? <Skeleton className="hidden h-8 w-24 shrink-0 rounded-md min-[480px]:block" /> : null}
+      </div>
+
+      {tipo === "rosca" ? (
+        <div className="flex flex-col items-center gap-md min-[640px]:flex-row min-[640px]:items-center min-[640px]:justify-between">
+          <Skeleton className="aspect-square size-[13rem] max-w-full shrink-0 rounded-full" />
+          <div className="flex w-full min-w-0 flex-col gap-sm min-[640px]:max-w-[12rem]">
+            {Array.from({ length: 4 }, (_, index) => (
+              <div key={index} className="flex items-center gap-sm">
+                <Skeleton className="size-2 shrink-0 rounded-full" />
+                <Skeleton className="h-3 flex-1" />
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      {tipo === "barras" ? (
+        <div className="flex flex-col gap-md">
+          {Array.from({ length: 5 }, (_, index) => (
+            <div key={index} className="flex flex-col gap-xs">
+              <Skeleton className="h-3 w-32" />
+              <Skeleton className="h-2.5 w-full rounded-full" style={{ width: `${88 - index * 12}%` }} />
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      {tipo === "ranking" ? (
+        <ul className="flex flex-col gap-sm">
+          {Array.from({ length: 5 }, (_, index) => (
+            <li key={index} className="flex items-center gap-md py-1">
+              <Skeleton className="size-8 shrink-0 rounded-full" />
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <Skeleton className="h-3.5 w-36" />
+                <Skeleton className="h-3 w-24" />
+              </div>
+              <Skeleton className="h-4 w-14 shrink-0" />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
+      {tipo === "tabela" ? (
+        <SkeletonTable rows={5} cols={4} withStatus={false} />
+      ) : null}
+    </div>
+  );
+}
+
 export function SkeletonMetrics({
   count = 4,
   desktopCols = 4,
@@ -260,25 +339,62 @@ export function SkeletonPanel({
   );
 }
 
-/** Dashboard: métricas + grade de painéis. */
+/** Dashboard da home administrativa (métricas resumo, roscas, equipe). */
 export function SkeletonDashboard({
   metrics = 4,
   panels = 2,
   label = "Carregando dashboard",
   className = "",
+  layout = "home-administradora",
 }: {
+  /** Usado apenas com `layout="compact"`. */
   metrics?: number;
+  /** Usado apenas com `layout="compact"`. */
   panels?: number;
   label?: string;
   className?: string;
+  layout?: "home-administradora" | "compact";
 }) {
+  if (layout === "compact") {
+    return (
+      <SkeletonStatus label={label} className={`flex flex-col gap-xl ${className}`}>
+        <SkeletonMetrics count={metrics} withStatus={false} />
+        <div className="grid grid-cols-1 gap-lg min-[768px]:grid-cols-2">
+          {Array.from({ length: panels }, (_, index) => (
+            <SkeletonPanel key={index} lines={5} withStatus={false} />
+          ))}
+        </div>
+      </SkeletonStatus>
+    );
+  }
+
   return (
-    <SkeletonStatus label={label} className={`flex flex-col gap-xl ${className}`}>
-      <SkeletonMetrics count={metrics} withStatus={false} />
-      <div className="grid grid-cols-1 gap-lg min-[768px]:grid-cols-2">
-        {Array.from({ length: panels }, (_, index) => (
-          <SkeletonPanel key={index} lines={5} withStatus={false} />
+    <SkeletonStatus label={label} className={`flex w-full min-w-0 flex-col gap-lg ${className}`}>
+      <div className="flex flex-wrap items-end justify-between gap-md pb-xs">
+        <div className="flex min-w-0 flex-col gap-xs">
+          <Skeleton className="h-8 w-64 max-w-full" />
+          <Skeleton className="h-3 w-72 max-w-full" />
+        </div>
+        <Skeleton className="h-10 w-44 shrink-0 rounded-full" />
+      </div>
+
+      <div className="grid grid-cols-1 gap-5 min-[720px]:grid-cols-2 min-[1100px]:grid-cols-3">
+        {Array.from({ length: 6 }, (_, index) => (
+          <SkeletonMetricResumoCard key={index} />
         ))}
+      </div>
+
+      <div className="grid grid-cols-1 gap-5 min-[1024px]:grid-cols-2">
+        <SkeletonPainelGraficoHome tipo="rosca" />
+        <SkeletonPainelGraficoHome tipo="rosca" />
+      </div>
+
+      <div className="flex flex-col gap-5">
+        <div className="grid grid-cols-1 gap-5 min-[1024px]:grid-cols-2">
+          <SkeletonPainelGraficoHome tipo="barras" />
+          <SkeletonPainelGraficoHome tipo="ranking" comAcao />
+        </div>
+        <SkeletonPainelGraficoHome tipo="tabela" />
       </div>
     </SkeletonStatus>
   );

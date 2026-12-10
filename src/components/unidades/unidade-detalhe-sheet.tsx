@@ -323,8 +323,7 @@ export function UnidadeDetalheSheet({ unidadeId, onClose, responsaveisDisponivei
                 <Tabs defaultValue="informacao" className="flex min-h-0 flex-1 flex-col gap-md">
                   <TabsList className="shrink-0">
                     <TabsTrigger value="informacao">Informação</TabsTrigger>
-                    <TabsTrigger value="debito">Débito ({detalhe.resumo.totalDebitos})</TabsTrigger>
-                    <TabsTrigger value="atendimento">Atendimento ({detalhe.resumo.totalAtendimentos})</TabsTrigger>
+                    <TabsTrigger value="historico">Histórico</TabsTrigger>
                   </TabsList>
                   <TabsContent value="informacao" className="flex flex-col gap-md !bg-transparent !p-0">
                     <SheetPanel variant="tint">
@@ -382,8 +381,8 @@ export function UnidadeDetalheSheet({ unidadeId, onClose, responsaveisDisponivei
                     </SheetPanel>
                   </TabsContent>
                   <TabsContent
-                    value="debito"
-                    className="max-h-[min(28rem,55vh)] min-h-0 flex-1 overflow-y-auto !bg-transparent !p-0"
+                    value="historico"
+                    className="max-h-[min(32rem,65vh)] min-h-0 flex-1 overflow-y-auto !bg-transparent !p-0"
                   >
                     {historicoReferencia ? (
                       <HistoricoLinhaTempo
@@ -391,23 +390,6 @@ export function UnidadeDetalheSheet({ unidadeId, onClose, responsaveisDisponivei
                         eventos={historicoEventosAtivos}
                         loading={historicoLoading}
                         erro={historicoErro}
-                        secao="debito"
-                      />
-                    ) : (
-                      <p className="text-body-sm text-on-surface-variant">Não foi possível montar o histórico.</p>
-                    )}
-                  </TabsContent>
-                  <TabsContent
-                    value="atendimento"
-                    className="max-h-[min(28rem,55vh)] min-h-0 flex-1 overflow-y-auto !bg-transparent !p-0"
-                  >
-                    {historicoReferencia ? (
-                      <HistoricoLinhaTempo
-                        referencia={historicoReferencia}
-                        eventos={historicoEventosAtivos}
-                        loading={historicoLoading}
-                        erro={historicoErro}
-                        secao="atendimento"
                       />
                     ) : (
                       <p className="text-body-sm text-on-surface-variant">Não foi possível montar o histórico.</p>

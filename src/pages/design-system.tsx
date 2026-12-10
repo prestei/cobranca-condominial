@@ -1313,7 +1313,8 @@ export default function DesignSystemPage() {
               </div>
               <div>
                 <h3 className="mb-md text-label-lg text-on-surface">Dashboard</h3>
-                <SkeletonDashboard metrics={3} panels={2} label="Exemplo de dashboard" />
+                <SkeletonDashboard label="Exemplo de dashboard" />
+                <SkeletonDashboard layout="compact" metrics={3} panels={2} label="Dashboard compacto" />
               </div>
               <div>
                 <h3 className="mb-md text-label-lg text-on-surface">Página de listagem</h3>

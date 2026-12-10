@@ -295,6 +295,7 @@ export function GraficoRosca({
   chave,
   semLegenda = false,
   legendaComPercentualEmDestaque = false,
+  tamanho = "padrao",
 }: {
   fatias: Array<{ nome: string; valor: number; detalhe: string; tom?: TomGrafico; resumo?: string }>;
   centro: string;
@@ -304,27 +305,34 @@ export function GraficoRosca({
   semLegenda?: boolean;
   /** Valor principal à direita na legenda (ex.: 72,4%); detalhe secundário fica no title da linha. */
   legendaComPercentualEmDestaque?: boolean;
+  tamanho?: "padrao" | "grande";
 }) {
   const progresso = useProgresso(chave);
   const ativas = fatias.filter((fatia) => fatia.valor > 0);
   const total = ativas.reduce((soma, fatia) => soma + fatia.valor, 0);
   if (ativas.length === 0 || total <= 0) return vazio;
 
-  const raio = 54;
-  const espessura = 18;
+  const grande = tamanho === "grande";
+  const raio = grande ? 62 : 54;
+  const espessura = grande ? 10 : 16;
   const circunferencia = casa(2 * Math.PI * raio);
-  const folga = ativas.length > 1 ? 6 : 0;
+  const folga = ativas.length > 1 ? (grande ? 3 : 6) : 0;
   let percorrido = 0;
 
   return (
     <div
       className={
         semLegenda
-          ? "flex w-full flex-col items-center"
-          : "flex w-full flex-col items-center gap-lg min-[640px]:flex-row min-[640px]:items-center min-[640px]:justify-between min-[640px]:gap-lg"
+          ? "flex shrink-0 flex-col items-center"
+          : "flex w-full flex-col items-center gap-lg min-[640px]:flex-row min-[640px]:items-center min-[640px]:justify-between min-[640px]:gap-xl"
       }
     >
-      <svg viewBox="0 0 176 176" className="size-[11.5rem] shrink-0" role="img" aria-label={`${legenda}: ${centro}`}>
+      <svg
+        viewBox="0 0 176 176"
+        className={`shrink-0 ${grande ? "size-[13rem]" : "size-[11.5rem]"}`}
+        role="img"
+        aria-label={`${legenda}: ${centro}`}
+      >
         <g transform="rotate(-90 88 88)">
           <circle cx="88" cy="88" r={raio} className="fill-none stroke-surface-subtle" strokeWidth={espessura} />
           {ativas.map((fatia, indice) => {
@@ -348,17 +356,22 @@ export function GraficoRosca({
             );
           })}
         </g>
-        <text x="88" y="84" textAnchor="middle" className="fill-on-surface font-sans text-[22px] font-semibold tabular-nums">
+        <text
+          x="88"
+          y={legenda ? 82 : 94}
+          textAnchor="middle"
+          className={`fill-on-surface font-sans tabular-nums ${grande ? "text-[22px] font-semibold" : "text-[22px] font-bold"}`}
+        >
           {centro}
         </text>
-        {!semLegenda ? (
-          <text x="88" y="104" textAnchor="middle" className="fill-on-surface-variant font-sans text-[12px]">
+        {legenda ? (
+          <text x="88" y="106" textAnchor="middle" className="fill-on-surface-variant font-sans text-[12px]">
             {legenda}
           </text>
         ) : null}
       </svg>
       {semLegenda ? null : (
-        <ul className="flex w-full min-w-0 flex-1 flex-col gap-sm min-[640px]:max-w-none min-[640px]:gap-md">
+        <ul className="flex w-full min-w-0 flex-1 flex-col gap-sm min-[640px]:max-w-[16rem] min-[640px]:gap-md">
           {fatias.map((fatia, indice) => (
             <li
               key={fatia.nome}
@@ -366,8 +379,8 @@ export function GraficoRosca({
               title={legendaComPercentualEmDestaque ? (fatia.resumo ?? `${fatia.nome}: ${fatia.detalhe}`) : undefined}
             >
               <span className="flex min-w-0 items-center gap-sm">
-                <span className={`size-2.5 shrink-0 rounded-full ${preenchimento[fatia.tom ?? tomPorIndice(indice)]}`} />
-                <span className="truncate text-body-md text-on-surface">{fatia.nome}</span>
+                <span className={`size-2 shrink-0 rounded-full ${preenchimento[fatia.tom ?? tomPorIndice(indice)]}`} />
+                <span className="truncate text-body-sm text-on-surface-variant">{fatia.nome}</span>
               </span>
               <span
                 className={`shrink-0 tabular-nums ${
