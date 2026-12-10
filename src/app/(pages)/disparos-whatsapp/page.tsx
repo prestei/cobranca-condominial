@@ -22,7 +22,7 @@ import {
 import { useToast } from "@/components/ui/toast";
 import { usePermissao } from "@/hooks/use-permissao";
 import { digitosTelefone, formatarTelefone } from "@/lib/telefone";
-import { SkeletonListPage } from "@/components/ui/skeleton";
+import { Skeleton, SkeletonDisparoWhatsapp } from "@/components/ui/skeleton";
 import {
   ConfigDisparoWhatsappBotaoSheet,
   type ConfigDisparoWhatsappForm,
@@ -327,14 +327,15 @@ export default function DisparosWhatsappPage() {
           title="Disparo de cobrança"
           description="Revise os destinos elegíveis (prazo de inadimplência do condomínio) antes do envio pelo template Meta."
           icon={MessageCircle}
+          actions={
+            <div className="flex flex-wrap items-center gap-sm" aria-hidden="true">
+              <Skeleton className="size-10 rounded-md" />
+              <Skeleton className="h-10 w-36 rounded-md" />
+            </div>
+          }
         />
         <PageContent className="flex flex-col gap-lg">
-          <SkeletonListPage
-            showMetrics={false}
-            showFilters={false}
-            cols={7}
-            label="Carregando disparos"
-          />
+          <SkeletonDisparoWhatsapp label="Carregando disparos" />
         </PageContent>
       </WorkspaceShell>
     );

@@ -380,10 +380,7 @@ export function UnidadeDetalheSheet({ unidadeId, onClose, responsaveisDisponivei
                       )}
                     </SheetPanel>
                   </TabsContent>
-                  <TabsContent
-                    value="historico"
-                    className="max-h-[min(32rem,65vh)] min-h-0 flex-1 overflow-y-auto !bg-transparent !p-0"
-                  >
+                  <TabsContent value="historico" className="flex flex-col gap-md !bg-transparent !p-0">
                     {historicoReferencia ? (
                       <HistoricoLinhaTempo
                         referencia={historicoReferencia}

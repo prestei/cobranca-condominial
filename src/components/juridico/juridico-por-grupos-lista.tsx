@@ -12,7 +12,7 @@ import {
   listGroupAccordionDesktopHeaderGridClassName,
   listGroupAccordionDesktopToggleSubgridClassName,
   listGroupAccordionLeadIconClassName,
-  listGroupAccordionPanelClassName,
+  inadimplenciaRelatorioPanelBodyClassName,
   listGroupAccordionPanelFooterClassName,
   listGroupAccordionToggleClassName,
   listGroupEmbeddedTableContainerClassName,
@@ -531,7 +531,7 @@ function PainelGrupo({
           id={painelId}
           role="region"
           aria-label={`Encaminhamentos de ${grupo.nome}`}
-          className={listGroupAccordionPanelClassName}
+          className={inadimplenciaRelatorioPanelBodyClassName}
         >
           {variante === "desktop" ? (
             <div className={listGroupEmbeddedTableScrollClassName}>
@@ -558,7 +558,7 @@ function PainelGrupo({
             />
           )}
           {total > 0 ? (
-            <div className={listGroupAccordionPanelFooterClassName}>
+            <div className={`${listGroupAccordionPanelFooterClassName} mt-md`}>
               <Pagination page={currentPage} total={total} onPageChange={setPage} />
             </div>
           ) : null}

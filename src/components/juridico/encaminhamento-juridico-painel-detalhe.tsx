@@ -51,6 +51,12 @@ function identificacaoUnidade(unidadeId: number, cadastros: Cadastros) {
   );
 }
 
+function observacoesIniciaisAcao(observacoes: string | undefined): string {
+  const obs = observacoes?.trim() ?? "";
+  if (obs.startsWith("Assunção jurídica da negociação")) return "";
+  return obs;
+}
+
 function formatarDataHoraDetalhe(iso: string): string {
   const formatado = formatarData(iso);
   if (formatado === "—") return formatado;
@@ -180,7 +186,7 @@ export function EncaminhamentoJuridicoPainelDetalhe({
             encaminhamentoId={item.id}
             statusInicial={item.status}
             statusSugerido={statusSugerido}
-            observacoesIniciais={item.observacoes ?? ""}
+            observacoesIniciais={observacoesIniciaisAcao(item.observacoes)}
             onSalvo={onSalvo}
             somenteCampos={modoSheet}
             onSalvandoChange={onSalvandoAcaoChange}

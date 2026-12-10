@@ -452,10 +452,10 @@ function TabelaMobile({
         const expandido = expandidas.has(item.unidadeId);
         const acoes = acoesLinha(item);
         const acoesRapidas = acoes.filter((acao) =>
-          ["Histórico", "Registrar contato", "Proposta", "Jurídico"].includes(acao.label),
+          ["Histórico", "Registrar contato", "Proposta"].includes(acao.label),
         );
         const acoesExtras = acoes.filter(
-          (acao) => !["Histórico", "Registrar contato", "Proposta", "Jurídico"].includes(acao.label),
+          (acao) => !["Histórico", "Registrar contato", "Proposta"].includes(acao.label),
         );
         return (
           <TableMobileCard

@@ -78,14 +78,14 @@ const iconeMarcador: Record<EventoHistoricoUnidade["tipo"], LucideIcon> = {
 };
 
 const estiloMarcador: Record<EventoHistoricoUnidade["tipo"], string> = {
-  tentativa: "bg-gold-subtle text-brass",
+  tentativa: "bg-secondary-fixed text-brass",
   retorno_concluido: "bg-badge-success-subtle text-badge-success-emphasis",
-  redistribuicao: "bg-primary-fixed/45 text-primary-container",
+  redistribuicao: "bg-primary-fixed text-primary-container",
   pagamento: "bg-badge-success-subtle text-badge-success-emphasis",
   pagamento_acordo: "bg-badge-success-subtle text-badge-success-emphasis",
-  negociacao: "bg-primary-fixed/45 text-primary-container",
-  decisao_proximo_passo_negociacao: "bg-primary-fixed/45 text-primary-container",
-  encaminhamento_juridico: "bg-primary-fixed/45 text-primary-container",
+  negociacao: "bg-primary-fixed text-primary-container",
+  decisao_proximo_passo_negociacao: "bg-primary-fixed text-primary-container",
+  encaminhamento_juridico: "bg-primary-fixed text-primary-container",
   correcao_atendimento: "bg-badge-success-subtle text-badge-success-emphasis",
   correcao_unidade: "bg-badge-success-subtle text-badge-success-emphasis",
   correcao_proposta: "bg-badge-success-subtle text-badge-success-emphasis",

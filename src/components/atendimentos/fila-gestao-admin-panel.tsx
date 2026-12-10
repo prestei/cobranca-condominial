@@ -20,12 +20,10 @@ import {
   History,
   ListOrdered,
   RotateCcw,
-  Scale,
   Share2,
   User,
   Users,
 } from "lucide-react";
-import { EncaminhamentoJuridicoSheet } from "@/components/juridico/encaminhamento-juridico-sheet";
 import { PropostaNegociacaoSheet } from "@/components/negociacoes/proposta-negociacao-sheet";
 import { HistoricoUnidadeSheet } from "@/components/unidades/historico-unidade-sheet";
 import { AtalhosContatoAtendente } from "@/components/atendimentos/atalhos-contato-atendente";
@@ -196,12 +194,6 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
     debitoIds?: number[];
   } | null>(null);
   const [inadimplenciasExpandidas, setInadimplenciasExpandidas] = useState<Set<number>>(() => new Set());
-  const [juridicoContexto, setJuridicoContexto] = useState<{
-    unidadeId: number;
-    condominioId: number;
-    unidade: string;
-    condominio: string;
-  } | null>(null);
   const [concluirAtendimentoId, setConcluirAtendimentoId] = useState<string | null>(null);
   const [destaqueUnidadeId, setDestaqueUnidadeId] = useState<number | null>(null);
 
@@ -434,15 +426,6 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
     podeProposta: podePropostaFila,
   };
 
-  function abrirJuridico(item: FilaCobrancaItem) {
-    setJuridicoContexto({
-      unidadeId: item.unidadeId,
-      condominioId: item.condominioId,
-      unidade: rotuloUnidade(item),
-      condominio: nomeCondominio(item.condominioId, cadastros),
-    });
-  }
-
   function acoesLinha(item: FilaCobrancaItem) {
     const lista: Array<{
       label: string;
@@ -457,9 +440,6 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
       lista.push({ label: "Registrar contato", icon: ClipboardList, onSelect: () => registrarAtendimento(item.unidadeId) });
       lista.push({ label: "Proposta", icon: Handshake, onSelect: () => abrirProposta(item) });
     }
-    if (pode("juridico", "ler")) {
-      lista.push({ label: "Jurídico", icon: Scale, onSelect: () => abrirJuridico(item) });
-    }
     if (
       pode("atendimentos", "editar") &&
       item.proximoRetornoAtendimentoId &&
@@ -473,7 +453,7 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
     }
     if (visaoGeral) {
       lista.push({
-        label: "Atribuir responsável",
+        label: item.atendenteId != null ? "Alterar responsável" : "Atribuir responsável",
         icon: Share2,
         onSelect: () => {
           setSelecionadas(new Set([item.unidadeId]));
@@ -1058,11 +1038,11 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
                           const expandido = inadimplenciasExpandidas.has(item.unidadeId);
                           const acoes = acoesLinha(item);
                           const acoesRapidas = acoes.filter((acao) =>
-                            ["Histórico", "Registrar contato", "Proposta", "Jurídico"].includes(acao.label),
+                            ["Histórico", "Registrar contato", "Proposta"].includes(acao.label),
                           );
                           const acoesExtras = acoes.filter(
                             (acao) =>
-                              !["Histórico", "Registrar contato", "Proposta", "Jurídico"].includes(acao.label),
+                              !["Histórico", "Registrar contato", "Proposta"].includes(acao.label),
                           );
                           return (
                             <TableMobileCard
@@ -1229,14 +1209,6 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
           void recarregar();
         }}
       />
-      <EncaminhamentoJuridicoSheet
-        unidadeId={juridicoContexto?.unidadeId ?? null}
-        condominioId={juridicoContexto?.condominioId ?? null}
-        tituloUnidade={juridicoContexto?.unidade}
-        tituloCondominio={juridicoContexto?.condominio}
-        onClose={() => setJuridicoContexto(null)}
-      />
-
       <ConfirmDialog
         open={concluirAtendimentoId !== null}
         onOpenChange={(open) => {

@@ -177,7 +177,7 @@ export function PropostaNegociacaoCard({
         </div>
       </div>
       </button>
-      <div className="mt-[calc(var(--spacing-sm)+4px)] flex shrink-0 flex-col gap-xs">
+      <div className="mt-md flex shrink-0 flex-col gap-sm border-t border-border-subtle pt-md">
         <time
           className="self-end text-body-sm leading-none tabular-nums text-on-surface-variant"
           dateTime={proposta.criadoEm}

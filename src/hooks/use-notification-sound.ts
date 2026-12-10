@@ -9,7 +9,8 @@ import { useEffect, useRef } from "react";
  */
 export function useNotificationSound(unreadCount: number, loading: boolean) {
   const previousUnread = useRef<number | null>(null);
-  const skipInitial = useRef(true);
+  const seenLoading = useRef(false);
+  const baselineSet = useRef(false);
 
   useEffect(() => {
     const unlock = () => unlockNotificationSound();
@@ -22,9 +23,16 @@ export function useNotificationSound(unreadCount: number, loading: boolean) {
   }, []);
 
   useEffect(() => {
-    if (loading) return;
-    if (skipInitial.current) {
-      skipInitial.current = false;
+    if (loading) {
+      seenLoading.current = true;
+      return;
+    }
+    if (!seenLoading.current) {
+      previousUnread.current = unreadCount;
+      return;
+    }
+    if (!baselineSet.current) {
+      baselineSet.current = true;
       previousUnread.current = unreadCount;
       return;
     }

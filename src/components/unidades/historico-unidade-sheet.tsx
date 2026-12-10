@@ -141,38 +141,36 @@ export function HistoricoUnidadeSheet({ unidadeId, tituloUnidade, tituloCondomin
           ) : null}
         </SheetHeader>
         <SheetBody className="min-h-0 gap-md">
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            {referencia ? (
-              <HistoricoLinhaTempo referencia={referencia} eventos={eventos} loading={loading} erro={erro} />
-            ) : (
-              <HistoricoLinhaTempo
-                referencia={{
-                  unidade: {
-                    id: unidadeId ?? 0,
-                    condominioId: 0,
-                    identificacao: titulo,
-                    bloco: "",
-                    tipo: "",
-                    status: "",
-                    situacao: "",
-                  },
-                  condominio: { id: 0, nome: condominio || "—" },
-                  cobranca: {
-                    situacao: "—",
-                    reResponsavel: null,
-                    totalTentativas: 0,
-                    ultimoContato: null,
-                    debitosAbertos: 0,
-                    valorAberto: 0,
-                  },
-                  debitos: [],
-                }}
-                eventos={[]}
-                loading={loading}
-                erro={erro}
-              />
-            )}
-          </div>
+          {referencia ? (
+            <HistoricoLinhaTempo referencia={referencia} eventos={eventos} loading={loading} erro={erro} />
+          ) : (
+            <HistoricoLinhaTempo
+              referencia={{
+                unidade: {
+                  id: unidadeId ?? 0,
+                  condominioId: 0,
+                  identificacao: titulo,
+                  bloco: "",
+                  tipo: "",
+                  status: "",
+                  situacao: "",
+                },
+                condominio: { id: 0, nome: condominio || "—" },
+                cobranca: {
+                  situacao: "—",
+                  reResponsavel: null,
+                  totalTentativas: 0,
+                  ultimoContato: null,
+                  debitosAbertos: 0,
+                  valorAberto: 0,
+                },
+                debitos: [],
+              }}
+              eventos={[]}
+              loading={loading}
+              erro={erro}
+            />
+          )}
         </SheetBody>
       </SheetContent>
       <PropostaNegociacaoSheet

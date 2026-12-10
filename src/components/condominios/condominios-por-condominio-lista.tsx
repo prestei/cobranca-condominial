@@ -328,7 +328,7 @@ function PainelCondominio({
       <h3 className="text-label-lg text-on-surface">
         {variante === "desktop" ? (
           <div
-            className={`grid w-full items-center bg-surface-subtle ${
+            className={`grid w-full items-center bg-surface-card ${
               mostrarAcoesDesktop
                 ? `grid-cols-[minmax(0,1fr)_minmax(3.5rem,${listGroupAccordionActionColumn12})_${listGroupAccordionActionColumn12}]`
                 : `grid-cols-[minmax(0,1fr)_minmax(3.5rem,${listGroupAccordionActionColumn12})]`

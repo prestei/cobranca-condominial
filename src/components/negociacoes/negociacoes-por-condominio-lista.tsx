@@ -160,7 +160,7 @@ function PainelCondominio({
           aria-label={`Propostas de ${grupo.nome}`}
           className={listGroupAccordionPanelClassName}
         >
-          <div className="px-md md:px-md">
+          <div className="px-md pt-md md:px-md md:pt-md">
             <GradePropostas
               itens={pageItens}
               cadastros={cadastros}
