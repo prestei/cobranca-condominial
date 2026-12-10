@@ -39,6 +39,7 @@ import {
 } from "@/data/catalogo";
 import type { EncaminhamentoJuridicoDetalhe } from "@/shared/types/juridico";
 import { useCadastros } from "@/context/cadastros-context";
+import { useGarantirDadosOperacionais } from "@/hooks/use-garantir-dados-operacionais";
 import { usePermissao } from "@/hooks/use-permissao";
 
 type Props = {
@@ -177,6 +178,7 @@ export function EncaminhamentoJuridicoSheet({
   onClose,
   onSalvo,
 }: Props) {
+  useGarantirDadosOperacionais("debitos", "juridico");
   const formId = useId();
   const { toast } = useToast();
   const cadastros = useCadastros();

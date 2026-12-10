@@ -176,7 +176,8 @@ function UnidadesPage() {
   const formId = useId();
   const importacaoWizardRef = useRef<ImportacaoWizardHandle>(null);
   const cadastros = useCadastros();
-  const { refetch, loading: catalogLoading } = useCadastrosStatus();
+  const { refetch, loading: referenciasCarregando, moduloCarregando } = useCadastrosStatus();
+  const catalogLoading = referenciasCarregando || moduloCarregando("debitos");
   const userIdEscopo = user?.userId;
   const condominiosVisiveis = useMemo(
     () => (userIdEscopo == null ? [] : escopoCondominios(cadastros, userIdEscopo)),
@@ -223,9 +224,8 @@ function UnidadesPage() {
       vinculos?: Vinculo[];
       responsaveis?: Responsavel[];
     };
-    if (payload.unidades) void refetch()
-    if (payload.responsaveis || payload.vinculos) {
-      void refetch()
+    if (payload.unidades || payload.responsaveis || payload.vinculos) {
+      void refetch();
     }
   }
 

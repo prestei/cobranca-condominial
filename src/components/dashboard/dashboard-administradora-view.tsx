@@ -30,8 +30,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Icon } from "@/components/ui/icon";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { tituloInicio } from "@/data/catalogo";
-import { yearMonthFromIso } from "@/lib/condominios/issued-amounts";
-import type { DashboardAdministradora, DebitoIndicadores } from "@/shared/types/dashboard";
+import type { DashboardAdministradora } from "@/shared/types/dashboard";
 import { periodPresets, rotuloPeriodo, type PeriodPreset, type PeriodValue } from "@/lib/periodo";
 import {
   PainelGrafico,
@@ -55,26 +54,6 @@ function percentualDuasCasas(valor: number | null | undefined) {
 
 function tendenciaNeutra(): CardMetricTendencia {
   return { direcao: "neutro", texto: "Sem alteração no período" };
-}
-
-function rotuloMesAnoDataBase(dataBase: string) {
-  const yearMonth = yearMonthFromIso(dataBase);
-  if (!yearMonth) return null;
-  const [ano, mes] = yearMonth.split("-");
-  const nomeMes = new Date(Number(ano), Number(mes) - 1, 1).toLocaleDateString("pt-BR", { month: "short" });
-  return `${nomeMes.replace(".", "")}/${ano}`;
-}
-
-function tendenciaPercentualValor(ind: DebitoIndicadores, dataBase: string): CardMetricTendencia {
-  if (ind.percentualValor != null) return tendenciaNeutra();
-  if (ind.valorTotalEmitidoPeriodo != null) return tendenciaNeutra();
-  const mes = rotuloMesAnoDataBase(dataBase);
-  return {
-    direcao: "neutro",
-    texto: mes
-      ? `Informe o valor emitido em ${mes} (condomínio ou /debitos)`
-      : "Informe o valor emitido no mês da data-base",
-  };
 }
 
 function tendenciaDeVariacao(valor: number | null): CardMetricTendencia {
@@ -240,7 +219,7 @@ export function DashboardAdministradoraView({
             icon={<Icon icon={Percent} size="md" className="text-brass" />}
             rotulo="% de inadimplência (valor)"
             valor={percentual(ind.percentualValor)}
-            tendencia={tendenciaPercentualValor(ind, dados.dataBase)}
+            tendencia={tendenciaNeutra()}
             onClick={() => router.push("/debitos")}
           />
           <CardMetric

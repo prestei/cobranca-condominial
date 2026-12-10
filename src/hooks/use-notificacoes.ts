@@ -1,6 +1,5 @@
 "use client";
 
-import { useCadastrosStatus } from "@/context/cadastros-context";
 import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { useAuth } from "@/context/auth-context";
 import { NotificacaoInterna } from "@/data/catalogo";
@@ -30,7 +29,6 @@ function aplicarNotificacaoAtualizada(
 }
 
 export function useNotificacoes() {
-  const { refetch } = useCadastrosStatus();
   const { user } = useAuth();
   const [itens, setItens] = useState<NotificacaoUi[]>([]);
   const [naoLidas, setNaoLidas] = useState(0);
@@ -98,11 +96,10 @@ export function useNotificacoes() {
       }
       if (payload.notificacao) {
         aplicarNotificacaoAtualizada(setItens, setNaoLidas, id, payload.notificacao);
-        void refetch();
       }
       return { ok: true, notificacao: payload.notificacao };
     },
-    [refetch],
+    [],
   );
 
   const abrirNotificacao = useCallback(
@@ -114,11 +111,10 @@ export function useNotificacoes() {
       }
       if (payload.notificacao) {
         aplicarNotificacaoAtualizada(setItens, setNaoLidas, id, payload.notificacao);
-        void refetch();
       }
       return { ok: true, notificacao: payload.notificacao };
     },
-    [refetch],
+    [],
   );
 
   return {

@@ -38,7 +38,6 @@ import { SkeletonAppShellBrand, SkeletonSidebarNav } from "@/components/ui/skele
 import { useToast } from "@/components/ui/toast";
 import { useAuth } from "@/context/auth-context";
 import { retornoPendente, usuarioSessaoApp } from "@/data/catalogo";
-import { useCadastros } from "@/context/cadastros-context";
 import { useBrowserNotificationReminders } from "@/hooks/use-browser-notification-reminders";
 import { useNotificationAction } from "@/hooks/use-notification-action";
 import { useNotificationSound } from "@/hooks/use-notification-sound";
@@ -221,30 +220,34 @@ function WorkspaceShellInner({ children }: { children: ReactNode }) {
   const retornoNaUrl = searchParams?.get("retorno") ?? null;
   const menuSecoes =
     perfil === "atendente" ? secoesAtendente : perfil === "advogado" ? secoesAdvogado : secoes;
-  const cadastros = useCadastros();
-  const retornos = useMemo(() => {
-    if (!layoutMontado || sessaoCarregando || !sessao?.userId) return 0;
-    const pendentes = cadastros.atendimentos.filter(retornoPendente);
-    // Administradora: todos. Atendente: só unidades da carteira vigente.
-    if (pode("usuarios", "criar")) return pendentes.length;
-    const carteira = new Set(
-      cadastros.atribuicoesCobranca
-        .filter((item) => !item.encerradoEm && item.atendenteId === sessao.userId)
-        .map((item) => item.unidadeId),
-    );
-    return pendentes.filter((item) => carteira.has(Number(item.unidadeId))).length;
-  }, [
-    layoutMontado,
-    sessaoCarregando,
-    sessao?.userId,
-    cadastros.atendimentos,
-    cadastros.atribuicoesCobranca,
-    pode,
-  ]);
+  const [retornos, setRetornos] = useState(0);
+  useEffect(() => {
+    if (!layoutMontado || sessaoCarregando || !sessao?.userId || !pode("atendimentos", "ler")) {
+      setRetornos(0);
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        const response = await fetch("/api/atendimentos?operacional=aguardando_retorno", {
+          credentials: "same-origin",
+        });
+        if (!response.ok || cancelled) return;
+        const body = (await response.json()) as { atendimentos?: Array<Parameters<typeof retornoPendente>[0]> };
+        const pendentes = (body.atendimentos ?? []).filter(retornoPendente);
+        if (!cancelled) setRetornos(pendentes.length);
+      } catch {
+        if (!cancelled) setRetornos(0);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [layoutMontado, pode, sessao?.userId, sessaoCarregando]);
   const usuario =
     sessaoCarregando || !sessao?.userId
       ? undefined
-      : usuarioSessaoApp(cadastros, sessao.userId, sessao);
+      : usuarioSessaoApp({ usuarios: [], cargos: [] }, sessao.userId, sessao);
   const { itens, naoLidas, carregando, marcarTodasLidas, lerNotificacao, abrirNotificacao, recarregar } =
     useNotificacoes();
   const [notificacaoSelecionada, setNotificacaoSelecionada] = useState<NotificacaoUi | null>(null);

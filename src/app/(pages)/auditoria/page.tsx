@@ -105,7 +105,7 @@ export default function AuditoriaPage() {
   const { toast } = useToast();
   const { user: sessao } = useAuth();
   const cadastros = useCadastros();
-  const { refetch } = useCadastrosStatus();
+  const { ensureModulo } = useCadastrosStatus();
   const [registros, setRegistros] = useState<Auditoria[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erroCarregamento, setErroCarregamento] = useState("");
@@ -135,14 +135,6 @@ export default function AuditoriaPage() {
     setCarregando(true);
     setErroCarregamento("");
     try {
-      void fetch("/api/usuarios", { credentials: "same-origin" })
-        .then(async (response) => {
-          if (!response.ok) return;
-          const payload = (await response.json()) as { usuarios?: UsuarioPublico[] };
-          if (payload.usuarios) void refetch()
-        })
-        .catch(() => undefined);
-
       const params = new URLSearchParams();
       if (appliedEntidade !== "todas") params.set("entidade", appliedEntidade);
       if (appliedAcao !== "todas") params.set("acao", appliedAcao);
@@ -160,15 +152,18 @@ export default function AuditoriaPage() {
         return;
       }
       const body = (await response.json()) as { auditoria?: Auditoria[] };
-      const lista = body.auditoria ?? [];
-      void refetch()
-      setRegistros(lista);
+      setRegistros(body.auditoria ?? []);
     } catch {
       setErroCarregamento("Não foi possível carregar o histórico.");
     } finally {
       setCarregando(false);
     }
   }, [sessao, appliedEntidade, appliedAcao, appliedSearch, appliedPeriodo, appliedAutorId]);
+
+  useEffect(() => {
+    if (!sessao?.userId) return;
+    void ensureModulo("usuarios");
+  }, [ensureModulo, sessao?.userId]);
 
   useEffect(() => {
     void recarregarAuditoria();

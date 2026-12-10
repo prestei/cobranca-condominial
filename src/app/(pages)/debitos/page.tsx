@@ -294,10 +294,11 @@ function DebitosPage() {
   const formId = useId();
   const importacaoWizardRef = useRef<ImportacaoWizardHandle>(null);
   const cadastros = useCadastros();
-  const { refetch, loading: catalogLoading } = useCadastrosStatus();
+  const { refetch, loading: referenciasCarregando, moduloCarregando } = useCadastrosStatus();
   const debitos = cadastros.debitos;
   const [painelPronto, setPainelPronto] = useState(false);
-  const paginaCarregando = authLoading || catalogLoading || !painelPronto;
+  const debitosCarregando = moduloCarregando("debitos");
+  const paginaCarregando = authLoading || referenciasCarregando || debitosCarregando || !painelPronto;
   const [search, setSearch] = useState("");
   const [periodo, setPeriodo] = useState(periodoTodos);
   const [dataBase, setDataBase] = useState(hojeIso);
@@ -345,16 +346,18 @@ function DebitosPage() {
   const condominiosVisiveis = escopoCondominios(cadastros, sessao?.userId);
   const unidadesVisiveis = escopoUnidades(cadastros, sessao?.userId);
 
-  async function sincronizarCadastrosRelacionados() {
+  async function sincronizarCadastrosRelacionados(opcoes?: { atualizarCatalogo?: boolean }) {
+    const atualizarCatalogo = opcoes?.atualizarCatalogo ?? true;
     await garantirCondominiosPersistidosNoServidor();
     const response = await fetch("/api/unidades", { credentials: "same-origin" });
-    if (response.ok) {
+    if (response.ok && atualizarCatalogo) {
       const payload = (await response.json()) as { unidades?: Unidade[] };
       if (payload.unidades) await refetch();
     }
   }
 
-  async function recarregarDebitosDoServidor() {
+  async function recarregarDebitosDoServidor(opcoes?: { atualizarCatalogo?: boolean }) {
+    const atualizarCatalogo = opcoes?.atualizarCatalogo ?? true;
     const response = await fetch("/api/debitos", { credentials: "same-origin" });
     if (!response.ok) return;
     const payload = (await response.json()) as {
@@ -366,7 +369,7 @@ function DebitosPage() {
         if (item.negociacaoFinanceira) mapa.set(item.id, item.negociacaoFinanceira);
       }
       setNegociacaoPorDebito(mapa);
-      await refetch();
+      if (atualizarCatalogo) await refetch();
     }
   }
 
@@ -375,7 +378,7 @@ function DebitosPage() {
   }
 
   useEffect(() => {
-    if (authLoading || catalogLoading || !sessao?.userId) {
+    if (authLoading || referenciasCarregando || debitosCarregando || !sessao?.userId) {
       setPainelPronto(false);
       return;
     }
@@ -383,9 +386,11 @@ function DebitosPage() {
     setPainelPronto(false);
     void (async () => {
       try {
-        await sincronizarCadastrosRelacionados();
+        await garantirCondominiosPersistidosNoServidor();
         if (cancelled) return;
-        await recarregarDebitosDoServidor();
+        await recarregarDebitosDoServidor({ atualizarCatalogo: false });
+        if (cancelled) return;
+        await refetch();
       } finally {
         if (!cancelled) setPainelPronto(true);
       }
@@ -393,7 +398,7 @@ function DebitosPage() {
     return () => {
       cancelled = true;
     };
-  }, [sessao?.userId, authLoading, catalogLoading]);
+  }, [sessao?.userId, authLoading, referenciasCarregando, debitosCarregando]);
 
   useEffect(() => {
     if (!searchParams) return;
@@ -1408,11 +1413,7 @@ function DebitosPage() {
               icon={<Icon icon={Percent} size="md" className="text-brass" />}
               rotulo="% de inadimplência (valor)"
               valor={formatarPercentualInadimplencia(percentualValor)}
-              detalhe={
-                percentualValor == null
-                  ? "Informe o valor total emitido no mês da data-base (cadastro do condomínio)."
-                  : "Vencido e não pago ÷ valor total emitido no mesmo período × 100"
-              }
+              detalhe="Vencido e não pago ÷ valor total emitido no mesmo período × 100"
             />
             <CardMetric
               accent="primary"

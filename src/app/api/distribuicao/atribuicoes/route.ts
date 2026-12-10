@@ -1,10 +1,11 @@
-import { isErrorResponse, requireSession } from "@/lib/api/require-auth";
+import { loadFullOperationalCadastros } from "@/lib/db/cadastros-scope";
+import { listCollectionAssignments } from "@/lib/db/repositories/collection-repository";
+import { isErrorResponse, requirePermissao, requireSession } from "@/lib/api/require-auth";
 import {
   DistribuicaoServiceError,
   distribuirUnidades,
   podeGerenciarDistribuicaoAsync,
 } from "@/lib/distribuicao/service";
-import { loadFullOperationalCadastros } from "@/lib/db/cadastros-scope";
 import { requestMeta } from "@/lib/unidades/service";
 
 function parseBody(body: unknown): { unidadeIds: number[]; codigoRe: string; motivo?: string } | null {
@@ -17,6 +18,17 @@ function parseBody(body: unknown): { unidadeIds: number[]; codigoRe: string; mot
   const unidadeIds = rawIds.map((item) => Number(item)).filter((id) => Number.isFinite(id) && id > 0);
   if (!codigoRe.trim() || unidadeIds.length === 0) return null;
   return { unidadeIds, codigoRe, motivo };
+}
+
+/** Atribuições de cobrança (carteira por RE). */
+export async function GET() {
+  const session = await requireSession();
+  if (isErrorResponse(session)) return session;
+  const denied = await requirePermissao(session, "atendimentos", "ler");
+  if (denied) return denied;
+
+  const atribuicoesCobranca = await listCollectionAssignments();
+  return Response.json({ atribuicoesCobranca });
 }
 
 export async function POST(request: Request) {

@@ -38,6 +38,7 @@ import { AcordoPendenciaAtualAlert } from "@/components/negociacoes/acordo-etapa
 import { DebitoVinculadoLinha, DebitoVinculadoTotal } from "@/components/negociacoes/debito-vinculado-linha";
 import { PropostaDetalheResumo } from "@/components/negociacoes/proposta-detalhe-resumo";
 import { useCadastros, useCadastrosStatus } from "@/context/cadastros-context";
+import { useGarantirDadosOperacionais } from "@/hooks/use-garantir-dados-operacionais";
 import { usePermissao } from "@/hooks/use-permissao";
 import {
   podeDecidirPropostaEmAnalise,
@@ -79,6 +80,7 @@ export function PropostaNegociacaoSheet({
   onClose,
   onSalvo,
 }: Props) {
+  useGarantirDadosOperacionais("debitos", "negociacoes");
   const cadastros = useCadastros();
   const { refetch } = useCadastrosStatus();
   const formId = useId();

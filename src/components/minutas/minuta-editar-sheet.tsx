@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
 import { useCadastros } from "@/context/cadastros-context";
+import { useGarantirDadosOperacionais } from "@/hooks/use-garantir-dados-operacionais";
 import { condominioAtivo } from "@/data/catalogo";
 import { TIPOS_MINUTA_UI } from "@/shared/constants/minuta-marcadores";
 
@@ -49,6 +50,7 @@ export function MinutaEditarSheet({
   minutaId,
   onSaved,
 }: MinutaEditarSheetProps) {
+  useGarantirDadosOperacionais("debitos", "negociacoes");
   const formId = useId();
   const titleId = `${formId}-title`;
   const descId = `${formId}-desc`;

@@ -117,7 +117,7 @@ export default function CargosPage() {
   const { pode } = usePermissao();
   const formId = useId();
   const cadastros = useCadastros();
-  const { refetch } = useCadastrosStatus();
+  const { ensureModulo } = useCadastrosStatus();
   const cargos = cadastros.cargos;
   const [search, setSearch] = useState("");
   const [descricaoFiltro, setDescricaoFiltro] = useState("todos");
@@ -145,11 +145,11 @@ export default function CargosPage() {
       const response = await fetch("/api/cargos", { credentials: "same-origin" });
       if (!response.ok) return;
       const body = (await response.json()) as { cargos?: Cargo[] };
-      if (body.cargos) void refetch()
+      if (body.cargos) await ensureModulo("cargos");
     } catch {
-      /* mantém catálogo local */
+      /* mantém lista anterior */
     }
-  }, [sessao]);
+  }, [ensureModulo, sessao]);
 
   useEffect(() => {
     void recarregarCargos();
@@ -367,7 +367,7 @@ export default function CargosPage() {
         });
         return;
       }
-      void refetch();
+      void recarregarCargos();
       if (editingId === deleteTarget.id) {
         setSheetOpen(false);
         setLeaveConfirmOpen(false);
@@ -438,7 +438,7 @@ export default function CargosPage() {
         });
         return;
       }
-      void refetch();
+      void recarregarCargos();
       toast({ variant: "success", title: editingId === null ? "Cargo cadastrado" : "Cargo atualizado" });
       setSheetOpen(false);
     } catch {

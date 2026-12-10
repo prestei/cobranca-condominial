@@ -220,6 +220,14 @@ export async function reverterProvisionamentoPreviaImportacaoDebitos(
   }
 }
 
+/** Evita executar a limpeza completa em toda requisição de catálogo/listagens (custa `loadFullOperationalCadastros`). */
+const INTERVALO_LIMPEZA_PREVIA_MS = 5 * 60 * 1000;
+const ultimaLimpezaPreviaPorUsuario = new Map<number, number>();
+
+export function resetThrottleLimpezaPreviaParaTestes(): void {
+  ultimaLimpezaPreviaPorUsuario.clear();
+}
+
 /**
  * Limpa condomínios/unidades criados na prévia sem importação concluída correspondente
  * (ex.: histórico excluído com falha antes da reversão).
@@ -232,6 +240,13 @@ export async function limparCadastrosProvisionadosPreviaAbandonada(
   userId: number,
   meta?: { ip?: string; userAgent?: string },
 ): Promise<void> {
+  if (process.env.NODE_ENV !== "test") {
+    const agora = Date.now();
+    const ultima = ultimaLimpezaPreviaPorUsuario.get(userId) ?? 0;
+    if (agora - ultima < INTERVALO_LIMPEZA_PREVIA_MS) return;
+    ultimaLimpezaPreviaPorUsuario.set(userId, agora);
+  }
+
   const importacoes = await listImports();
   for (const imp of importacoes) {
     if (imp.tipo.trim() !== "debitos") continue;

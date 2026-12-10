@@ -1,4 +1,5 @@
-import { loadFullOperationalCadastros } from "@/lib/db/cadastros-scope";
+import { listResponsibleParties } from "@/lib/db/repositories/responsible-party-repository";
+import { listUnitLinks } from "@/lib/db/repositories/unit-repository";
 import { isErrorResponse, requirePermissao, requireSession } from "@/lib/api/require-auth";
 import {
   criarUnidade,
@@ -30,10 +31,10 @@ export async function GET() {
   await limparCadastrosProvisionadosPreviaAbandonada(session.userId);
   const unidades = await listarUnidades(session.userId);
   const unidadeIds = new Set(unidades.map((item) => item.id));
-  const cadastros = (await loadFullOperationalCadastros());
-  const vinculos = cadastros.vinculos.filter((item) => unidadeIds.has(item.unidadeId));
+  const [todosVinculos, todosResponsaveis] = await Promise.all([listUnitLinks(), listResponsibleParties()]);
+  const vinculos = todosVinculos.filter((item) => unidadeIds.has(item.unidadeId));
   const responsavelIds = new Set(vinculos.map((item) => item.responsavelId));
-  const responsaveis = cadastros.responsaveis.filter((item) => responsavelIds.has(item.id));
+  const responsaveis = todosResponsaveis.filter((item) => responsavelIds.has(item.id));
   return Response.json({ unidades, vinculos, responsaveis });
 }
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCadastrosStatus } from "@/context/cadastros-context";
+import { useGarantirDadosOperacionais } from "@/hooks/use-garantir-dados-operacionais";
 import {
   forwardRef,
   useCallback,
@@ -87,6 +88,7 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
   { moduloTravado = false, moduloInicial = "debitos", onHistoricoAtualizado, onConcluida },
   ref,
 ) {
+  useGarantirDadosOperacionais("debitos");
   const { toast } = useToast();
   const { user: sessao } = useAuth();
   const { refetch } = useCadastrosStatus();

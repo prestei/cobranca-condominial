@@ -174,7 +174,6 @@ function ImportacoesPage() {
       if (!response.ok) return;
       const body = (await response.json()) as { importacoes?: Importacao[] };
       setImportacoes(Array.isArray(body.importacoes) ? body.importacoes : []);
-      void refetch();
     } catch {
       /* mantém lista anterior */
     } finally {

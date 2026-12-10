@@ -149,7 +149,7 @@ export default function UsuariosPage() {
   const { pode } = usePermissao();
   const formId = useId();
   const cadastros = useCadastros();
-  const { refetch } = useCadastrosStatus();
+  const { ensureModulo } = useCadastrosStatus();
   const usuarios = cadastros.usuarios;
   const [search, setSearch] = useState("");
   const [cargo, setCargo] = useState("todos");
@@ -177,11 +177,11 @@ export default function UsuariosPage() {
       const response = await fetch("/api/cargos", { credentials: "same-origin" });
       if (!response.ok) return;
       const body = (await response.json()) as { cargos?: Cargo[] };
-      if (body.cargos) void refetch()
+      if (body.cargos) await ensureModulo("cargos");
     } catch {
-      /* mantém catálogo local */
+      /* mantém lista anterior */
     }
-  }, [user, refetch]);
+  }, [ensureModulo, user]);
 
   const recarregarUsuarios = useCallback(async () => {
     if (!user) return;
@@ -189,11 +189,11 @@ export default function UsuariosPage() {
       const response = await fetch("/api/usuarios", { credentials: "same-origin" });
       if (!response.ok) return;
       const body = (await response.json()) as { usuarios?: UsuarioPublico[] };
-      if (body.usuarios) void refetch()
+      if (body.usuarios) await ensureModulo("usuarios");
     } catch {
-      /* mantém catálogo local */
+      /* mantém lista anterior */
     }
-  }, [user, refetch]);
+  }, [ensureModulo, user]);
 
   useEffect(() => {
     void recarregarCargos();
@@ -414,7 +414,7 @@ export default function UsuariosPage() {
       setDeleteTarget(null);
       return;
     }
-    void refetch();
+    void recarregarUsuarios();
     if (editingId === deleteTarget.id) {
       setSheetOpen(false);
       setLeaveConfirmOpen(false);
@@ -441,7 +441,7 @@ export default function UsuariosPage() {
       });
       return;
     }
-    void refetch();
+    void recarregarUsuarios();
     toast({
       variant: "success",
       title: ativo ? "Colaborador reativado" : "Colaborador desativado",
@@ -546,7 +546,7 @@ export default function UsuariosPage() {
         else if (msgLower.includes("nome")) setErrors({ nome: msg });
         return;
       }
-      void refetch();
+      void recarregarUsuarios();
       const reGerado = body.usuario.codigoRe;
       toast({
         variant: "success",
