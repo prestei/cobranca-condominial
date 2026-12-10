@@ -1,30 +1,34 @@
 import {
+  debitoEmAbertoOperacional,
   formatarData,
+  formatarMoeda,
+  hojeIso,
   persistedDebtBalanceAmount,
   type Cadastros,
   type Debito,
   type PropostaNegociacao,
 } from "@/data/catalogo";
+import { diasAtrasoDebito } from "@/lib/debitos/recorte-listagem-operacional";
+
 export type LinhaAnexoComposicaoDebito = {
-  venc: string;
-  comp: string;
-  cod: string;
-  descricao: string;
+  lancamento: string;
+  mesRef: string;
+  vencimento: string;
   valor: string;
   juros: string;
   multa: string;
-  atualiz: string;
-  honor: string;
-  total: string;
+  correcao: string;
+  procRec: string;
+  dias: string;
 };
 
 export type TotaisAnexoComposicaoDebito = {
   valor: string;
   juros: string;
   multa: string;
-  atualiz: string;
-  honor: string;
-  total: string;
+  correcao: string;
+  procRec: string;
+  dias: string;
 };
 
 export type AnexoComposicaoDebitos = {
@@ -33,18 +37,17 @@ export type AnexoComposicaoDebitos = {
   totais: TotaisAnexoComposicaoDebito;
 };
 
-/** Mesmo cabeçalho do relatório de inadimplência com composição (Superlógica). */
+/** Mesmas colunas do relatório de inadimplência da unidade. */
 const CABECALHO_COLUNAS = [
+  "Lançamento",
+  "Mês ref.",
   "Venc.",
-  "Comp.",
-  "Cód.",
-  "Descrição",
   "Valor",
   "Juros",
   "Multa",
-  "Atualiz.",
-  "Honor.",
-  "Total",
+  "Correção",
+  "Proc. / rec.",
+  "Dias",
 ] as const;
 
 export const COLUNAS_ANEXO_COMPOSICAO_DEBITOS = CABECALHO_COLUNAS;
@@ -56,20 +59,8 @@ function numeroDebito(valor: string | undefined): number {
   return Number.isFinite(n) ? n : 0;
 }
 
-function arredondarMoeda(valor: number): number {
-  return Math.round(valor * 100) / 100;
-}
-
-/** Valores sem símbolo R$ — como no PDF da administradora. */
-function numeroCelula(valor: number): string {
-  return valor.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-
-function vencimentoCurto(dataVencimento: string): string {
-  const completa = formatarData(dataVencimento);
-  const partes = completa.match(/^(\d{2}\/\d{2})\/(\d{4})$/);
-  if (partes) return `${partes[1]}/${partes[2].slice(-2)}`;
-  return completa || "—";
+function moedaCelula(valor: number): string {
+  return formatarMoeda(valor.toFixed(2));
 }
 
 function mesRefDebito(debito: Debito): string {
@@ -81,70 +72,52 @@ function mesRefDebito(debito: Debito): string {
   return ref || "—";
 }
 
-function codigoCobranca(debito: Debito): string {
-  const cod = debito.identificadorExterno?.trim();
-  return cod || "—";
-}
-
-function honorariosDebito(debito: Debito): number {
-  const total = persistedDebtBalanceAmount(debito);
-  const valor = numeroDebito(debito.valorOriginal) || numeroDebito(debito.valor);
-  const encargos =
-    valor +
-    numeroDebito(debito.juros) +
-    numeroDebito(debito.multa) +
-    numeroDebito(debito.correcao);
-  return Math.max(0, arredondarMoeda(total - encargos));
-}
-
-function montarLinha(debito: Debito): LinhaAnexoComposicaoDebito {
+function montarLinha(debito: Debito, dataBase: string): LinhaAnexoComposicaoDebito {
   const valor = numeroDebito(debito.valorOriginal) || numeroDebito(debito.valor);
   const juros = numeroDebito(debito.juros);
   const multa = numeroDebito(debito.multa);
-  const atualiz = numeroDebito(debito.correcao);
-  const honor = honorariosDebito(debito);
-  const total = persistedDebtBalanceAmount(debito);
+  const correcao = numeroDebito(debito.correcao);
+  const procRec = persistedDebtBalanceAmount(debito);
+  const dias = diasAtrasoDebito(debito, dataBase);
   return {
-    venc: vencimentoCurto(debito.dataVencimento),
-    comp: mesRefDebito(debito),
-    cod: codigoCobranca(debito),
-    descricao: debito.descricao?.trim() || "—",
-    valor: numeroCelula(valor),
-    juros: numeroCelula(juros),
-    multa: numeroCelula(multa),
-    atualiz: numeroCelula(atualiz),
-    honor: numeroCelula(honor),
-    total: numeroCelula(total),
+    lancamento: debito.descricao?.trim() || "—",
+    mesRef: mesRefDebito(debito),
+    vencimento: formatarData(debito.dataVencimento) || "—",
+    valor: moedaCelula(valor),
+    juros: moedaCelula(juros),
+    multa: moedaCelula(multa),
+    correcao: moedaCelula(correcao),
+    procRec: moedaCelula(procRec),
+    dias: dias === null ? "—" : String(dias),
   };
 }
 
 function somarTotaisDeDebitos(debitos: Debito[]): TotaisAnexoComposicaoDebito {
-  const acc = { valor: 0, juros: 0, multa: 0, atualiz: 0, honor: 0, total: 0 };
+  const acc = { valor: 0, juros: 0, multa: 0, correcao: 0, procRec: 0 };
   for (const debito of debitos) {
     acc.valor += numeroDebito(debito.valorOriginal) || numeroDebito(debito.valor);
     acc.juros += numeroDebito(debito.juros);
     acc.multa += numeroDebito(debito.multa);
-    acc.atualiz += numeroDebito(debito.correcao);
-    acc.honor += honorariosDebito(debito);
-    acc.total += persistedDebtBalanceAmount(debito);
+    acc.correcao += numeroDebito(debito.correcao);
+    acc.procRec += persistedDebtBalanceAmount(debito);
   }
   return {
-    valor: numeroCelula(acc.valor),
-    juros: numeroCelula(acc.juros),
-    multa: numeroCelula(acc.multa),
-    atualiz: numeroCelula(acc.atualiz),
-    honor: numeroCelula(acc.honor),
-    total: numeroCelula(acc.total),
+    valor: moedaCelula(acc.valor),
+    juros: moedaCelula(acc.juros),
+    multa: moedaCelula(acc.multa),
+    correcao: moedaCelula(acc.correcao),
+    procRec: moedaCelula(acc.procRec),
+    dias: "—",
   };
 }
 
 const TOTAIS_VAZIOS: TotaisAnexoComposicaoDebito = {
-  valor: numeroCelula(0),
-  juros: numeroCelula(0),
-  multa: numeroCelula(0),
-  atualiz: numeroCelula(0),
-  honor: numeroCelula(0),
-  total: numeroCelula(0),
+  valor: moedaCelula(0),
+  juros: moedaCelula(0),
+  multa: moedaCelula(0),
+  correcao: moedaCelula(0),
+  procRec: moedaCelula(0),
+  dias: "—",
 };
 
 function compararLinhasAnexo(a: Debito, b: Debito): number {
@@ -155,16 +128,18 @@ function compararLinhasAnexo(a: Debito, b: Debito): number {
   return a.id - b.id;
 }
 
-/** Monta o Anexo I (composição do débito no formato do relatório com encargos). */
+/** Monta o Anexo I com a inadimplência em aberto da unidade, no formato do relatório. */
 export function montarAnexoComposicaoDebitos(
   proposta: PropostaNegociacao,
   cadastros: Cadastros,
   tituloUnidade: string,
+  dataBase = hojeIso(),
 ): AnexoComposicaoDebitos {
-  const ids = new Set(proposta.debitoIds ?? []);
-  const debitos = cadastros.debitos.filter((item) => ids.has(item.id)).sort(compararLinhasAnexo);
+  const debitos = cadastros.debitos
+    .filter((item) => item.unidadeId === proposta.unidadeId && debitoEmAbertoOperacional(item))
+    .sort(compararLinhasAnexo);
 
-  const linhas = debitos.map((debito) => montarLinha(debito));
+  const linhas = debitos.map((debito) => montarLinha(debito, dataBase));
   const totais = debitos.length > 0 ? somarTotaisDeDebitos(debitos) : TOTAIS_VAZIOS;
 
   return {

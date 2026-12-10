@@ -13,7 +13,7 @@
 
 var MENU_TITULO_ = "Termo de acordo e confissão da dívida";
 /** Identificador da lógica do anexo (mesclagem DocumentApp, sem batchUpdate de borda). */
-var SCRIPT_BUILD_MINUTA_ = "anexo-composicao-v5-2026-12-09";
+var SCRIPT_BUILD_MINUTA_ = "anexo-inadimplencia-v6-2026-12-09";
 var DOC_MODELO_MINUTA_ID_ = "1gG6O_Z1FVy4hoC50hVZneqGBCpBSJ5OLZ11LOI1vMWo";
 
 function onOpen() {
@@ -305,29 +305,30 @@ function contarMarcadorNaSecao_(secao, pattern) {
 
 var MARCADOR_ANEXO_COMPOSICAO_ = "[ANEXO_COMPOSICAO_DEBITOS]";
 var COLUNAS_ANEXO_ = [
+  "Lançamento",
+  "Mês ref.",
   "Venc.",
-  "Comp.",
-  "Cód.",
-  "Descrição",
   "Valor",
   "Juros",
   "Multa",
-  "Atualiz.",
-  "Honor.",
-  "Total",
+  "Correção",
+  "Proc. / rec.",
+  "Dias",
 ];
-var COR_CABECALHO_TABELA_ = "#f0f3f5";
-var COR_LINHA_ZEBRA_ANEXO_ = "#eff2f5";
-var COR_RODAPE_TOTAL_ANEXO_ = "#f0f3f5";
-var COR_BORDA_LINHA_ANEXO_ = "#d4d6d8";
+var COR_CABECALHO_TABELA_ = "#ffffff";
+var COR_LINHA_ZEBRA_ANEXO_ = "#ffffff";
+var COR_RODAPE_TOTAL_ANEXO_ = "#ffffff";
+var COR_BORDA_LINHA_ANEXO_ = "#e4e6e8";
 var FONTE_TABELA_ANEXO_ = "Arial";
 var TAMANHO_FONTE_TABELA_ANEXO_PT_ = 7.5;
 var LARGURA_BORDA_HORIZONTAL_ANEXO_PT_ = 0.5;
-/** Modelo do escritório: sem grade preta (só faixa cinza do cabeçalho). */
+/** Modelo do escritório: sem grade; só o traço horizontal entre as linhas. */
 var LARGURA_BORDA_TABELA_ANEXO_PT_ = 0;
-/** Larguras aproximadas (pt) — relatório de composição (Superlógica). */
-var LARGURAS_COLUNAS_ANEXO_ = [38, 40, 44, 72, 38, 36, 36, 40, 38, 40];
-var INDICE_COLUNAS_MOEDA_ANEXO_ = 4;
+/** Lançamento mais largo; números e dias mais estreitos. */
+var LARGURAS_COLUNAS_ANEXO_ = [78, 42, 52, 58, 50, 46, 50, 64, 36];
+var INDICE_COLUNAS_MOEDA_ANEXO_ = 3;
+/** Coluna Proc. / rec. em negrito, como no relatório. */
+var INDICE_COLUNA_DESTAQUE_ANEXO_ = 7;
 
 function inserirAnexoComposicaoDebitos_(anexo, docOuId) {
   if (!anexo) return false;
@@ -395,29 +396,27 @@ function montarMatrizAnexoComposicao_(anexo) {
   for (var i = 0; i < linhas.length; i++) {
     var l = linhas[i];
     matriz.push([
-      textoCampoAnexo_(l, ["venc", "vencimento"]),
-      textoCampoAnexo_(l, ["comp", "mesRef", "competencia"]),
-      textoCampoAnexo_(l, ["cod", "codigo"]),
-      textoCampoAnexo_(l, ["descricao", "lancamento"]),
+      textoCampoAnexo_(l, ["lancamento", "descricao"]),
+      textoCampoAnexo_(l, ["mesRef", "comp", "competencia"]),
+      textoCampoAnexo_(l, ["vencimento", "venc"]),
       textoCampoAnexo_(l, ["valor"]),
       textoCampoAnexo_(l, ["juros"]),
       textoCampoAnexo_(l, ["multa"]),
-      textoCampoAnexo_(l, ["atualiz", "correcao", "atualizacao"]),
-      textoCampoAnexo_(l, ["honor", "honorarios"]),
-      textoCampoAnexo_(l, ["total"]),
+      textoCampoAnexo_(l, ["correcao", "atualiz", "atualizacao"]),
+      textoCampoAnexo_(l, ["procRec", "total", "honor", "honorarios"]),
+      textoCampoAnexo_(l, ["dias", "diasAtraso"]),
     ]);
   }
   matriz.push([
     "Total",
     "",
     "",
-    "",
     textoCampoAnexo_(totais, ["valor"]),
     textoCampoAnexo_(totais, ["juros"]),
     textoCampoAnexo_(totais, ["multa"]),
-    textoCampoAnexo_(totais, ["atualiz", "correcao"]),
-    textoCampoAnexo_(totais, ["honor", "honorarios"]),
-    textoCampoAnexo_(totais, ["total", "procRec"]),
+    textoCampoAnexo_(totais, ["correcao", "atualiz"]),
+    textoCampoAnexo_(totais, ["procRec", "total", "honor"]),
+    textoCampoAnexo_(totais, ["dias"]) || "—",
   ]);
   return matriz;
 }
@@ -509,7 +508,7 @@ function aplicarMesclagemAnexoComposicaoViaApi_(docId, numLinhas, numColunas) {
                 columnIndex: 0,
               },
               rowSpan: 1,
-              columnSpan: 4,
+              columnSpan: 3,
             },
           },
         },
@@ -558,6 +557,7 @@ function formatarTabelaAnexoComposicao_(tabela) {
     for (var c2 = 0; c2 < numColunas; c2++) {
       var celulaDados = linha.getCell(c2);
       celulaDados.setBackgroundColor(zebra ? COR_LINHA_ZEBRA_ANEXO_ : "#ffffff");
+      negritoCelula_(celulaDados, c2 === INDICE_COLUNA_DESTAQUE_ANEXO_);
       estiloFonteCelula_(celulaDados);
       var alinhLinha =
         c2 >= INDICE_COLUNAS_MOEDA_ANEXO_
@@ -575,11 +575,7 @@ function formatarTabelaAnexoComposicao_(tabela) {
     negritoCelula_(cel, true);
     estiloFonteCelula_(cel);
     var alinhTotal =
-      c3 === 0
-        ? DocumentApp.HorizontalAlignment.LEFT
-        : c3 >= INDICE_COLUNAS_MOEDA_ANEXO_
-          ? DocumentApp.HorizontalAlignment.RIGHT
-          : DocumentApp.HorizontalAlignment.LEFT;
+      c3 === 0 ? DocumentApp.HorizontalAlignment.LEFT : DocumentApp.HorizontalAlignment.RIGHT;
     alinharParagrafoCelula_(cel, alinhTotal);
   }
 
@@ -666,9 +662,12 @@ function aplicarEstiloVisualAnexoViaApi_(docId) {
           updateTextStyle: {
             range: { startIndex: bloco.startIndex, endIndex: bloco.endIndex - 1 },
             textStyle: {
-              bold: cabecalho || total,
+              bold: cabecalho || total || c === INDICE_COLUNA_DESTAQUE_ANEXO_,
               fontSize: { magnitude: TAMANHO_FONTE_TABELA_ANEXO_PT_, unit: "PT" },
-              weightedFontFamily: { fontFamily: FONTE_TABELA_ANEXO_, weight: cabecalho || total ? 700 : 400 },
+              weightedFontFamily: {
+                fontFamily: FONTE_TABELA_ANEXO_,
+                weight: cabecalho || total || c === INDICE_COLUNA_DESTAQUE_ANEXO_ ? 700 : 400,
+              },
             },
             fields: "bold,fontSize,weightedFontFamily",
           },
@@ -684,22 +683,23 @@ function aplicarEstiloVisualAnexoViaApi_(docId) {
 /** Gera a tabela de exemplo no modelo para conferir o visual. Sem diálogo. */
 function testarTabelaAnexoComposicao() {
   var anexo = {
-    tituloUnidade: "204-01 - CONDOMÍNIO RESIDENCIAL FLORATTA",
+    tituloUnidade: "Unidade",
     linhas: [
-      { venc: "10/06/26", comp: "06/2026", cod: "448011", descricao: "Cotas do Mês", valor: "310,00", juros: "14,89", multa: "6,20", atualiz: "0,00", honor: "66,22", total: "397,31" },
-      { venc: "10/06/26", comp: "06/2026", cod: "448011", descricao: "Água", valor: "68,58", juros: "3,29", multa: "1,37", atualiz: "0,00", honor: "14,65", total: "87,89" },
-      { venc: "10/07/26", comp: "07/2026", cod: "454167", descricao: "Cotas do Mês", valor: "310,00", juros: "13,30", multa: "6,21", atualiz: "0,53", honor: "66,01", total: "396,05" },
-      { venc: "10/07/26", comp: "07/2026", cod: "454167", descricao: "Água", valor: "49,40", juros: "2,12", multa: "0,99", atualiz: "0,08", honor: "10,52", total: "63,11" },
-      { venc: "10/08/26", comp: "08/2026", cod: "461077", descricao: "Cotas do Mês", valor: "310,00", juros: "10,83", multa: "6,28", atualiz: "4,17", honor: "66,26", total: "397,54" },
-      { venc: "10/08/26", comp: "08/2026", cod: "461077", descricao: "Água", valor: "48,48", juros: "1,69", multa: "0,98", atualiz: "0,65", honor: "10,36", total: "62,16" },
-      { venc: "10/09/26", comp: "09/2026", cod: "468555", descricao: "Cotas do Mês", valor: "310,00", juros: "6,86", multa: "6,30", atualiz: "4,87", honor: "65,61", total: "393,64" },
-      { venc: "10/09/26", comp: "09/2026", cod: "468555", descricao: "Água", valor: "65,41", juros: "1,45", multa: "1,33", atualiz: "1,03", honor: "13,84", total: "83,06" },
-      { venc: "10/10/26", comp: "10/2026", cod: "473163", descricao: "Cotas do Mês", valor: "310,00", juros: "3,16", multa: "6,20", atualiz: "0,00", honor: "63,87", total: "383,23" },
-      { venc: "10/10/26", comp: "10/2026", cod: "473163", descricao: "Água", valor: "80,23", juros: "0,82", multa: "1,60", atualiz: "0,00", honor: "16,53", total: "99,18" },
-      { venc: "10/11/26", comp: "11/2026", cod: "480016", descricao: "Cotas do Mês", valor: "245,00", juros: "1,29", multa: "4,90", atualiz: "0,00", honor: "50,24", total: "301,43" },
-      { venc: "10/11/26", comp: "11/2026", cod: "480016", descricao: "Água", valor: "44,77", juros: "0,24", multa: "0,90", atualiz: "0,00", honor: "9,18", total: "55,09" },
+      { lancamento: "Cotas do Mês", mesRef: "07/2025", vencimento: "08/07/2025", valor: "R$ 265,00", juros: "R$ 46,44", multa: "R$ 5,48", correcao: "R$ 8,86", procRec: "R$ 1.500,00", dias: "519" },
+      { lancamento: "Cotas do Mês", mesRef: "08/2025", vencimento: "09/08/2025", valor: "R$ 265,00", juros: "R$ 43,65", multa: "R$ 5,52", correcao: "R$ 10,99", procRec: "R$ 390,19", dias: "487" },
+      { lancamento: "Cotas do Mês", mesRef: "09/2025", vencimento: "09/09/2025", valor: "R$ 265,00", juros: "R$ 40,86", multa: "R$ 5,50", correcao: "R$ 10,00", procRec: "R$ 385,63", dias: "456" },
+      { lancamento: "Cotas do Mês", mesRef: "01/2026", vencimento: "09/01/2026", valor: "R$ 265,00", juros: "R$ 29,88", multa: "R$ 5,48", correcao: "R$ 9,15", procRec: "R$ 371,41", dias: "334" },
+      { lancamento: "Cotas do Mês", mesRef: "02/2026", vencimento: "09/02/2026", valor: "R$ 265,00", juros: "R$ 27,09", multa: "R$ 5,46", correcao: "R$ 8,03", procRec: "R$ 366,70", dias: "303" },
+      { lancamento: "Cotas do Mês", mesRef: "04/2026", vencimento: "09/04/2026", valor: "R$ 265,00", juros: "R$ 21,78", multa: "R$ 5,47", correcao: "R$ 8,62", procRec: "R$ 361,04", dias: "244" },
+      { lancamento: "Cotas do Mês", mesRef: "05/2026", vencimento: "09/05/2026", valor: "R$ 265,00", juros: "R$ 19,08", multa: "R$ 5,33", correcao: "R$ 1,34", procRec: "R$ 348,90", dias: "214" },
+      { lancamento: "Cotas do Mês", mesRef: "06/2026", vencimento: "09/06/2026", valor: "R$ 265,00", juros: "R$ 16,29", multa: "R$ 5,30", correcao: "R$ 0,00", procRec: "R$ 343,91", dias: "183" },
+      { lancamento: "Cotas do Mês", mesRef: "07/2026", vencimento: "09/07/2026", valor: "R$ 265,00", juros: "R$ 13,59", multa: "R$ 5,31", correcao: "R$ 0,45", procRec: "R$ 341,22", dias: "153" },
+      { lancamento: "Cotas do Mês", mesRef: "08/2026", vencimento: "09/08/2026", valor: "R$ 265,00", juros: "R$ 10,80", multa: "R$ 5,37", correcao: "R$ 3,57", procRec: "R$ 341,69", dias: "122" },
+      { lancamento: "Cotas do Mês", mesRef: "09/2026", vencimento: "09/09/2026", valor: "R$ 265,00", juros: "R$ 8,01", multa: "R$ 5,38", correcao: "R$ 4,16", procRec: "R$ 339,06", dias: "91" },
+      { lancamento: "Cotas do Mês", mesRef: "10/2026", vencimento: "09/10/2026", valor: "R$ 265,00", juros: "R$ 5,31", multa: "R$ 5,30", correcao: "R$ 0,00", procRec: "R$ 330,73", dias: "61" },
+      { lancamento: "Cotas do Mês", mesRef: "11/2026", vencimento: "09/11/2026", valor: "R$ 265,00", juros: "R$ 2,52", multa: "R$ 5,30", correcao: "R$ 0,00", procRec: "R$ 327,38", dias: "30" },
     ],
-    totais: { valor: "2.151,87", juros: "59,94", multa: "43,26", atualiz: "11,33", honor: "453,29", total: "2.719,69" },
+    totais: { valor: "R$ 3.445,00", juros: "R$ 285,30", multa: "R$ 70,20", correcao: "R$ 65,17", procRec: "R$ 5.747,86", dias: "—" },
   };
   var doc = DocumentApp.openById(DOC_MODELO_MINUTA_ID_);
   var resultado = inserirAnexoComposicaoDebitosNoDoc_(anexo, doc);
