@@ -10,6 +10,8 @@ import {
   PERMISSAO_JSON_ADVOGADO,
   PERMISSAO_JSON_ATENDENTE,
 } from "../src/server/services/permissions/seeds";
+import { extrairIdGoogleDocumento } from "../src/server/services/minutas/google-document";
+import { MINUTA_PADRAO_FABRICA_ID } from "../src/server/services/minutas/ids";
 
 const prisma = new PrismaClient();
 
@@ -79,6 +81,15 @@ const USERS = [
   },
 ] as const;
 
+/** Modelo oficial do escritório (Google Docs). */
+const MINUTA_PADRAO_LINK_GOOGLE_DOCS =
+  "https://docs.google.com/document/d/1gG6O_Z1FVy4hoC50hVZneqGBCpBSJ5OLZ11LOI1vMWo/edit";
+
+const MINUTA_PADRAO_GOOGLE_DOCUMENT_ID = extrairIdGoogleDocumento(MINUTA_PADRAO_LINK_GOOGLE_DOCS);
+if (!MINUTA_PADRAO_GOOGLE_DOCUMENT_ID) {
+  throw new Error("Link da minuta padrão inválido no seed.");
+}
+
 async function alinharSequences() {
   await prisma.$executeRawUnsafe(
     `SELECT setval(pg_get_serial_sequence('role', 'id'), GREATEST((SELECT MAX(id) FROM role), 1))`,
@@ -123,8 +134,28 @@ async function main() {
     });
   }
 
+  await prisma.agreementMinutaTemplate.upsert({
+    where: { id: MINUTA_PADRAO_FABRICA_ID },
+    create: {
+      id: MINUTA_PADRAO_FABRICA_ID,
+      title: "Termo de acordo extrajudicial e confissão de dívida",
+      type: "termo_acordo_extrajudicial",
+      googleDocumentId: MINUTA_PADRAO_GOOGLE_DOCUMENT_ID,
+      isDefault: true,
+      createdById: 1,
+    },
+    update: {
+      title: "Termo de acordo extrajudicial e confissão de dívida",
+      type: "termo_acordo_extrajudicial",
+      googleDocumentId: MINUTA_PADRAO_GOOGLE_DOCUMENT_ID,
+      isDefault: true,
+    },
+  });
+
   await alinharSequences();
-  console.log(`Seed OK: ${ROLES.length} cargos + ${USERS.length} colaboradores.`);
+  console.log(
+    `Seed OK: ${ROLES.length} cargos, ${USERS.length} colaboradores, minuta padrão (Google Docs).`,
+  );
 }
 
 main()
