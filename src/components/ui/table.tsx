@@ -479,7 +479,8 @@ export function TableHead({
     );
   }
 
-  const headClass = `min-w-0 whitespace-nowrap px-md py-md text-label-lg text-primary-container ${alignClass[align]} ${className ?? ""}`;
+  const headWrapClass = tableFitsContainer ? "truncate" : "whitespace-nowrap";
+  const headClass = `min-w-0 ${headWrapClass} px-md py-md text-label-lg text-primary-container ${alignClass[align]} ${className ?? ""}`;
 
   if (!sortable) {
     return (
@@ -493,7 +494,7 @@ export function TableHead({
     <button
         type="button"
         onClick={onSort}
-        className={`inline-flex max-w-full cursor-pointer items-center gap-0.5 whitespace-nowrap rounded-sm text-label-lg text-primary-container transition-colors hover:text-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass ${align === "center" ? "mx-auto" : ""}`}
+        className={`inline-flex max-w-full cursor-pointer items-center gap-0.5 rounded-sm text-label-lg text-primary-container transition-colors hover:text-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass ${tableFitsContainer ? "min-w-0 truncate" : "whitespace-nowrap"} ${align === "center" ? "mx-auto" : ""}`}
         aria-label={
           sortDirection === "asc"
             ? `Ordenar ${children} decrescente`
@@ -560,6 +561,8 @@ export type TableAction = {
   onSelect: () => void;
   icon?: LucideIcon;
   destructive?: boolean;
+  /** Rótulo de grupo no menu (não clicável). */
+  section?: boolean;
 };
 
 type TableActionsButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "type" | "children"> & {
@@ -584,7 +587,7 @@ export function TableActionsButton({
     () => true,
     () => false,
   );
-  const hasMenu = Boolean(actions?.length);
+  const hasMenu = Boolean(actions?.some((item) => !item.section));
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -704,23 +707,35 @@ export function TableActionsButton({
               onKeyDown={onMenuKeyDown}
               className="fixed z-40 min-w-40 overflow-hidden rounded-lg border border-border-subtle bg-surface-card py-xs shadow-popover"
             >
-              {actions?.map((action) => (
-                <button
-                  key={action.label}
-                  type="button"
-                  role="menuitem"
-                  className={`flex min-h-11 w-full cursor-pointer items-center gap-sm px-md text-left text-body-md hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brass ${
-                    action.destructive ? "text-status-critical" : "text-on-surface"
-                  }`}
-                  onClick={() => {
-                    setOpen(false);
-                    action.onSelect();
-                  }}
-                >
-                  {action.icon ? <Icon icon={action.icon} size="sm" /> : null}
-                  {action.label}
-                </button>
-              ))}
+              {actions?.map((action, index) =>
+                action.section ? (
+                  <div
+                    key={`${index}-${action.label}`}
+                    role="presentation"
+                    className={`truncate px-md py-xs text-label-sm font-semibold uppercase tracking-wide text-on-surface-variant ${
+                      index > 0 ? "mt-xs border-t border-border-subtle pt-sm" : ""
+                    }`}
+                  >
+                    {action.label}
+                  </div>
+                ) : (
+                  <button
+                    key={`${index}-${action.label}`}
+                    type="button"
+                    role="menuitem"
+                    className={`flex min-h-11 w-full cursor-pointer items-center gap-sm px-md text-left text-body-md hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brass ${
+                      action.destructive ? "text-status-critical" : "text-on-surface"
+                    }`}
+                    onClick={() => {
+                      setOpen(false);
+                      action.onSelect();
+                    }}
+                  >
+                    {action.icon ? <Icon icon={action.icon} size="sm" /> : null}
+                    {action.label}
+                  </button>
+                ),
+              )}
             </div>,
             document.body,
           )

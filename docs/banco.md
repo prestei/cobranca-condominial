@@ -27,7 +27,7 @@ Modelo lógico do sistema de cobrança condominial. O desenho é genérico: os t
 | [audit_log](#audit_log) | Auditoria de alteração |
 | [internal_notification](#internal_notification) | Notificação in-app (T34) |
 | [notification_failure](#notification_failure) | Falha ao emitir notificação (T34) |
-| [user_push_token](#user_push_token) | Token FCM por colaborador (push web T34) |
+| [user_push_token](#user_push_token) | Legado (push web removido); tabela mantida no schema |
 | [app_setting](#app_setting) | Configurações de app (chave/valor JSON) |
 | [whatsapp_disparo_lote](#whatsapp_disparo_lote) | Lote de disparo WhatsApp em revisão/envio |
 | [whatsapp_disparo_item](#whatsapp_disparo_item) | Destino por unidade no lote |
@@ -533,7 +533,7 @@ Falhas ao emitir notificação (não bloqueia fluxo principal).
 
 ## user_push_token
 
-Tokens FCM registrados por colaborador para push web (T34). Migration `20261113130000_user_push_token`.
+Tabela legada; não há mais código que registre ou consulte tokens. Migration `20261113130000_user_push_token`.
 
 | Coluna | Tipo | Nulo | Restrição | Descrição |
 | --- | --- | --- | --- | --- |

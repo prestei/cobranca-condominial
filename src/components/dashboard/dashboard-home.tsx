@@ -12,14 +12,10 @@ import { tituloInicio, usuarioSessaoApp } from "@/data/catalogo";
 import { useAuth } from "@/context/auth-context";
 import { useCadastros } from "@/context/cadastros-context";
 import type { DashboardPayload } from "@/shared/types/dashboard";
+import { resolverPeriodo, type PeriodValue } from "@/lib/periodo";
 import { DashboardAdministradoraView } from "@/components/dashboard/dashboard-administradora-view";
 import { DashboardAtendenteView } from "@/components/dashboard/dashboard-atendente-view";
 import { DashboardAdvogadoView } from "@/components/dashboard/dashboard-advogado-view";
-
-const descricaoPorPerfil = {
-  administradora: "Visão da carteira, operação da equipe e retornos.",
-  advogado: "Condomínios sob sua responsabilidade e indicadores de inadimplência.",
-} as const;
 
 export function DashboardHome() {
   const router = useRouter();
@@ -29,13 +25,21 @@ export function DashboardHome() {
   const [dados, setDados] = useState<DashboardPayload | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(true);
+  const [periodoAdmin, setPeriodoAdmin] = useState<PeriodValue>({ preset: "30", de: "", ate: "" });
 
   const carregar = useCallback(async () => {
     if (!sessao?.userId) return;
     setCarregando(true);
     setErro(null);
     try {
-      const response = await fetch("/api/dashboard", { credentials: "same-origin" });
+      const hoje = new Date().toISOString().slice(0, 10);
+      const { inicio, fim } = resolverPeriodo(periodoAdmin, hoje);
+      const params = new URLSearchParams();
+      if (fim) params.set("dataBase", fim);
+      if (inicio) params.set("operacaoDe", inicio);
+      if (fim) params.set("operacaoAte", fim);
+      const query = params.toString();
+      const response = await fetch(`/api/dashboard${query ? `?${query}` : ""}`, { credentials: "same-origin" });
       const contentType = response.headers.get("content-type") ?? "";
       if (!contentType.includes("application/json")) {
         if (response.status === 401) {
@@ -69,7 +73,7 @@ export function DashboardHome() {
     } finally {
       setCarregando(false);
     }
-  }, [router, sessao?.userId]);
+  }, [router, sessao?.userId, periodoAdmin]);
 
   useEffect(() => {
     if (sessaoCarregando) return;
@@ -80,27 +84,24 @@ export function DashboardHome() {
     void carregar();
   }, [carregar, router, sessao?.userId, sessaoCarregando]);
 
-  const chaveGrafico = dados ? `dash|${dados.perfil}|${dados.dataBase}` : "dash";
+  const chaveGrafico = dados
+    ? `dash|${dados.perfil}|${dados.dataBase}|${dados.operacao?.periodo.inicio ?? ""}|${dados.operacao?.periodo.fim ?? ""}`
+    : "dash";
   const perfilAtendente = !carregando && !erro && dados?.perfil === "atendente";
   const perfilAdvogado = !carregando && !erro && dados?.perfil === "advogado";
-  const perfilOutro =
-    !carregando && !erro && dados && (dados.perfil === "administradora" || dados.perfil === "advogado");
+  const perfilAdministradora = !carregando && !erro && dados?.perfil === "administradora";
 
   return (
     <WorkspaceShell>
-      {perfilAtendente || perfilAdvogado ? null : (
+      {perfilAtendente || perfilAdvogado || perfilAdministradora ? null : (
         <PageHeader
           icon={LayoutDashboard}
           title={tituloInicio(usuario.name)}
-          description={
-            perfilOutro
-              ? descricaoPorPerfil[dados.perfil]
-              : "Visão operacional da carteira."
-          }
+          description="Visão operacional da carteira."
         />
       )}
       <PageContent className="flex flex-col gap-xl">
-        {carregando ? <SkeletonDashboard metrics={4} panels={2} label="Carregando dashboard" /> : null}
+        {carregando ? <SkeletonDashboard label="Carregando dashboard" /> : null}
 
         {!carregando && erro ? (
           <Alert variant="error" title="Erro ao carregar">
@@ -114,7 +115,13 @@ export function DashboardHome() {
         ) : null}
 
         {!carregando && !erro && dados?.perfil === "administradora" ? (
-          <DashboardAdministradoraView dados={dados} chaveGrafico={chaveGrafico} />
+          <DashboardAdministradoraView
+            dados={dados}
+            chaveGrafico={chaveGrafico}
+            nomeUsuario={usuario.name}
+            periodo={periodoAdmin}
+            onPeriodoChange={setPeriodoAdmin}
+          />
         ) : null}
 
         {perfilAtendente && dados?.perfil === "atendente" ? (

@@ -157,8 +157,8 @@ export function AcordoEtapasBlock({ proposta, podeRegistrar, onChanged, classNam
       aria-label="Passo a passo do atendimento"
       className={["flex min-w-0 flex-col gap-md", className].filter(Boolean).join(" ")}
     >
-      <div className="flex flex-wrap items-center justify-between gap-sm">
-        <h2 className="flex items-center gap-sm text-headline-sm text-on-surface">
+      <div className="flex flex-col gap-sm min-[768px]:flex-row min-[768px]:flex-wrap min-[768px]:items-center min-[768px]:justify-between">
+        <h2 className="flex items-center gap-sm text-body-md font-semibold text-on-surface min-[768px]:text-headline-sm min-[768px]:font-semibold">
           <Icon icon={ListChecks} size="md" className="text-primary-container" aria-hidden />
           Passo a passo do atendimento
         </h2>

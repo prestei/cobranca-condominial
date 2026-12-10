@@ -40,7 +40,6 @@ import { useAuth } from "@/context/auth-context";
 import { retornoPendente, usuarioSessaoApp } from "@/data/catalogo";
 import { useCadastros } from "@/context/cadastros-context";
 import { useBrowserNotificationReminders } from "@/hooks/use-browser-notification-reminders";
-import { useFirebasePush } from "@/hooks/use-firebase-push";
 import { useNotificationAction } from "@/hooks/use-notification-action";
 import { useNotificationSound } from "@/hooks/use-notification-sound";
 import { useNotificacoes, type NotificacaoUi } from "@/hooks/use-notificacoes";
@@ -252,10 +251,6 @@ function WorkspaceShellInner({ children }: { children: ReactNode }) {
   const [sheetNotificacaoAberto, setSheetNotificacaoAberto] = useState(false);
   useNotificationSound(naoLidas, carregando);
   useBrowserNotificationReminders(itens, carregando);
-  const recarregarNotificacoes = useCallback(() => {
-    void recarregar();
-  }, [recarregar]);
-  useFirebasePush(recarregarNotificacoes);
   const seguirNotificacao = useNotificationAction({ abrirNotificacao, lerNotificacao, router });
 
   const rotaAtendimentos =

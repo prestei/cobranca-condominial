@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { Scale } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { FormSteps } from "@/components/ui/form-steps";
+import { Scale, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import {
   Sheet,
@@ -11,31 +10,21 @@ import {
   SheetClose,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetFooterForm,
   SheetForm,
   SheetHeader,
   SheetHeaderIcon,
   SheetHeaderLead,
   SheetHeaderText,
-  SheetPanel,
   SheetTitle,
 } from "@/components/ui/sheet";
 import type { EncaminhamentoJuridicoAcaoFormHandle } from "@/components/juridico/encaminhamento-juridico-acao-form";
 import { EncaminhamentoJuridicoPainelDetalhe } from "@/components/juridico/encaminhamento-juridico-painel-detalhe";
-import { acaoRapidaKanban, indicePassoKanban, PASSOS_FLUXO_KANBAN_JURIDICO } from "@/lib/juridico/kanban-colunas";
+import { acaoRapidaKanban } from "@/lib/juridico/kanban-colunas";
 import { valorDebitosEncaminhamento } from "@/lib/juridico/helpers";
 import { formatarMoeda, nomeCondominio, type Cadastros } from "@/data/catalogo";
 import type { EncaminhamentoJuridicoDetalhe } from "@/shared/types/juridico";
-
-const badgeStatus: Record<string, "success" | "secondary" | "error" | "neutral"> = {
-  Encaminhado: "secondary",
-  "Em análise": "secondary",
-  "Documentação pendente": "neutral",
-  "Aguardando decisão": "secondary",
-  "Pronto para ajuizamento": "success",
-  "Retornado à cobrança amigável": "neutral",
-  Arquivado: "neutral",
-};
 
 function identificacaoUnidade(unidadeId: number, cadastros: Cadastros) {
   return cadastros.unidades.find((u) => u.id === unidadeId)?.identificacao?.trim() || "—";
@@ -53,7 +42,7 @@ type Props = {
   onSalvo?: () => void;
 };
 
-/** Resumo do caso (Kanban): resumo, ação, histórico e documentos no mesmo sheet. */
+/** Resumo do caso (Kanban): resumo, ação e documentos no mesmo sheet. */
 export function EncaminhamentoJuridicoDetalheSheet({
   item,
   open,
@@ -66,7 +55,7 @@ export function EncaminhamentoJuridicoDetalheSheet({
 }: Props) {
   const tituloId = useId();
   const acaoFormRef = useRef<EncaminhamentoJuridicoAcaoFormHandle>(null);
-  const [aba, setAba] = useState<"resumo" | "acao" | "historico" | "documentos">("resumo");
+  const [aba, setAba] = useState<"resumo" | "acao" | "documentos">("resumo");
   const [salvandoAcao, setSalvandoAcao] = useState(false);
 
   const titulo = item ? nomeCondominio(item.condominioId, cadastros) : "Caso jurídico";
@@ -88,7 +77,7 @@ export function EncaminhamentoJuridicoDetalheSheet({
     item!.status !== "Aguardando aprovação" &&
     item!.status !== "Rejeitado";
 
-  const exibirRodapeAcao = podeRegistrarAcao && aba === "acao";
+  const exibirSalvarAcao = podeRegistrarAcao && aba === "acao";
 
   function handleSalvo() {
     onSalvo?.();
@@ -117,22 +106,15 @@ export function EncaminhamentoJuridicoDetalheSheet({
 
         {item ? (
           <SheetForm
-            className="min-h-0 flex-1"
+            className="flex min-h-0 flex-1 flex-col"
             onSubmit={(event) => {
               event.preventDefault();
-              if (exibirRodapeAcao) {
+              if (exibirSalvarAcao) {
                 void acaoFormRef.current?.submit();
               }
             }}
           >
             <SheetBody className="gap-md">
-              <div className="flex flex-wrap items-center justify-between gap-sm">
-                <p className="text-label-md text-on-surface">Andamento do caso</p>
-                <Badge variant={badgeStatus[item.status] ?? "secondary"}>{item.status}</Badge>
-              </div>
-              <SheetPanel className="px-sm py-md">
-                <FormSteps steps={PASSOS_FLUXO_KANBAN_JURIDICO} current={indicePassoKanban(item.status)} />
-              </SheetPanel>
               <EncaminhamentoJuridicoPainelDetalhe
                 item={item}
                 cadastros={cadastros}
@@ -149,13 +131,20 @@ export function EncaminhamentoJuridicoDetalheSheet({
                 onAtualizado={handleAtualizado}
               />
             </SheetBody>
-            {exibirRodapeAcao ? (
+            {exibirSalvarAcao ? (
               <SheetFooterForm
                 onClose={() => onOpenChange(false)}
                 saveLabel={salvandoAcao ? "Salvando…" : "Salvar ação"}
                 saveDisabled={salvandoAcao}
               />
-            ) : null}
+            ) : (
+              <SheetFooter>
+                <Button type="button" variant="outline" className="gap-sm" onClick={() => onOpenChange(false)}>
+                  <X className="size-4 shrink-0" strokeWidth={2.5} aria-hidden />
+                  Fechar
+                </Button>
+              </SheetFooter>
+            )}
           </SheetForm>
         ) : null}
       </SheetContent>

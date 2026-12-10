@@ -143,8 +143,10 @@ import {
   montarResumoPainelUnidade,
 } from "@/lib/debitos/painel-unidade";
 import { exportarCsv, exportarExcel, exportarPdf } from "@/lib/exportar";
+import { aplicarMascaraMoedaPtBr } from "@/lib/moeda-input";
 
 const etapas = ["Identificação", "Valores e acréscimos", "Pagamento"] as const;
+const gradeFormularioDupla = "grid grid-cols-1 gap-md min-[480px]:grid-cols-2";
 type ErroCampo =
   | "condominioId"
   | "unidadeId"
@@ -163,6 +165,27 @@ type ErroCampo =
   | "justificativaPrescricao";
 function moeda(valor: number) {
   return valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+}
+
+function mascaraMoedaParaApi(valor: string): string {
+  const limpo = valor.trim().replace(/\s/g, "").replace(/\./g, "").replace(",", ".");
+  const numero = Number(limpo);
+  if (!Number.isFinite(numero) || numero < 0) return "";
+  return numero.toFixed(2);
+}
+
+function decimalApiParaMascaraMoeda(valor: string | undefined): string {
+  const bruto = (valor ?? "").trim();
+  if (!bruto) return "";
+  const numero = Number(bruto.replace(",", "."));
+  if (!Number.isFinite(numero)) return bruto;
+  return aplicarMascaraMoedaPtBr(String(Math.round(numero * 100)));
+}
+
+function aplicarMascaraReferenciaMesAno(valor: string): string {
+  const digitos = valor.replace(/\D/g, "").slice(0, 6);
+  if (digitos.length <= 2) return digitos;
+  return `${digitos.slice(0, 2)}/${digitos.slice(2)}`;
 }
 
 function corpoAtualizacaoDebito(
@@ -203,15 +226,15 @@ function debitoParaFormulario(item: Debito) {
     referencia: item.referencia ?? "",
     descricao: item.descricao ?? "",
     dataVencimento: item.dataVencimento ?? "",
-    valor: item.valor ?? "",
-    valorOriginal: item.valorOriginal ?? "",
-    multa: item.multa ?? "",
-    juros: item.juros ?? "",
-    correcao: item.correcao ?? "",
-    valorAtualizado: item.valorAtualizado ?? "",
+    valor: decimalApiParaMascaraMoeda(item.valor),
+    valorOriginal: decimalApiParaMascaraMoeda(item.valorOriginal),
+    multa: decimalApiParaMascaraMoeda(item.multa),
+    juros: decimalApiParaMascaraMoeda(item.juros),
+    correcao: decimalApiParaMascaraMoeda(item.correcao),
+    valorAtualizado: decimalApiParaMascaraMoeda(item.valorAtualizado),
     status: item.status ?? "",
     dataPagamento: item.dataPagamento ?? "",
-    valorPago: item.valorPago ?? "",
+    valorPago: decimalApiParaMascaraMoeda(item.valorPago),
     origem: item.origem ?? "",
     identificadorExterno: item.identificadorExterno ?? "",
     situacaoInadimplencia: situacaoInadimplenciaDebito(item),
@@ -248,7 +271,6 @@ const formularioVazioBase = {
 
 const formularioVazio: FormDebitoState = formularioVazioBase;
 
-const dinheiro = /^\d+([.,]\d{1,2})?$/;
 const periodoTodos: PeriodValue = { preset: "todos", de: "", ate: "" };
 
 function DebitosPage() {
@@ -1030,7 +1052,7 @@ function DebitosPage() {
     const camposValor = ["valor", "valorOriginal", "multa", "juros", "correcao", "valorAtualizado", "valorPago"] as const;
     for (const campo of camposValor) {
       const raw = form[campo].trim();
-      if (raw && !dinheiro.test(raw)) nextErrors[campo] = "Informe um valor com até duas casas.";
+      if (raw && !mascaraMoedaParaApi(raw)) nextErrors[campo] = "Informe um valor com até duas casas.";
     }
 
     const daEtapa: Partial<Record<ErroCampo, string>> = {};
@@ -1082,22 +1104,25 @@ function DebitosPage() {
 
     await sincronizarCadastrosRelacionados();
 
-    const canon = (value: string) => value.trim().replace(",", ".");
+    const canonMoeda = (value: string) => {
+      const trimmed = value.trim();
+      return trimmed ? mascaraMoedaParaApi(trimmed) : "";
+    };
     const saved = {
       condominioId: Number(form.condominioId),
       unidadeId: Number(form.unidadeId),
       referencia,
       descricao: form.descricao.trim(),
       dataVencimento: form.dataVencimento,
-      valor: canon(form.valor),
-      valorOriginal: canon(form.valorOriginal),
-      multa: canon(form.multa),
-      juros: canon(form.juros),
-      correcao: canon(form.correcao),
-      valorAtualizado: canon(form.valorAtualizado),
+      valor: canonMoeda(form.valor),
+      valorOriginal: canonMoeda(form.valorOriginal),
+      multa: canonMoeda(form.multa),
+      juros: canonMoeda(form.juros),
+      correcao: canonMoeda(form.correcao),
+      valorAtualizado: canonMoeda(form.valorAtualizado),
       status: form.status,
       dataPagamento: quitado ? form.dataPagamento : "",
-      valorPago: quitado ? canon(form.valorPago) : "",
+      valorPago: quitado ? canonMoeda(form.valorPago) : "",
       origem: form.origem,
       identificadorExterno: form.identificadorExterno.trim(),
       situacaoInadimplencia: form.situacaoInadimplencia,
@@ -1682,61 +1707,97 @@ function DebitosPage() {
                       ))}
                     </Select>
                   </FormField>
-                  <FormField label="Referência" htmlFor={`${formId}-referencia`} required error={errors.referencia}>
-                    <Input
-                      id={`${formId}-referencia`}
-                      icon={Hash}
-                      value={form.referencia}
-                      invalid={Boolean(errors.referencia)}
-                      onChange={(event) => setForm((current) => ({ ...current, referencia: event.target.value }))}
-                    />
-                  </FormField>
-                  <FormField label="Descrição" htmlFor={`${formId}-descricao`}>
-                    <Input
-                      id={`${formId}-descricao`}
-                      icon={FileText}
-                      value={form.descricao}
-                      onChange={(event) => setForm((current) => ({ ...current, descricao: event.target.value }))}
-                    />
-                  </FormField>
-                  <FormField label="Origem" htmlFor={`${formId}-origem`}>
-                    <Select
-                      id={`${formId}-origem`}
-                      icon={Layers}
-                      value={form.origem}
-                      onChange={(event) => setForm((current) => ({ ...current, origem: event.target.value }))}
-                    >
-                      <option value="">Selecione</option>
-                      {origensDebito.map((item) => (
-                        <option key={item} value={item}>
-                          {item}
-                        </option>
-                      ))}
-                    </Select>
-                  </FormField>
-                  <FormField label="Identificador externo" htmlFor={`${formId}-externo`}>
-                    <Input
-                      id={`${formId}-externo`}
-                      icon={Link2}
-                      value={form.identificadorExterno}
-                      onChange={(event) =>
-                        setForm((current) => ({ ...current, identificadorExterno: event.target.value }))
-                      }
-                    />
-                  </FormField>
+                  <div className={gradeFormularioDupla}>
+                    <FormField label="Referência" htmlFor={`${formId}-referencia`} required error={errors.referencia}>
+                      <Input
+                        id={`${formId}-referencia`}
+                        icon={Hash}
+                        inputMode="numeric"
+                        placeholder="MM/AAAA"
+                        value={form.referencia}
+                        invalid={Boolean(errors.referencia)}
+                        onChange={(event) =>
+                          setForm((current) => ({
+                            ...current,
+                            referencia: aplicarMascaraReferenciaMesAno(event.target.value),
+                          }))
+                        }
+                      />
+                    </FormField>
+                    <FormField label="Descrição" htmlFor={`${formId}-descricao`}>
+                      <Input
+                        id={`${formId}-descricao`}
+                        icon={FileText}
+                        value={form.descricao}
+                        onChange={(event) => setForm((current) => ({ ...current, descricao: event.target.value }))}
+                      />
+                    </FormField>
+                  </div>
+                  <div className={gradeFormularioDupla}>
+                    <FormField label="Origem" htmlFor={`${formId}-origem`}>
+                      <Select
+                        id={`${formId}-origem`}
+                        icon={Layers}
+                        value={form.origem}
+                        onChange={(event) => setForm((current) => ({ ...current, origem: event.target.value }))}
+                      >
+                        <option value="">Selecione</option>
+                        {origensDebito.map((item) => (
+                          <option key={item} value={item}>
+                            {item}
+                          </option>
+                        ))}
+                      </Select>
+                    </FormField>
+                    <FormField label="Identificador externo" htmlFor={`${formId}-externo`}>
+                      <Input
+                        id={`${formId}-externo`}
+                        icon={Link2}
+                        value={form.identificadorExterno}
+                        onChange={(event) =>
+                          setForm((current) => ({ ...current, identificadorExterno: event.target.value }))
+                        }
+                      />
+                    </FormField>
+                  </div>
                 </>
               ) : step === 1 ? (
                 <>
-                  <FormField label="Vencimento" htmlFor={`${formId}-vencimento`} required error={errors.dataVencimento}>
-                    <Input
-                      id={`${formId}-vencimento`}
-                      icon={Calendar}
-                      type="date"
-                      value={form.dataVencimento}
-                      invalid={Boolean(errors.dataVencimento)}
-                      onChange={(event) => setForm((current) => ({ ...current, dataVencimento: event.target.value }))}
-                    />
-                  </FormField>
+                  <div className={gradeFormularioDupla}>
+                    <FormField label="Vencimento" htmlFor={`${formId}-vencimento`} required error={errors.dataVencimento}>
+                      <Input
+                        id={`${formId}-vencimento`}
+                        icon={Calendar}
+                        type="date"
+                        value={form.dataVencimento}
+                        invalid={Boolean(errors.dataVencimento)}
+                        onChange={(event) => setForm((current) => ({ ...current, dataVencimento: event.target.value }))}
+                      />
+                    </FormField>
+                    <FormField label="Situação" htmlFor={`${formId}-status`} required error={errors.status}>
+                      <Select
+                        id={`${formId}-status`}
+                        icon={Flag}
+                        value={form.status}
+                        invalid={Boolean(errors.status)}
+                        onChange={(event) => {
+                          const status = event.target.value;
+                          setForm((current) => ({
+                            ...current,
+                            status,
+                            ...(status !== "Pago" ? { dataPagamento: "", valorPago: "" } : {}),
+                          }));
+                        }}
+                      >
+                        <option value="">Selecione</option>
+                        {statusDebito.map((item) => (
+                          <option key={item} value={item}>
+                            {item}
+                          </option>
+                        ))}
+                      </Select>
+                    </FormField>
+                  </div>
                   {form.condominioId && form.dataVencimento ? (() => {
                     const metricas = computeDelinquencyTrackingForDebt(
                       Number(form.condominioId),
@@ -1760,29 +1821,6 @@ function DebitosPage() {
                       </div>
                     );
                   })() : null}
-                  <FormField label="Situação" htmlFor={`${formId}-status`} required error={errors.status}>
-                    <Select
-                      id={`${formId}-status`}
-                      icon={Flag}
-                      value={form.status}
-                      invalid={Boolean(errors.status)}
-                      onChange={(event) => {
-                        const status = event.target.value;
-                        setForm((current) => ({
-                          ...current,
-                          status,
-                          ...(status !== "Pago" ? { dataPagamento: "", valorPago: "" } : {}),
-                        }));
-                      }}
-                    >
-                      <option value="">Selecione</option>
-                      {statusDebito.map((item) => (
-                        <option key={item} value={item}>
-                          {item}
-                        </option>
-                      ))}
-                    </Select>
-                  </FormField>
                   <FormField
                     label="Situação da inadimplência"
                     htmlFor={`${formId}-situacao-inadimplencia`}
@@ -1831,66 +1869,96 @@ function DebitosPage() {
                       />
                     </FormField>
                   ) : null}
-                  <FormField label="Valor" htmlFor={`${formId}-valor`} error={errors.valor}>
-                    <Input
-                      id={`${formId}-valor`}
-                      icon={Wallet}
-                      inputMode="decimal"
-                      value={form.valor}
-                      invalid={Boolean(errors.valor)}
-                      onChange={(event) => setForm((current) => ({ ...current, valor: event.target.value }))}
-                    />
-                  </FormField>
-                  <FormField label="Valor original" htmlFor={`${formId}-original`} error={errors.valorOriginal}>
-                    <Input
-                      id={`${formId}-original`}
-                      icon={Wallet}
-                      inputMode="decimal"
-                      value={form.valorOriginal}
-                      invalid={Boolean(errors.valorOriginal)}
-                      onChange={(event) => setForm((current) => ({ ...current, valorOriginal: event.target.value }))}
-                    />
-                  </FormField>
-                  <FormField label="Multa" htmlFor={`${formId}-multa`} error={errors.multa}>
-                    <Input
-                      id={`${formId}-multa`}
-                      icon={Percent}
-                      inputMode="decimal"
-                      value={form.multa}
-                      invalid={Boolean(errors.multa)}
-                      onChange={(event) => setForm((current) => ({ ...current, multa: event.target.value }))}
-                    />
-                  </FormField>
-                  <FormField label="Juros" htmlFor={`${formId}-juros`} error={errors.juros}>
-                    <Input
-                      id={`${formId}-juros`}
-                      icon={Percent}
-                      inputMode="decimal"
-                      value={form.juros}
-                      invalid={Boolean(errors.juros)}
-                      onChange={(event) => setForm((current) => ({ ...current, juros: event.target.value }))}
-                    />
-                  </FormField>
-                  <FormField label="Correção" htmlFor={`${formId}-correcao`} error={errors.correcao}>
-                    <Input
-                      id={`${formId}-correcao`}
-                      icon={Percent}
-                      inputMode="decimal"
-                      value={form.correcao}
-                      invalid={Boolean(errors.correcao)}
-                      onChange={(event) => setForm((current) => ({ ...current, correcao: event.target.value }))}
-                    />
-                  </FormField>
-                  <FormField label="Valor atualizado" htmlFor={`${formId}-atualizado`} error={errors.valorAtualizado}>
-                    <Input
-                      id={`${formId}-atualizado`}
-                      icon={Wallet}
-                      inputMode="decimal"
-                      value={form.valorAtualizado}
-                      invalid={Boolean(errors.valorAtualizado)}
-                      onChange={(event) => setForm((current) => ({ ...current, valorAtualizado: event.target.value }))}
-                    />
-                  </FormField>
+                  <div className={gradeFormularioDupla}>
+                    <FormField label="Valor" htmlFor={`${formId}-valor`} error={errors.valor}>
+                      <Input
+                        id={`${formId}-valor`}
+                        icon={Wallet}
+                        inputMode="numeric"
+                        placeholder="0,00"
+                        value={form.valor}
+                        invalid={Boolean(errors.valor)}
+                        onChange={(event) =>
+                          setForm((current) => ({ ...current, valor: aplicarMascaraMoedaPtBr(event.target.value) }))
+                        }
+                      />
+                    </FormField>
+                    <FormField label="Valor original" htmlFor={`${formId}-original`} error={errors.valorOriginal}>
+                      <Input
+                        id={`${formId}-original`}
+                        icon={Wallet}
+                        inputMode="numeric"
+                        placeholder="0,00"
+                        value={form.valorOriginal}
+                        invalid={Boolean(errors.valorOriginal)}
+                        onChange={(event) =>
+                          setForm((current) => ({
+                            ...current,
+                            valorOriginal: aplicarMascaraMoedaPtBr(event.target.value),
+                          }))
+                        }
+                      />
+                    </FormField>
+                  </div>
+                  <div className={gradeFormularioDupla}>
+                    <FormField label="Multa" htmlFor={`${formId}-multa`} error={errors.multa}>
+                      <Input
+                        id={`${formId}-multa`}
+                        icon={Percent}
+                        inputMode="numeric"
+                        placeholder="0,00"
+                        value={form.multa}
+                        invalid={Boolean(errors.multa)}
+                        onChange={(event) =>
+                          setForm((current) => ({ ...current, multa: aplicarMascaraMoedaPtBr(event.target.value) }))
+                        }
+                      />
+                    </FormField>
+                    <FormField label="Juros" htmlFor={`${formId}-juros`} error={errors.juros}>
+                      <Input
+                        id={`${formId}-juros`}
+                        icon={Percent}
+                        inputMode="numeric"
+                        placeholder="0,00"
+                        value={form.juros}
+                        invalid={Boolean(errors.juros)}
+                        onChange={(event) =>
+                          setForm((current) => ({ ...current, juros: aplicarMascaraMoedaPtBr(event.target.value) }))
+                        }
+                      />
+                    </FormField>
+                  </div>
+                  <div className={gradeFormularioDupla}>
+                    <FormField label="Correção" htmlFor={`${formId}-correcao`} error={errors.correcao}>
+                      <Input
+                        id={`${formId}-correcao`}
+                        icon={Percent}
+                        inputMode="numeric"
+                        placeholder="0,00"
+                        value={form.correcao}
+                        invalid={Boolean(errors.correcao)}
+                        onChange={(event) =>
+                          setForm((current) => ({ ...current, correcao: aplicarMascaraMoedaPtBr(event.target.value) }))
+                        }
+                      />
+                    </FormField>
+                    <FormField label="Valor atualizado" htmlFor={`${formId}-atualizado`} error={errors.valorAtualizado}>
+                      <Input
+                        id={`${formId}-atualizado`}
+                        icon={Wallet}
+                        inputMode="numeric"
+                        placeholder="0,00"
+                        value={form.valorAtualizado}
+                        invalid={Boolean(errors.valorAtualizado)}
+                        onChange={(event) =>
+                          setForm((current) => ({
+                            ...current,
+                            valorAtualizado: aplicarMascaraMoedaPtBr(event.target.value),
+                          }))
+                        }
+                      />
+                    </FormField>
+                  </div>
                 </>
               ) : (
                 <>
@@ -1899,36 +1967,44 @@ function DebitosPage() {
                       Com situação diferente de Pago, os dados de pagamento são opcionais.
                     </p>
                   ) : null}
-                  <FormField
-                    label="Data do pagamento"
-                    htmlFor={`${formId}-pagamento`}
-                    required={form.status === "Pago"}
-                    error={errors.dataPagamento}
-                  >
-                    <Input
-                      id={`${formId}-pagamento`}
-                      icon={Calendar}
-                      type="date"
-                      value={form.dataPagamento}
-                      invalid={Boolean(errors.dataPagamento)}
-                      onChange={(event) => setForm((current) => ({ ...current, dataPagamento: event.target.value }))}
-                    />
-                  </FormField>
-                  <FormField
-                    label="Valor pago"
-                    htmlFor={`${formId}-pago`}
-                    required={form.status === "Pago"}
-                    error={errors.valorPago}
-                  >
-                    <Input
-                      id={`${formId}-pago`}
-                      icon={Wallet}
-                      inputMode="decimal"
-                      value={form.valorPago}
-                      invalid={Boolean(errors.valorPago)}
-                      onChange={(event) => setForm((current) => ({ ...current, valorPago: event.target.value }))}
-                    />
-                  </FormField>
+                  <div className={gradeFormularioDupla}>
+                    <FormField
+                      label="Data do pagamento"
+                      htmlFor={`${formId}-pagamento`}
+                      required={form.status === "Pago"}
+                      error={errors.dataPagamento}
+                    >
+                      <Input
+                        id={`${formId}-pagamento`}
+                        icon={Calendar}
+                        type="date"
+                        value={form.dataPagamento}
+                        invalid={Boolean(errors.dataPagamento)}
+                        onChange={(event) => setForm((current) => ({ ...current, dataPagamento: event.target.value }))}
+                      />
+                    </FormField>
+                    <FormField
+                      label="Valor pago"
+                      htmlFor={`${formId}-pago`}
+                      required={form.status === "Pago"}
+                      error={errors.valorPago}
+                    >
+                      <Input
+                        id={`${formId}-pago`}
+                        icon={Wallet}
+                        inputMode="numeric"
+                        placeholder="0,00"
+                        value={form.valorPago}
+                        invalid={Boolean(errors.valorPago)}
+                        onChange={(event) =>
+                          setForm((current) => ({
+                            ...current,
+                            valorPago: aplicarMascaraMoedaPtBr(event.target.value),
+                          }))
+                        }
+                      />
+                    </FormField>
+                  </div>
                 </>
               )}
             </SheetBody>

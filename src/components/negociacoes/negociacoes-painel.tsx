@@ -198,16 +198,13 @@ export function NegociacoesPainel({
     <div className="flex flex-col gap-lg">
       <section className="overflow-hidden rounded-xl border border-border-subtle bg-gradient-to-br from-primary-fixed/35 via-surface-card to-surface-card shadow-card">
         <div className="flex flex-col gap-md p-lg min-[768px]:flex-row min-[768px]:items-center min-[768px]:justify-between">
-          <div className="flex items-start gap-md">
+          <div className="flex items-center gap-md">
             <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary-container/15 text-primary-container">
               <Icon icon={Handshake} size="lg" />
             </div>
             <div>
               <p className="text-label-sm uppercase tracking-wide text-on-surface-variant">Centro de negociações</p>
               <h2 className="text-headline-sm text-on-surface">Propostas e acompanhamento de acordos</h2>
-              <p className="mt-xs text-body-sm text-on-surface-variant">
-                Alçada do advogado nos valores; só pagamento confirmado atualiza o saldo — proposta não é recebimento.
-              </p>
             </div>
           </div>
           <div className="flex flex-wrap gap-sm">

@@ -30,19 +30,24 @@ function exibirLembreteSistema(item: NotificacaoUi) {
 
 /**
  * Mostra lembrete nativo do SO quando entram novas notificações não lidas (polling in-app).
- * Complementa o som; exige permissão já concedida (push FCM costuma pedir antes).
+ * Complementa o som; exige permissão já concedida no navegador.
  */
 export function useBrowserNotificationReminders(itens: NotificacaoUi[], carregando: boolean) {
   const vistos = useRef<Set<number>>(new Set());
-  const inicializado = useRef(false);
+  const viuCarregamento = useRef(false);
+  const baselineDefinido = useRef(false);
 
   useEffect(() => {
-    if (carregando) return;
+    if (carregando) {
+      viuCarregamento.current = true;
+      return;
+    }
+    if (!viuCarregamento.current) return;
 
     const naoLidas = itens.filter((item) => !item.lidaEm);
-    if (!inicializado.current) {
+    if (!baselineDefinido.current) {
       for (const item of naoLidas) vistos.current.add(item.id);
-      inicializado.current = true;
+      baselineDefinido.current = true;
       return;
     }
 

@@ -64,6 +64,85 @@ export function SkeletonMetricCard({ className = "" }: { className?: string }) {
   );
 }
 
+function SkeletonMetricResumoCard() {
+  return (
+    <div className="flex h-full w-full min-w-0 flex-col rounded-2xl border border-border-subtle bg-surface-card p-lg shadow-card">
+      <div className="flex items-start gap-md">
+        <Skeleton className="size-11 shrink-0 rounded-full" />
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <Skeleton className="h-7 w-28" />
+          <Skeleton className="h-3.5 w-36" />
+          <Skeleton className="mt-0.5 h-3 w-44" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SkeletonPainelGraficoHome({
+  tipo,
+  comAcao,
+}: {
+  tipo: "rosca" | "barras" | "ranking" | "tabela";
+  comAcao?: boolean;
+}) {
+  return (
+    <div className="flex min-w-0 flex-col gap-lg rounded-2xl border border-border-subtle bg-surface-card p-lg shadow-card">
+      <div className="flex items-start justify-between gap-md">
+        <div className="flex min-w-0 flex-col gap-xs">
+          <Skeleton className="h-5 w-48 max-w-full" />
+          <Skeleton className="h-3 w-56 max-w-full" />
+        </div>
+        {comAcao ? <Skeleton className="hidden h-8 w-24 shrink-0 rounded-md min-[480px]:block" /> : null}
+      </div>
+
+      {tipo === "rosca" ? (
+        <div className="flex flex-col items-center gap-md min-[640px]:flex-row min-[640px]:items-center min-[640px]:justify-between">
+          <Skeleton className="aspect-square size-[13rem] max-w-full shrink-0 rounded-full" />
+          <div className="flex w-full min-w-0 flex-col gap-sm min-[640px]:max-w-[12rem]">
+            {Array.from({ length: 4 }, (_, index) => (
+              <div key={index} className="flex items-center gap-sm">
+                <Skeleton className="size-2 shrink-0 rounded-full" />
+                <Skeleton className="h-3 flex-1" />
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      {tipo === "barras" ? (
+        <div className="flex flex-col gap-md">
+          {Array.from({ length: 5 }, (_, index) => (
+            <div key={index} className="flex flex-col gap-xs">
+              <Skeleton className="h-3 w-32" />
+              <Skeleton className="h-2.5 w-full rounded-full" style={{ width: `${88 - index * 12}%` }} />
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      {tipo === "ranking" ? (
+        <ul className="flex flex-col gap-sm">
+          {Array.from({ length: 5 }, (_, index) => (
+            <li key={index} className="flex items-center gap-md py-1">
+              <Skeleton className="size-8 shrink-0 rounded-full" />
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <Skeleton className="h-3.5 w-36" />
+                <Skeleton className="h-3 w-24" />
+              </div>
+              <Skeleton className="h-4 w-14 shrink-0" />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
+      {tipo === "tabela" ? (
+        <SkeletonTable rows={5} cols={4} withStatus={false} />
+      ) : null}
+    </div>
+  );
+}
+
 export function SkeletonMetrics({
   count = 4,
   desktopCols = 4,
@@ -260,26 +339,242 @@ export function SkeletonPanel({
   );
 }
 
-/** Dashboard: métricas + grade de painéis. */
+/** Dashboard da home administrativa (métricas resumo, roscas, equipe). */
 export function SkeletonDashboard({
   metrics = 4,
   panels = 2,
   label = "Carregando dashboard",
   className = "",
+  layout = "home-administradora",
 }: {
+  /** Usado apenas com `layout="compact"`. */
   metrics?: number;
+  /** Usado apenas com `layout="compact"`. */
   panels?: number;
   label?: string;
   className?: string;
+  layout?: "home-administradora" | "compact";
 }) {
+  if (layout === "compact") {
+    return (
+      <SkeletonStatus label={label} className={`flex flex-col gap-xl ${className}`}>
+        <SkeletonMetrics count={metrics} withStatus={false} />
+        <div className="grid grid-cols-1 gap-lg min-[768px]:grid-cols-2">
+          {Array.from({ length: panels }, (_, index) => (
+            <SkeletonPanel key={index} lines={5} withStatus={false} />
+          ))}
+        </div>
+      </SkeletonStatus>
+    );
+  }
+
   return (
-    <SkeletonStatus label={label} className={`flex flex-col gap-xl ${className}`}>
-      <SkeletonMetrics count={metrics} withStatus={false} />
-      <div className="grid grid-cols-1 gap-lg min-[768px]:grid-cols-2">
-        {Array.from({ length: panels }, (_, index) => (
-          <SkeletonPanel key={index} lines={5} withStatus={false} />
+    <SkeletonStatus label={label} className={`flex w-full min-w-0 flex-col gap-lg ${className}`}>
+      <div className="flex flex-wrap items-end justify-between gap-md pb-xs">
+        <div className="flex min-w-0 flex-col gap-xs">
+          <Skeleton className="h-8 w-64 max-w-full" />
+          <Skeleton className="h-3 w-72 max-w-full" />
+        </div>
+        <Skeleton className="h-10 w-44 shrink-0 rounded-full" />
+      </div>
+
+      <div className="grid grid-cols-1 gap-5 min-[720px]:grid-cols-2 min-[1100px]:grid-cols-3">
+        {Array.from({ length: 6 }, (_, index) => (
+          <SkeletonMetricResumoCard key={index} />
         ))}
       </div>
+
+      <div className="grid grid-cols-1 gap-5 min-[1024px]:grid-cols-2">
+        <SkeletonPainelGraficoHome tipo="rosca" />
+        <SkeletonPainelGraficoHome tipo="rosca" />
+      </div>
+
+      <div className="flex flex-col gap-5">
+        <div className="grid grid-cols-1 gap-5 min-[1024px]:grid-cols-2">
+          <SkeletonPainelGraficoHome tipo="barras" />
+          <SkeletonPainelGraficoHome tipo="ranking" comAcao />
+        </div>
+        <SkeletonPainelGraficoHome tipo="tabela" />
+      </div>
+    </SkeletonStatus>
+  );
+}
+
+function SkeletonAlertBannerPlaceholder() {
+  return (
+    <div className="flex flex-col gap-sm rounded-lg border border-border-subtle bg-badge-secondary-subtle/40 p-md min-[768px]:flex-row min-[768px]:items-center min-[768px]:gap-md">
+      <div className="flex min-w-0 flex-1 gap-md">
+        <Skeleton className="mt-0.5 size-5 shrink-0 min-[768px]:mt-0" />
+        <div className="flex min-w-0 flex-1 flex-col gap-xs">
+          <Skeleton className="h-3.5 w-48 max-w-full" />
+          <Skeleton className="h-3 w-full max-w-md" />
+        </div>
+      </div>
+      <Skeleton className="h-8 w-full rounded-md pl-9 min-[768px]:w-36 min-[768px]:pl-0" />
+    </div>
+  );
+}
+
+function SkeletonMetaFichaGrid({ items = 5 }: { items?: number }) {
+  return (
+    <div className="grid gap-md min-[768px]:grid-cols-2 min-[1024px]:grid-cols-5">
+      {Array.from({ length: items }, (_, index) => (
+        <div
+          key={index}
+          className="min-w-0 rounded-lg border border-border-subtle bg-surface-subtle px-md py-sm"
+        >
+          <Skeleton className="h-3 w-16" />
+          <Skeleton className="mt-xs h-4 w-28 max-w-full" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function SkeletonResumoFinanceiroNegociacao() {
+  return (
+    <section className="rounded-xl border border-border-subtle bg-surface-card p-md shadow-card min-[768px]:p-lg">
+      <div className="grid grid-cols-1 gap-y-lg min-[480px]:grid-cols-2 min-[480px]:gap-x-xl min-[900px]:grid-cols-4">
+        {Array.from({ length: 4 }, (_, index) => (
+          <div key={index} className="min-w-0">
+            <Skeleton className="h-3 w-24" />
+            <Skeleton className="mt-xs h-6 w-32 min-[768px]:h-7" />
+          </div>
+        ))}
+      </div>
+      <div className="mt-lg flex flex-col gap-sm">
+        <Skeleton className="h-2 w-full rounded-full" />
+        <div className="flex flex-wrap gap-md">
+          <Skeleton className="h-3 w-24" />
+          <Skeleton className="h-3 w-20" />
+          <Skeleton className="h-3 w-28" />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function SkeletonSecaoTituloNegociacao({ comAcoes = false }: { comAcoes?: boolean }) {
+  return (
+    <div className="flex flex-col gap-sm min-[768px]:flex-row min-[768px]:items-center min-[768px]:justify-between">
+      <div className="flex items-center gap-sm">
+        <Skeleton className="size-5 shrink-0 rounded-md" />
+        <Skeleton className="h-4 w-28 min-[768px]:h-5 min-[768px]:w-32" />
+      </div>
+      {comAcoes ? (
+        <div className="grid w-full grid-cols-1 gap-sm min-[480px]:grid-cols-2 min-[768px]:flex min-[768px]:w-auto">
+          <Skeleton className="h-8 w-full rounded-md min-[768px]:w-36" />
+          <Skeleton className="h-8 w-full rounded-md min-[768px]:w-32" />
+        </div>
+      ) : (
+        <Skeleton className="h-8 w-full rounded-md min-[768px]:hidden" />
+      )}
+    </div>
+  );
+}
+
+function SkeletonPassoAPassoNegociacao() {
+  return (
+    <section className="flex flex-col gap-md">
+      <div className="flex flex-col gap-sm min-[768px]:flex-row min-[768px]:items-center min-[768px]:justify-between">
+        <div className="flex items-center gap-sm">
+          <Skeleton className="size-5 shrink-0 rounded-md" />
+          <Skeleton className="h-4 w-52 min-[768px]:h-5" />
+        </div>
+        <Skeleton className="h-6 w-44 max-w-full rounded-full" />
+      </div>
+      <div className="rounded-lg border border-border-subtle bg-surface-card p-md shadow-card min-[640px]:p-lg">
+        <ol className="flex flex-col gap-sm">
+          {Array.from({ length: 5 }, (_, index) => (
+            <li key={index} className="flex gap-sm rounded-md px-sm py-sm">
+              <Skeleton className="mt-0.5 size-6 shrink-0 rounded-full" />
+              <div className="flex min-w-0 flex-1 flex-col gap-xs">
+                <Skeleton className="h-3.5 w-56 max-w-full" />
+                <Skeleton className="h-3 w-full" />
+              </div>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+  );
+}
+
+function SkeletonHistoricoNegociacaoResumo() {
+  return (
+    <section className="flex flex-col gap-md">
+      <div className="flex flex-col gap-sm min-[768px]:flex-row min-[768px]:items-center min-[768px]:justify-between">
+        <div className="flex items-center gap-sm">
+          <Skeleton className="size-5 shrink-0 rounded-md" />
+          <Skeleton className="h-4 w-24 min-[768px]:h-5" />
+        </div>
+      </div>
+      <div className="rounded-lg border border-border-subtle bg-surface-card p-md shadow-card min-[640px]:p-lg">
+        <div className="relative flex flex-col gap-md">
+          <span className="pointer-events-none absolute inset-y-2 left-[11px] w-px bg-border-subtle" aria-hidden />
+          {Array.from({ length: 3 }, (_, index) => (
+            <div key={index} className="relative pl-7">
+              <Skeleton className="absolute left-[11px] top-3 size-2.5 -translate-x-1/2 rounded-full" />
+              <div className="flex flex-col gap-xs py-1">
+                <Skeleton className="h-3.5 w-40" />
+                <Skeleton className="h-3 w-56 max-w-full" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** Detalhe exclusivo de proposta (tela / sheet incorporado). */
+export function SkeletonPropostaNegociacaoDetalhe({
+  className = "",
+  label = "Carregando proposta",
+  variante = "pagina",
+}: {
+  className?: string;
+  label?: string;
+  /** `pagina`: rota exclusiva; `incorporado`: corpo no sheet de unidade/atendimento. */
+  variante?: "pagina" | "incorporado";
+}) {
+  return (
+    <SkeletonStatus label={label} className={`flex w-full min-w-0 flex-col gap-lg ${className}`}>
+      {variante === "incorporado" ? (
+        <div className="flex flex-wrap items-center justify-between gap-sm">
+          <Skeleton className="h-6 w-24 rounded-full" />
+          <Skeleton className="h-3 w-32" />
+        </div>
+      ) : null}
+
+      <SkeletonAlertBannerPlaceholder />
+
+      {variante === "pagina" ? (
+        <SkeletonMetaFichaGrid items={5} />
+      ) : (
+        <div className="grid gap-sm sm:grid-cols-2">
+          {Array.from({ length: 6 }, (_, index) => (
+            <div key={index} className="flex flex-col gap-xs">
+              <Skeleton className="h-3 w-24" />
+              <Skeleton className="h-4 w-36 max-w-full" />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {variante === "pagina" ? (
+        <>
+          <SkeletonResumoFinanceiroNegociacao />
+          <div className="flex min-w-0 flex-col gap-md">
+            <SkeletonSecaoTituloNegociacao comAcoes />
+            <SkeletonTable rows={3} cols={4} withStatus={false} />
+          </div>
+          <SkeletonPassoAPassoNegociacao />
+          <SkeletonHistoricoNegociacaoResumo />
+        </>
+      ) : (
+        <SkeletonPassoAPassoNegociacao />
+      )}
     </SkeletonStatus>
   );
 }
@@ -639,6 +934,70 @@ export function SkeletonAtendimentosOperacao({
             <Skeleton className="h-11 min-h-11 flex-1 rounded-md" />
             <Skeleton className="size-11 shrink-0 rounded-md" />
           </div>
+        </div>
+      </div>
+    </SkeletonStatus>
+  );
+}
+
+/** Fila de disparo de cobrança por WhatsApp (`/disparos-whatsapp`). */
+export function SkeletonDisparoWhatsapp({
+  rows = 10,
+  className = "",
+  label = "Carregando disparos",
+}: {
+  rows?: number;
+  className?: string;
+  label?: string;
+}) {
+  const colunasGrid = {
+    gridTemplateColumns:
+      "3.25rem minmax(7.5rem,1.3fr) minmax(5.5rem,1fr) minmax(10rem,1.15fr) 3.5rem 4.5rem 7.25rem",
+  } as const;
+
+  return (
+    <SkeletonStatus label={label} className={`flex w-full min-w-0 flex-col gap-lg ${className}`}>
+      <div className="flex flex-wrap items-center justify-between gap-md rounded-xl border border-border-subtle bg-surface-subtle px-md py-sm">
+        <div className="flex flex-wrap items-center gap-sm">
+          <Skeleton className="h-6 w-28 rounded-full" />
+          <Skeleton className="h-6 w-24 rounded-full" />
+        </div>
+        <Skeleton className="h-10 w-44 max-w-full rounded-md" />
+      </div>
+
+      <div className="min-w-0 w-full overflow-x-auto rounded-lg border border-border-subtle bg-surface-card shadow-card">
+        <div
+          className="grid w-full min-w-max gap-x-md gap-y-0 border-b border-border-subtle/40 bg-surface-subtle px-md py-md"
+          style={colunasGrid}
+        >
+          {Array.from({ length: 7 }, (_, index) => (
+            <Skeleton
+              key={index}
+              className={`h-3 min-w-0 ${index === 0 ? "mx-auto w-12" : "w-full max-w-[5.5rem]"}`}
+            />
+          ))}
+        </div>
+        <div className="flex min-w-max flex-col">
+          {Array.from({ length: rows }, (_, row) => (
+            <div
+              key={row}
+              className="grid w-full items-center gap-x-md border-b border-border-subtle/30 px-md py-sm last:border-b-0"
+              style={colunasGrid}
+            >
+              <div className="flex justify-center">
+                <Skeleton className="h-6 w-11 rounded-full" />
+              </div>
+              <div className="flex min-w-0 flex-col gap-xs">
+                <Skeleton className="h-3.5 w-36 max-w-full" />
+                <Skeleton className="h-3 w-20 max-w-full" />
+              </div>
+              <Skeleton className="h-3.5 w-32 max-w-full" />
+              <Skeleton className="h-input min-w-[10rem] w-full max-w-[12rem] rounded-md" />
+              <Skeleton className="h-3.5 w-10" />
+              <Skeleton className="h-3.5 w-14" />
+              <Skeleton className="h-6 w-28 rounded-full" />
+            </div>
+          ))}
         </div>
       </div>
     </SkeletonStatus>

@@ -18,7 +18,6 @@ import { dataHoraPartesEmFuso, hojeEmFuso, minutosDesdeMeiaNoite, FUSO_NOTIFICAC
 import { processarAlertasPrazoInadimplencia } from "@/lib/notificacoes/alertas-prazo-inadimplencia-service";
 import { destinatarioPodeReceberNotificacaoOperacional } from "@/lib/notificacoes/helpers";
 import { dispatchPushForInternalNotification } from "@/lib/notificacoes/push-dispatch";
-import { pushFirebaseHabilitadoNoServidor } from "@/lib/notificacoes/firebase-config";
 import { resolverUrlRegistroNotificacao } from "@/lib/notificacoes/helpers";
 import { formatRelativeNotificationTime } from "@/lib/notificacoes/relative-time";
 import { agruparNotificacoesEtapasAcordo } from "@/lib/notificacoes/agrupar-notificacoes-acordo";
@@ -41,12 +40,12 @@ export class NotificacaoServiceError extends Error {
   }
 }
 
-/** Canais externos: push Firebase quando configurado; demais até aprovação de provedor (T34). */
+/** Canais externos desativados até aprovação de provedor (T34). */
 export const CANAIS_EXTERNOS_HABILITADOS = {
   whatsapp: false,
   sms: false,
   email: false,
-  push: pushFirebaseHabilitadoNoServidor(),
+  push: false,
 } as const;
 
 export type EventoNotificacaoInterna = NotificacaoInterna["evento"];

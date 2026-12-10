@@ -34,6 +34,7 @@ import { unidadeIdsEscopoListagemNegociacoes } from "@/lib/negociacoes/escopo-at
 import {
   CronogramaAcordoError,
   gerarCronogramaParcelasPadrao,
+  primeiroVencimentoPadraoAcordo,
   recalcularValoresParcelasAtivas,
 } from "@/lib/negociacoes/gerar-cronograma";
 import { centavosMonetarios, valorLiquidoParaParcelamento } from "@/lib/negociacoes/parcelamento";
@@ -601,9 +602,11 @@ export async function atualizarStatusPropostaNegociacao(
     userAgent: meta?.userAgent,
   });
 
-  if (status === "Aceita" && input.primeiroVencimento && salvo.quantidadeParcelas && salvo.quantidadeParcelas > 0) {
+  if (status === "Aceita" && salvo.quantidadeParcelas && salvo.quantidadeParcelas > 0) {
+    const primeiroVencimento =
+      (input.primeiroVencimento ?? "").trim() || primeiroVencimentoPadraoAcordo(salvo);
     try {
-      await gerarCronogramaParcelasPadrao(userId, salvo, input.primeiroVencimento, meta);
+      await gerarCronogramaParcelasPadrao(userId, salvo, primeiroVencimento, meta);
     } catch {
       throw new PropostaNegociacaoServiceError(
         "Acordo confirmado, mas o cronograma automático de parcelas não pôde ser gerado.",

@@ -2,8 +2,8 @@
 
 import { List, User } from "lucide-react";
 import {
+  criarListagemRecorteVisaoTab,
   ListagemRecorteTabs,
-  type ListagemRecorteTabItem,
 } from "@/components/ui/listagem-recorte-tabs";
 
 export type JuridicoVisaoListagemId = "advogado" | "geral";
@@ -15,24 +15,9 @@ type Props = {
   variant?: "card" | "toolbar";
 };
 
-const ITENS: ListagemRecorteTabItem[] = [
-  {
-    id: "advogado",
-    label: "Por advogados",
-    icon: User,
-    iconBadgeClassName: "bg-primary-container text-on-primary-container",
-    activeBorderClassName: "border-primary-container",
-    inactiveHoverClassName:
-      "hover:border-primary-container/35 hover:bg-primary-fixed/15 hover:text-on-surface",
-  },
-  {
-    id: "geral",
-    label: "Geral",
-    icon: List,
-    iconBadgeClassName: "bg-surface-subtle text-on-surface-variant",
-    activeBorderClassName: "border-brass",
-    inactiveHoverClassName: "hover:border-brass/40 hover:bg-gold-subtle/60 hover:text-on-surface",
-  },
+const ITENS = [
+  criarListagemRecorteVisaoTab("advogado", "Por advogados", User),
+  criarListagemRecorteVisaoTab("geral", "Geral", List),
 ];
 
 export function JuridicoVisaoListagemTabs({

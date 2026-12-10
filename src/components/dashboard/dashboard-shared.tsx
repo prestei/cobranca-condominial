@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import type { LucideIcon } from "lucide-react";
 import { ArrowUpRight } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -185,17 +186,27 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
 export function PainelGrafico({
   titulo,
   descricao,
+  icone,
+  acao,
   children,
 }: {
   titulo: string;
   descricao?: string;
+  icone?: LucideIcon;
+  acao?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <article className="flex min-w-0 flex-col gap-md rounded-xl border border-border-subtle bg-surface-card p-lg shadow-card">
-      <div className="flex flex-col gap-xs">
-        <h3 className="text-body-md font-semibold text-on-surface">{titulo}</h3>
-        {descricao ? <p className="text-body-sm text-on-surface-variant">{descricao}</p> : null}
+    <article className="flex min-w-0 flex-col gap-lg rounded-2xl border border-border-subtle bg-surface-card p-lg shadow-card">
+      <div className="flex items-start justify-between gap-md">
+        <div className="flex min-w-0 flex-col gap-xs">
+          <h3 className="flex items-center gap-sm text-body-lg font-semibold text-on-surface">
+            {icone ? <Icon icon={icone} size="sm" className="text-primary-container" /> : null}
+            {titulo}
+          </h3>
+          {descricao ? <p className="text-body-sm text-on-surface-variant">{descricao}</p> : null}
+        </div>
+        {acao ? <div className="shrink-0">{acao}</div> : null}
       </div>
       {children}
     </article>

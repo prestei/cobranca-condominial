@@ -76,17 +76,6 @@ O Next.js compila e entrega a aplicação React. O TypeScript verifica o código
 | `OPENROUTER_API_KEY` | Assistente de ajuda | Chave OpenRouter no servidor (`POST /api/ajuda/assistente`). Ver [ajuda-assistente](modulos/ajuda-assistente.md). |
 | `OPENROUTER_MODEL` | Não | Modelo OpenRouter (padrão `google/gemini-2.5-flash`). |
 
-### Push Firebase (opcional)
-
-| Variável | Obrigatória | Descrição |
-| --- | --- | --- |
-| `NEXT_PUBLIC_FIREBASE_*` | Para push | Config da app Web no Firebase (API key, project ID, messaging sender ID, app ID). |
-| `NEXT_PUBLIC_FIREBASE_VAPID_KEY` | Para push | Chave pública Web Push (Cloud Messaging). |
-| `FIREBASE_CLIENT_EMAIL` + `FIREBASE_PRIVATE_KEY` | Para push (servidor) | Conta de serviço para Admin SDK enviar FCM. |
-| `FIREBASE_SERVICE_ACCOUNT_JSON` | Alternativa | JSON completo da conta de serviço (substitui e-mail + chave). |
-
-Sem essas variáveis, o sistema mantém apenas notificações in-app (sino). Pacotes: `firebase` (cliente), `firebase-admin` (API).
-
 ## Produção (VPS)
 
 Deploy (Node + systemd + Caddy + PostgreSQL, **sem Docker**): ver [`deploy/README.md`](../deploy/README.md).

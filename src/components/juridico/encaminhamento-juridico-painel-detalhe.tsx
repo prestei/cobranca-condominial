@@ -6,7 +6,6 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { FormSteps } from "@/components/ui/form-steps";
 import { Icon } from "@/components/ui/icon";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -14,16 +13,7 @@ import {
   type EncaminhamentoJuridicoAcaoFormHandle,
 } from "@/components/juridico/encaminhamento-juridico-acao-form";
 import { EncaminhamentoJuridicoDocumentosTab } from "@/components/juridico/encaminhamento-juridico-documentos-tab";
-import { HistoricoLinhaTempo } from "@/components/unidades/historico-linha-tempo";
-import {
-  indicePassoKanban,
-  PASSOS_FLUXO_KANBAN_JURIDICO,
-} from "@/lib/juridico/kanban-colunas";
 import { valorDebitosEncaminhamento } from "@/lib/juridico/helpers";
-import type {
-  EventoHistoricoUnidade,
-  HistoricoUnidadeReferencia,
-} from "@/shared/types/historico-unidade";
 import {
   formatarData,
   formatarMoeda,
@@ -61,6 +51,12 @@ function identificacaoUnidade(unidadeId: number, cadastros: Cadastros) {
   );
 }
 
+function observacoesIniciaisAcao(observacoes: string | undefined): string {
+  const obs = observacoes?.trim() ?? "";
+  if (obs.startsWith("Assunção jurídica da negociação")) return "";
+  return obs;
+}
+
 function formatarDataHoraDetalhe(iso: string): string {
   const formatado = formatarData(iso);
   if (formatado === "—") return formatado;
@@ -84,7 +80,7 @@ type Props = {
   onAbaChange?: (aba: string) => void;
   acaoFormRef?: RefObject<EncaminhamentoJuridicoAcaoFormHandle | null>;
   onSalvandoAcaoChange?: (salvando: boolean) => void;
-  /** Só abas (passos ficam no sheet pai). */
+  /** Só abas (sem cabeçalho duplicado do painel). */
   somenteAbas?: boolean;
   modoSheet?: boolean;
   tituloId?: string;
@@ -116,48 +112,10 @@ export function EncaminhamentoJuridicoPainelDetalhe({
       setAbaLocal(next);
     }
   }
-  const [historicoReferencia, setHistoricoReferencia] = useState<HistoricoUnidadeReferencia | null>(null);
-  const [historico, setHistorico] = useState<EventoHistoricoUnidade[]>([]);
-  const [historicoCarregando, setHistoricoCarregando] = useState(false);
-  const [historicoErro, setHistoricoErro] = useState("");
-
   useEffect(() => {
     mudarAba(abaInicial);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- só reabre aba quando o caso ou aba inicial mudam
   }, [item?.id, abaInicial]);
-
-  useEffect(() => {
-    if (!item || aba !== "historico") return;
-    let cancelado = false;
-    setHistoricoCarregando(true);
-    setHistoricoErro("");
-    void (async () => {
-      try {
-        const response = await fetch(`/api/unidades/${item.unidadeId}/historico`, {
-          credentials: "same-origin",
-        });
-        if (!response.ok) {
-          if (!cancelado) setHistoricoErro("Não foi possível carregar o histórico.");
-          return;
-        }
-        const payload = (await response.json()) as {
-          eventos?: EventoHistoricoUnidade[];
-          referencia?: HistoricoUnidadeReferencia;
-        };
-        if (!cancelado) {
-          setHistorico(payload.eventos ?? []);
-          setHistoricoReferencia(payload.referencia ?? null);
-        }
-      } catch {
-        if (!cancelado) setHistoricoErro("Não foi possível carregar o histórico.");
-      } finally {
-        if (!cancelado) setHistoricoCarregando(false);
-      }
-    })();
-    return () => {
-      cancelado = true;
-    };
-  }, [item, aba]);
 
   if (!item) {
     return (
@@ -173,7 +131,6 @@ export function EncaminhamentoJuridicoPainelDetalhe({
   const valorTotal = valorDebitosEncaminhamento(item, cadastros);
   const unidade = identificacaoUnidade(item.unidadeId, cadastros);
   const condominio = nomeCondominio(item.condominioId, cadastros);
-  const passoAtual = indicePassoKanban(item.status);
   const podeRegistrarAcao =
     podeEditar && item.status !== "Aguardando aprovação" && item.status !== "Rejeitado";
   const podeRegistrarDocumento = podeRegistrarAcao;
@@ -183,7 +140,6 @@ export function EncaminhamentoJuridicoPainelDetalhe({
       <TabsList className="w-full">
         <TabsTrigger value="resumo">Resumo</TabsTrigger>
         {podeRegistrarAcao ? <TabsTrigger value="acao">Ação</TabsTrigger> : null}
-        <TabsTrigger value="historico">Histórico</TabsTrigger>
         <TabsTrigger value="documentos">Documentos</TabsTrigger>
       </TabsList>
 
@@ -230,30 +186,13 @@ export function EncaminhamentoJuridicoPainelDetalhe({
             encaminhamentoId={item.id}
             statusInicial={item.status}
             statusSugerido={statusSugerido}
-            observacoesIniciais={item.observacoes ?? ""}
+            observacoesIniciais={observacoesIniciaisAcao(item.observacoes)}
             onSalvo={onSalvo}
             somenteCampos={modoSheet}
             onSalvandoChange={onSalvandoAcaoChange}
           />
         </TabsContent>
       ) : null}
-
-      <TabsContent value="historico" className="!bg-transparent !p-0">
-        {historicoReferencia ? (
-          <HistoricoLinhaTempo
-            referencia={historicoReferencia}
-            eventos={historico}
-            loading={historicoCarregando}
-            erro={historicoErro}
-          />
-        ) : historicoCarregando ? (
-          <p className="text-body-sm text-on-surface-variant">Carregando histórico…</p>
-        ) : historicoErro ? (
-          <p className="text-body-sm text-error">{historicoErro}</p>
-        ) : (
-          <p className="text-body-sm text-on-surface-variant">Nenhum evento registrado ainda.</p>
-        )}
-      </TabsContent>
 
       <TabsContent value="documentos" className="!bg-transparent !p-0">
         <EncaminhamentoJuridicoDocumentosTab
@@ -289,12 +228,6 @@ export function EncaminhamentoJuridicoPainelDetalhe({
           <Badge variant={badgeStatus[item.status] ?? "secondary"} className="shrink-0">
             {item.status}
           </Badge>
-        </div>
-      ) : null}
-
-      {!somenteAbas && !modoSheet ? (
-        <div className="rounded-lg border border-border-subtle bg-surface-card px-sm py-md">
-          <FormSteps steps={PASSOS_FLUXO_KANBAN_JURIDICO} current={passoAtual} />
         </div>
       ) : null}
 

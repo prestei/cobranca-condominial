@@ -236,16 +236,30 @@ type Props = {
 
 const COL_SPAN = 9;
 
-function acoesNaFaixaUnidade(grupo: GrupoUnidadeInadimplencia, acoes: (item: Debito) => TableAction[]) {
-  const variosLancamentos = grupo.debitos.length > 1;
-  return grupo.debitos.flatMap((debito) => {
-    const contexto =
-      debito.descricao?.trim() || debito.referencia?.trim() || "lançamento";
-    return acoes(debito).map((acao) => ({
-      ...acao,
-      label: variosLancamentos ? `${acao.label} — ${contexto}` : acao.label,
-    }));
-  });
+function rotuloLancamentoRelatorio(debito: Debito): string {
+  const descricao = debito.descricao?.trim();
+  if (descricao) return descricao;
+  const referencia = debito.referencia?.trim();
+  return referencia || "Lançamento";
+}
+
+function acoesMenuRelatorioUnidade(
+  grupo: GrupoUnidadeInadimplencia,
+  acoes: (item: Debito) => TableAction[],
+): TableAction[] {
+  if (grupo.debitos.length === 1) {
+    return acoes(grupo.debitos[0]!);
+  }
+  const saida: TableAction[] = [];
+  for (const debito of grupo.debitos) {
+    saida.push({
+      label: rotuloLancamentoRelatorio(debito),
+      section: true,
+      onSelect: () => undefined,
+    });
+    saida.push(...acoes(debito));
+  }
+  return saida;
 }
 
 export function InadimplenciaRelatorioDesktop({
@@ -306,6 +320,7 @@ export function InadimplenciaRelatorioDesktop({
         ) : (
           grupos.flatMap((grupo, indiceGrupo) => {
             const linhas: ReactNode[] = [];
+            const acoesUnidade = acoesMenuRelatorioUnidade(grupo, acoes);
 
             if (indiceGrupo > 0) {
               linhas.push(
@@ -358,11 +373,13 @@ export function InadimplenciaRelatorioDesktop({
                         ) : null}
                       </div>
                     </div>
-                    <TableActionsButton
-                      className="shrink-0"
-                      label={`Ações da unidade ${grupo.identificacao}`}
-                      actions={acoesNaFaixaUnidade(grupo, acoes)}
-                    />
+                    {acoesUnidade.length > 0 ? (
+                      <TableActionsButton
+                        className="shrink-0"
+                        label={`Ações da unidade ${grupo.identificacao}`}
+                        actions={acoesUnidade}
+                      />
+                    ) : null}
                   </div>
                 </TableCell>
               </TableRow>,
@@ -466,6 +483,8 @@ export function InadimplenciaRelatorioMobile({
         const mostrarCondo = destacarCondominios && grupo.condominioId !== condominioAnterior;
         if (mostrarCondo) condominioAnterior = grupo.condominioId;
 
+        const acoesUnidade = acoesMenuRelatorioUnidade(grupo, acoes);
+
         return (
           <div key={grupo.unidadeId} className="mt-lg flex flex-col gap-sm first:mt-0">
             {mostrarCondo ? (
@@ -490,10 +509,12 @@ export function InadimplenciaRelatorioMobile({
                           {index + 1 + pageOffset} de {totalGrupos}
                         </span>
                       ) : null}
-                      <TableActionsButton
-                        label={`Ações da unidade ${grupo.identificacao}`}
-                        actions={acoesNaFaixaUnidade(grupo, acoes)}
-                      />
+                      {acoesUnidade.length > 0 ? (
+                        <TableActionsButton
+                          label={`Ações da unidade ${grupo.identificacao}`}
+                          actions={acoesUnidade}
+                        />
+                      ) : null}
                     </div>
                   </div>
                   <p className="mt-xs truncate text-body-sm text-on-surface-variant">{grupo.responsavel}</p>

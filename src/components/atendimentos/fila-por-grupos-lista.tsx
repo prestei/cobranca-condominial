@@ -457,10 +457,10 @@ function TabelaMobile({
         const expandido = expandidas.has(item.unidadeId);
         const acoes = acoesLinha(item);
         const acoesRapidas = acoes.filter((acao) =>
-          ["Histórico", "Registrar contato", "Proposta", "Jurídico"].includes(acao.label),
+          ["Histórico", "Registrar contato", "Proposta"].includes(acao.label),
         );
         const acoesExtras = acoes.filter(
-          (acao) => !["Histórico", "Registrar contato", "Proposta", "Jurídico"].includes(acao.label),
+          (acao) => !["Histórico", "Registrar contato", "Proposta"].includes(acao.label),
         );
         return (
           <TableMobileCard
@@ -667,7 +667,7 @@ function PainelGrupo({
   );
 
   return (
-    <section className="overflow-hidden rounded-lg border border-border-subtle bg-surface-card shadow-card">
+    <section className="min-w-0 w-full max-w-full overflow-hidden rounded-lg border border-border-subtle bg-surface-card shadow-card">
       <h3 className="text-label-lg text-on-surface">
         {variante === "desktop" ? (
           <div className={listGroupAccordionDesktopHeaderGridClassName(listGroupAccordionActionColumn12)}>
@@ -823,7 +823,7 @@ export function FilaPorGruposLista({
 
   if (grupos.length === 0) {
     return (
-      <div className="overflow-hidden rounded-lg border border-border-subtle bg-surface-card shadow-card">
+      <div className="min-w-0 w-full max-w-full overflow-hidden rounded-lg border border-border-subtle bg-surface-card shadow-card">
         {emptyState}
       </div>
     );
@@ -840,7 +840,7 @@ export function FilaPorGruposLista({
 
   return (
     <div
-      className="flex flex-col gap-lg"
+      className="flex min-w-0 w-full max-w-full flex-col gap-lg"
       aria-label={modo === "condominio" ? "Fila por condomínio" : "Fila por atendente"}
     >
       {grupos.map((grupo) => (

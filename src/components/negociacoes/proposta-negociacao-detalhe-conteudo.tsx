@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { SkeletonCardList } from "@/components/ui/skeleton";
+import { SkeletonPropostaNegociacaoDetalhe } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { formatarData, type PropostaNegociacao } from "@/data/catalogo";
 import { AcordoAcompanhamentoBlock } from "@/components/negociacoes/acordo-acompanhamento-block";
@@ -86,7 +86,7 @@ export function PropostaNegociacaoDetalheConteudo({
   if (loading) {
     return (
       <div className={className}>
-        <SkeletonCardList rows={4} label="Carregando proposta" />
+        <SkeletonPropostaNegociacaoDetalhe variante="incorporado" />
       </div>
     );
   }

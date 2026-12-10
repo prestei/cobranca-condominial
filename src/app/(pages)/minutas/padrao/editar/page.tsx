@@ -1,7 +1,14 @@
 "use client";
 
-import { MinutaMetadadosPage } from "@/components/minutas/minuta-metadados-page";
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 
 export default function MinutaPadraoEditarPage() {
-  return <MinutaMetadadosPage padraoFabrica />;
+  const router = useRouter();
+
+  useEffect(() => {
+    router.replace("/minutas?editar=padrao");
+  }, [router]);
+
+  return null;
 }

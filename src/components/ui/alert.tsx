@@ -44,22 +44,29 @@ type AlertProps = {
 
 export function Alert({ variant = "info", title, children, action, className }: AlertProps) {
   const config = variants[variant];
+  const layoutClass = action
+    ? "flex flex-col gap-sm min-[768px]:flex-row min-[768px]:items-center min-[768px]:gap-md"
+    : "flex items-start gap-md";
 
   return (
     <div
       role="alert"
-      className={`flex gap-md rounded-lg border p-md ${action ? "items-center" : ""} ${config.container} ${className ?? ""}`}
+      className={`rounded-lg border p-md ${layoutClass} ${config.container} ${className ?? ""}`}
     >
-      <Icon icon={config.icon} size="md" className={`shrink-0 ${config.iconClass}`} />
-      <div className="min-w-0 flex-1 text-left">
-        {title ? <p className="text-label-lg text-on-surface">{title}</p> : null}
-        <div
-          className={`text-body-sm text-on-surface-variant ${title ? "mt-xs" : ""}`}
-        >
-          {children}
+      <div className="flex min-w-0 flex-1 gap-md">
+        <Icon icon={config.icon} size="md" className={`mt-0.5 shrink-0 min-[768px]:mt-0 ${config.iconClass}`} />
+        <div className="min-w-0 flex-1 text-left">
+          {title ? (
+            <p className="text-label-md leading-snug text-on-surface min-[768px]:text-label-lg">{title}</p>
+          ) : null}
+          <div className={`text-body-sm text-on-surface-variant ${title ? "mt-xs" : ""}`}>{children}</div>
         </div>
       </div>
-      {action ? <div className="shrink-0">{action}</div> : null}
+      {action ? (
+        <div className="w-full shrink-0 pl-9 min-[768px]:w-auto min-[768px]:pl-0 [&_button]:w-full min-[768px]:[&_button]:w-auto">
+          {action}
+        </div>
+      ) : null}
     </div>
   );
 }

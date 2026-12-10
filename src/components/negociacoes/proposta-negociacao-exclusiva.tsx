@@ -23,7 +23,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Icon } from "@/components/ui/icon";
 import { PageContent, PageHeader } from "@/components/layout/page-header";
-import { SkeletonCardList } from "@/components/ui/skeleton";
+import { SkeletonPropostaNegociacaoDetalhe } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -230,12 +230,17 @@ export function PropostaNegociacaoExclusiva({ propostaId, cadastros, onVoltar, o
     return Math.round((centavos(resumo.valorPagoConfirmado) / acordado) * 100);
   }, [resumo]);
 
+  const parcelasAtivas = useMemo(
+    () => (resumo ? resumo.parcelas.filter((item) => item.status !== "Cancelada") : []),
+    [resumo],
+  );
+
   const parcelasVisiveis = useMemo(() => {
     if (!resumo) return [];
-    const ordenadas = [...resumo.parcelas].sort((a, b) => a.numero - b.numero);
+    const ordenadas = [...parcelasAtivas].sort((a, b) => a.numero - b.numero);
     if (parcelasExpandidas) return ordenadas;
     return ordenadas.slice(0, PARCELAS_PREVIEW);
-  }, [parcelasExpandidas, resumo]);
+  }, [parcelasAtivas, parcelasExpandidas, resumo]);
 
   const parcelasAbertasParaPagamento = useMemo(
     () => (resumo ? parcelasElegiveisParaPagamento(resumo.parcelas) : []),
@@ -285,17 +290,19 @@ export function PropostaNegociacaoExclusiva({ propostaId, cadastros, onVoltar, o
   }
 
   const acoesCabecalho = (propostaStatus?: string) => (
-    <div className="flex flex-wrap items-center gap-sm print:hidden">
-      <Button type="button" variant="ghost" size="sm" onClick={onVoltar}>
-        <Icon icon={ArrowLeft} size="sm" aria-hidden />
-        Voltar
-      </Button>
-      <Button type="button" variant="secondary" size="sm" onClick={() => window.print()}>
-        <Icon icon={Printer} size="sm" aria-hidden />
-        Imprimir
-      </Button>
+    <div className="flex w-full flex-col gap-sm print:hidden min-[768px]:w-auto min-[768px]:flex-row min-[768px]:flex-wrap min-[768px]:items-center">
+      <div className="grid w-full grid-cols-2 gap-sm min-[768px]:flex min-[768px]:w-auto">
+        <Button type="button" variant="ghost" size="sm" className="w-full min-[768px]:w-auto" onClick={onVoltar}>
+          <Icon icon={ArrowLeft} size="sm" aria-hidden />
+          Voltar
+        </Button>
+        <Button type="button" variant="secondary" size="sm" className="w-full min-[768px]:w-auto" onClick={() => window.print()}>
+          <Icon icon={Printer} size="sm" aria-hidden />
+          Imprimir
+        </Button>
+      </div>
       {propostaStatus && podeEditarProposta(propostaStatus) ? (
-        <Button type="button" size="sm" onClick={() => abrirSheetProposta("edit")}>
+        <Button type="button" size="sm" className="w-full min-[768px]:w-auto" onClick={() => abrirSheetProposta("edit")}>
           Editar proposta
         </Button>
       ) : null}
@@ -312,7 +319,7 @@ export function PropostaNegociacaoExclusiva({ propostaId, cadastros, onVoltar, o
           actions={acoesCabecalho()}
         />
         <PageContent>
-          <SkeletonCardList rows={6} label="Carregando proposta" />
+          <SkeletonPropostaNegociacaoDetalhe variante="pagina" />
         </PageContent>
       </>
     );
@@ -336,7 +343,8 @@ export function PropostaNegociacaoExclusiva({ propostaId, cadastros, onVoltar, o
 
   const { proposta } = detalhe;
   const codigo = rotuloProposta(proposta);
-  const totalParcelas = resumo?.parcelas.length ?? proposta.quantidadeParcelas ?? 0;
+  const totalParcelas =
+    resumo && resumo.parcelasTotal > 0 ? resumo.parcelasTotal : (proposta.quantidadeParcelas ?? 0);
   const metas: { icon: typeof Building2; rotulo: string; valor: string }[] = [
     { icon: Building2, rotulo: "Condomínio", valor: detalhe.condominioNome },
     { icon: DoorOpen, rotulo: "Unidade", valor: detalhe.unidadeIdentificacao },
@@ -350,9 +358,16 @@ export function PropostaNegociacaoExclusiva({ propostaId, cadastros, onVoltar, o
       <PageHeader
         icon={Handshake}
         title={
-          <span className="inline-flex flex-wrap items-center gap-sm">
-            Proposta de negociação #{codigo}
-            <Badge variant={badgeStatus[proposta.status] ?? "secondary"}>
+          <span className="flex flex-col gap-xs min-[768px]:flex-row min-[768px]:flex-wrap min-[768px]:items-center min-[768px]:gap-sm">
+            <span className="min-w-0">
+              <span className="block text-body-sm font-medium text-on-surface-variant min-[768px]:hidden">
+                Proposta de negociação
+              </span>
+              <span className="block min-[768px]:inline">
+                <span className="hidden min-[768px]:inline">Proposta de negociação </span>#{codigo}
+              </span>
+            </span>
+            <Badge variant={badgeStatus[proposta.status] ?? "secondary"} className="w-fit shrink-0">
               {rotuloStatusExibicao(proposta.status)}
             </Badge>
           </span>
@@ -392,10 +407,10 @@ export function PropostaNegociacaoExclusiva({ propostaId, cadastros, onVoltar, o
           </dl>
 
           <section
-            className="rounded-xl border border-border-subtle bg-surface-card p-lg shadow-card"
+            className="rounded-xl border border-border-subtle bg-surface-card p-md shadow-card min-[768px]:p-lg"
             aria-label="Resumo financeiro da negociação"
           >
-            <div className="grid grid-cols-2 gap-x-xl gap-y-lg min-[900px]:grid-cols-4">
+            <div className="grid grid-cols-1 gap-y-lg min-[480px]:grid-cols-2 min-[480px]:gap-x-xl min-[900px]:grid-cols-4">
               <div className="min-w-0">
                 <ResumoMetrica rotulo="Valor negociado" valor={formatarMoeda(proposta.valorProposto)} />
                 <LinhaDescontoNegociado detalhe={detalhe} proposta={proposta} />
@@ -430,24 +445,25 @@ export function PropostaNegociacaoExclusiva({ propostaId, cadastros, onVoltar, o
             aria-label="Parcelas da negociação"
             className="flex min-w-0 flex-col gap-md"
           >
-            <div className="flex flex-wrap items-center justify-between gap-sm">
-              <h2 className="flex items-center gap-sm text-headline-sm text-on-surface">
+            <div className="flex flex-col gap-sm min-[768px]:flex-row min-[768px]:flex-wrap min-[768px]:items-center min-[768px]:justify-between">
+              <h2 className="flex items-center gap-sm text-body-md font-semibold text-on-surface min-[768px]:text-headline-sm">
                 <Icon icon={ListOrdered} size="md" className="text-primary-container" aria-hidden />
                 Parcelas
               </h2>
               {proposta.status === "Aceita" && podeRegistrar ? (
-                <div className="flex flex-wrap gap-sm print:hidden">
+                <div className="grid w-full grid-cols-1 gap-sm print:hidden min-[480px]:grid-cols-2 min-[768px]:flex min-[768px]:w-auto min-[768px]:flex-wrap">
                   <Button
                     type="button"
                     variant="secondary"
                     size="sm"
+                    className="w-full min-[768px]:w-auto"
                     disabled={parcelasAbertasParaPagamento.length === 0}
                     onClick={() => setSheetPagamentoAberto(true)}
                   >
                     <Icon icon={Wallet} size="sm" aria-hidden />
                     Registrar pagamento
                   </Button>
-                  <Button type="button" size="sm" onClick={() => setSheetParcelaAberto(true)}>
+                  <Button type="button" size="sm" className="w-full min-[768px]:w-auto" onClick={() => setSheetParcelaAberto(true)}>
                     <Icon icon={Plus} size="sm" aria-hidden />
                     Adicionar parcela
                   </Button>
@@ -464,12 +480,16 @@ export function PropostaNegociacaoExclusiva({ propostaId, cadastros, onVoltar, o
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {!resumo || resumo.parcelas.length === 0 ? (
+                {!resumo || parcelasAtivas.length === 0 ? (
                   <TableEmpty colSpan={4}>
                     <EmptyState
                       icon={<Icon icon={ListOrdered} size="lg" />}
                       title="Nenhuma parcela prevista"
-                      description="Confirme o acordo ou gere o cronograma."
+                      description={
+                        proposta.status === "Aceita" && (proposta.quantidadeParcelas ?? 0) > 0
+                          ? "Salve novamente a proposta para montar o cronograma conforme a quantidade informada."
+                          : "Confirme o acordo ou defina as parcelas na proposta."
+                      }
                       action={
                         proposta.status === "Aceita" && podeRegistrar ? (
                           <Button type="button" size="sm" onClick={() => setSheetParcelaAberto(true)}>
@@ -501,7 +521,7 @@ export function PropostaNegociacaoExclusiva({ propostaId, cadastros, onVoltar, o
                 )}
               </TableBody>
             </Table>
-            {resumo && resumo.parcelas.length > PARCELAS_PREVIEW ? (
+            {resumo && parcelasAtivas.length > PARCELAS_PREVIEW ? (
               <div className="flex justify-center">
                 <Button
                   type="button"
@@ -510,7 +530,7 @@ export function PropostaNegociacaoExclusiva({ propostaId, cadastros, onVoltar, o
                   className="gap-xs text-brass hover:text-brass"
                   onClick={() => setParcelasExpandidas((value) => !value)}
                 >
-                  {parcelasExpandidas ? "Mostrar menos" : `Ver todas as ${resumo.parcelas.length} parcelas`}
+                  {parcelasExpandidas ? "Mostrar menos" : `Ver todas as ${parcelasAtivas.length} parcelas`}
                   <Icon icon={ChevronDown} size="sm" aria-hidden />
                 </Button>
               </div>
@@ -529,8 +549,8 @@ export function PropostaNegociacaoExclusiva({ propostaId, cadastros, onVoltar, o
           />
 
           <section aria-label="Histórico da negociação" className="flex min-w-0 flex-col gap-md">
-            <div className="flex items-center justify-between gap-sm">
-              <h2 className="flex items-center gap-sm text-headline-sm text-on-surface">
+            <div className="flex flex-col gap-sm min-[768px]:flex-row min-[768px]:items-center min-[768px]:justify-between">
+              <h2 className="flex items-center gap-sm text-body-md font-semibold text-on-surface min-[768px]:text-headline-sm">
                 <Icon icon={ScrollText} size="md" className="text-primary-container" aria-hidden />
                 Histórico
               </h2>
@@ -691,7 +711,11 @@ function ResumoMetrica({
   return (
     <div className="min-w-0">
       <p className="text-label-sm text-on-surface-variant">{rotulo}</p>
-      <p className={`mt-xs text-headline-lg font-bold tabular-nums tracking-tight ${valorClassName}`}>{valor}</p>
+      <p
+        className={`mt-xs text-headline-sm font-bold tabular-nums tracking-tight min-[768px]:text-headline-lg ${valorClassName}`}
+      >
+        {valor}
+      </p>
     </div>
   );
 }

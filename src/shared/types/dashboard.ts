@@ -75,6 +75,16 @@ export type DashboardAdvogadoBarra = {
   acimaLimite: number;
 };
 
+export type DashboardColaboradorOperacao = {
+  usuarioId: number;
+  nome: string;
+  iniciais: string;
+  atendimentos: number;
+  respostas: number;
+  resolvidos: number;
+  taxaResposta: number | null;
+};
+
 export type DashboardOperacaoSemana = {
   periodo: { inicio: string; fim: string };
   contatos: number;
@@ -83,6 +93,7 @@ export type DashboardOperacaoSemana = {
   unidadesContatadas: number;
   retornosPendentes: number;
   serie: DashboardSerieDia[];
+  colaboradores: DashboardColaboradorOperacao[];
 };
 
 export type IndicadorOperacionalAtendenteId =

@@ -14,6 +14,18 @@ import {
   valorLiquidoParaParcelamento,
 } from "@/lib/negociacoes/parcelamento";
 
+/** Primeiro vencimento quando o operador não informa data ao confirmar ou ao gerar o cronograma depois. */
+export function primeiroVencimentoPadraoAcordo(proposta: PropostaNegociacao): string {
+  const iso = (proposta.acordoConfirmadoEm || proposta.criadoEm).slice(0, 10);
+  const [ano, mes, dia] = iso.split("-").map(Number);
+  const base = new Date(ano, mes - 1, dia);
+  base.setMonth(base.getMonth() + 1);
+  const y = base.getFullYear();
+  const m = String(base.getMonth() + 1).padStart(2, "0");
+  const d = String(base.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
 /** Gera o cronograma completo após confirmação do acordo, se ainda não existir parcela. */
 export async function gerarCronogramaParcelasPadrao(
   userId: number,
@@ -22,7 +34,7 @@ export async function gerarCronogramaParcelasPadrao(
   meta?: { ip?: string; userAgent?: string },
 ): Promise<void> {
   const existentes = await listAgreementInstallmentsByProposal(proposta.id);
-  if (existentes.length > 0) return;
+  if (parcelasAtivasOrdenadas(existentes).length > 0) return;
 
   const quantidade = proposta.quantidadeParcelas;
   if (!quantidade || quantidade < 1) return;
@@ -127,7 +139,22 @@ export async function recalcularValoresParcelasAtivas(
   }
 
   let parcelas = parcelasAtivasOrdenadas(await listAgreementInstallmentsByProposal(proposta.id));
-  if (parcelas.length === 0) return;
+  if (parcelas.length === 0) {
+    await gerarCronogramaParcelasPadrao(
+      userId,
+      proposta,
+      primeiroVencimentoPadraoAcordo(proposta),
+      meta,
+    );
+    parcelas = parcelasAtivasOrdenadas(await listAgreementInstallmentsByProposal(proposta.id));
+    if (parcelas.length === 0) {
+      throw new CronogramaAcordoError(
+        "Não foi possível gerar o cronograma de parcelas. Revise valor, entrada e quantidade de parcelas.",
+        500,
+      );
+    }
+    return;
+  }
 
   const pagamentos = (await listAgreementPayments()).filter((item) => item.propostaId === proposta.id);
   for (const parcela of parcelas) {
