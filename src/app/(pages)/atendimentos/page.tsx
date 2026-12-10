@@ -182,13 +182,23 @@ function AtendimentosPage() {
     }
   }
 
-  const corpoFila = (
-    <div className="flex min-h-0 min-w-0 w-full max-w-full flex-1 flex-col overflow-hidden bg-surface-card">
+  const filaClassName = visaoGestao
+    ? "min-w-0 w-full max-w-full"
+    : "min-h-0 min-w-0 w-full max-w-full flex-1 overflow-hidden";
+
+  const conteudoFila = (
+    <>
       <OperacionalAtendimentosPanel />
       <FilaCobrancasPanel
-        className="min-h-0 min-w-0 w-full max-w-full flex-1 overflow-hidden"
+        className={filaClassName}
         onAbrirRegistrarContato={abrirRegistrarContato}
       />
+    </>
+  );
+
+  const corpoFila = (
+    <div className="flex min-h-0 min-w-0 w-full max-w-full flex-1 flex-col overflow-hidden bg-surface-card">
+      {conteudoFila}
     </div>
   );
 
@@ -196,19 +206,21 @@ function AtendimentosPage() {
     <WorkspaceShell>
       {visaoGestao ? (
         <div className="flex min-h-0 min-w-0 w-full max-w-full flex-1 flex-col overflow-hidden bg-surface-card">
-          <PageHeader
-            icon={ClipboardList}
-            title="Atendimentos"
-            description="Fila de cobrança da carteira: retornos, distribuição por RE e visão por condomínio ou atendente."
-            className="shrink-0 bg-surface-card max-md:py-sm max-md:[&_h1]:leading-tight max-md:[&_p]:leading-snug"
-            actions={
-              <Button size="md" onClick={() => setDistribuicaoSheetOpen(true)}>
-                <Icon icon={Network} size="sm" />
-                Configurar Distribuição
-              </Button>
-            }
-          />
-          {corpoFila}
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            <PageHeader
+              icon={ClipboardList}
+              title="Atendimentos"
+              description="Fila de cobrança da carteira: retornos, distribuição por RE e visão por condomínio ou atendente."
+              className="bg-surface-card max-md:py-sm max-md:[&_h1]:leading-tight max-md:[&_p]:leading-snug"
+              actions={
+                <Button size="md" onClick={() => setDistribuicaoSheetOpen(true)}>
+                  <Icon icon={Network} size="sm" />
+                  Configurar Distribuição
+                </Button>
+              }
+            />
+            {conteudoFila}
+          </div>
         </div>
       ) : visaoAdvogado ? (
         <div className="flex min-h-0 min-w-0 w-full max-w-full flex-1 flex-col overflow-hidden bg-surface-card">

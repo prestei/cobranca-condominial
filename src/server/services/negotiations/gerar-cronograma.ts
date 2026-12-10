@@ -34,7 +34,7 @@ export async function gerarCronogramaParcelasPadrao(
   meta?: { ip?: string; userAgent?: string },
 ): Promise<void> {
   const existentes = await listAgreementInstallmentsByProposal(proposta.id);
-  if (existentes.length > 0) return;
+  if (parcelasAtivasOrdenadas(existentes).length > 0) return;
 
   const quantidade = proposta.quantidadeParcelas;
   if (!quantidade || quantidade < 1) return;
@@ -146,6 +146,13 @@ export async function recalcularValoresParcelasAtivas(
       primeiroVencimentoPadraoAcordo(proposta),
       meta,
     );
+    parcelas = parcelasAtivasOrdenadas(await listAgreementInstallmentsByProposal(proposta.id));
+    if (parcelas.length === 0) {
+      throw new CronogramaAcordoError(
+        "Não foi possível gerar o cronograma de parcelas. Revise valor, entrada e quantidade de parcelas.",
+        500,
+      );
+    }
     return;
   }
 

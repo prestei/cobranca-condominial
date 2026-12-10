@@ -2,8 +2,8 @@
 
 import { Building2, List, User } from "lucide-react";
 import {
+  criarListagemRecorteVisaoTab,
   ListagemRecorteTabs,
-  type ListagemRecorteTabItem,
 } from "@/components/ui/listagem-recorte-tabs";
 
 export type FilaVisaoListagemId = "condominio" | "atendente" | "geral";
@@ -16,37 +16,9 @@ type Props = {
   variant?: "card" | "toolbar";
 };
 
-const filaVisaoIconBadgeClassName = "bg-primary-fixed/50 text-primary-container";
-const filaVisaoAbaAtivaClassName = "border-primary-container";
-const filaVisaoAbaInativaHoverClassName =
-  "hover:border-primary-container/35 hover:bg-primary-fixed/15 hover:text-on-surface";
-
-const ITEM_CONDOMINIO: ListagemRecorteTabItem = {
-  id: "condominio",
-  label: "Por condomínio",
-  icon: Building2,
-  iconBadgeClassName: filaVisaoIconBadgeClassName,
-  activeBorderClassName: filaVisaoAbaAtivaClassName,
-  inactiveHoverClassName: filaVisaoAbaInativaHoverClassName,
-};
-
-const ITEM_ATENDENTE: ListagemRecorteTabItem = {
-  id: "atendente",
-  label: "Por atendente",
-  icon: User,
-  iconBadgeClassName: filaVisaoIconBadgeClassName,
-  activeBorderClassName: filaVisaoAbaAtivaClassName,
-  inactiveHoverClassName: filaVisaoAbaInativaHoverClassName,
-};
-
-const ITEM_GERAL: ListagemRecorteTabItem = {
-  id: "geral",
-  label: "Geral",
-  icon: List,
-  iconBadgeClassName: filaVisaoIconBadgeClassName,
-  activeBorderClassName: filaVisaoAbaAtivaClassName,
-  inactiveHoverClassName: filaVisaoAbaInativaHoverClassName,
-};
+const ITEM_CONDOMINIO = criarListagemRecorteVisaoTab("condominio", "Por condomínio", Building2);
+const ITEM_ATENDENTE = criarListagemRecorteVisaoTab("atendente", "Por atendente", User);
+const ITEM_GERAL = criarListagemRecorteVisaoTab("geral", "Geral", List);
 
 export function FilaVisaoListagemTabs({
   value,

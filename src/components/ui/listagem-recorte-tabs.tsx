@@ -14,6 +14,27 @@ export type ListagemRecorteTabItem = {
   inactiveHoverClassName: string;
 };
 
+/** Por condomínio / Por atendente / Geral — cores fixas em todas as listagens. */
+export const listagemRecorteVisaoIconBadgeClassName = "bg-primary-fixed/50 text-primary-container";
+export const listagemRecorteVisaoAbaAtivaBorderClassName = "border-brass";
+export const listagemRecorteVisaoAbaInativaHoverClassName =
+  "hover:border-brass/40 hover:bg-primary-fixed/15 hover:text-on-surface";
+
+export function criarListagemRecorteVisaoTab(
+  id: string,
+  label: string,
+  icon: LucideIcon,
+): ListagemRecorteTabItem {
+  return {
+    id,
+    label,
+    icon,
+    iconBadgeClassName: listagemRecorteVisaoIconBadgeClassName,
+    activeBorderClassName: listagemRecorteVisaoAbaAtivaBorderClassName,
+    inactiveHoverClassName: listagemRecorteVisaoAbaInativaHoverClassName,
+  };
+}
+
 type Props = {
   items: ListagemRecorteTabItem[];
   value: string;
@@ -44,8 +65,10 @@ function classesGatilho(
   const hoverToolbar = variant === "toolbar" ? "" : item.inactiveHoverClassName;
   return `group min-h-12 min-w-0 gap-sm border-0 border-b-2 px-md py-sm text-label-lg font-medium shadow-none ${transicao} focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brass [&>span:first-child_svg]:!text-current ${
     selecionado
-      ? `${item.activeBorderClassName.replace(/\bborder-/g, "!border-")} !border-b-2 !text-on-surface ${fundoAtivo}`
-      : `border-transparent !border-b-2 text-on-surface-variant ${hoverToolbar} ${hoverFundoCard} ${hoverExtra}`
+      ? `${item.activeBorderClassName.replace(/\bborder-/g, "!border-")} !border-b-2 !text-on-surface [&_svg]:!text-current ${fundoAtivo}`
+      : `border-transparent !border-b-2 ${
+          variant === "toolbar" ? "!text-on-surface" : "text-on-surface-variant"
+        } ${hoverToolbar} ${hoverFundoCard} ${hoverExtra}`
   }`;
 }
 

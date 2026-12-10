@@ -135,8 +135,14 @@ export function PropostaEdicaoSheet({
     setDebitoIds((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]));
   }
 
-  async function patchProposta(body: Record<string, unknown>, sucesso: string) {
+  async function patchProposta(
+    body: Record<string, unknown>,
+    sucesso: string,
+    opcoes?: { fecharAoSalvar?: boolean; exibirToast?: boolean },
+  ) {
     if (!proposta) return false;
+    const fecharAoSalvar = opcoes?.fecharAoSalvar !== false;
+    const exibirToast = opcoes?.exibirToast !== false;
     setSalvando(true);
     try {
       const response = await fetch(`/api/propostas/${proposta.id}`, {
@@ -150,14 +156,57 @@ export function PropostaEdicaoSheet({
         toast({ variant: "error", title: "Não foi possível salvar", description: payload.error });
         return false;
       }
-      toast({ variant: "success", title: sucesso });
+      if (exibirToast) {
+        toast({ variant: "success", title: sucesso });
+      }
       void refetch();
-      onSalvo?.();
-      onOpenChange(false);
+      if (fecharAoSalvar) {
+        onSalvo?.();
+        onOpenChange(false);
+      }
       return true;
     } finally {
       setSalvando(false);
     }
+  }
+
+  async function salvarConteudoProposta(
+    opcoes?: { fecharAoSalvar?: boolean; exibirToast?: boolean },
+  ): Promise<boolean> {
+    if (!proposta) return false;
+    const totalApi = mascaraMoedaParaApi(valorProposto);
+    const entradaApi = mascaraMoedaParaApi(valorEntrada || "0") || "0.00";
+    if (!totalApi) {
+      toast({ variant: "error", title: "Proposta", description: "Informe o valor negociado." });
+      return false;
+    }
+    if (!validarEntradaNoFormulario(totalApi, entradaApi)) return false;
+
+    if (proposta.status === "Aceita") {
+      const termosAprovados = termos.trim();
+      if (!termosAprovados) {
+        setTermosErro("Informe os termos aprovados do acordo.");
+        return false;
+      }
+    }
+
+    if (debitoIds.length === 0) {
+      toast({ variant: "error", title: "Proposta", description: "Selecione ao menos um débito." });
+      return false;
+    }
+
+    return patchProposta(
+      {
+        valorProposto: totalApi,
+        valorEntrada: entradaApi,
+        observacoes,
+        debitoIds,
+        quantidadeParcelas: quantidadeParcelas.trim() ? Number(quantidadeParcelas) : null,
+        ...(proposta.status === "Aceita" ? { termosAprovados: termos.trim() } : {}),
+      },
+      "Proposta atualizada",
+      opcoes,
+    );
   }
 
   function validarEntradaNoFormulario(totalApi: string, entradaApi: string): boolean {
@@ -185,6 +234,8 @@ export function PropostaEdicaoSheet({
         setTermosErro("Informe os termos aprovados do acordo.");
         return;
       }
+      const conteudoSalvo = await salvarConteudoProposta({ fecharAoSalvar: false, exibirToast: false });
+      if (!conteudoSalvo) return;
       await patchProposta(
         {
           status: "Aceita",
@@ -196,38 +247,7 @@ export function PropostaEdicaoSheet({
       return;
     }
 
-    const totalApi = mascaraMoedaParaApi(valorProposto);
-    const entradaApi = mascaraMoedaParaApi(valorEntrada || "0") || "0.00";
-    if (!totalApi) {
-      toast({ variant: "error", title: "Proposta", description: "Informe o valor negociado." });
-      return;
-    }
-    if (!validarEntradaNoFormulario(totalApi, entradaApi)) return;
-
-    if (proposta.status === "Aceita") {
-      const termosAprovados = termos.trim();
-      if (!termosAprovados) {
-        setTermosErro("Informe os termos aprovados do acordo.");
-        return;
-      }
-    }
-
-    if (debitoIds.length === 0) {
-      toast({ variant: "error", title: "Proposta", description: "Selecione ao menos um débito." });
-      return;
-    }
-
-    await patchProposta(
-      {
-        valorProposto: totalApi,
-        valorEntrada: entradaApi,
-        observacoes,
-        debitoIds,
-        quantidadeParcelas: quantidadeParcelas.trim() ? Number(quantidadeParcelas) : null,
-        ...(proposta.status === "Aceita" ? { termosAprovados: termos.trim() } : {}),
-      },
-      "Proposta atualizada",
-    );
+    await salvarConteudoProposta();
   }
 
   async function decidirStatus(status: "Recusada" | "Cancelada") {

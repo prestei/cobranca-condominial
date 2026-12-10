@@ -230,12 +230,17 @@ export function PropostaNegociacaoExclusiva({ propostaId, cadastros, onVoltar, o
     return Math.round((centavos(resumo.valorPagoConfirmado) / acordado) * 100);
   }, [resumo]);
 
+  const parcelasAtivas = useMemo(
+    () => (resumo ? resumo.parcelas.filter((item) => item.status !== "Cancelada") : []),
+    [resumo],
+  );
+
   const parcelasVisiveis = useMemo(() => {
     if (!resumo) return [];
-    const ordenadas = [...resumo.parcelas].sort((a, b) => a.numero - b.numero);
+    const ordenadas = [...parcelasAtivas].sort((a, b) => a.numero - b.numero);
     if (parcelasExpandidas) return ordenadas;
     return ordenadas.slice(0, PARCELAS_PREVIEW);
-  }, [parcelasExpandidas, resumo]);
+  }, [parcelasAtivas, parcelasExpandidas, resumo]);
 
   const parcelasAbertasParaPagamento = useMemo(
     () => (resumo ? parcelasElegiveisParaPagamento(resumo.parcelas) : []),
@@ -475,12 +480,16 @@ export function PropostaNegociacaoExclusiva({ propostaId, cadastros, onVoltar, o
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {!resumo || resumo.parcelas.length === 0 ? (
+                {!resumo || parcelasAtivas.length === 0 ? (
                   <TableEmpty colSpan={4}>
                     <EmptyState
                       icon={<Icon icon={ListOrdered} size="lg" />}
                       title="Nenhuma parcela prevista"
-                      description="Confirme o acordo ou gere o cronograma."
+                      description={
+                        proposta.status === "Aceita" && (proposta.quantidadeParcelas ?? 0) > 0
+                          ? "Salve novamente a proposta para montar o cronograma conforme a quantidade informada."
+                          : "Confirme o acordo ou defina as parcelas na proposta."
+                      }
                       action={
                         proposta.status === "Aceita" && podeRegistrar ? (
                           <Button type="button" size="sm" onClick={() => setSheetParcelaAberto(true)}>
@@ -512,7 +521,7 @@ export function PropostaNegociacaoExclusiva({ propostaId, cadastros, onVoltar, o
                 )}
               </TableBody>
             </Table>
-            {resumo && resumo.parcelas.length > PARCELAS_PREVIEW ? (
+            {resumo && parcelasAtivas.length > PARCELAS_PREVIEW ? (
               <div className="flex justify-center">
                 <Button
                   type="button"
@@ -521,7 +530,7 @@ export function PropostaNegociacaoExclusiva({ propostaId, cadastros, onVoltar, o
                   className="gap-xs text-brass hover:text-brass"
                   onClick={() => setParcelasExpandidas((value) => !value)}
                 >
-                  {parcelasExpandidas ? "Mostrar menos" : `Ver todas as ${resumo.parcelas.length} parcelas`}
+                  {parcelasExpandidas ? "Mostrar menos" : `Ver todas as ${parcelasAtivas.length} parcelas`}
                   <Icon icon={ChevronDown} size="sm" aria-hidden />
                 </Button>
               </div>

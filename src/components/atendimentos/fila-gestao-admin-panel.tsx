@@ -629,7 +629,7 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
 
   return (
     <div
-      className={`flex min-h-0 min-w-0 w-full max-w-full flex-1 flex-col gap-md overflow-y-auto px-md pb-md pt-0 min-[768px]:gap-lg min-[768px]:px-8 min-[768px]:pb-lg ${className ?? ""}`}
+      className={`flex min-w-0 w-full max-w-full flex-col gap-md px-md pb-md pt-0 min-[768px]:gap-lg min-[768px]:px-8 min-[768px]:pb-lg ${className ?? ""}`}
     >
       <section aria-label="Indicadores da fila">
         {carregando ? (
