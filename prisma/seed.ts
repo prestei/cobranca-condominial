@@ -1,0 +1,135 @@
+/**
+ * Seed inicial do banco — única fonte de cargos de fábrica e colaboradores iniciais.
+ * Executar: `npx prisma db seed`
+ *
+ * Senha inicial de todos os usuários: `12345` (trocar após o primeiro acesso).
+ */
+import { PrismaClient } from "@prisma/client";
+import {
+  PERMISSAO_JSON_ADMIN,
+  PERMISSAO_JSON_ADVOGADO,
+  PERMISSAO_JSON_ATENDENTE,
+} from "../src/server/services/permissions/seeds";
+
+const prisma = new PrismaClient();
+
+/** bcrypt de `12345` — alinhado a `SENHA_DEMONSTRACAO` em desenvolvimento. */
+const SENHA_INICIAL_HASH = "$2b$12$i28E0e.k2Ld.FSrys.myW.0bPQ/a9quiTz07iVchW67QFbPQN1gie";
+
+const ROLES = [
+  {
+    id: 1,
+    name: "Administrador",
+    description: "Cadastros, relatórios, exportações e correção de registros.",
+    permissionJson: PERMISSAO_JSON_ADMIN,
+    active: true,
+  },
+  {
+    id: 2,
+    name: "Atendente",
+    description: "Registra atendimentos e acompanha os próprios retornos.",
+    permissionJson: PERMISSAO_JSON_ATENDENTE,
+    active: true,
+  },
+  {
+    id: 3,
+    name: "Advogado",
+    description: "Consulta relatórios e o histórico dos condomínios sob sua responsabilidade.",
+    permissionJson: PERMISSAO_JSON_ADVOGADO,
+    active: true,
+  },
+] as const;
+
+const USERS = [
+  {
+    id: 1,
+    code: "MILENA",
+    reCode: "RE-10001",
+    roleId: 1,
+    name: "Milena Oliveira Silva",
+    phone: "75999651216 / 71983837171",
+    email: "dcjorgeadv@gmail.com",
+  },
+  {
+    id: 2,
+    code: "RAQUEL",
+    reCode: "RE-10002",
+    roleId: 2,
+    name: "Raquel Elaine de Jesus Santos",
+    phone: "75999651216 / 71983837171",
+    email: "dcjorgeadv@gmail.com",
+  },
+  {
+    id: 3,
+    code: "TATIANE",
+    reCode: "RE-10003",
+    roleId: 2,
+    name: "Tatiane Trindade Silva",
+    phone: "75999651216 / 71983837171",
+    email: "dcjorgeadv@gmail.com",
+  },
+  {
+    id: 4,
+    code: "TIFANE",
+    reCode: "RE-10004",
+    roleId: 2,
+    name: "Tifane Mikelly da Silva Brandão",
+    phone: "75999651216 / 71983837171",
+    email: "dcjorgeadv@gmail.com",
+  },
+] as const;
+
+async function alinharSequences() {
+  await prisma.$executeRawUnsafe(
+    `SELECT setval(pg_get_serial_sequence('role', 'id'), GREATEST((SELECT MAX(id) FROM role), 1))`,
+  );
+  await prisma.$executeRawUnsafe(
+    `SELECT setval(pg_get_serial_sequence('"user"', 'id'), GREATEST((SELECT MAX(id) FROM "user"), 1))`,
+  );
+}
+
+async function main() {
+  for (const role of ROLES) {
+    await prisma.role.upsert({
+      where: { id: role.id },
+      create: role,
+      update: {
+        name: role.name,
+        description: role.description,
+        permissionJson: role.permissionJson,
+        active: role.active,
+      },
+    });
+  }
+
+  for (const user of USERS) {
+    await prisma.user.upsert({
+      where: { id: user.id },
+      create: {
+        ...user,
+        password: SENHA_INICIAL_HASH,
+        active: true,
+      },
+      update: {
+        code: user.code,
+        reCode: user.reCode,
+        roleId: user.roleId,
+        name: user.name,
+        phone: user.phone,
+        email: user.email,
+        password: SENHA_INICIAL_HASH,
+        active: true,
+      },
+    });
+  }
+
+  await alinharSequences();
+  console.log(`Seed OK: ${ROLES.length} cargos + ${USERS.length} colaboradores.`);
+}
+
+main()
+  .catch((err) => {
+    console.error(err);
+    process.exit(1);
+  })
+  .finally(() => prisma.$disconnect());

@@ -66,6 +66,21 @@ export async function listFormalizedProposalDebtLinksByDebtIds(debtIds: number[]
   return rows.map(mapLink);
 }
 
+export async function listFormalizedProposalDebtLinksByCondominiumIds(
+  condominiumIds: number[],
+): Promise<VinculoNegociacaoDebito[]> {
+  const ids = [...new Set(condominiumIds)].filter((id) => id > 0);
+  if (ids.length === 0) return [];
+  const rows = await prisma.negotiationProposalDebt.findMany({
+    where: {
+      formalizedAt: { not: null },
+      debt: { condominiumId: { in: ids } },
+    },
+    orderBy: [{ formalizedAt: "desc" }, { id: "desc" }],
+  });
+  return rows.map(mapLink);
+}
+
 export async function updateProposalDebtFinancial(
   linkId: number,
   data: {

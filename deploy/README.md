@@ -22,4 +22,4 @@ python3 deploy/vps.py remote git-sync
 
 O passo `remote` executa o bash embutido no mesmo `vps.py` (bootstrap, migrate, build, units systemd em `/etc/systemd/system/`).
 
-Auxiliar: `seed-identity.mjs` (reset do banco).
+Seed do banco: `npx prisma db seed` (ver `prisma/seed.ts`).

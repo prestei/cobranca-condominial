@@ -8,7 +8,7 @@ export const OBSERVACAO_RESPONSAVEL_PROVISIONADO =
 export const OBSERVACAO_VINCULO_PROVISIONADO =
   "Vínculo criado automaticamente na importação de inadimplência.";
 
-/** Seed/demo (`seed-base-teste.ts`, homologação) — nunca entra na reversão de prévia. */
+/** Fixtures de teste/homologação — nunca entra na reversão de prévia. */
 export function cadastroDemonstracaoProtegido(item: {
   identificadorExterno?: string;
   observacao?: string;

@@ -1,20 +1,18 @@
 /** Catálogo operacional: tipos e funções de domínio; consumo via `@/data/catalogo`. */
 import { getUsuarioLogadoIdOrNull } from "@/lib/auth/usuario-logado";
 import { temPermissao } from "@/lib/permissions/check";
-import {
-  PERMISSAO_JSON_ADMIN,
-  PERMISSAO_JSON_ADVOGADO,
-  PERMISSAO_JSON_ATENDENTE,
-} from "@/lib/permissions/seeds";
 import { permissoesDoUsuarioComCadastros } from "@/shared/lib/permissoes-com-cadastros";
 import {
-  atribuicoesBaseTeste,
-  condominiosBaseTeste,
-  debitosBaseTeste,
-  responsaveisBaseTeste,
-  unidadesBaseTeste,
-  vinculosBaseTeste,
-} from "@/test/fixtures/seed-base-teste";
+  atendimentosIntegracao,
+  atribuicoesIntegracao,
+  cargosIntegracao,
+  condominiosIntegracao,
+  debitosIntegracao,
+  responsaveisIntegracao,
+  unidadesIntegracao,
+  usuariosIntegracao,
+  vinculosIntegracao,
+} from "@/test/fixtures/catalogo-integracao";
 import {
   agoraIsoOperacional,
   dataHoraPartesOperacional,
@@ -519,156 +517,8 @@ export const statusImportacao = [
 ] as const;
 export const acoesAuditoria = ["INSERT", "UPDATE", "DELETE"] as const;
 
-/** Em produção o catálogo sobe vazio (sem seed de demonstração). Dev/test mantêm a base fictícia. */
-const USAR_SEED_DEMO = process.env.NODE_ENV !== "production";
-
-const condominiosIniciais: Condominio[] = USAR_SEED_DEMO ? condominiosBaseTeste : [];
-
-const cargosIniciais: Cargo[] = [
-  {
-    id: 1,
-    nome: "Administrador",
-    descricao: "Cadastros, relatórios, exportações e correção de registros.",
-    permissaoJson: PERMISSAO_JSON_ADMIN,
-  },
-  {
-    id: 2,
-    nome: "Atendente",
-    descricao: "Registra atendimentos e acompanha os próprios retornos.",
-    permissaoJson: PERMISSAO_JSON_ATENDENTE,
-  },
-  {
-    id: 3,
-    nome: "Advogado",
-    descricao: "Consulta relatórios e o histórico dos condomínios sob sua responsabilidade.",
-    permissaoJson: PERMISSAO_JSON_ADVOGADO,
-  },
-];
-
-/** bcrypt de `12345` — senha padrão de demonstração (ver SENHA_DEMONSTRACAO). */
-const SENHA_INICIAL_HASH = "$2b$12$i28E0e.k2Ld.FSrys.myW.0bPQ/a9quiTz07iVchW67QFbPQN1gie";
-const SENHA_TESTE_HASH = SENHA_INICIAL_HASH;
-
-const usuariosSeedDemo: Usuario[] = [
-  {
-    id: 1,
-    codigo: "MILENA",
-    codigoRe: "RE-10003",
-    cargoId: 1,
-    nome: "Milena",
-    telefone: "71999990001",
-    email: "milena@escritorio.example",
-    senha: SENHA_INICIAL_HASH,
-    ativo: true,
-  },
-  {
-    id: 2,
-    codigo: "RAQUEL",
-    codigoRe: "RE-10000",
-    cargoId: 2,
-    nome: "Raquel",
-    telefone: "71999990002",
-    email: "raquel@escritorio.example",
-    senha: SENHA_INICIAL_HASH,
-    ativo: true,
-  },
-  {
-    id: 3,
-    codigo: "TASSIA",
-    codigoRe: "RE-10001",
-    cargoId: 2,
-    nome: "Tássia",
-    telefone: "71999990003",
-    email: "tassia@escritorio.example",
-    senha: SENHA_INICIAL_HASH,
-    ativo: true,
-  },
-  {
-    id: 4,
-    codigo: "ATD003",
-    codigoRe: "RE-10002",
-    cargoId: 2,
-    nome: "Atendente 3",
-    telefone: "",
-    email: "atendente3@escritorio.example",
-    senha: SENHA_INICIAL_HASH,
-    ativo: false,
-  },
-  {
-    id: 5,
-    codigo: "ADRYELLE",
-    codigoRe: "RE-10004",
-    cargoId: 3,
-    nome: "Dra. Adryelle",
-    telefone: "71999990005",
-    email: "adryelle@escritorio.example",
-    senha: SENHA_INICIAL_HASH,
-    ativo: true,
-  },
-  {
-    id: 6,
-    codigo: "USUARIOTST",
-    codigoRe: "RE-10005",
-    cargoId: 1,
-    nome: "Usuário Teste",
-    telefone: "",
-    email: "teste@escritorio.example",
-    senha: SENHA_TESTE_HASH,
-    ativo: true,
-  },
-];
-
-/** bcrypt de `prestei2026*` — admin de produção. */
-const SENHA_PRESTEI_HASH = "$2b$12$/UhciRXh66gjGveqckiPl.aqXSXcC/2hwJNaAGwvHDEgX0SPt7Vvq";
-
-/** Produção: cargos padrão + administrador Prestei. */
-const usuariosProducao: Usuario[] = [
-  {
-    id: 1,
-    codigo: "PRESTEI",
-    codigoRe: "RE-10000",
-    cargoId: 1,
-    nome: "Prestei",
-    telefone: "",
-    email: "prestei@danieljorgeadv.com",
-    senha: SENHA_PRESTEI_HASH,
-    ativo: true,
-  },
-];
-
-const usuariosIniciais: Usuario[] = USAR_SEED_DEMO ? usuariosSeedDemo : usuariosProducao;
-
-const atribuicoesIniciais: AtribuicaoCobranca[] = USAR_SEED_DEMO ? atribuicoesBaseTeste : [];
-
-const unidadesIniciais: Unidade[] = USAR_SEED_DEMO ? unidadesBaseTeste : [];
-
-const responsaveisIniciais: Responsavel[] = USAR_SEED_DEMO ? responsaveisBaseTeste : [];
-
-const vinculosIniciais: Vinculo[] = USAR_SEED_DEMO ? vinculosBaseTeste : [];
-
-const debitosIniciais: Debito[] = USAR_SEED_DEMO ? debitosBaseTeste : [];
-
-const atendimentosIniciais: Atendimento[] = USAR_SEED_DEMO
-  ? [
-      {
-        id: "demo-retorno-102",
-        unidadeId: "2",
-        responsavelId: "2",
-        usuarioId: 2,
-        dataHora: "2026-10-20T14:00:00.000Z",
-        canal: "Telefone",
-        respondeu: "Não",
-        motivo: "",
-        assunto: "Cobrança cota set/2026",
-        descricao: "Sem contato — agendar retorno.",
-        status: "Pendente",
-        dataProximaAcao: "2026-10-27T15:00:00",
-        proximaAcao: "Nova tentativa de contato",
-        retornoConcluidoEm: "",
-        retornoConcluidoPorId: null,
-      },
-    ]
-  : [];
+/** Sem PostgreSQL: lista vazia (colaboradores vêm de `prisma/seed.ts`). */
+const usuariosIniciais: Usuario[] = [];
 
 const propostasNegociacaoIniciais: PropostaNegociacao[] = [];
 
@@ -705,22 +555,22 @@ export type Cadastros = {
   notificacaoFalhas: NotificacaoFalha[];
 };
 
-/** Somente testes — seed estático sem PostgreSQL. */
+/** Somente testes — catálogo fictício em memória (ver `catalogo-integracao.ts`). */
 const cadastrosSnapshotParaTestes: Cadastros = {
-  condominios: condominiosIniciais,
-  cargos: cargosIniciais,
-  usuarios: usuariosIniciais,
-  unidades: unidadesIniciais,
-  responsaveis: responsaveisIniciais,
-  vinculos: vinculosIniciais,
-  debitos: debitosIniciais,
-  atendimentos: atendimentosIniciais,
+  condominios: condominiosIntegracao,
+  cargos: cargosIntegracao,
+  usuarios: usuariosIntegracao,
+  unidades: unidadesIntegracao,
+  responsaveis: responsaveisIntegracao,
+  vinculos: vinculosIntegracao,
+  debitos: debitosIntegracao,
+  atendimentos: atendimentosIntegracao,
+  atribuicoesCobranca: atribuicoesIntegracao,
   propostasNegociacao: propostasNegociacaoIniciais,
   encaminhamentosJuridicos: encaminhamentosJuridicosIniciais,
   documentosJuridicos: documentosJuridicosIniciais,
   parcelasAcordo: parcelasAcordoIniciais,
   pagamentosAcordo: pagamentosAcordoIniciais,
-  atribuicoesCobranca: atribuicoesIniciais,
   importacoes: importacoesIniciais,
   auditoria: auditoriaInicial,
   notificacoesInternas: [],
@@ -732,7 +582,7 @@ export function snapshotCadastrosParaTestes(): Cadastros {
   return structuredClone(cadastrosSnapshotParaTestes);
 }
 
-/** Usuários do seed legado (login sem banco). */
+/** Login legado sem banco (lista vazia quando há `DATABASE_URL`). */
 export function usuariosLoginLegado(): readonly Usuario[] {
   return usuariosIniciais;
 }

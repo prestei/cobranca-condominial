@@ -3,6 +3,7 @@ import { SITUACAO_OPERACIONAL_EM_ABERTO } from "@/lib/debitos/operational-situat
 import { prisma } from "@/lib/db/prisma";
 import {
   dateFromIsoDate,
+  dateFromIsoDateTime,
   decimalFromString,
   mapDebtToDebito,
 } from "@/lib/db/mappers";
@@ -14,9 +15,7 @@ function texto(value: string | null | undefined): string | null {
 }
 
 function debitoPersistFields(item: Omit<Debito, "id">) {
-  const atualizadoEm = item.atualizadoEm?.trim()
-    ? new Date(item.atualizadoEm)
-    : null;
+  const atualizadoEm = item.atualizadoEm?.trim() ? dateFromIsoDateTime(item.atualizadoEm) : null;
   return {
     condominiumId: item.condominioId,
     unitId: item.unidadeId,
@@ -39,12 +38,12 @@ function debitoPersistFields(item: Omit<Debito, "id">) {
     valueSource: item.fonteValores === "manual" ? "manual" : "origem",
     delinquencySituation: item.situacaoInadimplencia?.trim() || SITUACAO_INADIMPLENCIA_ATIVA,
     prescriptionUserId: item.usuarioPrescricaoId ?? null,
-    prescribedAt: item.prescritoEm?.trim() ? new Date(item.prescritoEm) : null,
+    prescribedAt: item.prescritoEm?.trim() ? dateFromIsoDateTime(item.prescritoEm) : null,
     prescriptionJustification: texto(item.justificativaPrescricao),
     operationalSituation: item.situacaoOperacional?.trim() || SITUACAO_OPERACIONAL_EM_ABERTO,
     operationalSituationChangedAt: item.situacaoOperacionalAlteradaEm?.trim()
-      ? new Date(item.situacaoOperacionalAlteradaEm)
-      : new Date(agoraIso()),
+      ? dateFromIsoDateTime(item.situacaoOperacionalAlteradaEm)
+      : (dateFromIsoDateTime(agoraIso()) ?? new Date()),
     operationalSituationUserId: item.usuarioSituacaoOperacionalId ?? null,
   };
 }

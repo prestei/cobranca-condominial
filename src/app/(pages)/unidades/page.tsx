@@ -176,7 +176,8 @@ function UnidadesPage() {
   const formId = useId();
   const importacaoWizardRef = useRef<ImportacaoWizardHandle>(null);
   const cadastros = useCadastros();
-  const { refetch, loading: referenciasCarregando, moduloCarregando } = useCadastrosStatus();
+  const { refetch, refetchReferencias, refetchModulos, loading: referenciasCarregando, moduloCarregando } =
+    useCadastrosStatus();
   const catalogLoading = referenciasCarregando || moduloCarregando("debitos");
   const userIdEscopo = user?.userId;
   const condominiosVisiveis = useMemo(
@@ -217,23 +218,11 @@ function UnidadesPage() {
   const [detalheVersao, setDetalheVersao] = useState(0);
 
   async function recarregarUnidadesDoServidor() {
-    const response = await fetch("/api/unidades", { credentials: "same-origin" });
-    if (!response.ok) return;
-    const payload = (await response.json()) as {
-      unidades?: Unidade[];
-      vinculos?: Vinculo[];
-      responsaveis?: Responsavel[];
-    };
-    if (payload.unidades || payload.responsaveis || payload.vinculos) {
-      void refetch();
-    }
+    await refetchReferencias();
   }
 
   async function recarregarDebitosDoServidor() {
-    const response = await fetch("/api/debitos", { credentials: "same-origin" });
-    if (!response.ok) return;
-    const payload = (await response.json()) as { debitos?: import("@/data/catalogo").Debito[] };
-    if (payload.debitos) void refetch()
+    await refetchModulos(["debitos"]);
   }
 
   async function prepararCondominiosParaSalvar(): Promise<boolean> {
@@ -248,21 +237,6 @@ function UnidadesPage() {
     setStep(0);
     return false;
   }
-
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      await garantirCondominiosPersistidosNoServidor(user?.userId);
-      if (cancelled) return;
-      await recarregarUnidadesDoServidor();
-      if (cancelled) return;
-      await recarregarDebitosDoServidor();
-      if (cancelled) return;
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [user?.userId]);
 
   useEffect(() => {
     const condominioQuery = searchParams?.get("condominio");

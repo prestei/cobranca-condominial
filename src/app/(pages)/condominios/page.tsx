@@ -241,25 +241,6 @@ export default function CondominiosPage() {
   const [salvando, setSalvando] = useState(false);
 
   useEffect(() => {
-    if (authLoading || userIdEscopo == null) return;
-    let cancelled = false;
-    void (async () => {
-      const sync = await garantirCondominiosPersistidosNoServidor(userIdEscopo);
-      if (cancelled) return;
-      if (!sync.ok) {
-        toast({
-          variant: "error",
-          title: "Erro ao carregar condomínios",
-          description: sync.error,
-        });
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [authLoading, userIdEscopo, toast]);
-
-  useEffect(() => {
     const digitos = digitosCep(form.cep);
     if (digitos.length !== 8) {
       if (ultimoCepBuscado.current !== "") {

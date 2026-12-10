@@ -16,10 +16,15 @@ import {
 import { loadCadastrosForScope } from "@/lib/db/cadastros-scope";
 import { writeAuditLog } from "@/lib/db/repositories/audit-repository";
 import {
+  condominioKeyFromIds,
+  getCachedScopedDebts,
+  setCachedScopedDebts,
+} from "@/lib/db/repositories/debt-list-cache";
+import {
   createDebt,
   deleteDebt,
   findDebtById,
-  listDebts,
+  listDebtsByCondominiumIds,
   listDebtsByUnit,
   updateDebt,
 } from "@/lib/db/repositories/debt-repository";
@@ -38,7 +43,7 @@ import {
   mapaNegociacaoFinanceiraPorDebito,
   type DebitoNegociacaoFinanceira,
 } from "@/lib/debitos/negotiation-financial-sync";
-import { listFormalizedProposalDebtLinksByDebtIds } from "@/lib/db/repositories/negotiation-proposal-debt-repository";
+import { listFormalizedProposalDebtLinksByCondominiumIds } from "@/lib/db/repositories/negotiation-proposal-debt-repository";
 import { promoverUnidadeParaCobrancaSeDebitoEmAberto } from "@/lib/debitos/promover-unidade-cobranca";
 import { temPermissao } from "@/lib/permissions/check";
 import { resolverPermissoesUsuario } from "@/lib/permissions/access";
@@ -271,9 +276,18 @@ function serializarDebitoAuditoria(debito: Debito) {
   });
 }
 
+async function debitosNoEscopoDoUsuario(userId: number, idsCondominio: Set<number>): Promise<Debito[]> {
+  const key = condominioKeyFromIds(idsCondominio);
+  const emCache = getCachedScopedDebts(userId, key);
+  if (emCache) return emCache;
+  const lista = await listDebtsByCondominiumIds([...idsCondominio]);
+  setCachedScopedDebts(userId, key, lista);
+  return lista;
+}
+
 export async function listarDebitos(userId: number, filtros?: DebitoFiltros): Promise<DebitoComNegociacao[]> {
   const idsCondominio = await scopeCondominiumIds(userId);
-  let lista = (await listDebts()).filter((item) => idsCondominio.has(item.condominioId));
+  let lista = await debitosNoEscopoDoUsuario(userId, idsCondominio);
 
   if (filtros?.condominioId) {
     lista = lista.filter((item) => item.condominioId === filtros.condominioId);
@@ -329,7 +343,7 @@ export async function listarDebitos(userId: number, filtros?: DebitoFiltros): Pr
   }
 
   const ordenada = [...lista].sort((a, b) => b.dataVencimento.localeCompare(a.dataVencimento) || a.id - b.id);
-  const vinculos = await listFormalizedProposalDebtLinksByDebtIds(ordenada.map((item) => item.id));
+  const vinculos = await listFormalizedProposalDebtLinksByCondominiumIds([...idsCondominio]);
   const mapa = mapaNegociacaoFinanceiraPorDebito(vinculos);
   return ordenada.map((item) => ({
     ...item,

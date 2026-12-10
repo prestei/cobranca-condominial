@@ -26,6 +26,16 @@ export async function listResponsibleParties(): Promise<Responsavel[]> {
   return rows.map(mapResponsibleToResponsavel);
 }
 
+export async function listResponsiblePartiesByIds(ids: number[]): Promise<Responsavel[]> {
+  const unique = [...new Set(ids)].filter((id) => id > 0);
+  if (unique.length === 0) return [];
+  const rows = await prisma.responsibleParty.findMany({
+    where: { id: { in: unique } },
+    orderBy: { id: "asc" },
+  });
+  return rows.map(mapResponsibleToResponsavel);
+}
+
 export async function findResponsiblePartyById(id: number): Promise<Responsavel | null> {
   const row = await prisma.responsibleParty.findUnique({ where: { id } });
   return row ? mapResponsibleToResponsavel(row) : null;

@@ -1,5 +1,5 @@
-import { listResponsibleParties } from "@/lib/db/repositories/responsible-party-repository";
-import { listUnitLinks } from "@/lib/db/repositories/unit-repository";
+import { listResponsiblePartiesByIds } from "@/lib/db/repositories/responsible-party-repository";
+import { listUnitLinksByUnitIds } from "@/lib/db/repositories/unit-repository";
 import { isErrorResponse, requirePermissao, requireSession } from "@/lib/api/require-auth";
 import {
   criarUnidade,
@@ -30,11 +30,10 @@ export async function GET() {
   if (denied) return denied;
   await limparCadastrosProvisionadosPreviaAbandonada(session.userId);
   const unidades = await listarUnidades(session.userId);
-  const unidadeIds = new Set(unidades.map((item) => item.id));
-  const [todosVinculos, todosResponsaveis] = await Promise.all([listUnitLinks(), listResponsibleParties()]);
-  const vinculos = todosVinculos.filter((item) => unidadeIds.has(item.unidadeId));
-  const responsavelIds = new Set(vinculos.map((item) => item.responsavelId));
-  const responsaveis = todosResponsaveis.filter((item) => responsavelIds.has(item.id));
+  const unidadeIds = unidades.map((item) => item.id);
+  const vinculos = await listUnitLinksByUnitIds(unidadeIds);
+  const responsavelIds = [...new Set(vinculos.map((item) => item.responsavelId))];
+  const responsaveis = await listResponsiblePartiesByIds(responsavelIds);
   return Response.json({ unidades, vinculos, responsaveis });
 }
 

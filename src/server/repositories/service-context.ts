@@ -6,22 +6,35 @@ import { findCondominiumById } from "@/lib/db/repositories/condominium-repositor
 import { listLegalReferrals } from "@/lib/db/repositories/legal-repository";
 import { findUnitById } from "@/lib/db/repositories/unit-repository";
 import { nomesAdvogadosUsuarios } from "@/data/catalogo";
+import { invalidateScopedDebtsCache } from "@/lib/db/repositories/debt-list-cache";
 
 let escopoCache: { at: number; data: Cadastros } | null = null;
-const ESCOPO_TTL_MS = 2_000;
+let escopoEmCarga: Promise<Cadastros> | null = null;
+const ESCOPO_TTL_MS = 15_000;
 
 async function cadastrosEscopo(): Promise<Cadastros> {
   const now = Date.now();
   if (escopoCache && now - escopoCache.at < ESCOPO_TTL_MS) {
     return escopoCache.data;
   }
-  const data = await loadCadastrosForScope();
-  escopoCache = { at: now, data };
-  return data;
+  if (escopoEmCarga) {
+    return escopoEmCarga;
+  }
+  escopoEmCarga = loadCadastrosForScope()
+    .then((data) => {
+      escopoCache = { at: Date.now(), data };
+      return data;
+    })
+    .finally(() => {
+      escopoEmCarga = null;
+    });
+  return escopoEmCarga;
 }
 
 export function invalidateServiceContextCache() {
   escopoCache = null;
+  escopoEmCarga = null;
+  invalidateScopedDebtsCache();
 }
 
 export async function scopeCondominiumIds(userId: number): Promise<Set<number>> {

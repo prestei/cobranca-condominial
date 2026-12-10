@@ -120,7 +120,6 @@ import {
   delinquencyTrackingDaysCaptionForCondominiumId,
   resolveDelinquencyTrackingDays,
 } from "@/lib/inadimplencia/delinquency-tracking";
-import { garantirCondominiosPersistidosNoServidor } from "@/lib/condominios/issued-amounts";
 import { useAuth } from "@/context/auth-context";
 import { useCadastros, useCadastrosStatus } from "@/context/cadastros-context";
 import { usePermissao } from "@/hooks/use-permissao";
@@ -294,7 +293,8 @@ function DebitosPage() {
   const formId = useId();
   const importacaoWizardRef = useRef<ImportacaoWizardHandle>(null);
   const cadastros = useCadastros();
-  const { refetch, loading: referenciasCarregando, moduloCarregando } = useCadastrosStatus();
+  const { refetch, refetchReferencias, refetchModulos, loading: referenciasCarregando, moduloCarregando } =
+    useCadastrosStatus();
   const debitos = cadastros.debitos;
   const [painelPronto, setPainelPronto] = useState(false);
   const debitosCarregando = moduloCarregando("debitos");
@@ -348,29 +348,23 @@ function DebitosPage() {
 
   async function sincronizarCadastrosRelacionados(opcoes?: { atualizarCatalogo?: boolean }) {
     const atualizarCatalogo = opcoes?.atualizarCatalogo ?? true;
-    await garantirCondominiosPersistidosNoServidor();
-    const response = await fetch("/api/unidades", { credentials: "same-origin" });
-    if (response.ok && atualizarCatalogo) {
-      const payload = (await response.json()) as { unidades?: Unidade[] };
-      if (payload.unidades) await refetch();
-    }
+    if (!atualizarCatalogo) return;
+    await refetchReferencias();
   }
 
-  async function recarregarDebitosDoServidor(opcoes?: { atualizarCatalogo?: boolean }) {
-    const atualizarCatalogo = opcoes?.atualizarCatalogo ?? true;
-    const response = await fetch("/api/debitos", { credentials: "same-origin" });
-    if (!response.ok) return;
-    const payload = (await response.json()) as {
-      debitos?: Array<Debito & { negociacaoFinanceira?: DebitoNegociacaoFinanceira }>;
-    };
-    if (payload.debitos) {
-      const mapa = new Map<number, DebitoNegociacaoFinanceira>();
-      for (const item of payload.debitos) {
-        if (item.negociacaoFinanceira) mapa.set(item.id, item.negociacaoFinanceira);
-      }
-      setNegociacaoPorDebito(mapa);
-      if (atualizarCatalogo) await refetch();
+  async function recarregarDebitosDoServidor() {
+    await refetchModulos(["debitos"]);
+  }
+
+  type DebitoComNegociacaoApi = Debito & { negociacaoFinanceira?: DebitoNegociacaoFinanceira };
+
+  function extrairMapaNegociacao(debitosLista: Debito[]): Map<number, DebitoNegociacaoFinanceira> {
+    const mapa = new Map<number, DebitoNegociacaoFinanceira>();
+    for (const item of debitosLista) {
+      const negociacao = (item as DebitoComNegociacaoApi).negociacaoFinanceira;
+      if (negociacao) mapa.set(item.id, negociacao);
     }
+    return mapa;
   }
 
   function negociacaoFinanceiraDoDebito(item: Debito): DebitoNegociacaoFinanceira | undefined {
@@ -378,26 +372,12 @@ function DebitosPage() {
   }
 
   useEffect(() => {
-    if (authLoading || referenciasCarregando || debitosCarregando || !sessao?.userId) {
-      setPainelPronto(false);
-      return;
-    }
-    let cancelled = false;
-    setPainelPronto(false);
-    void (async () => {
-      try {
-        await garantirCondominiosPersistidosNoServidor();
-        if (cancelled) return;
-        await recarregarDebitosDoServidor({ atualizarCatalogo: false });
-        if (cancelled) return;
-        await refetch();
-      } finally {
-        if (!cancelled) setPainelPronto(true);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
+    setNegociacaoPorDebito(extrairMapaNegociacao(debitos));
+  }, [debitos]);
+
+  useEffect(() => {
+    const pronto = !authLoading && !referenciasCarregando && !debitosCarregando && Boolean(sessao?.userId);
+    setPainelPronto(pronto);
   }, [sessao?.userId, authLoading, referenciasCarregando, debitosCarregando]);
 
   useEffect(() => {

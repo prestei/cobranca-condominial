@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
+import { dateFromIsoDateTime } from "@/lib/db/mappers";
 import {
   FUSO_OPERACIONAL,
   agoraIsoOperacional,
@@ -32,6 +33,11 @@ describe("fuso operacional (Bahia)", () => {
   test("parse operacional com offset Bahia", () => {
     const d = isoOperacionalParaInstant("2026-11-25T23:30");
     assert.equal(d.toISOString(), "2026-11-26T02:30:00.000Z");
+  });
+
+  test("persistência: ISO operacional sem fuso grava instante UTC correto", () => {
+    const d = dateFromIsoDateTime("2026-11-25T23:30");
+    assert.equal(d?.toISOString(), "2026-11-26T02:30:00.000Z");
   });
 
   test("hoje/agora usam fuso Bahia", () => {

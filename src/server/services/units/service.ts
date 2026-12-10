@@ -35,7 +35,7 @@ import {
   findUnitLinkById,
   listUnitLinks,
   listUnitLinksByUnit,
-  listUnits,
+  listUnitsByCondominiumIds,
   nextUnitId,
   nextUnitLinkId,
   unitIdentificationExists,
@@ -115,8 +115,7 @@ async function unidadeNoEscopo(userId: number, unidade: Unidade) {
 
 export async function listarUnidades(userId: number): Promise<Unidade[]> {
   const ids = await scopeCondominiumIds(userId);
-  const todas = await listUnits();
-  return todas.filter((item) => ids.has(item.condominioId));
+  return listUnitsByCondominiumIds([...ids]);
 }
 
 export async function obterUnidadeDetalhe(userId: number, unidadeId: number) {

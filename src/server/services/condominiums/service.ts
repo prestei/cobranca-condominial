@@ -6,6 +6,7 @@ import {
 } from "@/lib/condominios/issued-amounts";
 import { parseDelinquencyTrackingDaysInput } from "@/lib/inadimplencia/delinquency-tracking";
 import { loadCadastrosForScope } from "@/lib/db/cadastros-scope";
+import { scopedCondominiums } from "@/lib/db/service-context";
 import { writeAuditLog } from "@/lib/db/repositories/audit-repository";
 import {
   condominiumExternalIdExists,
@@ -94,8 +95,7 @@ async function validarEntrada(input: CondominioInput, editingId: number | null):
 }
 
 export async function listarCondominios(userId: number): Promise<Condominio[]> {
-  const cadastros = await loadCadastrosForScope();
-  return escopoCondominios(cadastros, userId);
+  return scopedCondominiums(userId);
 }
 
 export async function criarCondominio(

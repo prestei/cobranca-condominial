@@ -48,6 +48,10 @@ type CadastrosContextValue = {
   moduloCarregando: (modulo: ModuloDadosOperacionais) => boolean;
   /** Recarrega referências e todos os módulos já carregados nesta sessão. */
   refetch: () => Promise<void>;
+  /** Atualiza só condomínios, unidades e atribuições (sem módulos pesados). */
+  refetchReferencias: () => Promise<void>;
+  /** Recarrega apenas os módulos informados (evita baixar o catálogo inteiro de novo). */
+  refetchModulos: (modulos: ModuloDadosOperacionais[]) => Promise<void>;
   ensureModulo: (modulo: ModuloDadosOperacionais) => Promise<void>;
   ensureModulos: (modulos: ModuloDadosOperacionais[]) => Promise<void>;
 };
@@ -148,6 +152,26 @@ export function CadastrosProvider({ children }: { children: ReactNode }) {
     [ensureModulo],
   );
 
+  const refetchReferencias = useCallback(async () => {
+    if (!user?.userId) return;
+    await carregarReferencias();
+  }, [carregarReferencias, user?.userId]);
+
+  const refetchModulos = useCallback(
+    async (modulos: ModuloDadosOperacionais[]) => {
+      if (!user?.userId || modulos.length === 0) return;
+      await Promise.all(
+        modulos.map(async (modulo) => {
+          const parcial = await fetchModuloDadosOperacionais(modulo);
+          setCadastros((atual) => mesclarCadastros(atual, parcial));
+          modulosCarregadosRef.current.add(modulo);
+        }),
+      );
+      setModulosCarregados(new Set(modulosCarregadosRef.current));
+    },
+    [user?.userId],
+  );
+
   const refetch = useCallback(async () => {
     if (!user?.userId) return;
     const modulos = [...modulosCarregadosRef.current];
@@ -183,10 +207,23 @@ export function CadastrosProvider({ children }: { children: ReactNode }) {
       modulosCarregados,
       moduloCarregando,
       refetch,
+      refetchReferencias,
+      refetchModulos,
       ensureModulo,
       ensureModulos,
     }),
-    [cadastros, loading, error, modulosCarregados, moduloCarregando, refetch, ensureModulo, ensureModulos],
+    [
+      cadastros,
+      loading,
+      error,
+      modulosCarregados,
+      moduloCarregando,
+      refetch,
+      refetchReferencias,
+      refetchModulos,
+      ensureModulo,
+      ensureModulos,
+    ],
   );
 
   return <CadastrosContext.Provider value={value}>{children}</CadastrosContext.Provider>;

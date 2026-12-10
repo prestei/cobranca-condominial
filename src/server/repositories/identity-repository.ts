@@ -2,12 +2,7 @@ import { Cargo, Usuario } from "@/data/catalogo";
 import { prisma } from "@/lib/db/prisma";
 import { mapRoleToCargo, mapUserToUsuario } from "@/lib/db/mappers";
 import { entradaLoginCoincideCodigo } from "@/lib/auth/codigo";
-import {
-  PERMISSAO_JSON_ADMIN,
-  PERMISSAO_JSON_ADVOGADO,
-  PERMISSAO_JSON_ATENDENTE,
-  permissoesPadraoPorNome,
-} from "@/lib/permissions/seeds";
+import { permissoesPadraoPorNome } from "@/lib/permissions/seeds";
 import {
   cargoTemAlgumaPermissao,
   parsePermissoesJson,
@@ -16,44 +11,6 @@ import {
   unirPermissoesCargo,
 } from "@/lib/permissions/parse";
 import type { PermissoesCargo } from "@/lib/permissions/modulos";
-
-const SENHA_PRESTEI_HASH = "$2b$12$/UhciRXh66gjGveqckiPl.aqXSXcC/2hwJNaAGwvHDEgX0SPt7Vvq";
-
-const DEFAULT_ROLES: Cargo[] = [
-  {
-    id: 1,
-    nome: "Administrador",
-    descricao: "Cadastros, relatórios, exportações e correção de registros.",
-    permissaoJson: PERMISSAO_JSON_ADMIN,
-    ativo: true,
-  },
-  {
-    id: 2,
-    nome: "Atendente",
-    descricao: "Registra atendimentos e acompanha os próprios retornos.",
-    permissaoJson: PERMISSAO_JSON_ATENDENTE,
-    ativo: true,
-  },
-  {
-    id: 3,
-    nome: "Advogado",
-    descricao: "Consulta relatórios e o histórico dos condomínios sob sua responsabilidade.",
-    permissaoJson: PERMISSAO_JSON_ADVOGADO,
-    ativo: true,
-  },
-];
-
-const DEFAULT_ADMIN: Usuario = {
-  id: 1,
-  codigo: "PRESTEI",
-  codigoRe: "RE-10000",
-  cargoId: 1,
-  nome: "Prestei",
-  telefone: "",
-  email: "prestei@danieljorgeadv.com",
-  senha: SENHA_PRESTEI_HASH,
-  ativo: true,
-};
 
 export async function listRoles(): Promise<Cargo[]> {
   const rows = await prisma.role.findMany({ orderBy: { id: "asc" } });
@@ -164,38 +121,26 @@ export async function nextRoleId(): Promise<number> {
   return (agg._max.id ?? 0) + 1;
 }
 
+/** Repara união de permissões dos cargos de fábrica já existentes no banco. Dados iniciais: `prisma db seed`. */
 export async function ensureIdentitySeed(): Promise<{ cargos: Cargo[]; usuarios: Usuario[] }> {
-  let cargos = await listRoles();
-  if (cargos.length === 0) {
-    for (const cargo of DEFAULT_ROLES) {
-      await upsertRole(cargo);
+  const cargos = await listRoles();
+  for (const cargo of cargos) {
+    const padrao = permissoesPadraoPorNome(cargo.nome);
+    if (!padrao) continue;
+    const atual = parsePermissoesJson(cargo.permissaoJson);
+    if (!cargoTemAlgumaPermissao(atual)) {
+      await upsertRole({ ...cargo, permissaoJson: serializarPermissoes(padrao) });
+      continue;
     }
-    cargos = await listRoles();
-  } else {
-    for (const cargo of cargos) {
-      const padrao = permissoesPadraoPorNome(cargo.nome);
-      if (!padrao) continue;
-      const atual = parsePermissoesJson(cargo.permissaoJson);
-      if (!cargoTemAlgumaPermissao(atual)) {
-        await upsertRole({ ...cargo, permissaoJson: serializarPermissoes(padrao) });
-        continue;
-      }
-      const mesclado = unirPermissoesCargo(atual, padrao);
-      const proximoJson = serializarPermissoes(mesclado);
-      if (proximoJson !== (cargo.permissaoJson ?? "{}")) {
-        await upsertRole({ ...cargo, permissaoJson: proximoJson });
-      }
+    const mesclado = unirPermissoesCargo(atual, padrao);
+    const proximoJson = serializarPermissoes(mesclado);
+    if (proximoJson !== (cargo.permissaoJson ?? "{}")) {
+      await upsertRole({ ...cargo, permissaoJson: proximoJson });
     }
-    cargos = await listRoles();
   }
 
-  let usuarios = await listUsers();
-  if (usuarios.length === 0) {
-    await upsertUser(DEFAULT_ADMIN);
-    usuarios = await listUsers();
-  }
-
-  return { cargos, usuarios };
+  const usuarios = await listUsers();
+  return { cargos: await listRoles(), usuarios };
 }
 
 export async function userIsReferenced(userId: number): Promise<boolean> {

@@ -43,6 +43,16 @@ export async function listUnitsByCondominium(condominiumId: number): Promise<Uni
   return rows.map(mapUnitToUnidade);
 }
 
+export async function listUnitsByCondominiumIds(condominiumIds: number[]): Promise<Unidade[]> {
+  const ids = [...new Set(condominiumIds)].filter((id) => id > 0);
+  if (ids.length === 0) return [];
+  const rows = await prisma.unit.findMany({
+    where: { condominiumId: { in: ids } },
+    orderBy: { id: "asc" },
+  });
+  return rows.map(mapUnitToUnidade);
+}
+
 export async function findUnitById(id: number): Promise<Unidade | null> {
   const row = await prisma.unit.findUnique({ where: { id } });
   return row ? mapUnitToUnidade(row) : null;
@@ -100,6 +110,16 @@ export async function listUnitLinks(): Promise<Vinculo[]> {
 export async function listUnitLinksByUnit(unitId: number): Promise<Vinculo[]> {
   const rows = await prisma.unitResponsibleParty.findMany({
     where: { unitId },
+    orderBy: { id: "asc" },
+  });
+  return rows.map(mapUnitLinkToVinculo);
+}
+
+export async function listUnitLinksByUnitIds(unitIds: number[]): Promise<Vinculo[]> {
+  const ids = [...new Set(unitIds)].filter((id) => id > 0);
+  if (ids.length === 0) return [];
+  const rows = await prisma.unitResponsibleParty.findMany({
+    where: { unitId: { in: ids } },
     orderBy: { id: "asc" },
   });
   return rows.map(mapUnitLinkToVinculo);

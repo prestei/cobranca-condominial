@@ -1,9 +1,28 @@
 /**
- * Base fictícia para testes manuais (unidades 101–104).
- * Sem dados reais de moradores — CPFs e contatos são placeholders.
+ * Catálogo fictício para testes automatizados (memória, sem PostgreSQL).
+ * Não substitui `prisma/seed.ts` — dados operacionais reais vêm do banco.
  */
-import { AtribuicaoCobranca, Condominio, Debito, Responsavel, Unidade, Vinculo } from "@/data/catalogo";
+import type {
+  Atendimento,
+  AtribuicaoCobranca,
+  Cargo,
+  Condominio,
+  Debito,
+  Responsavel,
+  Unidade,
+  Usuario,
+  Vinculo,
+} from "@/data/catalogo";
+import {
+  PERMISSAO_JSON_ADMIN,
+  PERMISSAO_JSON_ADVOGADO,
+  PERMISSAO_JSON_ATENDENTE,
+} from "@/lib/permissions/seeds";
+
 const ISO_SEED = "2026-10-01T12:00:00.000Z";
+
+/** bcrypt de `12345` — ver `SENHA_DEMONSTRACAO`. */
+export const SENHA_TESTE_HASH = "$2b$12$i28E0e.k2Ld.FSrys.myW.0bPQ/a9quiTz07iVchW67QFbPQN1gie";
 
 function debitoBase(
   id: number,
@@ -44,8 +63,75 @@ function debitoBase(
   };
 }
 
-/** Condomínios fictícios da demo (sem dados do PDF de homologação — ver `seed-residencial-do-mar.ts` nos testes). */
-export const condominiosBaseTeste: Condominio[] = [
+export const cargosIntegracao: Cargo[] = [
+  {
+    id: 1,
+    nome: "Administrador",
+    descricao: "Cadastros, relatórios, exportações e correção de registros.",
+    permissaoJson: PERMISSAO_JSON_ADMIN,
+  },
+  {
+    id: 2,
+    nome: "Atendente",
+    descricao: "Registra atendimentos e acompanha os próprios retornos.",
+    permissaoJson: PERMISSAO_JSON_ATENDENTE,
+  },
+  {
+    id: 3,
+    nome: "Advogado",
+    descricao: "Consulta relatórios e o histórico dos condomínios sob sua responsabilidade.",
+    permissaoJson: PERMISSAO_JSON_ADVOGADO,
+  },
+];
+
+export const usuariosIntegracao: Usuario[] = [
+  {
+    id: 1,
+    codigo: "MILENA",
+    codigoRe: "RE-10001",
+    cargoId: 1,
+    nome: "Milena Oliveira Silva",
+    telefone: "75999651216",
+    email: "dcjorgeadv@gmail.com",
+    senha: SENHA_TESTE_HASH,
+    ativo: true,
+  },
+  {
+    id: 2,
+    codigo: "RAQUEL",
+    codigoRe: "RE-10002",
+    cargoId: 2,
+    nome: "Raquel Elaine de Jesus Santos",
+    telefone: "75999651216",
+    email: "dcjorgeadv@gmail.com",
+    senha: SENHA_TESTE_HASH,
+    ativo: true,
+  },
+  {
+    id: 3,
+    codigo: "TATIANE",
+    codigoRe: "RE-10003",
+    cargoId: 2,
+    nome: "Tatiane Trindade Silva",
+    telefone: "75999651216",
+    email: "dcjorgeadv@gmail.com",
+    senha: SENHA_TESTE_HASH,
+    ativo: true,
+  },
+  {
+    id: 5,
+    codigo: "ADRYELLE",
+    codigoRe: "RE-10005",
+    cargoId: 3,
+    nome: "Dra. Adryelle",
+    telefone: "71999990005",
+    email: "adryelle@escritorio.example",
+    senha: SENHA_TESTE_HASH,
+    ativo: true,
+  },
+];
+
+export const condominiosIntegracao: Condominio[] = [
   {
     id: 1,
     nome: "Condomínio Teste 1",
@@ -80,7 +166,7 @@ export const condominiosBaseTeste: Condominio[] = [
   },
 ];
 
-export const unidadesBaseTeste: Unidade[] = [
+export const unidadesIntegracao: Unidade[] = [
   {
     id: 1,
     condominioId: 1,
@@ -119,7 +205,7 @@ export const unidadesBaseTeste: Unidade[] = [
   },
 ];
 
-export const responsaveisBaseTeste: Responsavel[] = [
+export const responsaveisIntegracao: Responsavel[] = [
   {
     id: 1,
     nome: "Ana Teste",
@@ -166,7 +252,7 @@ export const responsaveisBaseTeste: Responsavel[] = [
   },
 ];
 
-export const vinculosBaseTeste: Vinculo[] = [
+export const vinculosIntegracao: Vinculo[] = [
   {
     id: 1,
     unidadeId: 1,
@@ -201,15 +287,13 @@ export const vinculosBaseTeste: Vinculo[] = [
   },
 ];
 
-/** Unidade 102: set/2026 — R$ 350. Unidade 103: ago e set/2026 — R$ 350 cada (total R$ 700). */
-export const debitosBaseTeste: Debito[] = [
+export const debitosIntegracao: Debito[] = [
   debitoBase(1, 1, 2, "09/2026", "2026-09-10", "350.00"),
   debitoBase(2, 2, 3, "08/2026", "2026-08-10", "350.00"),
   debitoBase(3, 2, 3, "09/2026", "2026-09-10", "350.00"),
 ];
 
-/** Permite atendentes verem a fila (administradora vê todas sem atribuição). */
-export const atribuicoesBaseTeste: AtribuicaoCobranca[] = [
+export const atribuicoesIntegracao: AtribuicaoCobranca[] = [
   {
     id: 1,
     unidadeId: 2,
@@ -229,5 +313,25 @@ export const atribuicoesBaseTeste: AtribuicaoCobranca[] = [
     encerradoEm: null,
     motivo: "Base de teste — unidade 103",
     anteriorAtendenteId: null,
+  },
+];
+
+export const atendimentosIntegracao: Atendimento[] = [
+  {
+    id: "demo-retorno-102",
+    unidadeId: "2",
+    responsavelId: "2",
+    usuarioId: 2,
+    dataHora: "2026-10-20T14:00:00.000Z",
+    canal: "Telefone",
+    respondeu: "Não",
+    motivo: "",
+    assunto: "Cobrança cota set/2026",
+    descricao: "Sem contato — agendar retorno.",
+    status: "Pendente",
+    dataProximaAcao: "2026-10-27T15:00:00",
+    proximaAcao: "Nova tentativa de contato",
+    retornoConcluidoEm: "",
+    retornoConcluidoPorId: null,
   },
 ];

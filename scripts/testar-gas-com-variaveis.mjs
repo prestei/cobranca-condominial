@@ -54,7 +54,7 @@ async function login() {
   const res = await fetch(`${base}/api/auth/login`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ codigo: "PRESTEI", password: "prestei2026*" }),
+    body: JSON.stringify({ codigo: "MILENA", password: "12345" }),
   });
   storeCookies(res);
   if (!res.ok) throw new Error(`login ${res.status}`);

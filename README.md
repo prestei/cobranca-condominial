@@ -8,6 +8,7 @@ Sistema de cobrança condominial (Next.js 16, TypeScript, Tailwind). Documentaç
 npm install
 cp .env.example .env   # se ainda não existir
 npx prisma migrate dev
+npx prisma db seed
 npm run dev
 ```
 
@@ -17,7 +18,7 @@ Comandos do `package.json`: **`dev`**, **`build`**, **`start`**, **`test`**, **`
 
 ## Testes
 
-Os testes **não** dependem de credenciais reais nem de serviços externos. Usam o seed fictício de `src/data/catalogo.ts` e a senha de demonstração `12345` (hash bcrypt no seed).
+Os testes **não** dependem de credenciais reais nem de serviços externos. Usam o catálogo fictício em `src/test/fixtures/catalogo-integracao.ts` (memória) e a senha `12345`. Colaboradores reais do ambiente vêm de `prisma/seed.ts`.
 
 `npm test` — unitários + integração (fluxos, permissões, indicadores).
 

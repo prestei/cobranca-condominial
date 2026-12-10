@@ -22,7 +22,13 @@ import type {
   User,
 } from "@prisma/client";
 import { Decimal } from "@prisma/client/runtime/library";
-import { instantParaIsoDataHoraOperacional, instantParaIsoDataOperacional } from "@/lib/datetime/fuso-operacional";
+import {
+  instantParaIsoDataHoraOperacional,
+  instantParaIsoDataOperacional,
+  isoOperacionalParaInstant,
+} from "@/lib/datetime/fuso-operacional";
+
+const ISO_COM_FUSO = /[zZ]$|[+-]\d{2}:\d{2}$/;
 
 function money(value: Decimal | null | undefined): string {
   if (value === null || value === undefined) return "";
@@ -407,6 +413,8 @@ export function dateFromIsoDate(value: string | null | undefined): Date | null {
 
 export function dateFromIsoDateTime(value: string | null | undefined): Date | null {
   if (!value?.trim()) return null;
-  const d = new Date(value);
+  const trimmed = value.trim();
+  if (!trimmed.includes("T")) return dateFromIsoDate(trimmed);
+  const d = ISO_COM_FUSO.test(trimmed) ? new Date(trimmed) : isoOperacionalParaInstant(trimmed);
   return Number.isNaN(d.getTime()) ? null : d;
 }
