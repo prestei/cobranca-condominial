@@ -2,7 +2,7 @@
 
 ## Objetivo
 
-Alertar colaboradores sobre retornos e redistribuição de cobrança **dentro do sistema**, sem depender de consulta manual à fila. Com Firebase configurado, o mesmo evento gera **push web** (navegador) além do sino in-app. WhatsApp, SMS e e-mail permanecem **desativados** até aprovação de provedor.
+Alertar colaboradores sobre retornos e redistribuição de cobrança **dentro do sistema**, sem depender de consulta manual à fila. WhatsApp, SMS, e-mail e push web permanecem **desativados** até aprovação de provedor.
 
 ## Rotas e API
 
@@ -16,11 +16,9 @@ Alertar colaboradores sobre retornos e redistribuição de cobrança **dentro do
 | `POST /api/notificacoes/[id]/lida` | Marca uma como lida |
 | `GET /api/notificacoes/[id]/abrir` | Valida escopo do registro, marca lida e devolve URL |
 | `GET/PATCH /api/notificacoes/alertas-prazo-inadimplencia` | Antecedências dos alertas de prazo (T03; `usuarios.criar`) |
-| `GET /api/notificacoes/push/config` | Config pública Firebase + VAPID (habilita cliente) |
-| `POST|DELETE /api/notificacoes/push/registrar` | Vincula ou remove token FCM do usuário logado (`dashboard.ler`) |
-| `/firebase-messaging-sw.js` | Service worker FCM (gerado pelo servidor) |
+| `/sw.js` | Service worker PWA (gerado pelo servidor) |
 
-Código: `src/lib/notificacoes/service.ts`, `src/lib/notificacoes/alertas-prazo-inadimplencia-service.ts`, `src/lib/notificacoes/push-dispatch.ts`, `src/lib/notificacoes/notification-sound.ts`, `src/hooks/use-notificacoes.ts`, `src/hooks/use-firebase-push.ts`, `src/hooks/use-notification-sound.ts` (registro no `WorkspaceShell`, **todos** os perfis com menu autenticado).
+Código: `src/lib/notificacoes/service.ts`, `src/lib/notificacoes/alertas-prazo-inadimplencia-service.ts`, `src/lib/notificacoes/push-dispatch.ts`, `src/lib/notificacoes/notification-sound.ts`, `src/hooks/use-notificacoes.ts`, `src/hooks/use-notification-sound.ts` (registro no `WorkspaceShell`, **todos** os perfis com menu autenticado).
 
 ## Regras de negócio
 
@@ -49,8 +47,7 @@ Cada notificação possui `chave_idempotencia` única (`retorno_agendado:…`, `
 ### Permissões
 
 - Consultar e marcar notificações: `dashboard.ler` (caixa pessoal do usuário logado).
-- Receber alertas operacionais (in-app e push): `atendimentos.ler` **ou** `usuarios.criar` (administração quando não há RE).
-- Registrar push no navegador: `dashboard.ler` (qualquer perfil do workspace: administrador, atendente, advogado).
+- Receber alertas operacionais (in-app): `atendimentos.ler` **ou** `usuarios.criar` (administração quando não há RE).
 - Abrir registro relacionado: validação de escopo de condomínio/carteira em `obterNotificacaoParaAbrir` (403 se fora do alcance).
 
 ### Falhas
@@ -63,14 +60,7 @@ Por usuário, em memória: lembrete diário de retorno (`lembreteRetornoHoje`, p
 
 ### Canais externos
 
-`CANAIS_EXTERNOS_HABILITADOS` em `service.ts`: `push` segue variáveis Firebase (ver `docs/stack.md`); WhatsApp, SMS e e-mail permanecem `false`.
-
-### Push Firebase
-
-1. Colaborador autenticado no `WorkspaceShell` solicita permissão do navegador (se ainda `default`), registra o service worker e envia o token FCM para `user_push_token`.
-2. Ao persistir `internal_notification` (retorno, carteira, prazo, lembrete), o servidor envia FCM para **todos** os tokens do `destinatario_id` (falha de push não grava `notification_failure` nem bloqueia o fluxo).
-3. Clique na notificação do SO abre a URL do registro (mesma regra do deep link in-app) ou `/notificacoes`.
-4. Tokens inválidos são removidos automaticamente após erro FCM.
+`CANAIS_EXTERNOS_HABILITADOS` em `service.ts`: WhatsApp, SMS, e-mail e `push` permanecem `false`.
 
 ## Fluxos principais
 
@@ -81,8 +71,8 @@ Por usuário, em memória: lembrete diário de retorno (`lembreteRetornoHoje`, p
 5. **Etapa de acordo pendente:** ao criar/confirmar proposta, ao concluir etapa e ao listar/contar notificações (`processarAlertasEtapasAcordo`); deep link `/negociacoes?proposta=…`.
 6. **Proposta atualizada:** ao salvar alterações de conteúdo (`PATCH` corpo) ou recusar/cancelar; deep link `/negociacoes?proposta=…`.
 7. **UI:** clique no sino ou na lista em `/notificacoes` → marca como lida (`GET …/abrir` quando possível, senão `POST …/lida`) e **navega ao registro** (retorno, débito, negociação ou fila). Sheet de detalhe só quando não houver URL; serve como reforço do lembrete, não como destino principal.
-8. **Lembretes (texto):** título e descrição estruturados (`Condomínio`, `Unidade`, `Próxima ação`, prazo etc.) para o aviso valer sozinho na lista, no push e na notificação nativa do navegador.
-9. **Som e alerta nativo (aba em foco):** push Firebase ou aumento de não lidas → som curto (`use-notification-sound.ts`); com permissão do navegador, também **notificação do SO** com o mesmo título/resumo (`use-browser-notification-reminders.ts` / FCM em primeiro plano). Em segundo plano, o push FCM usa o som do sistema.
+8. **Lembretes (texto):** título e descrição estruturados (`Condomínio`, `Unidade`, `Próxima ação`, prazo etc.) para o aviso valer sozinho na lista e na notificação nativa do navegador.
+9. **Som e alerta nativo (aba em foco):** aumento de não lidas → som curto (`use-notification-sound.ts`); com permissão do navegador, também **notificação do SO** com o mesmo título/resumo (`use-browser-notification-reminders.ts`).
 
 ## Conexões
 

@@ -35,14 +35,13 @@ export async function chatCompletion(messages: ChatMessage[]): Promise<string> {
 
   const model = resolveAssistenteModel(process.env.OPENROUTER_MODEL);
   const siteUrl = process.env.OPENROUTER_SITE_URL?.trim();
-  const appName = process.env.OPENROUTER_APP_NAME?.trim() || "Cobrança Condominial";
 
   const headers: Record<string, string> = {
     Authorization: `Bearer ${apiKey}`,
     "Content-Type": "application/json",
+    "X-Title": "Cobrança Condominial",
   };
   if (siteUrl) headers["HTTP-Referer"] = siteUrl;
-  if (appName) headers["X-Title"] = appName;
 
   const response = await fetch(OPENROUTER_URL, {
     method: "POST",

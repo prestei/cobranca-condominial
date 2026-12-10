@@ -30,7 +30,7 @@ function exibirLembreteSistema(item: NotificacaoUi) {
 
 /**
  * Mostra lembrete nativo do SO quando entram novas notificações não lidas (polling in-app).
- * Complementa o som; exige permissão já concedida (push FCM costuma pedir antes).
+ * Complementa o som; exige permissão já concedida no navegador.
  */
 export function useBrowserNotificationReminders(itens: NotificacaoUi[], carregando: boolean) {
   const vistos = useRef<Set<number>>(new Set());

@@ -19,7 +19,7 @@ export const PWA_HEAD_INSTALL_SCRIPT = `
   function registerServiceWorker() {
     if (!("serviceWorker" in navigator)) return;
     navigator.serviceWorker
-      .register("/firebase-messaging-sw.js", { scope: "/", updateViaCache: "none" })
+      .register("/sw.js", { scope: "/", updateViaCache: "none" })
       .catch(function () {});
   }
 

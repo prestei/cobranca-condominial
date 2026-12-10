@@ -1,4 +1,4 @@
-export const PWA_SERVICE_WORKER_URL = "/firebase-messaging-sw.js";
+export const PWA_SERVICE_WORKER_URL = "/sw.js";
 
 /** Ativa worker em espera para a aba atual passar a ser controlada pelo SW. */
 async function activateWaitingServiceWorker(registration: ServiceWorkerRegistration) {
@@ -24,7 +24,7 @@ async function activateWaitingServiceWorker(registration: ServiceWorkerRegistrat
   });
 }
 
-/** Registra o service worker na raiz (compartilhado com push Firebase). */
+/** Registra o service worker na raiz (PWA). */
 export async function registerPwaServiceWorker() {
   if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return null;
   try {
