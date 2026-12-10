@@ -4,16 +4,13 @@ import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { Building2, ChevronDown } from "lucide-react";
 import { Icon } from "@/components/ui/icon";
 import {
-  listGroupAccordionActionColumn12,
   listGroupAccordionChevronClassName,
-  listGroupAccordionChevronDesktopClassName,
-  listGroupAccordionCondominiumIconClassName,
-  listGroupAccordionDesktopHeaderGridClassName,
-  listGroupAccordionDesktopToggleSubgridClassName,
   listGroupAccordionPanelClassName,
   listGroupAccordionPanelFooterClassName,
   listGroupAccordionToggleClassName,
 } from "@/components/ui/list-group-accordion";
+
+const negociacoesGrupoToggleClassName = `${listGroupAccordionToggleClassName} !py-sm`;
 import { PAGE_SIZE, Pagination } from "@/components/ui/pagination";
 import { PropostaNegociacaoCard } from "@/components/negociacoes/proposta-negociacao-card";
 import {
@@ -137,41 +134,20 @@ function PainelCondominio({
   return (
     <section className="overflow-hidden rounded-lg border border-border-subtle bg-surface-card shadow-card">
       <h3 className="text-label-lg text-on-surface">
-        <div className={`hidden min-[768px]:block ${listGroupAccordionDesktopHeaderGridClassName(listGroupAccordionActionColumn12)}`}>
-          <button
-            type="button"
-            className={listGroupAccordionDesktopToggleSubgridClassName}
-            aria-expanded={aberto}
-            aria-controls={painelId}
-            onClick={onToggle}
-          >
-            <span className="flex min-w-0 items-center gap-sm">
-              <span className={listGroupAccordionCondominiumIconClassName} aria-hidden>
-                <Icon icon={Building2} size="sm" />
-              </span>
-              {tituloResumo}
-            </span>
-            <span
-              className={`${listGroupAccordionChevronClassName} ${listGroupAccordionChevronDesktopClassName}`}
-              aria-hidden
-            >
-              {chevron}
-            </span>
-          </button>
-        </div>
         <button
           type="button"
-          className={`min-[768px]:hidden ${listGroupAccordionToggleClassName}`}
+          className={negociacoesGrupoToggleClassName}
           aria-expanded={aberto}
           aria-controls={painelId}
           onClick={onToggle}
         >
-          <span className="flex min-w-0 items-center gap-sm">
-            <span className={listGroupAccordionCondominiumIconClassName} aria-hidden>
-              <Icon icon={Building2} size="sm" />
-            </span>
-            {tituloResumo}
+          <span
+            className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary-container text-on-primary-container"
+            aria-hidden
+          >
+            <Icon icon={Building2} size="sm" />
           </span>
+          <span className="min-w-0 flex-1">{tituloResumo}</span>
           <span className={listGroupAccordionChevronClassName} aria-hidden>
             {chevron}
           </span>

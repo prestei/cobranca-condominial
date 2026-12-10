@@ -400,6 +400,185 @@ export function SkeletonDashboard({
   );
 }
 
+function SkeletonAlertBannerPlaceholder() {
+  return (
+    <div className="flex flex-col gap-sm rounded-lg border border-border-subtle bg-badge-secondary-subtle/40 p-md min-[768px]:flex-row min-[768px]:items-center min-[768px]:gap-md">
+      <div className="flex min-w-0 flex-1 gap-md">
+        <Skeleton className="mt-0.5 size-5 shrink-0 min-[768px]:mt-0" />
+        <div className="flex min-w-0 flex-1 flex-col gap-xs">
+          <Skeleton className="h-3.5 w-48 max-w-full" />
+          <Skeleton className="h-3 w-full max-w-md" />
+        </div>
+      </div>
+      <Skeleton className="h-8 w-full rounded-md pl-9 min-[768px]:w-36 min-[768px]:pl-0" />
+    </div>
+  );
+}
+
+function SkeletonMetaFichaGrid({ items = 5 }: { items?: number }) {
+  return (
+    <div className="grid gap-md min-[768px]:grid-cols-2 min-[1024px]:grid-cols-5">
+      {Array.from({ length: items }, (_, index) => (
+        <div
+          key={index}
+          className="min-w-0 rounded-lg border border-border-subtle bg-surface-subtle px-md py-sm"
+        >
+          <Skeleton className="h-3 w-16" />
+          <Skeleton className="mt-xs h-4 w-28 max-w-full" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function SkeletonResumoFinanceiroNegociacao() {
+  return (
+    <section className="rounded-xl border border-border-subtle bg-surface-card p-md shadow-card min-[768px]:p-lg">
+      <div className="grid grid-cols-1 gap-y-lg min-[480px]:grid-cols-2 min-[480px]:gap-x-xl min-[900px]:grid-cols-4">
+        {Array.from({ length: 4 }, (_, index) => (
+          <div key={index} className="min-w-0">
+            <Skeleton className="h-3 w-24" />
+            <Skeleton className="mt-xs h-6 w-32 min-[768px]:h-7" />
+          </div>
+        ))}
+      </div>
+      <div className="mt-lg flex flex-col gap-sm">
+        <Skeleton className="h-2 w-full rounded-full" />
+        <div className="flex flex-wrap gap-md">
+          <Skeleton className="h-3 w-24" />
+          <Skeleton className="h-3 w-20" />
+          <Skeleton className="h-3 w-28" />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function SkeletonSecaoTituloNegociacao({ comAcoes = false }: { comAcoes?: boolean }) {
+  return (
+    <div className="flex flex-col gap-sm min-[768px]:flex-row min-[768px]:items-center min-[768px]:justify-between">
+      <div className="flex items-center gap-sm">
+        <Skeleton className="size-5 shrink-0 rounded-md" />
+        <Skeleton className="h-4 w-28 min-[768px]:h-5 min-[768px]:w-32" />
+      </div>
+      {comAcoes ? (
+        <div className="grid w-full grid-cols-1 gap-sm min-[480px]:grid-cols-2 min-[768px]:flex min-[768px]:w-auto">
+          <Skeleton className="h-8 w-full rounded-md min-[768px]:w-36" />
+          <Skeleton className="h-8 w-full rounded-md min-[768px]:w-32" />
+        </div>
+      ) : (
+        <Skeleton className="h-8 w-full rounded-md min-[768px]:hidden" />
+      )}
+    </div>
+  );
+}
+
+function SkeletonPassoAPassoNegociacao() {
+  return (
+    <section className="flex flex-col gap-md">
+      <div className="flex flex-col gap-sm min-[768px]:flex-row min-[768px]:items-center min-[768px]:justify-between">
+        <div className="flex items-center gap-sm">
+          <Skeleton className="size-5 shrink-0 rounded-md" />
+          <Skeleton className="h-4 w-52 min-[768px]:h-5" />
+        </div>
+        <Skeleton className="h-6 w-44 max-w-full rounded-full" />
+      </div>
+      <div className="rounded-lg border border-border-subtle bg-surface-card p-md shadow-card min-[640px]:p-lg">
+        <ol className="flex flex-col gap-sm">
+          {Array.from({ length: 5 }, (_, index) => (
+            <li key={index} className="flex gap-sm rounded-md px-sm py-sm">
+              <Skeleton className="mt-0.5 size-6 shrink-0 rounded-full" />
+              <div className="flex min-w-0 flex-1 flex-col gap-xs">
+                <Skeleton className="h-3.5 w-56 max-w-full" />
+                <Skeleton className="h-3 w-full" />
+              </div>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+  );
+}
+
+function SkeletonHistoricoNegociacaoResumo() {
+  return (
+    <section className="flex flex-col gap-md">
+      <div className="flex flex-col gap-sm min-[768px]:flex-row min-[768px]:items-center min-[768px]:justify-between">
+        <div className="flex items-center gap-sm">
+          <Skeleton className="size-5 shrink-0 rounded-md" />
+          <Skeleton className="h-4 w-24 min-[768px]:h-5" />
+        </div>
+      </div>
+      <div className="rounded-lg border border-border-subtle bg-surface-card p-md shadow-card min-[640px]:p-lg">
+        <div className="relative flex flex-col gap-md">
+          <span className="pointer-events-none absolute inset-y-2 left-[11px] w-px bg-border-subtle" aria-hidden />
+          {Array.from({ length: 3 }, (_, index) => (
+            <div key={index} className="relative pl-7">
+              <Skeleton className="absolute left-[11px] top-3 size-2.5 -translate-x-1/2 rounded-full" />
+              <div className="flex flex-col gap-xs py-1">
+                <Skeleton className="h-3.5 w-40" />
+                <Skeleton className="h-3 w-56 max-w-full" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** Detalhe exclusivo de proposta (tela / sheet incorporado). */
+export function SkeletonPropostaNegociacaoDetalhe({
+  className = "",
+  label = "Carregando proposta",
+  variante = "pagina",
+}: {
+  className?: string;
+  label?: string;
+  /** `pagina`: rota exclusiva; `incorporado`: corpo no sheet de unidade/atendimento. */
+  variante?: "pagina" | "incorporado";
+}) {
+  return (
+    <SkeletonStatus label={label} className={`flex w-full min-w-0 flex-col gap-lg ${className}`}>
+      {variante === "incorporado" ? (
+        <div className="flex flex-wrap items-center justify-between gap-sm">
+          <Skeleton className="h-6 w-24 rounded-full" />
+          <Skeleton className="h-3 w-32" />
+        </div>
+      ) : null}
+
+      <SkeletonAlertBannerPlaceholder />
+
+      {variante === "pagina" ? (
+        <SkeletonMetaFichaGrid items={5} />
+      ) : (
+        <div className="grid gap-sm sm:grid-cols-2">
+          {Array.from({ length: 6 }, (_, index) => (
+            <div key={index} className="flex flex-col gap-xs">
+              <Skeleton className="h-3 w-24" />
+              <Skeleton className="h-4 w-36 max-w-full" />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {variante === "pagina" ? (
+        <>
+          <SkeletonResumoFinanceiroNegociacao />
+          <div className="flex min-w-0 flex-col gap-md">
+            <SkeletonSecaoTituloNegociacao comAcoes />
+            <SkeletonTable rows={3} cols={4} withStatus={false} />
+          </div>
+          <SkeletonPassoAPassoNegociacao />
+          <SkeletonHistoricoNegociacaoResumo />
+        </>
+      ) : (
+        <SkeletonPassoAPassoNegociacao />
+      )}
+    </SkeletonStatus>
+  );
+}
+
 /** Lista em cards (notificações, agenda). */
 export function SkeletonCardList({
   rows = 5,

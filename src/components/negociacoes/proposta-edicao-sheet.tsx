@@ -310,11 +310,11 @@ export function PropostaEdicaoSheet({
                     </p>
                   )}
                   {podeRecusarProposta || podeCancelarProposta ? (
-                    <div className="flex flex-wrap gap-sm">
+                    <div className="flex w-full min-w-0 flex-row flex-nowrap items-center justify-end gap-sm overflow-x-auto">
                       {podeRecusarProposta ? (
                         <Button
                           type="button"
-                          variant="secondary"
+                          variant="critical"
                           disabled={salvando}
                           onClick={() => void decidirStatus("Recusada")}
                         >
@@ -324,7 +324,7 @@ export function PropostaEdicaoSheet({
                       {podeCancelarProposta ? (
                         <Button
                           type="button"
-                          variant="ghost"
+                          variant="outline"
                           disabled={salvando}
                           onClick={() => void decidirStatus("Cancelada")}
                         >

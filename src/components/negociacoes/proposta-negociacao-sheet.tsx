@@ -418,7 +418,7 @@ export function PropostaNegociacaoSheet({
                             </FormField>
                           </>
                         ) : null}
-                        <div className="flex flex-wrap gap-sm">
+                        <div className="flex w-full min-w-0 flex-row flex-nowrap items-center justify-end gap-sm overflow-x-auto">
                           {podeConfirmarAcordo ? (
                             <Button
                               type="button"
@@ -433,7 +433,7 @@ export function PropostaNegociacaoSheet({
                             <Button
                               type="button"
                               size="sm"
-                              variant="secondary"
+                              variant="critical"
                               disabled={statusSalvandoId === item.id}
                               onClick={() => void alterarStatus(item, "Recusada")}
                             >
@@ -444,7 +444,7 @@ export function PropostaNegociacaoSheet({
                             <Button
                               type="button"
                               size="sm"
-                              variant="ghost"
+                              variant="outline"
                               disabled={statusSalvandoId === item.id}
                               onClick={() => void alterarStatus(item, "Cancelada")}
                             >

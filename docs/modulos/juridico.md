@@ -17,7 +17,7 @@ Registrar encaminhamentos de cobrança para análise jurídica, associar advogad
 
 | Onde | Descrição |
 | --- | --- |
-| `/juridico` | **Administradora:** abas **Por advogados** (padrão) e **Geral** no padrão `ListagemRecorteTabs` (`JuridicoVisaoListagemTabs`); listagem agrupada com acordeão alinhado à inadimplência (`JuridicoPorGruposLista`). **Advogado:** KPIs, filtros, **Kanban** (4 colunas); em **Em processo**, **Finalizar caso** → **Arquivado** (sai do board; contagem em KPI **Finalizados**); sheet com abas Resumo / **Ação** / Histórico / **Documentos**; **Salvar ação** no rodapé |
+| `/juridico` | **Administradora:** abas **Por advogados** (padrão) e **Geral** no padrão `ListagemRecorteTabs` (`JuridicoVisaoListagemTabs`); listagem agrupada com acordeão alinhado à inadimplência (`JuridicoPorGruposLista`). **Advogado:** KPIs, filtros, **Kanban** (4 colunas); em **Em processo**, **Finalizar caso** → **Arquivado** (sai do board; contagem em KPI **Finalizados**); sheet com abas **Resumo** / **Ação** / **Documentos** (linha do tempo da unidade permanece na fila de atendimentos e no histórico de unidades); **Salvar ação** no rodapé |
 | Fila de cobranças | Ação **Jurídico** por unidade |
 | Histórico da unidade (T12) | Botão **Jurídico** e eventos na linha do tempo |
 

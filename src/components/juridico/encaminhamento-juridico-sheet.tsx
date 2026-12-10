@@ -5,16 +5,11 @@ import type { FormEvent } from "react";
 import { FileText, Scale, UserRound, X } from "lucide-react";
 import type { EncaminhamentoJuridicoAcaoFormHandle } from "@/components/juridico/encaminhamento-juridico-acao-form";
 import { EncaminhamentoJuridicoPainelDetalhe } from "@/components/juridico/encaminhamento-juridico-painel-detalhe";
-import {
-  acaoRapidaKanban,
-  indicePassoKanban,
-  PASSOS_FLUXO_KANBAN_JURIDICO,
-} from "@/lib/juridico/kanban-colunas";
+import { acaoRapidaKanban } from "@/lib/juridico/kanban-colunas";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
-import { FormSteps } from "@/components/ui/form-steps";
 import { FormField, Select, Switch, Textarea } from "@/components/ui/input";
 import { SkeletonCardList } from "@/components/ui/skeleton";
 import {
@@ -97,7 +92,7 @@ function AcompanhamentoEncaminhamento({
   onClose,
 }: AcompanhamentoProps) {
   const acaoFormRef = useRef<EncaminhamentoJuridicoAcaoFormHandle>(null);
-  const [aba, setAba] = useState<"resumo" | "acao" | "historico" | "documentos">("resumo");
+  const [aba, setAba] = useState<"resumo" | "acao" | "documentos">("resumo");
   const [salvandoAcao, setSalvandoAcao] = useState(false);
 
   const abaInicial: "resumo" | "acao" =
@@ -122,13 +117,6 @@ function AcompanhamentoEncaminhamento({
 
   const corpo = (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-sm">
-        <p className="text-label-md text-on-surface">Andamento do caso</p>
-        <Badge variant={badgeStatus[item.status] ?? "secondary"}>{item.status}</Badge>
-      </div>
-      <SheetPanel className="px-sm py-md">
-        <FormSteps steps={PASSOS_FLUXO_KANBAN_JURIDICO} current={indicePassoKanban(item.status)} />
-      </SheetPanel>
       <EncaminhamentoJuridicoPainelDetalhe
         item={item}
         cadastros={cadastros}
