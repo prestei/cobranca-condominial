@@ -126,6 +126,9 @@ const mapaCabecalho: Record<string, CampoPlanilha> = {
   "valor pago": "valorPago",
   "identificador externo": "identificadorExterno",
   id_externo: "identificadorExterno",
+  "cod.": "identificadorExterno",
+  código: "identificadorExterno",
+  "cód.": "identificadorExterno",
   honorarios: "honorarios",
   "honorarios advocaticios": "honorarios",
 };

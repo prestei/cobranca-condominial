@@ -1,7 +1,10 @@
 import { isErrorResponse, requireSession } from "@/lib/api/require-auth";
-import { baixarMinutaPropostaPdf, MinutaServiceError } from "@/lib/minutas/service";
+import { MinutaServiceError, processarDownloadMinutaProposta, type MinutaDownloadFormato } from "@/lib/minutas/service";
 
 type RouteContext = { params: Promise<{ id: string }> };
+
+/** Redireciona para docs.google.com/export (arquivo não transita pelo servidor). */
+export const maxDuration = 300;
 
 export async function GET(request: Request, context: RouteContext) {
   const session = await requireSession();
@@ -10,15 +13,31 @@ export async function GET(request: Request, context: RouteContext) {
   const { id } = await context.params;
   const { searchParams } = new URL(request.url);
   const primeiroVencimento = searchParams.get("primeiroVencimento") ?? undefined;
+  const vencimentoBoletoHonorarios = searchParams.get("vencimentoBoletoHonorarios") ?? undefined;
+  const formatoParam = searchParams.get("formato")?.trim().toLowerCase();
+  const formato: MinutaDownloadFormato = formatoParam === "pdf" ? "pdf" : "docx";
+  const regenerar = ["1", "true", "sim"].includes(searchParams.get("regenerar")?.trim().toLowerCase() ?? "");
 
   try {
-    const { bytes, nomeArquivo } = await baixarMinutaPropostaPdf(session.userId, id, { primeiroVencimento });
-    return new Response(bytes, {
+    const resultado = await processarDownloadMinutaProposta(session.userId, id, {
+      primeiroVencimento,
+      vencimentoBoletoHonorarios,
+      formato,
+      regenerar,
+    });
+    if (resultado.modo === "google") {
+      return Response.redirect(resultado.links.exportUrl, 302);
+    }
+    const arquivo = resultado.arquivo;
+    return new Response(arquivo.bytes, {
       status: 200,
       headers: {
-        "Content-Type": "application/pdf",
-        "Content-Disposition": `attachment; filename="${nomeArquivo.replace(/"/g, "")}"`,
+        "Content-Type": arquivo.contentType,
+        "Content-Disposition": `attachment; filename="${arquivo.nomeArquivo.replace(/"/g, "")}"`,
         "Cache-Control": "no-store",
+        ...(arquivo.avisoScriptDesatualizado
+          ? { "X-Minuta-Aviso": encodeURIComponent(arquivo.avisoScriptDesatualizado) }
+          : {}),
       },
     });
   } catch (error) {

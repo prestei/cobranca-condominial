@@ -195,6 +195,8 @@ function aplicarRow(
     const novo: Debito = {
       id: nextId,
       ...row,
+      identificadorExterno: row.identificadorExterno.trim(),
+      honorarios: row.honorarios?.trim() ?? "",
       origem,
       fonteValores: "origem",
       atualizadoEm: agoraIso(),
@@ -220,10 +222,12 @@ function aplicarRow(
     return { debitos, acao: "ignorado" };
   }
 
+  const identificadorImportado = row.identificadorExterno.trim();
   const atualizado: Debito = {
     ...existente,
     ...row,
     id: existente.id,
+    identificadorExterno: identificadorImportado || existente.identificadorExterno,
     origem: existente.origem || origem,
     fonteValores: "origem",
     atualizadoEm: agoraIso(),

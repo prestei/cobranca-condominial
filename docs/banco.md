@@ -174,7 +174,8 @@ Débito ou encargo de uma unidade.
 | multa | DECIMAL(12,2) | sim | | |
 | juros | DECIMAL(12,2) | sim | | |
 | correcao | DECIMAL(12,2) | sim | | |
-| valor_atualizado | DECIMAL(12,2) | sim | | |
+| honorarios | DECIMAL(12,2) | sim | | Honorários advocatícios (composição do relatório) |
+| valor_atualizado | DECIMAL(12,2) | sim | | Total atualizado (inclui honorários quando vierem no arquivo) |
 | status | VARCHAR | não | | Pendente, Pago, Vencido, Cancelado |
 | data_pagamento | DATE | sim | | Data do pagamento, quando houver |
 | valor_pago | DECIMAL(12,2) | sim | | Valor efetivamente pago |

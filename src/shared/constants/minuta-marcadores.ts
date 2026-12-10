@@ -17,12 +17,15 @@ export const MARCADORES_MINUTA_UI = [
   { token: "[VALOR_PARCELA]", rotulo: "Valor parcela" },
   { token: "[VALOR_PARCELA_EXTENSO]", rotulo: "Parcela por extenso" },
   { token: "[PRIMEIRO_VENCIMENTO]", rotulo: "1º vencimento" },
+  { token: "[DIA_VENCIMENTO_PARCELAS]", rotulo: "Dia venc. parcelas (item b)" },
+  { token: "[ADVOGADO_CPF]", rotulo: "CPF advogado (honorários)" },
+  { token: "[VENCIMENTO_BOLETO_HONORARIOS]", rotulo: "Venc. boleto honorários" },
   { token: "[COMPOSICAO_DEBITOS]", rotulo: "Composição débitos (texto)" },
   {
     token: "[ANEXO_COMPOSICAO_DEBITOS]",
     rotulo: "Anexo I – tabela de composição (substituída pelo Apps Script)",
   },
-  { token: "[PERIODO_DEBITOS]", rotulo: "Período dos débitos" },
+  { token: "[PERIODO_DEBITOS]", rotulo: "Período débitos (junho/2026 a setembro/2026)" },
   { token: "[DATA_ATUAL]", rotulo: "Data atual" },
 ] as const;
 

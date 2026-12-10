@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { formatarMoeda, type Cadastros, type Debito, type PropostaNegociacao } from "@/data/catalogo";
-import { diasAtrasoDebito } from "@/lib/debitos/recorte-listagem-operacional";
+import { type Cadastros, type Debito, type PropostaNegociacao } from "@/data/catalogo";
 import {
   COLUNAS_ANEXO_COMPOSICAO_DEBITOS,
   montarAnexoComposicaoDebitos,
@@ -20,6 +19,7 @@ function debitoBase(partial: Partial<Debito> & Pick<Debito, "id">): Debito {
     multa: partial.multa ?? "5.48",
     juros: partial.juros ?? "46.44",
     correcao: partial.correcao ?? "8.86",
+    honorarios: partial.honorarios ?? "0.00",
     valorAtualizado: partial.valorAtualizado ?? "1500.00",
     status: partial.status ?? "Aberto",
     dataPagamento: partial.dataPagamento ?? "",
@@ -39,23 +39,23 @@ function debitoBase(partial: Partial<Debito> & Pick<Debito, "id">): Debito {
 }
 
 describe("montarAnexoComposicaoDebitos", () => {
-  test("espelha colunas do relatório de inadimplência", () => {
-    assert.equal(COLUNAS_ANEXO_COMPOSICAO_DEBITOS.length, 9);
+  test("espelha colunas do relatório de composição da unidade", () => {
+    assert.equal(COLUNAS_ANEXO_COMPOSICAO_DEBITOS.length, 10);
     assert.deepEqual(COLUNAS_ANEXO_COMPOSICAO_DEBITOS, [
-      "Lançamento",
-      "Mês ref.",
       "Venc.",
+      "Comp.",
+      "Cód.",
+      "Descrição",
       "Valor",
       "Juros",
       "Multa",
-      "Correção",
-      "Proc. / rec.",
-      "Dias",
+      "Atualiz.",
+      "Honor.",
+      "Total",
     ]);
   });
 
-  test("monta as linhas da unidade com moeda, vencimento completo e dias", () => {
-    const dataBase = "2026-12-09";
+  test("monta linhas sem R$ e com vencimento curto", () => {
     const primeiro = debitoBase({ id: 1 });
     const cadastros = {
       debitos: [
@@ -73,24 +73,24 @@ describe("montarAnexoComposicaoDebitos", () => {
     } as Cadastros;
     const proposta = { unidadeId: 1, debitoIds: [1] } as PropostaNegociacao;
 
-    const anexo = montarAnexoComposicaoDebitos(proposta, cadastros, "132 - Fulano", dataBase);
+    const anexo = montarAnexoComposicaoDebitos(proposta, cadastros, "132 - Fulano");
 
     assert.equal(anexo.tituloUnidade, "132 - Fulano");
     assert.equal(anexo.linhas.length, 2);
-    assert.equal(anexo.linhas[0]?.lancamento, "Cotas do Mês");
-    assert.equal(anexo.linhas[0]?.mesRef, "07/2025");
-    assert.equal(anexo.linhas[0]?.vencimento, "08/07/2025");
-    assert.equal(anexo.linhas[0]?.valor, formatarMoeda("265.00"));
-    assert.equal(anexo.linhas[0]?.juros, formatarMoeda("46.44"));
-    assert.equal(anexo.linhas[0]?.multa, formatarMoeda("5.48"));
-    assert.equal(anexo.linhas[0]?.correcao, formatarMoeda("8.86"));
-    assert.equal(anexo.linhas[0]?.procRec, formatarMoeda("1500.00"));
-    assert.equal(anexo.linhas[0]?.dias, String(diasAtrasoDebito(primeiro, dataBase)));
-    assert.match(anexo.linhas[0]?.valor ?? "", /R\$/u);
-    assert.equal(anexo.linhas[1]?.mesRef, "11/2026");
-    assert.equal(anexo.linhas[1]?.vencimento, "09/11/2026");
-    assert.equal(anexo.totais.procRec, formatarMoeda("1827.38"));
-    assert.equal(anexo.totais.dias, "—");
+    assert.equal(anexo.linhas[0]?.descricao, "Cotas do Mês");
+    assert.equal(anexo.linhas[0]?.comp, "07/2025");
+    assert.equal(anexo.linhas[0]?.vencimento, "08/07/25");
+    assert.equal(anexo.linhas[0]?.cod, "448011");
+    assert.equal(anexo.linhas[0]?.valor, "265,00");
+    assert.equal(anexo.linhas[0]?.juros, "46,44");
+    assert.equal(anexo.linhas[0]?.multa, "5,48");
+    assert.equal(anexo.linhas[0]?.atualiz, "8,86");
+    assert.equal(anexo.linhas[0]?.honor, "0,00");
+    assert.equal(anexo.linhas[0]?.total, "325,78");
+    assert.doesNotMatch(anexo.linhas[0]?.valor ?? "", /R\$/u);
+    assert.equal(anexo.linhas[1]?.comp, "11/2026");
+    assert.equal(anexo.linhas[1]?.vencimento, "09/11/26");
+    assert.equal(anexo.totais.total, "598,60");
   });
 
   test("ignora débito quitado da unidade", () => {
@@ -103,9 +103,8 @@ describe("montarAnexoComposicaoDebitos", () => {
         ],
       } as Cadastros,
       "Unidade",
-      "2026-12-09",
     );
     assert.equal(anexo.linhas.length, 1);
-    assert.equal(anexo.linhas[0]?.mesRef, "07/2025");
+    assert.equal(anexo.linhas[0]?.comp, "07/2025");
   });
 });

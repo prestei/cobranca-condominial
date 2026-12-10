@@ -114,7 +114,6 @@ import {
 } from "@/data/catalogo";
 import { rotuloIdentificacaoUnidade } from "@/shared/lib/fila-helpers";
 import type { DebitoNegociacaoFinanceira } from "@/lib/debitos/negotiation-financial-sync";
-import { diasAtrasoDebito } from "@/lib/debitos/recorte-listagem-operacional";
 import { DelinquencyTrackingBadge } from "@/components/debitos/delinquency-tracking-badge";
 import {
   computeDelinquencyTrackingForDebt,
@@ -143,6 +142,13 @@ import {
   montarResumoPainelUnidade,
 } from "@/lib/debitos/painel-unidade";
 import { exportarCsv, exportarExcel, exportarPdf } from "@/lib/exportar";
+import {
+  COLUNAS_ANEXO_COMPOSICAO_DEBITOS,
+  codigoComposicaoDebito,
+  competenciaComposicaoDebito,
+  componentesComposicaoDebito,
+  vencimentoComposicaoDebito,
+} from "@/lib/minutas/composicao-anexo-debitos";
 import { aplicarMascaraMoedaPtBr } from "@/lib/moeda-input";
 
 const etapas = ["Identificação", "Valores e acréscimos", "Pagamento"] as const;
@@ -158,6 +164,7 @@ type ErroCampo =
   | "multa"
   | "juros"
   | "correcao"
+  | "honorarios"
   | "valorAtualizado"
   | "dataPagamento"
   | "valorPago"
@@ -204,6 +211,7 @@ function corpoAtualizacaoDebito(
     multa: canon(item.multa),
     juros: canon(item.juros),
     correcao: canon(item.correcao),
+    honorarios: canon(item.honorarios),
     valorAtualizado: canon(item.valorAtualizado),
     status: item.status,
     dataPagamento: item.dataPagamento ?? "",
@@ -231,6 +239,7 @@ function debitoParaFormulario(item: Debito) {
     multa: decimalApiParaMascaraMoeda(item.multa),
     juros: decimalApiParaMascaraMoeda(item.juros),
     correcao: decimalApiParaMascaraMoeda(item.correcao),
+    honorarios: decimalApiParaMascaraMoeda(item.honorarios),
     valorAtualizado: decimalApiParaMascaraMoeda(item.valorAtualizado),
     status: item.status ?? "",
     dataPagamento: item.dataPagamento ?? "",
@@ -259,6 +268,7 @@ const formularioVazioBase = {
   multa: "",
   juros: "",
   correcao: "",
+  honorarios: "",
   valorAtualizado: "",
   status: "",
   dataPagamento: "",
@@ -1049,7 +1059,7 @@ function DebitosPage() {
       if (!form.valorPago.trim()) nextErrors.valorPago = "Informe o valor pago.";
     }
 
-    const camposValor = ["valor", "valorOriginal", "multa", "juros", "correcao", "valorAtualizado", "valorPago"] as const;
+    const camposValor = ["valor", "valorOriginal", "multa", "juros", "correcao", "honorarios", "valorAtualizado", "valorPago"] as const;
     for (const campo of camposValor) {
       const raw = form[campo].trim();
       if (raw && !mascaraMoedaParaApi(raw)) nextErrors[campo] = "Informe um valor com até duas casas.";
@@ -1068,6 +1078,7 @@ function DebitosPage() {
       if (nextErrors.multa) daEtapa.multa = nextErrors.multa;
       if (nextErrors.juros) daEtapa.juros = nextErrors.juros;
       if (nextErrors.correcao) daEtapa.correcao = nextErrors.correcao;
+      if (nextErrors.honorarios) daEtapa.honorarios = nextErrors.honorarios;
       if (nextErrors.valorAtualizado) daEtapa.valorAtualizado = nextErrors.valorAtualizado;
     }
 
@@ -1091,6 +1102,7 @@ function DebitosPage() {
       nextErrors.multa ||
       nextErrors.juros ||
       nextErrors.correcao ||
+      nextErrors.honorarios ||
       nextErrors.valorAtualizado
     ) {
       setStep(1);
@@ -1119,6 +1131,7 @@ function DebitosPage() {
       multa: canonMoeda(form.multa),
       juros: canonMoeda(form.juros),
       correcao: canonMoeda(form.correcao),
+      honorarios: canonMoeda(form.honorarios),
       valorAtualizado: canonMoeda(form.valorAtualizado),
       status: form.status,
       dataPagamento: quitado ? form.dataPagamento : "",
@@ -1194,19 +1207,20 @@ function DebitosPage() {
     if (usarRelatorioFinanceiroEmAberto) {
       return visibleComRe.map((item) => {
         const unidade = cadastros.unidades.find((u) => u.id === item.unidadeId);
-        const diasAtraso = diasAtrasoDebito(item, appliedDataBase);
+        const partes = componentesComposicaoDebito(item);
         return [
           nomeCondominio(item.condominioId, cadastros),
           unidade?.identificacao ?? nomeUnidade(item.unidadeId, cadastros),
+          vencimentoComposicaoDebito(item),
+          competenciaComposicaoDebito(item),
+          codigoComposicaoDebito(item),
           item.descricao?.trim() || "—",
-          item.referencia,
-          formatarData(item.dataVencimento),
-          formatarMoeda(item.valorOriginal || item.valor),
-          formatarMoeda(item.juros),
-          formatarMoeda(item.multa),
-          formatarMoeda(item.correcao),
-          formatarMoeda(item.valorAtualizado),
-          diasAtraso !== null ? String(diasAtraso) : "—",
+          formatarMoeda(String(partes.valor)),
+          formatarMoeda(String(partes.juros)),
+          formatarMoeda(String(partes.multa)),
+          formatarMoeda(String(partes.atualiz)),
+          formatarMoeda(String(partes.honor)),
+          formatarMoeda(String(partes.total)),
           item.status,
         ];
       });
@@ -1239,15 +1253,7 @@ function DebitosPage() {
       ? [
           "Condomínio",
           "Unidade",
-          "Lançamento",
-          "Mês ref.",
-          "Vencimento",
-          "Valor",
-          "Juros",
-          "Multa",
-          "Correção",
-          "Proj. rec.",
-          "Dias em atraso",
+          ...COLUNAS_ANEXO_COMPOSICAO_DEBITOS,
           "Situação",
         ]
       : colunasExportacaoRecorte(recorteSituacao);
@@ -1942,6 +1948,24 @@ function DebitosPage() {
                         }
                       />
                     </FormField>
+                    <FormField label="Honorários" htmlFor={`${formId}-honorarios`} error={errors.honorarios}>
+                      <Input
+                        id={`${formId}-honorarios`}
+                        icon={Percent}
+                        inputMode="numeric"
+                        placeholder="0,00"
+                        value={form.honorarios}
+                        invalid={Boolean(errors.honorarios)}
+                        onChange={(event) =>
+                          setForm((current) => ({
+                            ...current,
+                            honorarios: aplicarMascaraMoedaPtBr(event.target.value),
+                          }))
+                        }
+                      />
+                    </FormField>
+                  </div>
+                  <div className={gradeFormularioDupla}>
                     <FormField label="Valor atualizado" htmlFor={`${formId}-atualizado`} error={errors.valorAtualizado}>
                       <Input
                         id={`${formId}-atualizado`}

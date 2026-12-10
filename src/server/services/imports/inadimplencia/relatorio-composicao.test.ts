@@ -39,6 +39,7 @@ test("composição lê unidade bloco + apartamento (002 01 - responsável)", () 
   assert.equal(relatorio.linhas[0]?.unidade, "002-01");
   assert.equal(relatorio.linhas[0]?.responsavel, "Luara de Oliveira Feitosa");
   assert.equal(relatorio.linhas[0]?.categoria, "Cotas do Mês");
+  assert.equal(relatorio.linhas[0]?.identificadorExterno, "604156");
 });
 
 test("composição lê unidade bloco-apto com hífen (001-05 - responsável)", () => {
@@ -81,6 +82,8 @@ test("composição aceita cabeçalho reordenado, ano com dois dígitos e unidade
   assert.equal(relatorio.condominioNome, "CONDOMÍNIO RESIDENCIAL TESTE");
   assert.equal(relatorio.dataBase, "2026-12-04");
   assert.equal(relatorio.linhas.length, 1);
+  assert.equal(relatorio.linhas[0]?.identificadorExterno, undefined);
+  assert.equal(relatorio.matriz[0]?.includes("Identificador externo"), false);
   assert.equal(relatorio.linhas[0]?.unidade, "12");
   assert.equal(relatorio.linhas[0]?.responsavel, "ANA SOUZA");
   assert.equal(relatorio.linhas[0]?.vencimento, "05/11/2026");

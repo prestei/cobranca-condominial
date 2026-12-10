@@ -20,11 +20,20 @@ export const MARCADORES_MINUTA = [
   { token: "[VALOR_PARCELA]", rotulo: "Valor da parcela" },
   { token: "[VALOR_PARCELA_EXTENSO]", rotulo: "Valor da parcela por extenso" },
   { token: "[PRIMEIRO_VENCIMENTO]", rotulo: "Primeiro vencimento" },
+  {
+    token: "[DIA_VENCIMENTO_PARCELAS]",
+    rotulo: "Dia do mês das parcelas (ex.: 20 — item b)",
+  },
+  { token: "[ADVOGADO_CPF]", rotulo: "CPF do advogado (honorários — item a)" },
+  { token: "[VENCIMENTO_BOLETO_HONORARIOS]", rotulo: "Vencimento do boleto de honorários (item a)" },
   { token: "[COMPOSICAO_DEBITOS]", rotulo: "Composição dos débitos (texto)" },
   {
     token: "[ANEXO_COMPOSICAO_DEBITOS]",
     rotulo: "Anexo I – tabela de composição (Apps Script insere a tabela aqui)",
   },
-  { token: "[PERIODO_DEBITOS]", rotulo: "Período dos débitos (competências)" },
+  {
+    token: "[PERIODO_DEBITOS]",
+    rotulo: "Período dos débitos (ex.: junho/2026 a setembro/2026)",
+  },
   { token: "[DATA_ATUAL]", rotulo: "Data atual" },
 ] as const;

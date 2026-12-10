@@ -140,6 +140,8 @@ const COLUNAS_PRE_VISUALIZACAO_DEBITOS_FINANCEIRAS: ColunaPreVisualizacaoImporta
     alinhamento: "right",
     className: "min-w-[5.5rem] whitespace-nowrap",
     valor: (l) => moeda(l.valoresEditados?.honorarios ?? texto(l.resumo, "honorarios")),
+    editavel: true,
+    campoNormalizado: "honorarios",
   },
   {
     id: "total",

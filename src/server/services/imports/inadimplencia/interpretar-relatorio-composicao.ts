@@ -16,12 +16,15 @@ export { textoPareceRelatorioInadimplenciaComposicao };
 
 export const FORMATO_IMPORTACAO_RELATORIO_INADIMPLENCIA_COMPOSICAO_V1 = "relatorio-inadimplencia-composicao-v1";
 
-const CABECALHO_COMPOSICAO = [
+const CABECALHO_COMPOSICAO_PREFIXO = [
   "Condomínio",
   "Unidade",
   "Responsável",
   "Categoria",
   "Referência",
+] as const;
+
+const CABECALHO_COMPOSICAO_SUFIXO = [
   "Vencimento",
   "Valor original",
   "Juros",
@@ -33,6 +36,13 @@ const CABECALHO_COMPOSICAO = [
   "Linha relatório",
   "Interpretação segura",
 ] as const;
+
+function montarCabecalhoMatrizComposicao(temColunaCod: boolean): string[] {
+  if (!temColunaCod) {
+    return [...CABECALHO_COMPOSICAO_PREFIXO, ...CABECALHO_COMPOSICAO_SUFIXO];
+  }
+  return [...CABECALHO_COMPOSICAO_PREFIXO, "Identificador externo", ...CABECALHO_COMPOSICAO_SUFIXO];
+}
 
 type ColunaValor = "valor" | "juros" | "multa" | "correcao" | "honorarios" | "total";
 
@@ -100,6 +110,14 @@ function colunasDoCabecalho(linha: string): ColunaValor[] | null {
   return colunas;
 }
 
+function cabecalhoTabelaComposicao(linha: string): { colunas: ColunaValor[]; temColunaCod: boolean } | null {
+  const colunas = colunasDoCabecalho(linha);
+  if (!colunas) return null;
+  const compacta = compactar(linha);
+  const temColunaCod = /\bc[oó]d\.?\b/i.test(compacta);
+  return { colunas, temColunaCod };
+}
+
 function colunasParaQuantidade(quantidade: number, cabecalho: ColunaValor[] | null): ColunaValor[] {
   if (cabecalho && cabecalho.length === quantidade) return cabecalho;
   if (quantidade >= 6) return cabecalho?.length === 6 ? cabecalho : COLUNAS_PADRAO_SEIS;
@@ -133,7 +151,10 @@ function extrairValoresFinais(resto: string): { descricao: string; valores: stri
   return { descricao: extraido.prefixo, valores: extraido.valores };
 }
 
-function analisarLancamento(linha: string): {
+function analisarLancamento(
+  linha: string,
+  opcoes?: { extrairCodigoAdministradora?: boolean },
+): {
   vencimento: string;
   referencia: string;
   codigo: string;
@@ -145,10 +166,12 @@ function analisarLancamento(linha: string): {
   if (!match) return null;
   let resto = match[3];
   let codigo = "";
-  const codigoMatch = resto.match(/^(\d{3,})\s+(.+)$/);
-  if (codigoMatch) {
-    codigo = codigoMatch[1];
-    resto = codigoMatch[2];
+  if (opcoes?.extrairCodigoAdministradora) {
+    const codigoMatch = resto.match(/^(\d{4,})\s+(.+)$/);
+    if (codigoMatch) {
+      codigo = codigoMatch[1];
+      resto = codigoMatch[2];
+    }
   }
   const partes = extrairValoresFinais(resto);
   if (!partes) return null;
@@ -272,6 +295,7 @@ export function interpretarTextoRelatorioInadimplenciaComposicao(
   let unidadeAtual = "";
   let responsavelAtual = "";
   let colunasCabecalho: ColunaValor[] | null = null;
+  let relatorioTemColunaCod = false;
   let linhaRelatorio = 0;
 
   for (let i = 0; i < linhasTexto.length; i += 1) {
@@ -287,9 +311,10 @@ export function interpretarTextoRelatorioInadimplenciaComposicao(
 
     if (linhaRuido(compacta)) continue;
 
-    const cabecalho = colunasDoCabecalho(compacta);
+    const cabecalho = cabecalhoTabelaComposicao(compacta);
     if (cabecalho) {
-      colunasCabecalho = cabecalho;
+      colunasCabecalho = cabecalho.colunas;
+      relatorioTemColunaCod = relatorioTemColunaCod || cabecalho.temColunaCod;
       continue;
     }
 
@@ -335,7 +360,10 @@ export function interpretarTextoRelatorioInadimplenciaComposicao(
       continue;
     }
 
-    if (/^\d{2}\/\d{2}\/\d{2,4}\s+\d{2}\/\d{2,4}\s+/.test(compacta) && !analisarLancamento(compacta)) {
+    if (
+      /^\d{2}\/\d{2}\/\d{2,4}\s+\d{2}\/\d{2,4}\s+/.test(compacta) &&
+      !analisarLancamento(compacta, { extrairCodigoAdministradora: relatorioTemColunaCod })
+    ) {
       let unidos = 0;
       while (i + 1 < linhasTexto.length && unidos < 3) {
         const proxima = compactar(linhasTexto[i + 1] ?? "");
@@ -345,11 +373,11 @@ export function interpretarTextoRelatorioInadimplenciaComposicao(
         compacta = `${compacta} ${proxima}`;
         i += 1;
         unidos += 1;
-        if (analisarLancamento(compacta)) break;
+        if (analisarLancamento(compacta, { extrairCodigoAdministradora: relatorioTemColunaCod })) break;
       }
     }
 
-    const lancamento = analisarLancamento(compacta);
+    const lancamento = analisarLancamento(compacta, { extrairCodigoAdministradora: relatorioTemColunaCod });
     if (lancamento && unidadeAtual) {
       while (i + 1 < linhasTexto.length && linhaContinuacaoDescricao(linhasTexto[i + 1] ?? "")) {
         lancamento.descricao = `${lancamento.descricao} ${compactar(linhasTexto[i + 1] ?? "")}`;
@@ -384,6 +412,8 @@ export function interpretarTextoRelatorioInadimplenciaComposicao(
         responsavel: responsavelAtual,
         categoria: lancamento.descricao,
         referencia: competenciaParaCelula(lancamento.referencia),
+        identificadorExterno:
+          relatorioTemColunaCod && lancamento.codigo.trim() ? lancamento.codigo.trim() : undefined,
         vencimento: dataParaCelula(lancamento.vencimento),
         valorOriginal: vo.valor ?? "",
         juros: ju.valor ?? "",
@@ -445,14 +475,16 @@ export function interpretarTextoRelatorioInadimplenciaComposicao(
     );
   }
 
-  const matriz: string[][] = [CABECALHO_COMPOSICAO as unknown as string[]];
+  const matriz: string[][] = [montarCabecalhoMatrizComposicao(relatorioTemColunaCod)];
   for (const registro of registros) {
-    matriz.push([
+    const camposComuns = [
       registro.condominioNome,
       registro.unidade,
       registro.responsavel,
       registro.categoria,
       registro.referencia,
+    ];
+    const camposFinais = [
       registro.vencimento,
       registro.valorOriginal,
       registro.juros,
@@ -463,7 +495,12 @@ export function interpretarTextoRelatorioInadimplenciaComposicao(
       String(registro.pagina),
       String(registro.linhaRelatorio),
       registro.interpretacaoSegura ? "sim" : "nao",
-    ]);
+    ];
+    matriz.push(
+      relatorioTemColunaCod
+        ? [...camposComuns, registro.identificadorExterno ?? "", ...camposFinais]
+        : [...camposComuns, ...camposFinais],
+    );
   }
 
   return {

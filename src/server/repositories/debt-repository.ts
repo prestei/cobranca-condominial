@@ -28,6 +28,7 @@ function debitoPersistFields(item: Omit<Debito, "id">) {
     fine: decimalFromString(item.multa),
     interest: decimalFromString(item.juros),
     correction: decimalFromString(item.correcao),
+    fees: decimalFromString(item.honorarios),
     updatedAmount: decimalFromString(item.valorAtualizado),
     status: item.status,
     paymentDate: dateFromIsoDate(item.dataPagamento),

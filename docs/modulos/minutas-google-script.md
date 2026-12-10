@@ -23,7 +23,7 @@ Preencher no **Google Docs** os marcadores `[CREDOR_NOME]`, `[DEVEDOR_NOME]`, et
 7. **Configurar conexão com o sistema…** — URL pública do app e token (passo abaixo).
 8. **Gerar PDF pelo sistema (etapa 2 da negociação):** **Implantar** → **Nova implantação** → tipo **Aplicativo da Web** → função `doPost`, executar como **Eu**, acesso **Qualquer pessoa**. Copie a URL de execução para `MINUTA_GOOGLE_SCRIPT_WEB_APP_URL` no servidor (mesmo token `MINUTA_GOOGLE_SCRIPT_TOKEN`).
 9. Habilite o manifesto `appsscript.json` no editor e mantenha os escopos `drive` e `documents` (ver pasta `google-apps-script/termo-acordo-confissao-divida/`). Execute **`autorizarEscoposMinuta`** uma vez para conceder acesso ao modelo no Drive.
-10. Após alterar `Code.gs`, use **Gerenciar implantações** → **Nova versão** → **Implantar** (a URL `/exec` não muda). O `doPost` responde JSON com `pdfBase64`; o servidor decodifica e entrega o PDF ao navegador.
+10. Após alterar `Code.gs`, use **Gerenciar implantações** → **Nova versão** → **Implantar** (a URL `/exec` não muda). O `doPost` com `modo: "exportar"` (padrão) preenche uma cópia do modelo, compartilha com link de visualização e devolve `exportUrlDocx` / `exportUrlPdf` — o navegador baixa pelo endpoint nativo do Google Docs (`…/export?format=`), sem passar o arquivo pelo servidor.
 
 ## Servidor
 
@@ -37,17 +37,17 @@ API usada pelo script (GET, header `Authorization: Bearer <token>`):
 
 `/api/propostas/{id}/minuta/variaveis`
 
-Query opcional: `primeiroVencimento=AAAA-MM-DD` para `[PRIMEIRO_VENCIMENTO]`.
+Query opcional: `primeiroVencimento=AAAA-MM-DD` para `[PRIMEIRO_VENCIMENTO]`; `vencimentoBoletoHonorarios=AAAA-MM-DD` para `[VENCIMENTO_BOLETO_HONORARIOS]` (item a). O CPF do advogado vem do cadastro do colaborador (`[ADVOGADO_CPF]`).
 
 Resposta JSON:
 
 - `propostaId`, `tituloModelo`
 - `variaveis` — mapa chave → texto (substituição `[CHAVE]` via Docs API)
-- `anexoComposicaoDebitos` — linhas e totais do **Anexo I** (Lançamento, Mês ref., Venc., Valor, Juros, Multa, Correção, Proc. / rec., Dias; fonte 7,5 pt no Google Docs), inserida no marcador `[ANEXO_COMPOSICAO_DEBITOS]`. Os lançamentos são os débitos em aberto da unidade.
+- `anexoComposicaoDebitos` — linhas e totais do **Anexo I** (Venc., Comp., Cód. [vazio por ora], Descrição, Valor, Juros, Multa, Atualiz., Honor., Total — valores sem `R$`; fonte 7,5 pt no Google Docs), inserida no marcador `[ANEXO_COMPOSICAO_DEBITOS]`. Os lançamentos são os débitos em aberto da unidade.
 
 No modelo, deixe **somente** o texto `[ANEXO_COMPOSICAO_DEBITOS]` onde deve entrar a tabela (o script remove o marcador, apaga tabelas de exemplo abaixo do anexo e insere a tabela formatada). Após preencher, o alerta do menu mostra `Build script: anexo-inadimplencia-v6-…` — se não aparecer, o código no Google ainda está desatualizado.
 
-**Sincronizar o editor do Apps Script** com o repositório: copie o conteúdo de `google-apps-script/termo-acordo-confissao-divida/Code.gs` ou execute no console do editor (Monaco) o conteúdo de `google-apps-script/termo-acordo-confissao-divida/cdp/cdp-sync-expr.txt`. Reimplante o aplicativo da Web depois de alterar `doPost`.
+**Sincronizar o editor do Apps Script** com o repositório: copie o conteúdo de `google-apps-script/termo-acordo-confissao-divida/Code.gs` ou execute no console do editor (Monaco) o conteúdo de `google-apps-script/termo-acordo-confissao-divida/cdp/cdp-sync-expr.txt` (usa `decodeURIComponent(escape(atob(...)))` para preservar acentos em UTF-8; não use só `atob` + `setValue`). Reimplante o aplicativo da Web depois de alterar `doPost`.
 
 O documento não pode ser um termo já preenchido de outro caso (texto fixo). Troque credor, devedor, valores e datas pelos marcadores `[CREDOR_NOME]`, `[DEVEDOR_NOME]`, `[VALOR_NEGOCIADO]`, etc., conforme a lista em **Minutas** no sistema.
 
@@ -60,7 +60,10 @@ Exemplo no **Termo de acordo extrajudicial e confissão de dívida**:
 | Valor da dívida (R$) e, entre parênteses, por extenso | `[VALOR_NEGOCIADO]` e `[VALOR_NEGOCIADO_EXTENSO]` |
 | Tabela «Anexo I - Composição do débito» (apague a tabela de exemplo) | Somente `[ANEXO_COMPOSICAO_DEBITOS]` |
 | Entrada (item a) | `[VALOR_ENTRADA]` e `[VALOR_ENTRADA_EXTENSO]` |
+| Boleto honorários (item a) | `[ADVOGADO_CPF]`, `[VENCIMENTO_BOLETO_HONORARIOS]` |
 | Parcelas e valor (item b) | `[QTD_PARCELAS]`, `[QTD_PARCELAS_EXTENSO]`, `[VALOR_PARCELA]`, `[VALOR_PARCELA_EXTENSO]` |
+| Dia fixo das parcelas mensais (item b, ex. «todo o dia 20») | `dia [DIA_VENCIMENTO_PARCELAS]` |
+| Período das competências na cláusula (ex. junho/2026 a setembro/2026) | `[PERIODO_DEBITOS]` |
 
 Cada marcador deve estar em **um único trecho contínuo** no Google Docs (sem quebrar formatação no meio do `[...]`), senão a substituição pode falhar.
 
@@ -70,8 +73,9 @@ Usuários logados no sistema podem chamar a mesma URL com cookie de sessão (tes
 
 1. No sistema: **Negociações** → proposta → **Minuta** → copie o **ID da proposta**.
 2. No Google Docs: menu **Termo de acordo e confissão da dívida** → **Preencher com dados da proposta**.
-3. Cole o ID; informe o primeiro vencimento se o modelo usar esse campo.
-4. Revise o termo no Docs antes de enviar.
+3. Cole o ID; informe o primeiro vencimento e o vencimento do boleto de honorários, se o modelo usar esses campos.
+4. Se o texto ainda mostrar exemplos fixos (CPF, datas, parcelas): sincronize o `Code.gs` do repositório no Apps Script, **Implantar → Nova versão**, e no Docs use **Colocar marcadores nos itens (a) e (b)** ou **Templateizar modelo padrão no Drive** (altera o arquivo modelo no Drive). O preenchimento usa a **Google Docs API** (`replaceAllText`) para valores em negrito; o alerta deve mostrar build `v13-docs-api-pagamento-…`.
+5. Revise o termo no Docs antes de enviar.
 
 ## Marcadores suportados
 

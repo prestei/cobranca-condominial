@@ -28,6 +28,7 @@ function parseDebitoBody(body: unknown): DebitoInput | null {
     multa: typeof record.multa === "string" ? record.multa : undefined,
     juros: typeof record.juros === "string" ? record.juros : undefined,
     correcao: typeof record.correcao === "string" ? record.correcao : undefined,
+    honorarios: typeof record.honorarios === "string" ? record.honorarios : undefined,
     valorAtualizado: typeof record.valorAtualizado === "string" ? record.valorAtualizado : undefined,
     status,
     dataPagamento: typeof record.dataPagamento === "string" ? record.dataPagamento : undefined,

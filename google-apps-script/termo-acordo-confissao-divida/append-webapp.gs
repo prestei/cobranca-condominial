@@ -37,8 +37,10 @@ function montarPayloadPreenchimento_(corpo) {
     };
   }
   var propostaId = String(corpo.propostaId || "").trim();
-  var primeiroVencimento = String(corpo.primeiroVencimento || "").trim();
-  return buscarVariaveisNoSistema_(propostaId, primeiroVencimento);
+  return buscarVariaveisNoSistema_(propostaId, {
+    primeiroVencimento: String(corpo.primeiroVencimento || "").trim(),
+    vencimentoBoletoHonorarios: String(corpo.vencimentoBoletoHonorarios || "").trim(),
+  });
 }
 
 function gerarPdfMinutaProposta_(propostaId, googleDocumentId, corpo) {

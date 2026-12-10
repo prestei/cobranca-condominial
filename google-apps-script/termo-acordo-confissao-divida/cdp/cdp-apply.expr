@@ -1,0 +1,1 @@
+(function(){var code=decodeURIComponent(escape(atob(window.__gasB64)));monaco.editor.getModels()[0].setValue(code);var m=code.match(/SCRIPT_BUILD_MINUTA_\s*=\s*"([^"]+)"/);delete window.__gasB64;return 'synced '+(m?m[1]:'?');})()

@@ -157,6 +157,12 @@ const secoes: Array<{ title: string; links: NavLink[] }> = [
       { href: "/atendimentos", label: "Atendimentos", icon: ClipboardList, count: "retornos", modulo: "atendimentos" },
       { href: "/negociacoes", label: "Negociações", icon: Handshake, modulo: "negociacoes" },
       { href: "/juridico", label: "Jurídico", icon: Scale, modulo: "juridico" },
+      {
+        href: "/disparos-whatsapp",
+        label: "Disparo de cobrança",
+        icon: MessageCircle,
+        modulo: "disparos_whatsapp",
+      },
     ],
   },
   {
@@ -171,12 +177,6 @@ const secoes: Array<{ title: string; links: NavLink[] }> = [
     links: [
       { href: "/relatorios", label: "Relatórios", icon: FileBarChart, modulo: "relatorios" },
       { href: "/importacoes", label: "Importações", icon: FileUp, modulo: "importacoes" },
-      {
-        href: "/disparos-whatsapp",
-        label: "Disparo de cobrança",
-        icon: MessageCircle,
-        modulo: "disparos_whatsapp",
-      },
     ],
   },
   {

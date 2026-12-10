@@ -10,3 +10,10 @@ export function extrairIdGoogleDocumento(valor: string): string | null {
 export function urlEditarGoogleDocumento(documentId: string): string {
   return `https://docs.google.com/document/d/${documentId}/edit`;
 }
+
+export function urlExportarGoogleDocumento(
+  documentId: string,
+  formato: "docx" | "pdf",
+): string {
+  return `https://docs.google.com/document/d/${documentId}/export?format=${formato}`;
+}

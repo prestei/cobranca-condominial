@@ -12,7 +12,11 @@ export async function GET(request: Request, context: RouteContext) {
   const { id } = await context.params;
   const url = new URL(request.url);
   const primeiroVencimento = url.searchParams.get("primeiroVencimento") ?? undefined;
-  const opcoes = primeiroVencimento ? { primeiroVencimento } : undefined;
+  const vencimentoBoletoHonorarios = url.searchParams.get("vencimentoBoletoHonorarios") ?? undefined;
+  const opcoes =
+    primeiroVencimento || vencimentoBoletoHonorarios
+      ? { primeiroVencimento, vencimentoBoletoHonorarios }
+      : undefined;
 
   try {
     if (tokenMinutaScriptValido(request)) {

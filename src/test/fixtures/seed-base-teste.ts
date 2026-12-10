@@ -25,6 +25,7 @@ function debitoBase(
     multa: "0.00",
     juros: "0.00",
     correcao: "0.00",
+    honorarios: "0.00",
     valorAtualizado: valor,
     status: "Vencido",
     dataPagamento: "",

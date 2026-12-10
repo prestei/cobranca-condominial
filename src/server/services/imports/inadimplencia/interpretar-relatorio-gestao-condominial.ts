@@ -36,6 +36,8 @@ export type LinhaRelatorioInadimplencia = {
   responsavel: string;
   categoria: string;
   referencia: string;
+  /** Código do lançamento na administradora (coluna Cód.), quando o PDF traz. */
+  identificadorExterno?: string;
   vencimento: string;
   valorOriginal: string;
   juros: string;

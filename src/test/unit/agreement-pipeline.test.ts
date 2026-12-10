@@ -35,6 +35,8 @@ function proposta(parcial: Partial<PropostaNegociacao> = {}): PropostaNegociacao
     assuncaoJuridicaPorId: null,
     encaminhamentoJuridicoAssuncaoId: "",
     ...emptyAgreementPipelineFields(),
+    minutaGoogleDocumentId: "",
+    minutaGoogleDocumentEm: "",
     ...parcial,
   };
 }

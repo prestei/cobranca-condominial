@@ -197,6 +197,7 @@ function debtPrismaCreate(item: Debito) {
     fine: decimalFromString(item.multa),
     interest: decimalFromString(item.juros),
     correction: decimalFromString(item.correcao),
+    fees: decimalFromString(item.honorarios),
     updatedAmount: decimalFromString(item.valorAtualizado),
     status: item.status,
     paymentDate: dateFromIsoDate(item.dataPagamento),
@@ -218,7 +219,7 @@ function debtPrismaCreate(item: Debito) {
 function debtPrismaUpdate(item: Debito, protegido?: DebtProtegidoNegociacao) {
   const base = {
     condominiumId: item.condominioId,
-    unitId: item.unidadeId,
+    unitId: item.unitId,
     reference: item.referencia,
     description: trimText(item.descricao),
     dueDate: requiredDueDate(item.dataVencimento),
@@ -227,6 +228,7 @@ function debtPrismaUpdate(item: Debito, protegido?: DebtProtegidoNegociacao) {
     fine: decimalFromString(item.multa),
     interest: decimalFromString(item.juros),
     correction: decimalFromString(item.correcao),
+    fees: decimalFromString(item.honorarios),
     updatedAmount: decimalFromString(item.valorAtualizado),
     status: item.status,
     paymentDate: dateFromIsoDate(item.dataPagamento),

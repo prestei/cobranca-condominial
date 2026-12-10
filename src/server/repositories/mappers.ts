@@ -144,6 +144,7 @@ export function mapDebtToDebito(row: Debt): Debito {
     multa: money(row.fine),
     juros: money(row.interest),
     correcao: money(row.correction),
+    honorarios: money(row.fees),
     valorAtualizado: money(row.updatedAmount),
     status: row.status,
     dataPagamento: isoDate(row.paymentDate),
@@ -280,6 +281,8 @@ export function mapProposalToProposta(row: NegotiationProposal): PropostaNegocia
     forwardedById: row.forwardedByUserId ?? null,
     homologatedAt: row.homologatedAt ? isoDateTime(row.homologatedAt) : "",
     homologatedById: row.homologatedByUserId ?? null,
+    minutaGoogleDocumentId: row.minutaGoogleDocumentId?.trim() ?? "",
+    minutaGoogleDocumentEm: row.minutaGoogleDocumentAt ? isoDateTime(row.minutaGoogleDocumentAt) : "",
   };
 }
 

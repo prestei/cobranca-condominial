@@ -14,6 +14,7 @@ function payloadBase(): DebitoImportRow {
     multa: "0.00",
     juros: "0.00",
     correcao: "0.00",
+    honorarios: "54.56",
     valorAtualizado: "100.00",
     status: "Vencido",
     dataPagamento: "",

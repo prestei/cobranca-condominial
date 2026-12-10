@@ -179,6 +179,7 @@ model Debt {
   fine             Decimal?  @map("multa") @db.Decimal(12, 2)
   interest         Decimal?  @map("juros") @db.Decimal(12, 2)
   correction       Decimal?  @map("correcao") @db.Decimal(12, 2)
+  fees             Decimal?  @map("honorarios") @db.Decimal(12, 2)
   updatedAmount    Decimal?  @map("valor_atualizado") @db.Decimal(12, 2)
   status           String    @db.VarChar(32)
   paymentDate      DateTime? @map("data_pagamento") @db.Date
@@ -391,6 +392,8 @@ model NegotiationProposal {
   forwardedByUserId        Int?      @map("forwarded_by_id")
   homologatedAt            DateTime? @map("homologated_at")
   homologatedByUserId      Int?      @map("homologated_by_id")
+  minutaGoogleDocumentId   String?   @map("minuta_google_document_id") @db.VarChar(128)
+  minutaGoogleDocumentAt   DateTime? @map("minuta_google_document_em")
   condominium      Condominium              @relation(fields: [condominiumId], references: [id])
   unit             Unit                     @relation(fields: [unitId], references: [id])
   user             User                     @relation("ProposalUser", fields: [userId], references: [id])

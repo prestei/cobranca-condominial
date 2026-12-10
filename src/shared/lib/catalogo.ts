@@ -134,6 +134,7 @@ export type Debito = {
   multa: string;
   juros: string;
   correcao: string;
+  honorarios: string;
   valorAtualizado: string;
   status: string;
   dataPagamento: string;
@@ -223,6 +224,9 @@ export type PropostaNegociacao = {
   /** Etapa 6 — homologação confirmada. */
   homologatedAt: string;
   homologatedById: number | null;
+  /** Cópia preenchida no Google Drive (reuso do link de exportação). */
+  minutaGoogleDocumentId: string;
+  minutaGoogleDocumentEm: string;
 };
 
 /** Ações disponíveis após registrar proposta (T26). */

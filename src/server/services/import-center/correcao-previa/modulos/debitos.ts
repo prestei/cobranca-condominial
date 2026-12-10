@@ -15,6 +15,7 @@ export const CAMPOS_CORRIGIVEIS_PREVIA_DEBITOS = new Set([
   "multa",
   "juros",
   "correcao",
+  "honorarios",
   "valorAtualizado",
   "referencia",
   "dataVencimento",
@@ -64,7 +65,7 @@ export type CorrecaoCampoPreviaAplicada = {
   valorCorrigido: string;
 };
 
-const CAMPOS_MONETARIOS = new Set(["valorOriginal", "multa", "juros", "correcao", "valorAtualizado"]);
+const CAMPOS_MONETARIOS = new Set(["valorOriginal", "multa", "juros", "correcao", "honorarios", "valorAtualizado"]);
 
 export function aplicarCorrecoesPayloadDebitos(
   payload: DebitoImportRow,

@@ -6,6 +6,22 @@ import {
   type Debito,
   type PropostaNegociacao,
 } from "@/data/catalogo";
+
+export function resolverAdvogadoResponsavelId(
+  proposta: PropostaNegociacao,
+  cadastros: Cadastros,
+  condominio?: Condominio,
+): number | null {
+  if (proposta.advogadoResponsavelId != null) return proposta.advogadoResponsavelId;
+  const nomes = condominio?.advogados ?? [];
+  for (const nome of nomes) {
+    const alvo = nome.trim().toLocaleLowerCase("pt-BR");
+    if (!alvo) continue;
+    const usuario = cadastros.usuarios.find((item) => item.nome.trim().toLocaleLowerCase("pt-BR") === alvo);
+    if (usuario) return usuario.id;
+  }
+  return null;
+}
 import { hojeIsoOperacional } from "@/lib/datetime/fuso-operacional";
 import { montarResumoCamposProposta } from "@/lib/negociacoes/helpers";
 import { distribuirValorEmParcelas, valorLiquidoParaParcelamento } from "@/lib/negociacoes/parcelamento";
@@ -59,6 +75,17 @@ function competenciaDebito(debito: Debito): string {
   return ref;
 }
 
+/** Ex.: 06/2026 → junho/2026 (formato da cláusula da minuta). */
+function competenciaLegivel(competencia: string): string {
+  const match = /^(\d{2})\/(\d{4})$/.exec(competencia.trim());
+  if (!match) return competencia;
+  const mes = Number(match[1]);
+  const ano = match[2];
+  const nomeMes = MESES_NOME[mes - 1];
+  if (!nomeMes) return competencia;
+  return `${nomeMes}/${ano}`;
+}
+
 function periodoDebitos(proposta: PropostaNegociacao, cadastros: Cadastros): string {
   const ids = new Set(proposta.debitoIds ?? []);
   const debitos = cadastros.debitos.filter((item) => ids.has(item.id));
@@ -74,13 +101,22 @@ function periodoDebitos(proposta: PropostaNegociacao, cadastros: Cadastros): str
       return ma - mb;
     });
   if (competencias.length === 0) return "—";
-  const primeiro = competencias[0];
-  const ultimo = competencias[competencias.length - 1];
+  const primeiro = competenciaLegivel(competencias[0]!);
+  const ultimo = competenciaLegivel(competencias[competencias.length - 1]!);
   return primeiro === ultimo ? primeiro : `${primeiro} a ${ultimo}`;
 }
 
 function tituloUnidadeCredor(unidadeIdentificacao: string | undefined, nomeCredor: string | undefined): string {
   return [unidadeIdentificacao?.trim(), nomeCredor?.trim()].filter(Boolean).join(" - ");
+}
+
+/** Dia do mês (1–31) para cláusula «todo o dia N dos meses subsequentes». */
+function diaVencimentoParcelasMensal(primeiroVencimentoIso: string | undefined): string {
+  const parte = primeiroVencimentoIso?.trim().split("T")[0] ?? "";
+  const dia = parte.split("-")[2];
+  const n = Number(dia);
+  if (!n || n < 1 || n > 31) return "—";
+  return String(n);
 }
 
 function composicaoDebitos(proposta: PropostaNegociacao, cadastros: Cadastros): string {
@@ -101,10 +137,13 @@ export type ContextoPreenchimentoMinuta = {
   proposta: PropostaNegociacao;
   cadastros: Cadastros;
   primeiroVencimento?: string;
+  /** Vencimento do boleto de honorários advocatícios (item a do termo), AAAA-MM-DD. */
+  vencimentoBoletoHonorarios?: string;
+  advogadoCpf?: string;
 };
 
 export function montarMapaVariaveisMinuta(ctx: ContextoPreenchimentoMinuta): Record<string, string> {
-  const { proposta, cadastros, primeiroVencimento } = ctx;
+  const { proposta, cadastros, primeiroVencimento, vencimentoBoletoHonorarios, advogadoCpf } = ctx;
   const condominio = cadastros.condominios.find((item) => item.id === proposta.condominioId);
   const unidade = cadastros.unidades.find((item) => item.id === proposta.unidadeId);
   const resumo = montarResumoCamposProposta(proposta, cadastros);
@@ -154,6 +193,11 @@ export function montarMapaVariaveisMinuta(ctx: ContextoPreenchimentoMinuta): Rec
     VALOR_PARCELA_EXTENSO: valorParcelaExtenso,
     PRIMEIRO_VENCIMENTO: primeiroVencimento?.trim()
       ? formatarData(primeiroVencimento)
+      : "—",
+    DIA_VENCIMENTO_PARCELAS: diaVencimentoParcelasMensal(primeiroVencimento),
+    ADVOGADO_CPF: advogadoCpf?.trim() ? advogadoCpf.trim() : "—",
+    VENCIMENTO_BOLETO_HONORARIOS: vencimentoBoletoHonorarios?.trim()
+      ? formatarData(vencimentoBoletoHonorarios)
       : "—",
     COMPOSICAO_DEBITOS: composicaoDebitos(proposta, cadastros),
     PERIODO_DEBITOS: periodoDebitos(proposta, cadastros),

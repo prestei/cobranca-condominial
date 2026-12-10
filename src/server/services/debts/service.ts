@@ -64,6 +64,7 @@ export type DebitoInput = {
   multa?: string;
   juros?: string;
   correcao?: string;
+  honorarios?: string;
   valorAtualizado?: string;
   status: string;
   dataPagamento?: string;
@@ -195,6 +196,7 @@ async function validarEntrada(
   validarMoedaOpcional("multa", input.multa, erros);
   validarMoedaOpcional("juros", input.juros, erros);
   validarMoedaOpcional("correcao", input.correcao, erros);
+  validarMoedaOpcional("honorarios", input.honorarios, erros);
   validarMoedaOpcional("valorAtualizado", input.valorAtualizado, erros);
   validarMoedaOpcional("valorPago", input.valorPago, erros);
   if (Object.keys(erros).length > 0) {
@@ -243,6 +245,7 @@ async function validarEntrada(
     multa: canonMoeda(input.multa),
     juros: canonMoeda(input.juros),
     correcao: canonMoeda(input.correcao),
+    honorarios: canonMoeda(input.honorarios),
     valorAtualizado,
     status,
     dataPagamento: quitado ? dataPagamento : "",

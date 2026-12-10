@@ -55,6 +55,10 @@ function propostaToData(item: PropostaNegociacao, options?: { clearQueueWhenEmpt
     forwardedByUserId: item.forwardedById,
     homologatedAt: item.homologatedAt?.trim() ? dateFromIsoDateTime(item.homologatedAt) : null,
     homologatedByUserId: item.homologatedById,
+    minutaGoogleDocumentId: item.minutaGoogleDocumentId?.trim() || null,
+    minutaGoogleDocumentAt: item.minutaGoogleDocumentEm?.trim()
+      ? dateFromIsoDateTime(item.minutaGoogleDocumentEm)
+      : null,
   };
 }
 

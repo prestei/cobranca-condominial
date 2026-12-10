@@ -218,7 +218,11 @@ export function AcordoEtapasBlock({ proposta, podeRegistrar, onChanged, classNam
                 ) : null}
                 {atual && step.key === "documents_sent" ? (
                   <div className="mt-sm flex flex-wrap gap-sm">
-                    <MinutaGerarBaixarButton propostaId={proposta.id} disabled={salvando != null} />
+                    <MinutaGerarBaixarButton
+                      propostaId={proposta.id}
+                      minutaGoogleDocumentId={proposta.minutaGoogleDocumentId}
+                      disabled={salvando != null}
+                    />
                     {podeRegistrar ? (
                       <Button
                         type="button"

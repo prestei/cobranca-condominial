@@ -12,7 +12,7 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import { X } from "lucide-react";
+import { Loader2, X } from "lucide-react";
 import type { AlertVariant } from "@/components/ui/alert";
 import { feedbackVariants } from "@/components/ui/alert";
 import { Icon } from "@/components/ui/icon";
@@ -22,6 +22,10 @@ type ToastInput = {
   description?: string;
   variant?: AlertVariant;
   duration?: number;
+  /** Troca o ícone por spinner e pode ocultar o botão fechar. */
+  loading?: boolean;
+  /** 0–100 — exibe barra de progresso no toast. */
+  progress?: number;
 };
 
 type ToastRecord = ToastInput & {
@@ -29,7 +33,8 @@ type ToastRecord = ToastInput & {
 };
 
 type ToastContextValue = {
-  toast: (input: ToastInput) => void;
+  toast: (input: ToastInput) => string;
+  updateToast: (id: string, patch: Partial<ToastInput>) => void;
   dismiss: (id: string) => void;
 };
 
@@ -77,11 +82,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       if (duration > 0) {
         window.setTimeout(() => dismiss(id), duration);
       }
+      return id;
     },
     [dismiss],
   );
 
-  const value = useMemo(() => ({ toast, dismiss }), [toast, dismiss]);
+  const updateToast = useCallback((id: string, patch: Partial<ToastInput>) => {
+    setToasts((current) => current.map((item) => (item.id === id ? { ...item, ...patch } : item)));
+  }, []);
+
+  const value = useMemo(() => ({ toast, updateToast, dismiss }), [toast, updateToast, dismiss]);
 
   return (
     <ToastContext.Provider value={value}>
@@ -153,33 +163,61 @@ function ToastViewport({
 function ToastItem({ toast, onDismiss }: { toast: ToastRecord; onDismiss: () => void }) {
   const variant = toast.variant ?? "info";
   const config = feedbackVariants[variant];
+  const loading = toast.loading === true;
+  const progress =
+    typeof toast.progress === "number" ? Math.min(100, Math.max(0, toast.progress)) : null;
 
-  const hasDescription = Boolean(toast.description);
+  const hasDescription = Boolean(toast.description) || progress !== null;
 
   return (
     <div
       role={variant === "error" ? "alert" : "status"}
+      aria-busy={loading || undefined}
       className={`pointer-events-auto flex w-full gap-sm rounded-lg border pl-md pr-sm opacity-100 shadow-popover ${hasDescription ? "items-start py-md" : "items-center py-sm"} ${toastContainerVariants[variant]}`}
     >
-      <Icon
-        icon={config.icon}
-        size="md"
-        className={`${config.iconClass} ${hasDescription ? "mt-0.5" : ""}`}
-      />
+      {loading ? (
+        <Loader2
+          className={`size-5 shrink-0 animate-spin text-primary-container ${hasDescription ? "mt-0.5" : ""}`}
+          aria-hidden
+        />
+      ) : (
+        <Icon
+          icon={config.icon}
+          size="md"
+          className={`${config.iconClass} ${hasDescription ? "mt-0.5" : ""}`}
+        />
+      )}
       <div className="min-w-0 flex-1 text-left">
         <p className="text-label-lg text-on-surface">{toast.title}</p>
         {toast.description ? (
           <p className="mt-xs text-balance text-body-sm text-on-surface-variant">{toast.description}</p>
         ) : null}
+        {progress !== null ? (
+          <div
+            className="mt-sm h-1.5 w-full overflow-hidden rounded-full bg-surface-subtle"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(progress)}
+            aria-label={toast.title}
+          >
+            <div
+              className="h-full rounded-full bg-primary-container transition-[width] duration-150 ease-out"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+        ) : null}
       </div>
-      <button
-        type="button"
-        onClick={onDismiss}
-        className={`inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-on-surface-variant transition-colors hover:bg-surface-subtle hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass ${hasDescription ? "self-start" : ""}`}
-        aria-label="Fechar notificação"
-      >
-        <X className="size-4" strokeWidth={2} aria-hidden="true" />
-      </button>
+      {loading ? null : (
+        <button
+          type="button"
+          onClick={onDismiss}
+          className={`inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-on-surface-variant transition-colors hover:bg-surface-subtle hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass ${hasDescription ? "self-start" : ""}`}
+          aria-label="Fechar notificação"
+        >
+          <X className="size-4" strokeWidth={2} aria-hidden="true" />
+        </button>
+      )}
     </div>
   );
 }

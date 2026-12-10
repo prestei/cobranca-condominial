@@ -40,23 +40,27 @@ import {
   type TableAction,
 } from "@/components/ui/table";
 import {
-  formatarData,
   formatarMoeda,
   nomeCondominio,
   nomeResponsavel,
-  persistedDebtBalance,
-  persistedDebtBalanceAmount,
   type Debito,
   type Cadastros,
 } from "@/data/catalogo";
-import { diasAtrasoDebito } from "@/lib/debitos/recorte-listagem-operacional";
+import {
+  COLUNAS_ANEXO_COMPOSICAO_DEBITOS,
+  codigoComposicaoDebito,
+  competenciaComposicaoDebito,
+  componentesComposicaoDebito,
+  vencimentoComposicaoDebito,
+} from "@/lib/minutas/composicao-anexo-debitos";
 
 export type TotaisDebitoRelatorio = {
   valor: number;
   juros: number;
   multa: number;
   correcao: number;
-  projRec: number;
+  honorarios: number;
+  total: number;
 };
 
 export type GrupoUnidadeInadimplencia = {
@@ -80,9 +84,10 @@ export function somarTotaisDebitos(itens: Debito[]): TotaisDebitoRelatorio {
       juros: acc.juros + valorNumerico(item.juros),
       multa: acc.multa + valorNumerico(item.multa),
       correcao: acc.correcao + valorNumerico(item.correcao),
-      projRec: acc.projRec + persistedDebtBalanceAmount(item),
+      honorarios: acc.honorarios + valorNumerico(item.honorarios),
+      total: acc.total + componentesComposicaoDebito(item).total,
     }),
-    { valor: 0, juros: 0, multa: 0, correcao: 0, projRec: 0 },
+    { valor: 0, juros: 0, multa: 0, correcao: 0, honorarios: 0, total: 0 },
   );
 }
 
@@ -108,7 +113,7 @@ export function agruparDebitosPorUnidade(
         identificacao: unidade?.identificacao?.trim() || String(item.unidadeId),
         responsavel: responsavelDaUnidade(cadastros, item.unidadeId),
         debitos: [],
-        totais: { valor: 0, juros: 0, multa: 0, correcao: 0, projRec: 0 },
+        totais: { valor: 0, juros: 0, multa: 0, correcao: 0, honorarios: 0, total: 0 },
       };
       mapa.set(item.unidadeId, grupo);
     }
@@ -191,18 +196,6 @@ function moedaTotais(valor: number) {
   return formatarMoeda(String(valor));
 }
 
-/** Saldo projetado de recuperação na coluna Proj. rec. (valor persistido, sem recálculo de encargos). */
-function valorProjRecExibicao(item: Debito) {
-  const saldo = persistedDebtBalance(item);
-  return saldo ? formatarMoeda(saldo) : "—";
-}
-
-function exibirDiasAtraso(item: Debito, dataBase: string) {
-  const dias = diasAtrasoDebito(item, dataBase);
-  if (dias === null) return "—";
-  return String(dias);
-}
-
 function CelulaMoeda({
   valor,
   destaque = false,
@@ -223,7 +216,7 @@ type Props = {
   totalGeral: TotaisDebitoRelatorio;
   emptyState: ReactNode;
   acoes: (item: Debito) => TableAction[];
-  /** Data-base do painel (ISO) para calcular dias em atraso por lançamento. */
+  /** Data-base do painel (ISO); mantida no contrato do componente para filtros externos. */
   dataBase: string;
   destacarCondominios?: boolean;
   /** Remove borda/sombra do wrapper quando a tabela fica dentro do painel do condomínio. */
@@ -234,7 +227,17 @@ type Props = {
   rotuloRodapeTotal?: string;
 };
 
-const COL_SPAN = 9;
+const COL_SPAN = COLUNAS_ANEXO_COMPOSICAO_DEBITOS.length;
+
+function rotuloCabecalhoComposicao(coluna: (typeof COLUNAS_ANEXO_COMPOSICAO_DEBITOS)[number]) {
+  return coluna === "Total" ? (
+    <TableHead key={coluna} className="font-bold">
+      {coluna}
+    </TableHead>
+  ) : (
+    <TableHead key={coluna}>{coluna}</TableHead>
+  );
+}
 
 function rotuloLancamentoRelatorio(debito: Debito): string {
   const descricao = debito.descricao?.trim();
@@ -267,7 +270,7 @@ export function InadimplenciaRelatorioDesktop({
   totalGeral,
   emptyState,
   acoes,
-  dataBase,
+  dataBase: _dataBase,
   destacarCondominios = false,
   embutida = false,
   rolagemInterna = true,
@@ -290,28 +293,21 @@ export function InadimplenciaRelatorioDesktop({
     >
       {embutida ? (
         <colgroup>
-          <col className="w-[14%]" />
           <col className="w-[9%]" />
-          <col className="w-[11%]" />
-          <col className="w-[10%]" />
+          <col className="w-[9%]" />
+          <col className="w-[7%]" />
+          <col className="w-[16%]" />
+          <col className="w-[9%]" />
           <col className="w-[8%]" />
           <col className="w-[8%]" />
           <col className="w-[9%]" />
-          <col className="w-[10%]" />
+          <col className="w-[9%]" />
           <col className="w-[10%]" />
         </colgroup>
       ) : null}
       <TableHeader className={inadimplenciaRelatorioEmbeddedTableHeaderClassName}>
         <TableRow className="border-0 hover:bg-transparent">
-          <TableHead>Lançamento</TableHead>
-          <TableHead>Mês ref.</TableHead>
-          <TableHead>Vencimento</TableHead>
-          <TableHead>Valor</TableHead>
-          <TableHead>Juros</TableHead>
-          <TableHead>Multa</TableHead>
-          <TableHead>Correção</TableHead>
-          <TableHead className="font-bold">Proc. / rec.</TableHead>
-          <TableHead>Dias em atraso</TableHead>
+          {COLUNAS_ANEXO_COMPOSICAO_DEBITOS.map((coluna) => rotuloCabecalhoComposicao(coluna))}
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -386,27 +382,27 @@ export function InadimplenciaRelatorioDesktop({
             );
 
             for (const item of grupo.debitos) {
+              const partes = componentesComposicaoDebito(item);
               linhas.push(
                 <TableRow key={item.id} className={inadimplenciaUnitDebitoRowClassName}>
+                  <TableCell className="whitespace-nowrap">
+                    {vencimentoComposicaoDebito(item)}
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap">
+                    {competenciaComposicaoDebito(item)}
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap tabular-nums">
+                    {codigoComposicaoDebito(item) || "—"}
+                  </TableCell>
                   <TableCell className="max-w-0 text-left" title={item.descricao?.trim() || undefined}>
                     {item.descricao?.trim() || "—"}
                   </TableCell>
-                  <TableCell className="whitespace-nowrap">
-                    {item.referencia || "—"}
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap">
-                    {formatarData(item.dataVencimento)}
-                  </TableCell>
-                  <CelulaMoeda valor={item.valorOriginal || item.valor} />
-                  <CelulaMoeda valor={item.juros} />
-                  <CelulaMoeda valor={item.multa} />
-                  <CelulaMoeda valor={item.correcao} />
-                  <TableCell className="tabular-nums whitespace-nowrap font-semibold">
-                    {valorProjRecExibicao(item)}
-                  </TableCell>
-                  <TableCell className="tabular-nums whitespace-nowrap">
-                    {exibirDiasAtraso(item, dataBase)}
-                  </TableCell>
+                  <CelulaMoeda valor={partes.valor} />
+                  <CelulaMoeda valor={partes.juros} />
+                  <CelulaMoeda valor={partes.multa} />
+                  <CelulaMoeda valor={partes.atualiz} />
+                  <CelulaMoeda valor={partes.honor} />
+                  <CelulaMoeda valor={partes.total} destaque />
                 </TableRow>,
               );
             }
@@ -416,17 +412,18 @@ export function InadimplenciaRelatorioDesktop({
                 key={`total-unidade-${grupo.unidadeId}`}
                 className={inadimplenciaUnitSubtotalRowClassName}
               >
-                <TableCell className="whitespace-nowrap text-left text-body-sm font-semibold text-on-surface-variant">
+                <TableCell
+                  colSpan={4}
+                  className="whitespace-nowrap text-left text-body-sm font-semibold text-on-surface-variant"
+                >
                   Total da unidade
                 </TableCell>
-                <TableCell />
-                <TableCell />
                 <CelulaMoeda valor={grupo.totais.valor} destaque />
                 <CelulaMoeda valor={grupo.totais.juros} destaque />
                 <CelulaMoeda valor={grupo.totais.multa} destaque />
                 <CelulaMoeda valor={grupo.totais.correcao} destaque />
-                <CelulaMoeda valor={grupo.totais.projRec} destaque />
-                <TableCell className="text-on-surface-variant">—</TableCell>
+                <CelulaMoeda valor={grupo.totais.honorarios} destaque />
+                <CelulaMoeda valor={grupo.totais.total} destaque />
               </TableRow>,
             );
 
@@ -437,7 +434,7 @@ export function InadimplenciaRelatorioDesktop({
       {grupos.length > 0 ? (
         <TableFooter className="border-t-0 bg-transparent">
           <TableRow className={inadimplenciaRelatorioRodapeTotalRowClassName}>
-            <TableCell className="py-md">
+            <TableCell colSpan={4} className="py-md">
               <div className="flex min-w-0 items-center gap-sm">
                 <span className={inadimplenciaRelatorioCondominioIconClassName} aria-hidden>
                   <Icon icon={Sigma} size="sm" />
@@ -445,14 +442,12 @@ export function InadimplenciaRelatorioDesktop({
                 <span className="font-semibold text-on-surface">{rotuloRodapeTotal}</span>
               </div>
             </TableCell>
-            <TableCell />
-            <TableCell />
             <CelulaMoeda valor={totalGeral.valor} destaque />
             <CelulaMoeda valor={totalGeral.juros} destaque />
             <CelulaMoeda valor={totalGeral.multa} destaque />
             <CelulaMoeda valor={totalGeral.correcao} destaque />
-            <CelulaMoeda valor={totalGeral.projRec} destaque />
-            <TableCell />
+            <CelulaMoeda valor={totalGeral.honorarios} destaque />
+            <CelulaMoeda valor={totalGeral.total} destaque />
           </TableRow>
         </TableFooter>
       ) : null}
@@ -465,7 +460,7 @@ export function InadimplenciaRelatorioMobile({
   totalGeral,
   emptyState,
   acoes,
-  dataBase,
+  dataBase: _dataBase,
   destacarCondominios = false,
   rotuloRodapeTotal = "Total do condomínio",
   pageOffset = 0,
@@ -521,38 +516,44 @@ export function InadimplenciaRelatorioMobile({
                 </div>
               </TableMobileCardHeader>
               <div className="mt-sm flex flex-col gap-sm border-t border-border-subtle/30 pt-sm">
-                {grupo.debitos.map((item) => (
+                {grupo.debitos.map((item) => {
+                  const partes = componentesComposicaoDebito(item);
+                  const codigo = codigoComposicaoDebito(item);
+                  return (
                   <div key={item.id} className="flex flex-col gap-xs border-b border-border-subtle/30 pb-sm last:border-b-0 last:pb-0">
                     <div className="min-w-0">
                       <p className="text-body-md font-medium text-on-surface">
                         {item.descricao?.trim() || "—"}
                       </p>
                       <p className="text-body-sm text-on-surface-variant">
-                        {item.referencia || "—"} · {formatarData(item.dataVencimento)}
+                        Venc. {vencimentoComposicaoDebito(item)} · Comp. {competenciaComposicaoDebito(item)}
+                        {codigo ? ` · Cód. ${codigo}` : ""}
                       </p>
                     </div>
                     <div className="grid grid-cols-2 gap-xs text-body-sm">
                       <span className="text-on-surface-variant">Valor</span>
-                      <span className="tabular-nums">{formatarMoeda(item.valorOriginal || item.valor)}</span>
+                      <span className="tabular-nums">{formatarMoeda(String(partes.valor))}</span>
                       <span className="text-on-surface-variant">Juros</span>
-                      <span className="tabular-nums">{formatarMoeda(item.juros)}</span>
+                      <span className="tabular-nums">{formatarMoeda(String(partes.juros))}</span>
                       <span className="text-on-surface-variant">Multa</span>
-                      <span className="tabular-nums">{formatarMoeda(item.multa)}</span>
-                      <span className="text-on-surface-variant">Correção</span>
-                      <span className="tabular-nums">{formatarMoeda(item.correcao)}</span>
-                      <span className="font-medium text-on-surface">Proc. / rec.</span>
-                      <span className="font-semibold tabular-nums">{valorProjRecExibicao(item)}</span>
-                      <span className="text-on-surface-variant">Dias em atraso</span>
-                      <span className="tabular-nums">{exibirDiasAtraso(item, dataBase)}</span>
+                      <span className="tabular-nums">{formatarMoeda(String(partes.multa))}</span>
+                      <span className="text-on-surface-variant">Atualiz.</span>
+                      <span className="tabular-nums">{formatarMoeda(String(partes.atualiz))}</span>
+                      <span className="text-on-surface-variant">Honor.</span>
+                      <span className="tabular-nums">{formatarMoeda(String(partes.honor))}</span>
+                      <span className="font-medium text-on-surface">Total</span>
+                      <span className="font-semibold tabular-nums">{formatarMoeda(String(partes.total))}</span>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
                 <div className="-mx-md rounded-b-lg bg-surface-container-low px-md py-sm">
                   <TableMobileField label="Total da unidade" stacked>
-                    <span className="font-semibold tabular-nums">{moedaTotais(grupo.totais.projRec)}</span>
+                    <span className="font-semibold tabular-nums">{moedaTotais(grupo.totais.total)}</span>
                     <span className="block text-body-sm text-on-surface-variant">
                       Valor {moedaTotais(grupo.totais.valor)} · Juros {moedaTotais(grupo.totais.juros)} · Multa{" "}
-                      {moedaTotais(grupo.totais.multa)} · Correção {moedaTotais(grupo.totais.correcao)}
+                      {moedaTotais(grupo.totais.multa)} · Atualiz. {moedaTotais(grupo.totais.correcao)} · Honor.{" "}
+                      {moedaTotais(grupo.totais.honorarios)}
                     </span>
                   </TableMobileField>
                 </div>
@@ -569,11 +570,12 @@ export function InadimplenciaRelatorioMobile({
           {rotuloRodapeTotal}
         </p>
         <p className="mt-xs text-body-md font-semibold tabular-nums text-on-surface">
-          {moedaTotais(totalGeral.projRec)}
+          {moedaTotais(totalGeral.total)}
         </p>
         <p className="mt-xs text-body-sm text-on-surface-variant">
           Valor {moedaTotais(totalGeral.valor)} · Juros {moedaTotais(totalGeral.juros)} · Multa{" "}
-          {moedaTotais(totalGeral.multa)} · Correção {moedaTotais(totalGeral.correcao)}
+          {moedaTotais(totalGeral.multa)} · Atualiz. {moedaTotais(totalGeral.correcao)} · Honor.{" "}
+          {moedaTotais(totalGeral.honorarios)}
         </p>
       </div>
     </TableMobileList>

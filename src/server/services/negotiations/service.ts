@@ -30,6 +30,7 @@ import {
   validarAlcadaNegociacao,
 } from "@/lib/negociacoes/alcada";
 import { montarDetalheProposta, type PropostaNegociacaoDetalhe } from "@/lib/negociacoes/detalhe";
+import { limparCacheMinutaProposta } from "@/lib/minutas/service";
 import { unidadeIdsEscopoListagemNegociacoes } from "@/lib/negociacoes/escopo-atendente-autor";
 import {
   CronogramaAcordoError,
@@ -399,6 +400,8 @@ export async function criarPropostaNegociacao(
     assuncaoJuridicaPorId: null,
     encaminhamentoJuridicoAssuncaoId: "",
     ...emptyAgreementPipelineFields(),
+    minutaGoogleDocumentId: "",
+    minutaGoogleDocumentEm: "",
   };
 
   const criada = await createNegotiationProposal(registro);
@@ -484,6 +487,7 @@ export async function atualizarConteudoPropostaNegociacao(
   };
 
   const salvo = await updateNegotiationProposal(atualizado);
+  await limparCacheMinutaProposta(id);
   await writeAuditLog({
     entity: "negotiation_proposal",
     recordId: id,
@@ -524,7 +528,7 @@ export async function atualizarConteudoPropostaNegociacao(
 
   await emitirNotificacaoPropostaAtualizada(salvo, "conteudo").catch(() => undefined);
 
-  return salvo;
+  return { ...salvo, minutaGoogleDocumentId: "", minutaGoogleDocumentEm: "" };
 }
 
 export async function atualizarStatusPropostaNegociacao(

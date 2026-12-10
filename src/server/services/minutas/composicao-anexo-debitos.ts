@@ -1,34 +1,31 @@
 import {
   debitoEmAbertoOperacional,
-  formatarData,
-  formatarMoeda,
   hojeIso,
-  persistedDebtBalanceAmount,
   type Cadastros,
   type Debito,
   type PropostaNegociacao,
 } from "@/data/catalogo";
-import { diasAtrasoDebito } from "@/lib/debitos/recorte-listagem-operacional";
 
 export type LinhaAnexoComposicaoDebito = {
-  lancamento: string;
-  mesRef: string;
   vencimento: string;
+  comp: string;
+  cod: string;
+  descricao: string;
   valor: string;
   juros: string;
   multa: string;
-  correcao: string;
-  procRec: string;
-  dias: string;
+  atualiz: string;
+  honor: string;
+  total: string;
 };
 
 export type TotaisAnexoComposicaoDebito = {
   valor: string;
   juros: string;
   multa: string;
-  correcao: string;
-  procRec: string;
-  dias: string;
+  atualiz: string;
+  honor: string;
+  total: string;
 };
 
 export type AnexoComposicaoDebitos = {
@@ -37,17 +34,18 @@ export type AnexoComposicaoDebitos = {
   totais: TotaisAnexoComposicaoDebito;
 };
 
-/** Mesmas colunas do relatório de inadimplência da unidade. */
+/** Colunas do Anexo I (mesma ordem do relatório de composição da unidade). */
 const CABECALHO_COLUNAS = [
-  "Lançamento",
-  "Mês ref.",
   "Venc.",
+  "Comp.",
+  "Cód.",
+  "Descrição",
   "Valor",
   "Juros",
   "Multa",
-  "Correção",
-  "Proc. / rec.",
-  "Dias",
+  "Atualiz.",
+  "Honor.",
+  "Total",
 ] as const;
 
 export const COLUNAS_ANEXO_COMPOSICAO_DEBITOS = CABECALHO_COLUNAS;
@@ -59,11 +57,12 @@ function numeroDebito(valor: string | undefined): number {
   return Number.isFinite(n) ? n : 0;
 }
 
-function moedaCelula(valor: number): string {
-  return formatarMoeda(valor.toFixed(2));
+/** Valores monetários sem prefixo R$ (ex.: 265,00). */
+function numeroMoedaPt(valor: number): string {
+  return valor.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-function mesRefDebito(debito: Debito): string {
+function compDebito(debito: Debito): string {
   const ref = debito.referencia?.trim() ?? "";
   if (/^\d{2}\/\d{4}$/.test(ref)) return ref;
   const parte = debito.dataVencimento.trim().split("T")[0] ?? "";
@@ -72,52 +71,79 @@ function mesRefDebito(debito: Debito): string {
   return ref || "—";
 }
 
-function montarLinha(debito: Debito, dataBase: string): LinhaAnexoComposicaoDebito {
+function vencimentoAnexo(debito: Debito): string {
+  const parte = debito.dataVencimento.trim().split("T")[0] ?? "";
+  const [ano, mes, dia] = parte.split("-");
+  if (!ano || !mes || !dia) return "—";
+  return `${dia.padStart(2, "0")}/${mes.padStart(2, "0")}/${ano.slice(-2)}`;
+}
+
+/** Mesmos formatos do Anexo I — reutilizados na listagem por unidade. */
+export function vencimentoComposicaoDebito(debito: Debito): string {
+  return vencimentoAnexo(debito);
+}
+
+export function competenciaComposicaoDebito(debito: Debito): string {
+  return compDebito(debito);
+}
+
+export function codigoComposicaoDebito(debito: Debito): string {
+  return debito.identificadorExterno?.trim() || "";
+}
+
+export function componentesComposicaoDebito(debito: Debito) {
   const valor = numeroDebito(debito.valorOriginal) || numeroDebito(debito.valor);
   const juros = numeroDebito(debito.juros);
   const multa = numeroDebito(debito.multa);
-  const correcao = numeroDebito(debito.correcao);
-  const procRec = persistedDebtBalanceAmount(debito);
-  const dias = diasAtrasoDebito(debito, dataBase);
+  const atualiz = numeroDebito(debito.correcao);
+  const honor = numeroDebito(debito.honorarios);
+  return { valor, juros, multa, atualiz, honor, total: valor + juros + multa + atualiz + honor };
+}
+
+function montarLinha(debito: Debito): LinhaAnexoComposicaoDebito {
+  const { valor, juros, multa, atualiz, honor, total } = componentesComposicaoDebito(debito);
   return {
-    lancamento: debito.descricao?.trim() || "—",
-    mesRef: mesRefDebito(debito),
-    vencimento: formatarData(debito.dataVencimento) || "—",
-    valor: moedaCelula(valor),
-    juros: moedaCelula(juros),
-    multa: moedaCelula(multa),
-    correcao: moedaCelula(correcao),
-    procRec: moedaCelula(procRec),
-    dias: dias === null ? "—" : String(dias),
+    vencimento: vencimentoAnexo(debito),
+    comp: compDebito(debito),
+    cod: codigoComposicaoDebito(debito),
+    descricao: debito.descricao?.trim() || "—",
+    valor: numeroMoedaPt(valor),
+    juros: numeroMoedaPt(juros),
+    multa: numeroMoedaPt(multa),
+    atualiz: numeroMoedaPt(atualiz),
+    honor: numeroMoedaPt(honor),
+    total: numeroMoedaPt(total),
   };
 }
 
 function somarTotaisDeDebitos(debitos: Debito[]): TotaisAnexoComposicaoDebito {
-  const acc = { valor: 0, juros: 0, multa: 0, correcao: 0, procRec: 0 };
+  const acc = { valor: 0, juros: 0, multa: 0, atualiz: 0, honor: 0, total: 0 };
   for (const debito of debitos) {
-    acc.valor += numeroDebito(debito.valorOriginal) || numeroDebito(debito.valor);
-    acc.juros += numeroDebito(debito.juros);
-    acc.multa += numeroDebito(debito.multa);
-    acc.correcao += numeroDebito(debito.correcao);
-    acc.procRec += persistedDebtBalanceAmount(debito);
+    const { valor, juros, multa, atualiz, honor, total } = componentesComposicaoDebito(debito);
+    acc.valor += valor;
+    acc.juros += juros;
+    acc.multa += multa;
+    acc.atualiz += atualiz;
+    acc.honor += honor;
+    acc.total += total;
   }
   return {
-    valor: moedaCelula(acc.valor),
-    juros: moedaCelula(acc.juros),
-    multa: moedaCelula(acc.multa),
-    correcao: moedaCelula(acc.correcao),
-    procRec: moedaCelula(acc.procRec),
-    dias: "—",
+    valor: numeroMoedaPt(acc.valor),
+    juros: numeroMoedaPt(acc.juros),
+    multa: numeroMoedaPt(acc.multa),
+    atualiz: numeroMoedaPt(acc.atualiz),
+    honor: numeroMoedaPt(acc.honor),
+    total: numeroMoedaPt(acc.total),
   };
 }
 
 const TOTAIS_VAZIOS: TotaisAnexoComposicaoDebito = {
-  valor: moedaCelula(0),
-  juros: moedaCelula(0),
-  multa: moedaCelula(0),
-  correcao: moedaCelula(0),
-  procRec: moedaCelula(0),
-  dias: "—",
+  valor: numeroMoedaPt(0),
+  juros: numeroMoedaPt(0),
+  multa: numeroMoedaPt(0),
+  atualiz: numeroMoedaPt(0),
+  honor: numeroMoedaPt(0),
+  total: numeroMoedaPt(0),
 };
 
 function compararLinhasAnexo(a: Debito, b: Debito): number {
@@ -133,13 +159,13 @@ export function montarAnexoComposicaoDebitos(
   proposta: PropostaNegociacao,
   cadastros: Cadastros,
   tituloUnidade: string,
-  dataBase = hojeIso(),
+  _dataBase = hojeIso(),
 ): AnexoComposicaoDebitos {
   const debitos = cadastros.debitos
     .filter((item) => item.unidadeId === proposta.unidadeId && debitoEmAbertoOperacional(item))
     .sort(compararLinhasAnexo);
 
-  const linhas = debitos.map((debito) => montarLinha(debito, dataBase));
+  const linhas = debitos.map((debito) => montarLinha(debito));
   const totais = debitos.length > 0 ? somarTotaisDeDebitos(debitos) : TOTAIS_VAZIOS;
 
   return {

@@ -36,7 +36,8 @@ Cadastrar qual **Google Docs** usar como modelo de termo (**padrão** ou **por c
 | GET/PATCH | `/api/minutas/padrao` | Minuta padrão |
 | GET/PATCH/DELETE | `/api/minutas/[id]` | CRUD metadados |
 | GET | `/api/propostas/[id]/minuta` | Modelo resolvido + URL do Google Docs |
-| GET | `/api/propostas/[id]/minuta/download` | PDF do termo preenchido (Apps Script Web App) |
+| GET | `/api/propostas/[id]/minuta/export` | JSON com `exportUrl` / `editUrl` (download nativo `docs.google.com/…/export`) |
+| GET | `/api/propostas/[id]/minuta/download` | Redireciona para `exportUrl` (`formato=docx` padrão ou `pdf`) |
 
 ## Regras
 
