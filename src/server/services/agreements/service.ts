@@ -10,9 +10,8 @@ import {
   updateAgreementInstallment,
   updateAgreementPayment,
 } from "@/lib/db/repositories/negotiation-repository";
-import { loadCadastrosForScope } from "@/lib/db/cadastros-scope";
 import { openAssignmentForUnit } from "@/lib/db/service-context";
-import { atendenteAutorPropostaAceitaNaUnidade } from "@/lib/negociacoes/escopo-atendente-autor";
+import { atendenteAutorPropostaAceitaNaUnidadeDb } from "@/lib/negociacoes/escopo-atendente-autor";
 import { obterPropostaNegociacao, PropostaNegociacaoServiceError } from "@/lib/negociacoes/service";
 import { temPermissao } from "@/lib/permissions/check";
 import type { PermissoesCargo } from "@/lib/permissions/modulos";
@@ -77,8 +76,7 @@ async function assertCarteiraParaRegistrar(userId: number, unidadeId: number) {
   if (temPermissao(perm, "negociacoes", "editar") && !temPermissao(perm, "atendimentos", "criar")) {
     return;
   }
-  const cadastros = await loadCadastrosForScope();
-  if (atendenteAutorPropostaAceitaNaUnidade(cadastros, userId, unidadeId)) {
+  if (await atendenteAutorPropostaAceitaNaUnidadeDb(userId, unidadeId)) {
     return;
   }
   const vigente = await openAssignmentForUnit(unidadeId);

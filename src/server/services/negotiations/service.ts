@@ -17,7 +17,7 @@ import {
   listNegotiationProposals,
   updateNegotiationProposal,
 } from "@/lib/db/repositories/negotiation-repository";
-import { openAssignmentForUnit, requireUnitInScope } from "@/lib/db/service-context";
+import { invalidateServiceContextCache, openAssignmentForUnit, requireUnitInScope } from "@/lib/db/service-context";
 import { temPermissao } from "@/lib/permissions/check";
 import {
   acaoNegociacoesParaStatusProposta,
@@ -405,6 +405,7 @@ export async function criarPropostaNegociacao(
   };
 
   const criada = await createNegotiationProposal(registro);
+  invalidateServiceContextCache();
   await registrarAtendimentoEspelhoProposta(userId, criada, "criada", meta);
   await writeAuditLog({
     entity: "negotiation_proposal",
@@ -487,6 +488,7 @@ export async function atualizarConteudoPropostaNegociacao(
   };
 
   const salvo = await updateNegotiationProposal(atualizado);
+  invalidateServiceContextCache();
   await limparCacheMinutaProposta(id);
   await writeAuditLog({
     entity: "negotiation_proposal",
@@ -656,6 +658,7 @@ export async function atualizarStatusPropostaNegociacao(
     await emitirNotificacaoPropostaAtualizada(salvo, "status").catch(() => undefined);
   }
 
+  invalidateServiceContextCache();
   return salvo;
 }
 

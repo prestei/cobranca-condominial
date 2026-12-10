@@ -147,11 +147,11 @@ export function assertRelatorioTipo(valor: string | null): RelatorioTipo {
 }
 
 export async function obterOpcoesFiltrosRelatorio(userId: number): Promise<RelatorioOpcoesFiltro> {
-  const perm = permissoesDoUsuarioId(userId);
+  const cadastros = await loadCadastrosForScope();
+  const perm = permissoesDoUsuarioId(userId, cadastros);
   if (!temPermissao(perm, "relatorios", "ler")) {
     throw new RelatorioServiceError("Sem permissão para consultar relatórios.", 403);
   }
-  const cadastros = await loadCadastrosForScope();
   const condominios = escopoCondominios(cadastros, userId).map((item) => ({ id: item.id, nome: item.nome }));
   const advogadosEscopo = [...new Set(condominios.flatMap((c) => cadastros.condominios.find((x) => x.id === c.id)?.advogados ?? []))].sort(
     (a, b) => a.localeCompare(b, "pt-BR"),
@@ -261,7 +261,7 @@ export async function montarExportRelatorio(
   filtros: RelatorioFiltros,
 ): Promise<RelatorioExportPayload> {
   const cadastros = await loadFullOperationalCadastros();
-  const perm = permissoesDoUsuarioId(userId);
+  const perm = permissoesDoUsuarioId(userId, cadastros);
   if (!temPermissao(perm, "relatorios", "exportar")) {
     throw new RelatorioServiceError("Sem permissão para exportar relatórios.", 403);
   }

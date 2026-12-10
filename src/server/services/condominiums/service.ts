@@ -6,7 +6,7 @@ import {
 } from "@/lib/condominios/issued-amounts";
 import { parseDelinquencyTrackingDaysInput } from "@/lib/inadimplencia/delinquency-tracking";
 import { loadCadastrosForScope } from "@/lib/db/cadastros-scope";
-import { scopedCondominiums } from "@/lib/db/service-context";
+import { invalidateServiceContextCache, scopedCondominiums } from "@/lib/db/service-context";
 import { writeAuditLog } from "@/lib/db/repositories/audit-repository";
 import {
   condominiumExternalIdExists,
@@ -119,6 +119,7 @@ export async function criarCondominio(
 
   const condominio: Condominio = { id: nextId, ...dados };
   const criado = await createCondominium(condominio);
+  invalidateServiceContextCache();
   await writeAuditLog({
     entity: "condominium",
     recordId: String(nextId),
@@ -152,6 +153,7 @@ export async function atualizarCondominio(
       input.issuedAmountsByMonth !== undefined ? dados.issuedAmountsByMonth : (atual.issuedAmountsByMonth ?? {}),
   };
   const salvo = await updateCondominium(atualizado);
+  invalidateServiceContextCache();
   await writeAuditLog({
     entity: "condominium",
     recordId: String(condominioId),
@@ -184,6 +186,7 @@ export async function alterarStatusCondominio(
 
   const atualizado = { ...atual, status };
   const salvo = await updateCondominium(atualizado);
+  invalidateServiceContextCache();
   await writeAuditLog({
     entity: "condominium",
     recordId: String(condominioId),
@@ -220,6 +223,7 @@ export async function atualizarValorEmitidoCondominio(
   const issuedAmountsByMonth = mergeIssuedAmount(atual.issuedAmountsByMonth, yearMonth, parsed.value);
   const atualizado = { ...atual, issuedAmountsByMonth };
   const salvo = await updateCondominium(atualizado);
+  invalidateServiceContextCache();
   await writeAuditLog({
     entity: "condominium",
     recordId: String(condominioId),
@@ -253,6 +257,7 @@ export async function excluirCondominio(
   }
 
   await deleteCondominium(condominioId);
+  invalidateServiceContextCache();
   await writeAuditLog({
     entity: "condominium",
     recordId: String(condominioId),

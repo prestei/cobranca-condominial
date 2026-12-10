@@ -245,9 +245,13 @@ export async function atualizarPerfilMinhaConta(
     throw new UsuarioServiceError("Informe um e-mail válido.", 400);
   }
 
-  const usuarios = await listUsers();
-  if (emailDuplicado(email, usuarioId, usuarios)) {
-    throw new UsuarioServiceError("Já existe um colaborador com este e-mail.", 409);
+  const emailMudou =
+    email.localeCompare(atual.email.trim(), "pt-BR", { sensitivity: "base" }) !== 0;
+  if (emailMudou) {
+    const usuarios = await listUsers();
+    if (emailDuplicado(email, usuarioId, usuarios)) {
+      throw new UsuarioServiceError("Já existe um colaborador com este e-mail.", 409);
+    }
   }
 
   let avatar = atual.avatar?.trim() || null;

@@ -22,6 +22,10 @@ import { listDebtOperationalSituationChangesByDebtIds } from "@/lib/db/repositor
 import { listSettlementsByUnit } from "@/lib/db/repositories/debt-settlement-repository";
 import { listNextStepDecisionsByUnit } from "@/lib/db/repositories/negotiation-next-step-repository";
 import { rotuloAcaoProximoPassoNegociacao } from "@/lib/negociacoes/helpers";
+import {
+  atendenteAutorPropostaAceitaNaUnidade,
+  atendenteAutorPropostaAceitaNaUnidadeDb,
+} from "@/lib/negociacoes/escopo-atendente-autor";
 import { agreementPipelineProgress } from "@/shared/lib/agreement-pipeline";
 import { temPermissao } from "@/lib/permissions/check";
 import { permissoesDoUsuarioId } from "@/lib/permissions/access";
@@ -64,18 +68,21 @@ export function podeConsultarHistoricoUnidade(userId: number, cadastros: Cadastr
   return temPermissao(perm, "unidades", "ler") || temPermissao(perm, "atendimentos", "ler");
 }
 
-function assertAcessoHistorico(userId: number, unidade: Unidade, cadastros: Cadastros) {
+async function assertAcessoHistorico(userId: number, unidade: Unidade, cadastros: Cadastros) {
   if (!podeConsultarHistoricoUnidade(userId, cadastros)) {
     throw new HistoricoUnidadeServiceError("Sem permissão para consultar o histórico da unidade.", 403);
   }
+  const perm = permissoesDoUsuarioId(userId, cadastros);
+  const autorAcordoAceito =
+    atendenteAutorPropostaAceitaNaUnidade(cadastros, userId, unidade.id) ||
+    (await atendenteAutorPropostaAceitaNaUnidadeDb(userId, unidade.id));
   const ids = idsCondominioNoEscopo(userId, cadastros);
-  if (!ids.has(unidade.condominioId)) {
+  if (!ids.has(unidade.condominioId) && !autorAcordoAceito) {
     throw new HistoricoUnidadeServiceError("Unidade fora do seu escopo de acesso.", 403);
   }
-  const perm = permissoesDoUsuarioId(userId, cadastros);
   if (!temPermissao(perm, "unidades", "ler") && !usuarioVeCarteiraGeral(userId, cadastros)) {
     const vigente = atribuicaoVigente(cadastros, unidade.id);
-    if (!vigente || vigente.atendenteId !== userId) {
+    if ((!vigente || vigente.atendenteId !== userId) && !autorAcordoAceito) {
       throw new HistoricoUnidadeServiceError(
         "Esta unidade não está na sua carteira. Consulte a administradora.",
         403,
@@ -474,7 +481,7 @@ export async function obterHistoricoUnidade(
   if (!unidade) {
     throw new HistoricoUnidadeServiceError("Unidade não encontrada.", 404);
   }
-  assertAcessoHistorico(userId, unidade, base);
+  await assertAcessoHistorico(userId, unidade, base);
   const condominio = base.condominios.find((item) => item.id === unidade.condominioId);
   const atendimentos = base.atendimentos.filter((item) => Number(item.unidadeId) === unidadeId);
   const debitos = base.debitos.filter((item) => item.unidadeId === unidadeId);

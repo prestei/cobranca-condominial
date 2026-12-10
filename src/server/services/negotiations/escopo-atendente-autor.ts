@@ -1,4 +1,5 @@
 import { escopoUnidades, type Cadastros } from "@/data/catalogo";
+import { listNegotiationProposals } from "@/lib/db/repositories/negotiation-repository";
 import { temPermissao } from "@/lib/permissions/check";
 import type { PermissoesCargo } from "@/lib/permissions/modulos";
 
@@ -34,6 +35,17 @@ export function atendenteAutorPropostaAceitaNaUnidade(
   unidadeId: number,
 ): boolean {
   return cadastros.propostasNegociacao.some(
+    (item) => item.unidadeId === unidadeId && item.usuarioId === userId && item.status === "Aceita",
+  );
+}
+
+/** Verifica autor de acordo **Aceita** na unidade (fonte: banco — não depende de `loadCadastrosForScope`). */
+export async function atendenteAutorPropostaAceitaNaUnidadeDb(
+  userId: number,
+  unidadeId: number,
+): Promise<boolean> {
+  const propostas = await listNegotiationProposals();
+  return propostas.some(
     (item) => item.unidadeId === unidadeId && item.usuarioId === userId && item.status === "Aceita",
   );
 }
