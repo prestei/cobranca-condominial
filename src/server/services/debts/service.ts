@@ -281,7 +281,9 @@ async function debitosNoEscopoDoUsuario(userId: number, idsCondominio: Set<numbe
   const emCache = getCachedScopedDebts(userId, key);
   if (emCache) return emCache;
   const lista = await listDebtsByCondominiumIds([...idsCondominio]);
-  setCachedScopedDebts(userId, key, lista);
+  if (lista.length > 0 || idsCondominio.size === 0) {
+    setCachedScopedDebts(userId, key, lista);
+  }
   return lista;
 }
 

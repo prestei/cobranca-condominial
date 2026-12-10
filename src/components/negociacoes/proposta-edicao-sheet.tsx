@@ -368,7 +368,7 @@ export function PropostaEdicaoSheet({
                   </FormField>
                   <FormField
                     label="Entrada (R$)"
-                    description="Valor pago na hora. O restante será dividido nas parcelas."
+                    description="Padrão: honorários. Restante nas parcelas."
                     error={entradaErro}
                   >
                     <Input

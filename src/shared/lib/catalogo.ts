@@ -765,13 +765,15 @@ export function unidadesCarteiraVigenteAtendente(cadastros: Cadastros, atendente
 export function escopoUnidades(cadastros: Cadastros, usuarioId?: number): Unidade[] {
   const id = idUsuarioEscopo(usuarioId);
   const usuario = cadastros.usuarios.find((item) => item.id === id);
-  if (!usuario) return [];
+  if (!usuario) {
+    return cadastros.unidades;
+  }
   const perm = permissoesDoUsuarioComCadastros(id, cadastros);
   if (temPermissao(perm, "usuarios", "criar")) {
     const ids = new Set(escopoCondominios(cadastros, id).map((item) => item.id));
     return cadastros.unidades.filter((item) => ids.has(item.condominioId));
   }
-  if (temPermissao(perm, "atendimentos", "ler") && !temPermissao(perm, "condominios", "ler")) {
+  if (temPermissao(perm, "atendimentos", "ler") && !temPermissao(perm, "juridico", "ler")) {
     return unidadesCarteiraVigenteAtendente(cadastros, id);
   }
   const ids = new Set(escopoCondominios(cadastros, id).map((item) => item.id));
@@ -781,10 +783,18 @@ export function escopoUnidades(cadastros: Cadastros, usuarioId?: number): Unidad
 export function escopoCondominios(cadastros: Cadastros, usuarioId?: number): Condominio[] {
   const id = idUsuarioEscopo(usuarioId);
   const usuario = cadastros.usuarios.find((item) => item.id === id);
-  if (!usuario) return [];
+  if (!usuario) {
+    return cadastros.condominios;
+  }
   const perm = permissoesDoUsuarioComCadastros(id, cadastros);
   if (temPermissao(perm, "condominios", "editar") || temPermissao(perm, "condominios", "criar")) {
     return cadastros.condominios;
+  }
+  if (temPermissao(perm, "atendimentos", "ler") && !temPermissao(perm, "juridico", "ler")) {
+    const idsCondominio = new Set(
+      unidadesCarteiraVigenteAtendente(cadastros, id).map((item) => item.condominioId),
+    );
+    return cadastros.condominios.filter((item) => idsCondominio.has(item.id) && item.status === "Ativo");
   }
   if (temPermissao(perm, "condominios", "ler")) {
     const encaminhamentos = cadastros.encaminhamentosJuridicos ?? [];
@@ -896,6 +906,18 @@ export function persistedDebtBalanceAmount(item: DebtBalanceFields): number {
 /** Soma em centavos dos saldos persistidos (valor atualizado → valor → original). */
 export function somaSaldosDebitosCentavos(debitos: readonly DebtBalanceFields[]): number {
   return debitos.reduce((sum, item) => sum + Math.round(persistedDebtBalanceAmount(item) * 100), 0);
+}
+
+function honorariosDebitoCentavos(item: Pick<Debito, "honorarios">): number {
+  const raw = (item.honorarios ?? "").trim();
+  if (!raw) return 0;
+  const n = Number(raw.replace(",", "."));
+  return Number.isFinite(n) ? Math.round(n * 100) : 0;
+}
+
+/** Soma em centavos dos honorários dos débitos (entrada padrão na negociação). */
+export function somaHonorariosDebitosCentavos(debitos: readonly Pick<Debito, "honorarios">[]): number {
+  return debitos.reduce((sum, item) => sum + honorariosDebitoCentavos(item), 0);
 }
 
 /** Unidade quitada permanece consultável, mas não entra na fila operacional de cobrança. */

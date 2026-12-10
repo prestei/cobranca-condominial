@@ -254,7 +254,6 @@ export async function limparCadastrosProvisionadosPreviaAbandonada(
     if (importacaoDebitosComPreviaAtiva(imp)) continue;
     await reverterProvisionamentoPreviaImportacaoDebitos(imp, imp.usuarioId, meta);
   }
-  await reverterProvisionamentoOrfaoImportacaoDebitos(userId, meta);
 }
 
 export async function reverterProvisionamentoOrfaoImportacaoDebitos(

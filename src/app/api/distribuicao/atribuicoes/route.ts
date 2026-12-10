@@ -1,4 +1,3 @@
-import { loadFullOperationalCadastros } from "@/lib/db/cadastros-scope";
 import { listCollectionAssignments } from "@/lib/db/repositories/collection-repository";
 import { isErrorResponse, requirePermissao, requireSession } from "@/lib/api/require-auth";
 import {
@@ -55,7 +54,7 @@ export async function POST(request: Request) {
     const resultado = await distribuirUnidades(session.userId, input, requestMeta(request));
     return Response.json({
       ...resultado,
-      atribuicoesCobranca: (await loadFullOperationalCadastros()).atribuicoesCobranca,
+      atribuicoesCobranca: await listCollectionAssignments(),
     });
   } catch (error) {
     if (error instanceof DistribuicaoServiceError) {

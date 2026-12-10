@@ -28,6 +28,7 @@ import {
   debitoEmAberto,
   formatarData,
   formatarMoeda,
+  somaHonorariosDebitosCentavos,
   somaSaldosDebitosCentavos,
   type PropostaNegociacao,
 } from "@/data/catalogo";
@@ -165,14 +166,30 @@ export function PropostaNegociacaoSheet({
     aplicouDebitosIniciaisRef.current = chave;
   }, [unidadeId, chaveDebitosIniciais, debitosSelecionaveis, debitoIdsIniciais]);
 
-  const totalDebitosCentavos = useMemo(() => {
-    const selecionados = debitosSelecionaveis.filter((item) => debitoIds.includes(item.id));
-    return somaSaldosDebitosCentavos(selecionados);
-  }, [debitosSelecionaveis, debitoIds]);
+  const debitosSelecionados = useMemo(
+    () => debitosSelecionaveis.filter((item) => debitoIds.includes(item.id)),
+    [debitosSelecionaveis, debitoIds],
+  );
+
+  const totalDebitosCentavos = useMemo(
+    () => somaSaldosDebitosCentavos(debitosSelecionados),
+    [debitosSelecionados],
+  );
+
+  const totalHonorariosCentavos = useMemo(
+    () => somaHonorariosDebitosCentavos(debitosSelecionados),
+    [debitosSelecionados],
+  );
 
   useEffect(() => {
     setValorProposto(totalDebitosCentavos > 0 ? aplicarMascaraMoedaPtBr(String(totalDebitosCentavos)) : "");
   }, [totalDebitosCentavos]);
+
+  useEffect(() => {
+    setValorEntrada(
+      totalHonorariosCentavos > 0 ? aplicarMascaraMoedaPtBr(String(totalHonorariosCentavos)) : "",
+    );
+  }, [totalHonorariosCentavos]);
 
   const parcelamentoIndicativo = useMemo(() => {
     const qtd = Number(quantidadeParcelas.replace(/\D/g, ""));
@@ -507,7 +524,7 @@ export function PropostaNegociacaoSheet({
                 </FormField>
                 <FormField
                   label="Entrada (R$)"
-                  description="Valor pago na hora. O restante será dividido nas parcelas."
+                  description="Padrão: honorários. Restante nas parcelas."
                   error={entradaErro}
                 >
                   <Input

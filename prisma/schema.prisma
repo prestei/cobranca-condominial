@@ -133,6 +133,7 @@ model Unit {
   negotiationNextStepDecisions NegotiationNextStepDecision[]
   debtSettlements       DebtSettlement[]
 
+  @@index([condominiumId], map: "unit_condominio_id_idx")
   @@map("unit")
 }
 
@@ -204,6 +205,8 @@ model Debt {
   situationChanges DebtOperationalSituationChange[]
   settlements       DebtSettlement[]
 
+  @@index([condominiumId], map: "debt_condominio_id_idx")
+  @@index([unitId], map: "debt_unidade_id_idx")
   @@map("debt")
 }
 

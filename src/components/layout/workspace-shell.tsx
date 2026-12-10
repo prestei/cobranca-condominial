@@ -227,7 +227,8 @@ function WorkspaceShellInner({ children }: { children: ReactNode }) {
       return;
     }
     let cancelled = false;
-    void (async () => {
+    const timer = window.setTimeout(() => {
+      void (async () => {
       try {
         const response = await fetch("/api/atendimentos?operacional=aguardando_retorno", {
           credentials: "same-origin",
@@ -239,9 +240,11 @@ function WorkspaceShellInner({ children }: { children: ReactNode }) {
       } catch {
         if (!cancelled) setRetornos(0);
       }
-    })();
+      })();
+    }, 400);
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
     };
   }, [layoutMontado, pode, sessao?.userId, sessaoCarregando]);
   const usuario =

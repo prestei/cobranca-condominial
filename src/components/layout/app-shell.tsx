@@ -7,10 +7,10 @@ import type { NotificacaoInterna } from "@/data/catalogo";
 import Link from "next/link";
 import {
   Bell,
-  ChevronDown,
   HelpCircle,
   LogOut,
   Menu,
+  MoreVertical,
   Smartphone,
   UserRound,
   X,
@@ -224,15 +224,15 @@ type AppShellBrandProps = {
 
 export function AppShellBrand({ className }: AppShellBrandProps) {
   return (
-    <div className={`flex h-16 shrink-0 items-center gap-sm px-[18px] ${className ?? ""}`}>
-      <span className="relative size-9 shrink-0 overflow-hidden rounded-xl bg-primary">
-        <img
-          src="/logo-daniel-jorge.webp"
-          alt=""
-          className="absolute top-1/2 left-0 h-9 w-auto max-w-none -translate-y-1/2 [mix-blend-mode:screen]"
-        />
-      </span>
-      <span className="truncate text-[15px] font-semibold tracking-tight text-on-primary">Daniel Jorge</span>
+    <div className={`flex h-16 shrink-0 items-center px-[18px] ${className ?? ""}`}>
+      <img
+        src="/logo-daniel-jorge.webp"
+        alt="Daniel Jorge Advocacia"
+        width={918}
+        height={216}
+        decoding="async"
+        className="block h-12 w-auto max-w-full object-contain object-left"
+      />
     </div>
   );
 }
@@ -422,91 +422,24 @@ function AppShellHeader({
         </AppShellIconButton>
 
         {user ? (
-          <div className="relative min-w-0">
-            <button
-              type="button"
-              className="flex min-w-0 items-center gap-sm rounded-full py-1 pr-2 pl-1 text-left hover:bg-[#F4F7FB] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
-              aria-expanded={userOpen}
-              aria-haspopup="menu"
-              aria-label={`Menu da conta de ${user.name}`}
-              onClick={onToggleUser}
-            >
-              {user.avatarUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element -- data URL / avatar local
-                <img
-                  src={user.avatarUrl}
-                  alt=""
-                  className="size-10 shrink-0 rounded-full object-cover"
-                  aria-hidden="true"
-                />
-              ) : (
-                <span
-                  className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-primary-container text-label-md font-bold text-on-primary"
-                  aria-hidden="true"
-                >
-                  {user.initials}
-                </span>
-              )}
-              <span className="truncate text-[15px] font-semibold text-[#1B2A41]">{user.name}</span>
-              <ChevronDown className="size-4 shrink-0 text-[#52607A]" aria-hidden="true" />
-            </button>
-            {userOpen ? (
-              <div
-                className="absolute left-0 top-full z-30 mt-xs w-[260px] overflow-hidden rounded-[14px] border border-[#E3E8EF] bg-surface-card shadow-modal"
-                role="menu"
-                aria-label="Conta"
+          <div className="flex min-w-0 items-center gap-sm px-xs">
+            {user.avatarUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element -- data URL / avatar local
+              <img
+                src={user.avatarUrl}
+                alt=""
+                className="size-10 shrink-0 rounded-full object-cover"
+                aria-hidden="true"
+              />
+            ) : (
+              <span
+                className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-primary-container text-label-md font-bold text-on-primary"
+                aria-hidden="true"
               >
-                <div className="border-b border-[#EEF1F6] px-md py-md">
-                  <p className="text-body-lg font-bold text-on-surface">{user.name}</p>
-                  {user.menuSubtitle ? (
-                    <p className="mt-[2px] text-body-sm text-[#52607A]">{user.menuSubtitle}</p>
-                  ) : null}
-                </div>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className={accountMenuItemClassName}
-                  onClick={() => {
-                    onToggleUser();
-                    openContaProfile();
-                  }}
-                >
-                  <AppShellAccountMenuIcon icon={UserRound} />
-                  Meu perfil
-                </button>
-                <AppShellMenuLink href="/ajuda" icon={HelpCircle}>
-                  Ajuda e suporte
-                </AppShellMenuLink>
-                {showInstallAction ? (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className={accountMenuItemClassName}
-                    disabled={isPreparingInstall}
-                    onClick={() => {
-                      onToggleUser();
-                      void install();
-                    }}
-                  >
-                    <AppShellAccountMenuIcon icon={Smartphone} />
-                    {isPreparingInstall ? "Preparando instalação…" : "Instalar aplicativo"}
-                  </button>
-                ) : null}
-                <button
-                  type="button"
-                  role="menuitem"
-                  className={`${accountMenuItemClassName} border-t border-[#EEF1F6] font-semibold text-status-critical`}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    onToggleUser();
-                    void onLogout?.();
-                  }}
-                >
-                  <AppShellAccountMenuIcon icon={LogOut} className="text-status-critical" />
-                  Sair
-                </button>
-              </div>
-            ) : null}
+                {user.initials}
+              </span>
+            )}
+            <span className="truncate text-[15px] font-semibold text-[#1B2A41]">{user.name}</span>
           </div>
         ) : headerPage ? (
           <div className="flex min-w-0 items-center gap-sm">
@@ -586,6 +519,76 @@ function AppShellHeader({
               </div>
             ) : null}
         </div>
+
+        {user ? (
+          <div className="relative">
+            <AppShellIconButton
+              label={`Menu da conta de ${user.name}`}
+              onClick={onToggleUser}
+              aria-expanded={userOpen}
+            >
+              <MoreVertical className="size-[22px]" strokeWidth={1.8} aria-hidden="true" />
+            </AppShellIconButton>
+
+            {userOpen ? (
+              <div
+                className="absolute right-0 top-full z-30 mt-xs w-[260px] overflow-hidden rounded-[14px] border border-[#E3E8EF] bg-surface-card shadow-modal"
+                role="menu"
+                aria-label="Conta"
+              >
+                <div className="border-b border-[#EEF1F6] px-md py-md">
+                  <p className="text-body-lg font-bold text-on-surface">{user.name}</p>
+                  {user.menuSubtitle ? (
+                    <p className="mt-[2px] text-body-sm text-[#52607A]">{user.menuSubtitle}</p>
+                  ) : null}
+                </div>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={accountMenuItemClassName}
+                  onClick={() => {
+                    onToggleUser();
+                    openContaProfile();
+                  }}
+                >
+                  <AppShellAccountMenuIcon icon={UserRound} />
+                  Meu perfil
+                </button>
+                <AppShellMenuLink href="/ajuda" icon={HelpCircle}>
+                  Ajuda e suporte
+                </AppShellMenuLink>
+                {showInstallAction ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className={accountMenuItemClassName}
+                    disabled={isPreparingInstall}
+                    onClick={() => {
+                      onToggleUser();
+                      void install();
+                    }}
+                  >
+                    <AppShellAccountMenuIcon icon={Smartphone} />
+                    {isPreparingInstall ? "Preparando instalação…" : "Instalar aplicativo"}
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={`${accountMenuItemClassName} border-t border-[#EEF1F6] font-semibold text-status-critical`}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onToggleUser();
+                    void onLogout?.();
+                  }}
+                >
+                  <AppShellAccountMenuIcon icon={LogOut} className="text-status-critical" />
+                  Sair
+                </button>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
       </div>
       </>
       )}

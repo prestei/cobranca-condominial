@@ -13,7 +13,7 @@ import { classificarAtendimentoOperacional, periodoUltimos7Dias } from "@/lib/da
 import type { AtendimentoFiltros, AtendimentoInput } from "@/shared/types/service-ticket";
 
 export type { AtendimentoFiltros, AtendimentoInput } from "@/shared/types/service-ticket";
-import { loadCadastrosForScope, loadFullOperationalCadastros } from "@/lib/db/cadastros-scope";
+import { getCadastrosEscopo, scopeUnitIds } from "@/lib/db/service-context";
 import { writeAuditLog } from "@/lib/db/repositories/audit-repository";
 import {
   createServiceTicket,
@@ -22,11 +22,7 @@ import {
   listServiceTickets,
   updateServiceTicket,
 } from "@/lib/db/repositories/service-ticket-repository";
-import {
-  openAssignmentForUnit,
-  requireUnitInScope,
-  scopeUnitIds,
-} from "@/lib/db/service-context";
+import { openAssignmentForUnit, requireUnitInScope } from "@/lib/db/service-context";
 import { listUnitLinksByUnit } from "@/lib/db/repositories/unit-repository";
 import { emitirNotificacaoRetornoAgendado } from "@/lib/notificacoes/service";
 import { permissoesDoUsuarioId } from "@/lib/permissions/access";
@@ -99,7 +95,7 @@ async function assertUnidadeNoEscopo(userId: number, unidadeId: number, condomin
 }
 
 async function assertCarteiraParaRegistrar(userId: number, unidadeId: number) {
-  const cadastrosEscopo = await loadCadastrosForScope();
+  const cadastrosEscopo = await getCadastrosEscopo();
   if (usuarioVeCarteiraGeral(userId, cadastrosEscopo)) return;
   const perm = permissoesDoUsuarioId(userId, cadastrosEscopo);
   if (!usuarioRestritoCarteiraVigente(perm)) {
@@ -188,25 +184,30 @@ function assertNaoDuplicadoRecente(userId: number, unidadeId: number, dados: Awa
   ultimosRegistros.set(chave, agora);
 }
 
-export async function listarAtendimentos(userId: number, filtros?: AtendimentoFiltros): Promise<Atendimento[]> {
-  if (filtros?.operacional) {
-    const cadastros = await loadFullOperationalCadastros();
-    const hoje = hojeIso();
-    const intervalo =
-      filtros.de && filtros.ate ? { inicio: filtros.de, fim: filtros.ate } : periodoUltimos7Dias(hoje);
-    return cadastros.atendimentos
-      .filter((item) => atendimentoNaCarteira(cadastros, userId, item))
-      .filter((item) => classificarAtendimentoOperacional(item, intervalo, hoje) === filtros.operacional)
-      .sort((a, b) => b.dataHora.localeCompare(a.dataHora));
-  }
-
-  const cadastrosEscopo = await loadCadastrosForScope();
-  const idsUnidade = await scopeUnitIds(userId);
+async function listarAtendimentosNoEscopo(userId: number): Promise<Atendimento[]> {
+  const [cadastrosEscopo, idsUnidade] = await Promise.all([getCadastrosEscopo(), scopeUnitIds(userId)]);
   const perm = permissoesDoUsuarioId(userId, cadastrosEscopo);
   let lista = (await listServiceTickets()).filter((item) => idsUnidade.has(Number(item.unidadeId)));
   if (usuarioRestritoCarteiraVigente(perm)) {
     lista = lista.filter((item) => item.usuarioId === userId);
   }
+  return lista;
+}
+
+export async function listarAtendimentos(userId: number, filtros?: AtendimentoFiltros): Promise<Atendimento[]> {
+  if (filtros?.operacional) {
+    const cadastros = await getCadastrosEscopo();
+    const hoje = hojeIso();
+    const intervalo =
+      filtros.de && filtros.ate ? { inicio: filtros.de, fim: filtros.ate } : periodoUltimos7Dias(hoje);
+    const lista = await listarAtendimentosNoEscopo(userId);
+    return lista
+      .filter((item) => atendimentoNaCarteira(cadastros, userId, item))
+      .filter((item) => classificarAtendimentoOperacional(item, intervalo, hoje) === filtros.operacional)
+      .sort((a, b) => b.dataHora.localeCompare(a.dataHora));
+  }
+
+  let lista = await listarAtendimentosNoEscopo(userId);
   if (filtros?.unidadeId) {
     lista = lista.filter((item) => Number(item.unidadeId) === filtros.unidadeId);
   }
@@ -276,7 +277,7 @@ export async function atualizarAtendimento(
   input: AtendimentoInput,
   meta?: { ip?: string; userAgent?: string },
 ): Promise<Atendimento> {
-  const cadastrosEscopo = await loadCadastrosForScope();
+  const cadastrosEscopo = await getCadastrosEscopo();
   const perm = permissoesDoUsuarioId(userId, cadastrosEscopo);
   if (!temPermissao(perm, "atendimentos", "editar")) {
     throw new AtendimentoServiceError("Sem permissão para editar atendimentos.", 403);
@@ -338,7 +339,7 @@ export async function atualizarAtendimento(
 }
 
 export async function excluirAtendimento(userId: number, id: string, meta?: { ip?: string; userAgent?: string }) {
-  const cadastrosEscopo = await loadCadastrosForScope();
+  const cadastrosEscopo = await getCadastrosEscopo();
   const perm = permissoesDoUsuarioId(userId, cadastrosEscopo);
   if (!temPermissao(perm, "atendimentos", "excluir")) {
     throw new AtendimentoServiceError("Sem permissão para excluir atendimentos.", 403);
@@ -374,7 +375,7 @@ export async function concluirRetornoAgendado(
   id: string,
   meta?: { ip?: string; userAgent?: string },
 ): Promise<Atendimento> {
-  const cadastrosEscopo = await loadCadastrosForScope();
+  const cadastrosEscopo = await getCadastrosEscopo();
   const perm = permissoesDoUsuarioId(userId, cadastrosEscopo);
   if (!temPermissao(perm, "atendimentos", "editar")) {
     throw new AtendimentoServiceError("Sem permissão para concluir retornos.", 403);
@@ -392,7 +393,7 @@ export async function concluirRetornoAgendado(
   }
 
   const unidadeId = Number(anterior.unidadeId);
-  const cadastros = await loadCadastrosForScope();
+  const cadastros = await getCadastrosEscopo();
   const unidade = cadastros.unidades.find((item) => item.id === unidadeId);
   if (!unidade) {
     throw new AtendimentoServiceError("Unidade não encontrada.", 404);

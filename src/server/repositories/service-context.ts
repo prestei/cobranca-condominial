@@ -7,6 +7,7 @@ import { listLegalReferrals } from "@/lib/db/repositories/legal-repository";
 import { findUnitById } from "@/lib/db/repositories/unit-repository";
 import { nomesAdvogadosUsuarios } from "@/data/catalogo";
 import { invalidateScopedDebtsCache } from "@/lib/db/repositories/debt-list-cache";
+import { invalidateFullOperationalCadastrosCache } from "@/lib/db/cadastros-scope";
 
 let escopoCache: { at: number; data: Cadastros } | null = null;
 let escopoEmCarga: Promise<Cadastros> | null = null;
@@ -35,6 +36,12 @@ export function invalidateServiceContextCache() {
   escopoCache = null;
   escopoEmCarga = null;
   invalidateScopedDebtsCache();
+  invalidateFullOperationalCadastrosCache();
+}
+
+/** Referências em cache (condomínios, unidades, cargos, usuários, atribuições). */
+export async function getCadastrosEscopo(): Promise<Cadastros> {
+  return cadastrosEscopo();
 }
 
 export async function scopeCondominiumIds(userId: number): Promise<Set<number>> {

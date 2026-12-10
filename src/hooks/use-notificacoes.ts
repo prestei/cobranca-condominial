@@ -69,8 +69,13 @@ export function useNotificacoes() {
 
   useEffect(() => {
     const controller = new AbortController();
-    void recarregar(controller.signal);
-    return () => controller.abort();
+    const timer = window.setTimeout(() => {
+      void recarregar(controller.signal);
+    }, 350);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [recarregar]);
 
   const marcarTodasLidas = useCallback(async () => {

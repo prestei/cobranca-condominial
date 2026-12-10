@@ -17,6 +17,7 @@ import {
   fetchReferenciasOperacionais,
   type ModuloDadosOperacionais,
 } from "@/lib/client/dados-operacionais-fetch";
+import { mesclarIdentidadeSessaoNoCadastros } from "@/lib/client/cadastros-identidade-sessao";
 
 export const cadastrosVazios: Cadastros = {
   condominios: [],
@@ -63,7 +64,7 @@ function mesclarCadastros(base: Cadastros, parcial: Partial<Cadastros>): Cadastr
 }
 
 export function CadastrosProvider({ children }: { children: ReactNode }) {
-  const { user, loading: sessaoCarregando } = useAuth();
+  const { user, permissoes, loading: sessaoCarregando } = useAuth();
   const [cadastros, setCadastros] = useState<Cadastros>(cadastrosVazios);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -110,7 +111,9 @@ export function CadastrosProvider({ children }: { children: ReactNode }) {
   const ensureModulo = useCallback(
     async (modulo: ModuloDadosOperacionais) => {
       if (!user?.userId) return;
-      if (modulosCarregadosRef.current.has(modulo)) return;
+      if (modulosCarregadosRef.current.has(modulo)) {
+        return;
+      }
       const existente = modulosEmAndamento.current.get(modulo);
       if (existente) {
         await existente;
@@ -120,11 +123,19 @@ export function CadastrosProvider({ children }: { children: ReactNode }) {
       const promessa = (async () => {
         try {
           const parcial = await fetchModuloDadosOperacionais(modulo);
+          if (!parcial) {
+            throw new Error(`fetch_modulo_${modulo}_falhou`);
+          }
           setCadastros((atual) => mesclarCadastros(atual, parcial));
           modulosCarregadosRef.current.add(modulo);
           setModulosCarregados(new Set(modulosCarregadosRef.current));
         } catch {
-          setError(`Não foi possível carregar o módulo "${modulo}".`);
+          // Evita loop de retentativa quando a API nega acesso (403) ou falha de rede.
+          modulosCarregadosRef.current.add(modulo);
+          setModulosCarregados(new Set(modulosCarregadosRef.current));
+          setError((atual) =>
+            atual ?? `Não foi possível carregar o módulo "${modulo}".`,
+          );
         } finally {
           setModulosEmCarga((prev) => {
             const next = new Set(prev);
@@ -160,16 +171,14 @@ export function CadastrosProvider({ children }: { children: ReactNode }) {
   const refetchModulos = useCallback(
     async (modulos: ModuloDadosOperacionais[]) => {
       if (!user?.userId || modulos.length === 0) return;
-      await Promise.all(
-        modulos.map(async (modulo) => {
-          const parcial = await fetchModuloDadosOperacionais(modulo);
-          setCadastros((atual) => mesclarCadastros(atual, parcial));
-          modulosCarregadosRef.current.add(modulo);
-        }),
-      );
+      for (const modulo of modulos) {
+        modulosCarregadosRef.current.delete(modulo);
+        modulosEmAndamento.current.delete(modulo);
+      }
       setModulosCarregados(new Set(modulosCarregadosRef.current));
+      await Promise.all(modulos.map((modulo) => ensureModulo(modulo)));
     },
-    [user?.userId],
+    [ensureModulo, user?.userId],
   );
 
   const refetch = useCallback(async () => {
@@ -182,8 +191,10 @@ export function CadastrosProvider({ children }: { children: ReactNode }) {
     await Promise.all(
       modulos.map(async (modulo) => {
         const parcial = await fetchModuloDadosOperacionais(modulo);
-        setCadastros((atual) => mesclarCadastros(atual, parcial));
-        modulosCarregadosRef.current.add(modulo);
+        if (parcial) {
+          setCadastros((atual) => mesclarCadastros(atual, parcial));
+          modulosCarregadosRef.current.add(modulo);
+        }
       }),
     );
     setModulosCarregados(new Set(modulosCarregadosRef.current));
@@ -193,6 +204,22 @@ export function CadastrosProvider({ children }: { children: ReactNode }) {
     if (sessaoCarregando) return;
     void carregarReferencias();
   }, [carregarReferencias, sessaoCarregando]);
+
+  useEffect(() => {
+    if (!user?.userId) return;
+    setCadastros((atual) =>
+      mesclarIdentidadeSessaoNoCadastros(
+        atual,
+        {
+          userId: user.userId,
+          cargoId: user.cargoId,
+          nome: user.nome,
+          email: user.email,
+        },
+        permissoes,
+      ),
+    );
+  }, [permissoes, user?.cargoId, user?.email, user?.nome, user?.userId]);
 
   const moduloCarregando = useCallback(
     (modulo: ModuloDadosOperacionais) => modulosEmCarga.has(modulo),

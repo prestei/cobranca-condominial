@@ -74,8 +74,17 @@ export async function loadCadastrosParaPipelineImportacao(
   return { ...base, ...vazioEscopo, importacoes };
 }
 
+let cacheCadastrosCompletos: { at: number; data: Cadastros } | null = null;
+let cadastrosCompletosEmCarga: Promise<Cadastros> | null = null;
+const TTL_CADASTROS_COMPLETOS_MS = 25_000;
+
+export function invalidateFullOperationalCadastrosCache(): void {
+  cacheCadastrosCompletos = null;
+  cadastrosCompletosEmCarga = null;
+}
+
 /** Carrega cadastros operacionais completos para relatórios, dashboard e fila. */
-export async function loadFullOperationalCadastros(): Promise<Cadastros> {
+async function montarCadastrosOperacionaisCompletos(): Promise<Cadastros> {
   const [
     cargos,
     usuarios,
@@ -135,4 +144,23 @@ export async function loadFullOperationalCadastros(): Promise<Cadastros> {
     notificacoesInternas,
     notificacaoFalhas,
   };
+}
+
+export async function loadFullOperationalCadastros(): Promise<Cadastros> {
+  const agora = Date.now();
+  if (cacheCadastrosCompletos && agora - cacheCadastrosCompletos.at < TTL_CADASTROS_COMPLETOS_MS) {
+    return cacheCadastrosCompletos.data;
+  }
+  if (cadastrosCompletosEmCarga) {
+    return cadastrosCompletosEmCarga;
+  }
+  cadastrosCompletosEmCarga = montarCadastrosOperacionaisCompletos()
+    .then((data) => {
+      cacheCadastrosCompletos = { at: Date.now(), data };
+      return data;
+    })
+    .finally(() => {
+      cadastrosCompletosEmCarga = null;
+    });
+  return cadastrosCompletosEmCarga;
 }

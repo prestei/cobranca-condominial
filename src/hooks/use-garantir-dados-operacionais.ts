@@ -18,5 +18,6 @@ export function useGarantirDadosOperacionais(...modulos: ModuloDadosOperacionais
   useEffect(() => {
     if (sessaoCarregando || referenciasCarregando || !user?.userId || modulos.length === 0) return;
     void ensureModulos(modulos);
-  }, [chave, ensureModulos, modulos, referenciasCarregando, sessaoCarregando, user?.userId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `modulos` é novo a cada render; `chave` estabiliza o conjunto.
+  }, [chave, ensureModulos, referenciasCarregando, sessaoCarregando, user?.userId]);
 }

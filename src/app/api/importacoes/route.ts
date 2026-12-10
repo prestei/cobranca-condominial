@@ -1,7 +1,10 @@
 import { isErrorResponse, requireSession } from "@/lib/api/require-auth";
 import { requirePermissaoAcaoImportacao } from "@/lib/importacoes/permissoes";
 import { listarImportacoesHistorico } from "@/lib/importacoes/historico-service";
-import { limparCadastrosProvisionadosPreviaAbandonada } from "@/lib/importacoes/inadimplencia/provisionamento-previa";
+import {
+  limparCadastrosProvisionadosPreviaAbandonada,
+  reverterProvisionamentoOrfaoImportacaoDebitos,
+} from "@/lib/importacoes/inadimplencia/provisionamento-previa";
 
 export async function GET() {
   const session = await requireSession();
@@ -10,6 +13,9 @@ export async function GET() {
   if (denied) return denied;
 
   await limparCadastrosProvisionadosPreviaAbandonada(session.userId);
+  void reverterProvisionamentoOrfaoImportacaoDebitos(session.userId).catch((error) => {
+    console.error("[importacoes] limpeza de provisionamento órfão:", error);
+  });
   const importacoes = await listarImportacoesHistorico(session.userId);
   return Response.json({ importacoes });
 }

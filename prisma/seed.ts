@@ -83,7 +83,7 @@ const USERS = [
 
 /** Modelo oficial do escritório (Google Docs). */
 const MINUTA_PADRAO_LINK_GOOGLE_DOCS =
-  "https://docs.google.com/document/d/1gG6O_Z1FVy4hoC50hVZneqGBCpBSJ5OLZ11LOI1vMWo/edit";
+  "https://docs.google.com/document/d/1gG6O_Z1FVy4hoC50hVZneqGBCpBSJ5OLZ11LOI1vMWo/edit?tab=t.0#heading=h.29x31zblnvd1";
 
 const MINUTA_PADRAO_GOOGLE_DOCUMENT_ID = extrairIdGoogleDocumento(MINUTA_PADRAO_LINK_GOOGLE_DOCS);
 if (!MINUTA_PADRAO_GOOGLE_DOCUMENT_ID) {

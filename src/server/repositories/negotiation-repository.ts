@@ -92,6 +92,16 @@ export async function findNegotiationProposalById(id: string): Promise<PropostaN
   return row ? mapProposalToProposta(row) : null;
 }
 
+export async function listNegotiationProposalsByIds(ids: string[]): Promise<PropostaNegociacao[]> {
+  const unique = [...new Set(ids.map((id) => id.trim()).filter(Boolean))];
+  if (unique.length === 0) return [];
+  const rows = await prisma.negotiationProposal.findMany({
+    where: { id: { in: unique } },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+  });
+  return rows.map(mapProposalToProposta);
+}
+
 export async function createNegotiationProposal(item: PropostaNegociacao): Promise<PropostaNegociacao> {
   const row = await prisma.negotiationProposal.create({ data: propostaToData(item) });
   await syncProposalDebts(item.id, item.debitoIds ?? []);

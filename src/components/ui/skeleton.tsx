@@ -802,7 +802,7 @@ export function SkeletonAppShellBrand({ className = "" }: { className?: string }
       className={`sticky top-0 z-10 flex h-16 shrink-0 items-center border-b border-[#31496C] bg-primary-container px-[14px] ${className}`}
       aria-hidden="true"
     >
-      <Skeleton className="h-10 w-52 max-w-full rounded-md bg-[#31496C]/90" />
+      <Skeleton className="h-12 w-[12.75rem] max-w-full rounded-md bg-[#31496C]/90" />
     </div>
   );
 }

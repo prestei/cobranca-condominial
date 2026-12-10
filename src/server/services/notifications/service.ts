@@ -21,7 +21,7 @@ import { dispatchPushForInternalNotification } from "@/lib/notificacoes/push-dis
 import { resolverUrlRegistroNotificacao } from "@/lib/notificacoes/helpers";
 import { formatRelativeNotificationTime } from "@/lib/notificacoes/relative-time";
 import { agruparNotificacoesEtapasAcordo } from "@/lib/notificacoes/agrupar-notificacoes-acordo";
-import { listNegotiationProposals } from "@/lib/db/repositories/negotiation-repository";
+import { listNegotiationProposalsByIds } from "@/lib/db/repositories/negotiation-repository";
 import {
   montarDescricaoCobrancaAtribuida,
   montarDescricaoCobrancaAtribuidaLote,
@@ -340,6 +340,9 @@ function montarApresentacao(item: NotificacaoInterna): NotificacaoApresentacao {
   };
 }
 
+const cacheNotificacoesAgrupadas = new Map<number, { at: number; data: NotificacaoInterna[] }>();
+const TTL_NOTIFICACOES_AGRUPADAS_MS = 6_000;
+
 /** Evita reprocessar catálogo inteiro a cada poll do header (listagem + contagem em paralelo). */
 const INTERVALO_EFEITOS_COLATERAIS_MS = 60_000;
 let ultimoEfeitosColateraisEm = 0;
@@ -372,9 +375,29 @@ async function garantirEfeitosColateraisNotificacoes() {
 }
 
 async function notificacoesVisiveisAgrupadas(userId: number): Promise<NotificacaoInterna[]> {
+  const agora = Date.now();
+  const emCache = cacheNotificacoesAgrupadas.get(userId);
+  if (emCache && agora - emCache.at < TTL_NOTIFICACOES_AGRUPADAS_MS) {
+    return emCache.data;
+  }
+
   const lista = await listInternalNotificationsByRecipient(userId);
-  const propostas = await listNegotiationProposals();
-  return agruparNotificacoesEtapasAcordo(lista, propostas);
+  const propostaIds = [
+    ...new Set(
+      lista
+        .filter(
+          (item) =>
+            item.entidadeTipo === "negotiation_proposal" &&
+            (item.evento === "acordo_etapa_pendente" || item.evento === "acordo_etapa_lembrete"),
+        )
+        .map((item) => item.registroId.trim())
+        .filter(Boolean),
+    ),
+  ];
+  const propostas = await listNegotiationProposalsByIds(propostaIds);
+  const agrupada = agruparNotificacoesEtapasAcordo(lista, propostas);
+  cacheNotificacoesAgrupadas.set(userId, { at: agora, data: agrupada });
+  return agrupada;
 }
 
 export async function listarNotificacoes(

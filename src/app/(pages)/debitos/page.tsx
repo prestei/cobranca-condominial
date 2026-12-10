@@ -376,6 +376,22 @@ function DebitosPage() {
   }, [debitos]);
 
   useEffect(() => {
+    if (authLoading || referenciasCarregando || !sessao?.userId) return;
+    if (debitosCarregando) return;
+    if (debitos.length > 0) return;
+    if (condominiosVisiveis.length === 0) return;
+    void refetchModulos(["debitos"]);
+  }, [
+    authLoading,
+    condominiosVisiveis.length,
+    debitos.length,
+    debitosCarregando,
+    referenciasCarregando,
+    refetchModulos,
+    sessao?.userId,
+  ]);
+
+  useEffect(() => {
     const pronto = !authLoading && !referenciasCarregando && !debitosCarregando && Boolean(sessao?.userId);
     setPainelPronto(pronto);
   }, [sessao?.userId, authLoading, referenciasCarregando, debitosCarregando]);

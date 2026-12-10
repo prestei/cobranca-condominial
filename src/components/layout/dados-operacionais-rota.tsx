@@ -10,7 +10,10 @@ function modulosParaPathname(pathname: string): ModuloDadosOperacionais[] {
   if (pathname === "/" || pathname.startsWith("/dashboard")) {
     return ["atendimentos", "debitos"];
   }
-  if (pathname.startsWith("/debitos") || pathname.startsWith("/importacoes")) {
+  if (pathname.startsWith("/debitos")) {
+    return ["debitos"];
+  }
+  if (pathname.startsWith("/importacoes")) {
     return ["debitos", "negociacoes"];
   }
   if (pathname.startsWith("/atendimentos") || pathname.startsWith("/minha-agenda")) {
