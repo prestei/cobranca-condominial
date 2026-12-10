@@ -43,9 +43,9 @@ Resposta JSON:
 
 - `propostaId`, `tituloModelo`
 - `variaveis` — mapa chave → texto (substituição `[CHAVE]` via Docs API)
-- `anexoComposicaoDebitos` — linhas e totais do **Anexo I** (mesmo layout do relatório de inadimplência **com composição**: Venc., Comp., Cód., Descrição, Valor, Juros, Multa, Atualiz., Honor., Total; fonte 7,5 pt no Google Docs), inserida no marcador `[ANEXO_COMPOSICAO_DEBITOS]`
+- `anexoComposicaoDebitos` — linhas e totais do **Anexo I** (Lançamento, Mês ref., Venc., Valor, Juros, Multa, Correção, Proc. / rec., Dias; fonte 7,5 pt no Google Docs), inserida no marcador `[ANEXO_COMPOSICAO_DEBITOS]`. Os lançamentos são os débitos em aberto da unidade.
 
-No modelo, deixe **somente** o texto `[ANEXO_COMPOSICAO_DEBITOS]` onde deve entrar a tabela (o script remove o marcador, apaga tabelas de exemplo abaixo do anexo e insere a tabela formatada). Após preencher, o alerta do menu mostra `Build script: anexo-composicao-v2-…` — se não aparecer, o código no Google ainda está desatualizado.
+No modelo, deixe **somente** o texto `[ANEXO_COMPOSICAO_DEBITOS]` onde deve entrar a tabela (o script remove o marcador, apaga tabelas de exemplo abaixo do anexo e insere a tabela formatada). Após preencher, o alerta do menu mostra `Build script: anexo-inadimplencia-v6-…` — se não aparecer, o código no Google ainda está desatualizado.
 
 **Sincronizar o editor do Apps Script** com o repositório: copie o conteúdo de `google-apps-script/termo-acordo-confissao-divida/Code.gs` ou execute no console do editor (Monaco) o conteúdo de `google-apps-script/termo-acordo-confissao-divida/cdp/cdp-sync-expr.txt`. Reimplante o aplicativo da Web depois de alterar `doPost`.
 

@@ -1,6 +1,7 @@
 import type { AgreementMinutaTemplate } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { permissionsForUserId } from "@/lib/db/repositories/identity-repository";
+import { listDebtsByUnit } from "@/lib/db/repositories/debt-repository";
 import { findNegotiationProposalById } from "@/lib/db/repositories/negotiation-repository";
 import { loadCadastrosForScope } from "@/lib/db/cadastros-scope";
 import { montarAnexoComposicaoDebitos } from "@/lib/minutas/composicao-anexo-debitos";
@@ -343,7 +344,9 @@ async function carregarVariaveisParaProposta(
   if (!modelo) {
     throw new MinutaServiceError("Cadastre uma minuta padrão em Minutas.", 400);
   }
-  const cadastros = await loadCadastrosForScope();
+  const cadastrosBase = await loadCadastrosForScope();
+  const debitos = await listDebtsByUnit(proposta.unidadeId);
+  const cadastros = { ...cadastrosBase, debitos };
   const variaveis = montarMapaVariaveisMinuta({
     proposta,
     cadastros,
