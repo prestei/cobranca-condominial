@@ -18,3 +18,4 @@ deploy/runtime/active-slot
 /.tmp-code-gs.b64
 /.gas-code-escaped.json
 /.patch-block.json
+.tmp/

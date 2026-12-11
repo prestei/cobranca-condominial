@@ -17,6 +17,7 @@ export async function PATCH(request: Request) {
     languageCode?: string;
     variaveisOrdem?: string[];
     condominiosAtivos?: number[];
+    conexoesPorCondominio?: Record<string, string>;
     processoMensagemAtivo?: string;
     processoEdicaoMensagem?: string;
   };

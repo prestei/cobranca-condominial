@@ -19,8 +19,6 @@ type EmbeddedSignupSession = {
   coexistence?: boolean;
 };
 
-const FINISH_EVENTS = new Set(["FINISH", "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING"]);
-
 function isFacebookOrigin(origin: string): boolean {
   try {
     const { hostname } = new URL(origin);
@@ -30,26 +28,72 @@ function isFacebookOrigin(origin: string): boolean {
   }
 }
 
+function firstId(value: unknown): string | undefined {
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    return trimmed || undefined;
+  }
+  if (!Array.isArray(value)) return undefined;
+  for (const item of value) {
+    if (typeof item === "string") {
+      const trimmed = item.trim();
+      if (trimmed) return trimmed;
+    }
+    if (item && typeof item === "object") {
+      const id = (item as { id?: unknown }).id;
+      if (typeof id === "string" && id.trim()) return id.trim();
+    }
+  }
+  return undefined;
+}
+
+function isFinishEvent(event: string | undefined): boolean {
+  if (!event) return false;
+  return event === "FINISH" || event.startsWith("FINISH_");
+}
+
+/**
+ * Meta session info v3: `waba_id` / `phone_number_id`.
+ * v5 (Business App): `messaging_account_ids[]` + `is_on_biz_app`; FINISH pode vir só com conta.
+ */
 function parseEmbeddedSignupMessage(raw: unknown): EmbeddedSignupSession | null {
   if (!raw || typeof raw !== "object") return null;
   const payload = raw as {
     type?: string;
     event?: string;
-    data?: { waba_id?: string; phone_number_id?: string };
+    data?: Record<string, unknown>;
   };
   if (payload.type !== "WA_EMBEDDED_SIGNUP") return null;
   if (payload.event === "CANCEL" || payload.event === "ERROR") return null;
 
-  const wabaId = payload.data?.waba_id?.trim();
-  const phoneNumberId = payload.data?.phone_number_id?.trim();
+  const data = payload.data ?? {};
+  const wabaId =
+    firstId(data.waba_id) ?? firstId(data.messaging_account_ids) ?? firstId(data.waba_ids);
+  const phoneNumberId = firstId(data.phone_number_id);
   if (!wabaId && !phoneNumberId) return null;
-  if (payload.event && !FINISH_EVENTS.has(payload.event) && !wabaId) return null;
+  if (payload.event && !isFinishEvent(payload.event) && !wabaId) return null;
 
   return {
     wabaId,
     phoneNumberId,
-    coexistence: payload.event === "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING",
+    coexistence:
+      payload.event === "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING" || data.is_on_biz_app === true,
   };
+}
+
+function mensagemErroConcluir(data: { error?: string; message?: string }): string {
+  const message = typeof data.message === "string" ? data.message.trim() : "";
+  if (message) return message;
+  return data.error ?? "Falha ao concluir cadastro.";
+}
+
+function erroConcluirRetentavel(message: string): boolean {
+  const lower = message.toLowerCase();
+  return (
+    message === "missing_phone_number_id" ||
+    lower.includes("obter o número") ||
+    lower.includes("obter o numero")
+  );
 }
 
 async function fetchConexao() {
@@ -94,12 +138,13 @@ export function useMetaWhatsappEmbeddedSignup({ meta, onComplete }: Options) {
     onCompleteRef.current = onComplete;
   }, [onComplete]);
 
-  const tryCompleteSignup = useCallback(async () => {
+  const tryCompleteSignup = useCallback(async (options?: { allowWithoutWaba?: boolean }) => {
     if (completingRef.current) return false;
 
     const code = pendingCodeRef.current?.trim();
     const wabaId = sessionRef.current.wabaId?.trim();
-    if (!code || !wabaId) return false;
+    if (!code) return false;
+    if (!wabaId && !options?.allowWithoutWaba) return false;
 
     completingRef.current = true;
     try {
@@ -109,20 +154,29 @@ export function useMetaWhatsappEmbeddedSignup({ meta, onComplete }: Options) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           code,
-          waba_id: wabaId,
+          ...(wabaId ? { waba_id: wabaId } : {}),
           phone_number_id: sessionRef.current.phoneNumberId,
           coexistence: sessionRef.current.coexistence === true,
         }),
       });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error ?? "Falha ao concluir cadastro.");
+      const data = (await response.json()) as { error?: string; message?: string };
+      if (!response.ok) {
+        const message = mensagemErroConcluir(data);
+        const err = new Error(message) as Error & { retryable?: boolean; code?: string };
+        err.code = typeof data.error === "string" ? data.error : undefined;
+        err.retryable = erroConcluirRetentavel(data.error ?? "") || erroConcluirRetentavel(message);
+        throw err;
+      }
 
       pendingCodeRef.current = null;
       sessionRef.current = {};
       onCompleteRef.current?.();
       return true;
     } catch (err) {
-      pendingCodeRef.current = null;
+      const retryable = Boolean((err as { retryable?: boolean })?.retryable);
+      if (!retryable) {
+        pendingCodeRef.current = null;
+      }
       throw err;
     } finally {
       completingRef.current = false;
@@ -162,7 +216,7 @@ export function useMetaWhatsappEmbeddedSignup({ meta, onComplete }: Options) {
         }),
       }).catch(() => undefined);
 
-      void tryCompleteSignup();
+      void tryCompleteSignup().catch(() => undefined);
     };
 
     window.addEventListener("message", onMessage);
@@ -216,10 +270,13 @@ export function useMetaWhatsappEmbeddedSignup({ meta, onComplete }: Options) {
               }
 
               try {
-                if (await tryCompleteSignup()) return true;
+                if (await tryCompleteSignup({ allowWithoutWaba: attempt >= 25 })) return true;
               } catch (error) {
-                reject(error instanceof Error ? error : new Error("Falha ao concluir cadastro."));
-                return false;
+                const retryable = Boolean((error as { retryable?: boolean })?.retryable);
+                if (!retryable) {
+                  reject(error instanceof Error ? error : new Error("Falha ao concluir cadastro."));
+                  return false;
+                }
               }
 
               try {

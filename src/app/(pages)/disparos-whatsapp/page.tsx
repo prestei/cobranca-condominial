@@ -120,6 +120,7 @@ type PainelDisparo = {
     languageCode: string;
     variaveisOrdem: string[];
     condominiosAtivos: number[];
+    conexoesPorCondominio?: Record<string, string>;
     processoMensagemAtivo?: string;
     mensagemStatus?: "aprovada" | "em_aprovacao" | "rascunho" | "recusada";
     mensagensPorProcesso?: Record<
@@ -381,6 +382,7 @@ export default function DisparosWhatsappPage() {
                 painel
                   ? {
                       condominiosAtivos: painel.config.condominiosAtivos ?? [],
+                      conexoesPorCondominio: painel.config.conexoesPorCondominio ?? {},
                       mensagensPorProcesso: normalizarMensagensConfigPainel(painel.config),
                     }
                   : null

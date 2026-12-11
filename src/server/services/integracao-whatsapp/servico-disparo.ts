@@ -428,10 +428,24 @@ export async function atualizarConfigDisparoWhatsapp(patch: AtualizarConfigDispa
   const mensagemAtual = obterMensagemProcessoDisparo(atual, processoId);
   let condominiosAlterados = false;
 
-  if (patch.condominiosAtivos !== undefined) {
-    const ids = await aplicarCondominiosDisparoWhatsappAtivos(patch.condominiosAtivos);
-    atual = { ...atual, condominiosAtivos: ids };
-    condominiosAlterados = true;
+  if (patch.condominiosAtivos !== undefined || patch.conexoesPorCondominio !== undefined) {
+    try {
+      const aplicado = await aplicarCondominiosDisparoWhatsappAtivos(
+        patch.condominiosAtivos ?? atual.condominiosAtivos,
+        patch.conexoesPorCondominio ?? atual.conexoesPorCondominio,
+      );
+      atual = {
+        ...atual,
+        condominiosAtivos: aplicado.ids,
+        conexoesPorCondominio: aplicado.conexoesPorCondominio,
+      };
+      condominiosAlterados = true;
+    } catch (error) {
+      throw new IntegracaoWhatsappServiceError(
+        error instanceof Error ? error.message : "Não foi possível salvar os condomínios do disparo.",
+        400,
+      );
+    }
   }
 
   if (patch.mensagem !== undefined) {
@@ -611,30 +625,76 @@ async function enviarPacoteDisparoWhatsapp(loteId: number, usuario_id: number) {
     return { enviados: 0, falhas: 0, restantes: 0, emAndamento: false };
   }
 
-  const nomeColaborador = await primeiroNomeColaboradorDisparo(usuario_id);
-  const payload = itens.map((item) => {
-    const vars =
-      item.variaveis_template && typeof item.variaveis_template === "object"
-        ? (item.variaveis_template as Record<string, string>)
-        : {};
-    const varsEnvio = {
-      ...vars,
-      saudacao: saudacaoHorarioDisparoWhatsapp(),
-      nome_atendente: nomeColaborador,
-    };
-    return {
-      externalId: String(item.id),
-      phone: item.telefone,
-      templateName: config.templateName,
-      languageCode: config.languageCode,
-      components: montarComponentsMeta(config.variaveisOrdem, varsEnvio),
-    };
+  const unidades = await prisma.unidade.findMany({
+    where: { id: { in: [...new Set(itens.map((item) => item.unidade_id))] } },
+    select: { id: true, condominio_id: true },
   });
+  const condominioPorUnidade = new Map(unidades.map((row) => [row.id, row.condominio_id]));
 
-  const resposta = await enviarMensagensIntegracaoWhatsapp(payload);
-  const results = resposta.results ?? [];
-  const porId = new Map(results.map((row) => [row.externalId, row]));
+  const nomeColaborador = await primeiroNomeColaboradorDisparo(usuario_id);
   const agora = new Date();
+  const porId = new Map<string, { externalId: string; ok: boolean; error?: string }>();
+
+  const grupos = new Map<string, typeof itens>();
+  for (const item of itens) {
+    const condominioId = condominioPorUnidade.get(item.unidade_id);
+    const connectionId =
+      (condominioId != null ? config.conexoesPorCondominio[String(condominioId)]?.trim() : "") ||
+      "";
+    const chave = connectionId || "__default__";
+    const lista = grupos.get(chave) ?? [];
+    lista.push(item);
+    grupos.set(chave, lista);
+  }
+
+  for (const [chave, grupo] of grupos) {
+    const connectionId = chave === "__default__" ? undefined : chave;
+    if (!connectionId) {
+      for (const item of grupo) {
+        porId.set(String(item.id), {
+          externalId: String(item.id),
+          ok: false,
+          error: "missing_connection",
+        });
+      }
+      continue;
+    }
+
+    const payload = grupo.map((item) => {
+      const vars =
+        item.variaveis_template && typeof item.variaveis_template === "object"
+          ? (item.variaveis_template as Record<string, string>)
+          : {};
+      const varsEnvio = {
+        ...vars,
+        saudacao: saudacaoHorarioDisparoWhatsapp(),
+        nome_atendente: nomeColaborador,
+      };
+      return {
+        externalId: String(item.id),
+        phone: item.telefone,
+        templateName: config.templateName,
+        languageCode: config.languageCode,
+        components: montarComponentsMeta(config.variaveisOrdem, varsEnvio),
+      };
+    });
+
+    try {
+      const resposta = await enviarMensagensIntegracaoWhatsapp(payload, { connectionId });
+      for (const row of resposta.results ?? []) {
+        porId.set(row.externalId, row);
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "send_failed";
+      for (const item of grupo) {
+        porId.set(String(item.id), {
+          externalId: String(item.id),
+          ok: false,
+          error: message,
+        });
+      }
+    }
+  }
 
   for (const item of itens) {
     const resultado = porId.get(String(item.id));
@@ -661,8 +721,9 @@ async function enviarPacoteDisparoWhatsapp(loteId: number, usuario_id: number) {
     });
   }
 
-  const enviados = results.filter((row) => row.ok).length;
-  const falhas = results.length - enviados;
+  const resultados = [...porId.values()];
+  const enviados = resultados.filter((row) => row.ok).length;
+  const falhas = resultados.length - enviados;
   return { enviados, falhas, restantes, emAndamento };
 }
 

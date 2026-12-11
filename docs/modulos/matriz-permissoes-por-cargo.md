@@ -60,7 +60,7 @@ A matriz na tela lista **todas** as ações possíveis por módulo (incluindo CR
 | Atendimentos | ✓ | ✓ | ✓ | — | — |
 | Negociações | ✓ | ✓ | — | — | — |
 | Inadimplência | ✓ | — | — | — | — |
-| Condomínios | ✓ | — | — | — | — |
+| Condomínios | ✓ | — | ✓ | — | — |
 | Unidades | ✓ | — | — | — | — |
 | Importações | ✓ | ✓ | ✓ | — | — |
 | *Demais módulos* | — | — | — | — | — |

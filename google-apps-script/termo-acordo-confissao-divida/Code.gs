@@ -13,7 +13,7 @@
 
 var MENU_TITULO_ = "Termo de acordo e confissão da dívida";
 /** Identificador da lógica do anexo (mesclagem DocumentApp, sem batchUpdate de borda). */
-var SCRIPT_BUILD_MINUTA_ = "docs-api-batch-quota-v23-2026-12-11";
+var SCRIPT_BUILD_MINUTA_ = "assinatura-nome-paragrafos-v24-2026-12-11";
 var DOC_MODELO_MINUTA_ID_ = "1gG6O_Z1FVy4hoC50hVZneqGBCpBSJ5OLZ11LOI1vMWo";
 
 function onOpen() {
@@ -841,23 +841,30 @@ function valorPreenchimentoVariavel_(variaveis, chave) {
 }
 
 /**
- * Bloco de assinatura: sob «CONDÔMINA DEVEDORA» / «CONDOMÍNIO CREDOR» o modelo
- * costuma ter «-» ou linha vazia em vez de [DEVEDOR_NOME]/[CREDOR_NOME].
- * Preenche (ou corrige) o parágrafo imediatamente abaixo do rótulo.
+ * Assinatura: o modelo costuma ter «-» no lugar do nome (acima ou abaixo do rótulo)
+ * em vez de [DEVEDOR_NOME] / [CREDOR_NOME]. Body.getParagraphs() inclui células de tabela.
  */
 function preencherNomesBlocoAssinatura_(doc, variaveis) {
   if (!doc || !variaveis) return 0;
   var total = 0;
-  var secoes = secoesSubstituicaoDocumento_(doc);
   var pares = [
-    { rotulos: ["CONDÔMINA DEVEDORA", "CONDOMINA DEVEDORA", "CONDÔMINO DEVEDOR", "CONDOMINO DEVEDOR"], chave: "DEVEDOR_NOME" },
-    { rotulos: ["CONDOMÍNIO CREDOR", "CONDOMINIO CREDOR"], chave: "CREDOR_NOME" },
+    {
+      rotulos: ["CONDÔMINA DEVEDORA", "CONDOMINA DEVEDORA", "CONDÔMINO DEVEDOR", "CONDOMINO DEVEDOR"],
+      chave: "DEVEDOR_NOME",
+      marcador: "[DEVEDOR_NOME]",
+    },
+    {
+      rotulos: ["CONDOMÍNIO CREDOR", "CONDOMINIO CREDOR"],
+      chave: "CREDOR_NOME",
+      marcador: "[CREDOR_NOME]",
+    },
   ];
+  var secoes = secoesSubstituicaoDocumento_(doc);
   for (var s = 0; s < secoes.length; s++) {
     for (var p = 0; p < pares.length; p++) {
       var valor = valorPreenchimentoVariavel_(variaveis, pares[p].chave);
       if (!valor) continue;
-      total += preencherNomeAposRotuloAssinatura_(secoes[s], pares[p].rotulos, valor);
+      total += preencherNomeJuntoAoRotuloAssinatura_(secoes[s], pares[p].rotulos, valor, pares[p].marcador);
     }
   }
   return total;
@@ -876,96 +883,129 @@ function paragrafoEhPlaceholderNomeAssinatura_(texto) {
     .replace(/\u00a0/g, " ")
     .trim();
   if (!t) return true;
-  if (t === "-" || t === "—" || t === "–" || t === ".") return true;
+  if (t === "-" || t === "—" || t === "–" || t === "." || t === "–") return true;
   if (t === "[DEVEDOR_NOME]" || t === "[CREDOR_NOME]") return true;
-  if (/^_+$/.test(t)) return true;
+  if (/^[\-—–.\s]+$/.test(t)) return true;
+  if (/^_+$/.test(t)) return false; // linha de assinatura, não nome
   return false;
+}
+
+function paragrafoEhLinhaAssinatura_(texto) {
+  var t = String(texto || "")
+    .replace(/\u00a0/g, " ")
+    .trim();
+  return t.length >= 3 && /^_+$/.test(t);
 }
 
 function paragrafoEhRotuloAssinatura_(texto, rotulos) {
   var normalizado = textoParagrafoNormalizado_(texto);
   if (!normalizado) return false;
   for (var i = 0; i < rotulos.length; i++) {
-    if (normalizado === textoParagrafoNormalizado_(rotulos[i])) return true;
+    var alvo = textoParagrafoNormalizado_(rotulos[i]);
+    if (normalizado === alvo) return true;
+    // Rótulo + placeholder no mesmo parágrafo: «CONDÔMINA DEVEDORA -»
+    if (normalizado.indexOf(alvo) === 0 && normalizado.length <= alvo.length + 8) return true;
   }
   return false;
 }
 
-function preencherNomeAposRotuloAssinatura_(secao, rotulos, valor) {
-  if (!secao || !valor) return 0;
-  var total = 0;
-  total += preencherNomeAposRotuloEmContainer_(secao, rotulos, valor);
-  if (total > 0) return total;
-
-  // Assinatura costuma estar em tabela 2 colunas (devedor | credor).
-  var n = secao.getNumChildren();
-  for (var i = 0; i < n; i++) {
-    var filho = secao.getChild(i);
-    if (filho.getType() !== DocumentApp.ElementType.TABLE) continue;
-    var tabela = filho.asTable();
-    for (var r = 0; r < tabela.getNumRows(); r++) {
-      var row = tabela.getRow(r);
-      for (var c = 0; c < row.getNumCells(); c++) {
-        total += preencherNomeAposRotuloEmContainer_(row.getCell(c), rotulos, valor);
-        if (total > 0) return total;
-      }
-    }
-  }
-  return total;
+function paragrafoEhOutroRotuloAssinatura_(texto) {
+  var n = textoParagrafoNormalizado_(texto);
+  return (
+    n.indexOf("TESTEMUNHA") >= 0 ||
+    n.indexOf("CONDÔMINA") >= 0 ||
+    n.indexOf("CONDOMINA") >= 0 ||
+    n.indexOf("CONDÔMINO") >= 0 ||
+    n.indexOf("CONDOMINO") >= 0 ||
+    n.indexOf("CONDOMÍNIO CREDOR") >= 0 ||
+    n.indexOf("CONDOMINIO CREDOR") >= 0
+  );
 }
 
-function preencherNomeAposRotuloEmContainer_(container, rotulos, valor) {
-  if (!container || !valor || typeof container.getNumChildren !== "function") return 0;
-  var n = container.getNumChildren();
-  for (var i = 0; i < n; i++) {
-    var filho = container.getChild(i);
-    if (filho.getType() !== DocumentApp.ElementType.PARAGRAPH) continue;
-    var paragrafo = filho.asParagraph();
-    if (!paragrafoEhRotuloAssinatura_(paragrafo.getText(), rotulos)) continue;
+function aplicarNomeEmParagrafoAssinatura_(paragrafo, valor, marcador) {
+  var texto = String(paragrafo.getText() || "");
+  var trim = texto.replace(/\u00a0/g, " ").trim();
+  if (paragrafoEhOutroRotuloAssinatura_(texto) && !paragrafoEhPlaceholderNomeAssinatura_(texto) && texto.indexOf(marcador) < 0 && !/[\-—–]/.test(texto)) {
+    return false;
+  }
+  if (paragrafoEhPlaceholderNomeAssinatura_(texto) || trim === marcador) {
+    paragrafo.setText(valor);
+    return true;
+  }
+  if (texto.indexOf(marcador) >= 0) {
+    paragrafo.setText(texto.split(marcador).join(valor));
+    return true;
+  }
+  // «CONDÔMINA DEVEDORA -» no mesmo parágrafo → rótulo + nome
+  if (/[\-—–]/.test(texto) && paragrafoEhRotuloAssinatura_(texto, ["CONDÔMINA DEVEDORA", "CONDOMINA DEVEDORA", "CONDÔMINO DEVEDOR", "CONDOMINO DEVEDOR", "CONDOMÍNIO CREDOR", "CONDOMINIO CREDOR"])) {
+    var limpo = texto
+      .replace(/\s*[\-—–]\s*/g, " ")
+      .replace(/\[DEVEDOR_NOME\]/g, "")
+      .replace(/\[CREDOR_NOME\]/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    paragrafo.setText(limpo + "\n" + valor);
+    return true;
+  }
+  if (
+    trim.length > 0 &&
+    trim.length <= 120 &&
+    !paragrafoEhLinhaAssinatura_(texto) &&
+    !paragrafoEhOutroRotuloAssinatura_(texto)
+  ) {
+    if (textoParagrafoNormalizado_(texto) !== textoParagrafoNormalizado_(valor)) {
+      paragrafo.setText(valor);
+      return true;
+    }
+  }
+  return false;
+}
 
-    for (var j = i + 1; j < Math.min(i + 5, n); j++) {
-      var proximo = container.getChild(j);
-      if (proximo.getType() !== DocumentApp.ElementType.PARAGRAPH) continue;
-      var alvo = proximo.asParagraph();
-      var texto = alvo.getText();
-      var normalizado = textoParagrafoNormalizado_(texto);
+function preencherNomeJuntoAoRotuloAssinatura_(secao, rotulos, valor, marcador) {
+  if (!secao || !valor || typeof secao.getParagraphs !== "function") return 0;
+  var pars = secao.getParagraphs();
+  for (var i = 0; i < pars.length; i++) {
+    var texto = pars[i].getText();
+    if (!paragrafoEhRotuloAssinatura_(texto, rotulos)) continue;
 
-      // Próximo rótulo de assinatura/testemunha — não há linha de nome; inserir.
-      if (
-        normalizado.indexOf("TESTEMUNHA") >= 0 ||
-        normalizado.indexOf("CONDÔMIN") >= 0 ||
-        normalizado.indexOf("CONDOMIN") >= 0 ||
-        (normalizado.indexOf("CREDOR") >= 0 && !paragrafoEhRotuloAssinatura_(texto, rotulos))
-      ) {
-        if (typeof container.insertParagraph === "function") {
-          container.insertParagraph(j, valor);
-          return 1;
-        }
+    // 1) «RÓTULO -» ou marcador no mesmo parágrafo
+    if (/[\-—–]|\[DEVEDOR_NOME\]|\[CREDOR_NOME\]/.test(String(texto || ""))) {
+      if (aplicarNomeEmParagrafoAssinatura_(pars[i], valor, marcador)) return 1;
+    }
+
+    // 2) Parágrafo ABAIXO do rótulo (layout do PDF atual: rótulo depois «-»)
+    for (var j = i + 1; j < Math.min(i + 4, pars.length); j++) {
+      var abaixo = pars[j];
+      var tAbaixo = abaixo.getText();
+      if (paragrafoEhLinhaAssinatura_(tAbaixo)) continue;
+      if (paragrafoEhOutroRotuloAssinatura_(tAbaixo) && !paragrafoEhPlaceholderNomeAssinatura_(tAbaixo)) {
         break;
       }
-
-      if (paragrafoEhPlaceholderNomeAssinatura_(texto)) {
-        alvo.setText(valor);
-        return 1;
-      }
-
-      if (textoParagrafoNormalizado_(texto) === textoParagrafoNormalizado_(valor)) {
-        return 0;
-      }
-
-      // Nome antigo / exemplo curto sob o rótulo.
-      if (String(texto || "").trim().length <= 120) {
-        alvo.setText(valor);
-        return 1;
-      }
-      return 0;
+      if (aplicarNomeEmParagrafoAssinatura_(abaixo, valor, marcador)) return 1;
+      if (!paragrafoEhPlaceholderNomeAssinatura_(tAbaixo) && String(tAbaixo || "").trim()) break;
     }
 
-    if (typeof container.insertParagraph === "function") {
-      container.insertParagraph(i + 1, valor);
-      return 1;
+    // 3) Parágrafo ACIMA do rótulo (entre _____ e o papel)
+    for (var k = i - 1; k >= Math.max(0, i - 3); k--) {
+      var acima = pars[k];
+      var tAcima = acima.getText();
+      if (paragrafoEhLinhaAssinatura_(tAcima)) continue;
+      if (paragrafoEhOutroRotuloAssinatura_(tAcima) && !paragrafoEhPlaceholderNomeAssinatura_(tAcima)) break;
+      if (aplicarNomeEmParagrafoAssinatura_(acima, valor, marcador)) return 1;
+      if (!paragrafoEhPlaceholderNomeAssinatura_(tAcima) && String(tAcima || "").trim()) break;
     }
-    return 0;
+
+    // 4) Inserir nome logo abaixo do rótulo
+    try {
+      var parent = pars[i].getParent();
+      if (parent && typeof parent.insertParagraph === "function") {
+        var idx = parent.getChildIndex(pars[i]);
+        parent.insertParagraph(idx + 1, valor);
+        return 1;
+      }
+    } catch (err) {
+      Logger.log("inserir nome assinatura: " + (err && err.message ? err.message : err));
+    }
   }
   return 0;
 }

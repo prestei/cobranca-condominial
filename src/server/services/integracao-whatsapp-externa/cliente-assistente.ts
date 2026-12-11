@@ -95,6 +95,18 @@ export type WhatsappAssistantSendResult = {
   error?: string;
 };
 
+export type WhatsappOfficialConnectionConta = {
+  id: string;
+  connected: boolean;
+  status: string;
+  phone_number_id: string | null;
+  waba_id: string | null;
+  display_phone: string | null;
+  verified_name: string | null;
+  coexistence?: boolean;
+  is_on_biz_app?: boolean;
+};
+
 export type WhatsappOfficialConnectionStatus = {
   connected: boolean;
   status: string;
@@ -102,6 +114,8 @@ export type WhatsappOfficialConnectionStatus = {
   waba_id: string | null;
   display_phone: string | null;
   verified_name: string | null;
+  /** Contas CONNECTED (várias). Ausente em assistentes antigos. */
+  conexoes?: WhatsappOfficialConnectionConta[];
 };
 
 export async function consultarSaudeIntegracaoWhatsapp() {
@@ -177,11 +191,14 @@ export async function concluirCadastroWhatsappIntegracao(payload: {
   });
 }
 
-export async function desconectarWhatsappIntegracao() {
-  return request<{ success: boolean }>(`${ASSISTENTE_WHATSAPP_API_V1}/connection/disconnect`, {
-    method: "POST",
-    body: JSON.stringify({}),
-  });
+export async function desconectarWhatsappIntegracao(connectionId?: string) {
+  return request<{ success: boolean; connection_id?: string }>(
+    `${ASSISTENTE_WHATSAPP_API_V1}/connection/disconnect`,
+    {
+      method: "POST",
+      body: JSON.stringify(connectionId?.trim() ? { connection_id: connectionId.trim() } : {}),
+    },
+  );
 }
 
 export async function enviarMensagensIntegracaoWhatsapp(
@@ -192,9 +209,13 @@ export async function enviarMensagensIntegracaoWhatsapp(
     languageCode: string;
     components?: Record<string, unknown>[];
   }>,
+  options?: { connectionId?: string },
 ) {
   return request<{ results: WhatsappAssistantSendResult[] }>(`${ASSISTENTE_WHATSAPP_API_V1}/messages`, {
     method: "POST",
-    body: JSON.stringify({ items }),
+    body: JSON.stringify({
+      items,
+      ...(options?.connectionId?.trim() ? { connection_id: options.connectionId.trim() } : {}),
+    }),
   });
 }

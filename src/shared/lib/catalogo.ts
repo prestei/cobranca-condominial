@@ -45,6 +45,7 @@ export type Condominio = {
   issuedAmountsByMonth?: Record<string, string>;
   /** Incluído na fila de disparo automático de cobrança por WhatsApp. */
   disparoWhatsappAtivo?: boolean;
+  disparoWhatsappConnectionId?: string | null;
 };
 
 export type Cargo = {

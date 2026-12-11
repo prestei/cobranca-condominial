@@ -695,6 +695,66 @@ export async function processarDownloadMinutaProposta(
   return { modo: "arquivo", arquivo };
 }
 
+/**
+ * Baixa o PDF/DOCX já gerado no Drive, via servidor (sem abrir outra guia no navegador).
+ * Só aceita o documentId cacheado da própria proposta.
+ */
+export async function baixarArquivoMinutaJaGerada(
+  userId: number,
+  propostaId: number,
+  options: { formato?: MinutaDownloadFormato; documentId?: string },
+): Promise<MinutaGeracaoArquivo> {
+  const formato: MinutaDownloadFormato = options.formato === "pdf" ? "pdf" : "docx";
+  await validarGeracaoMinutaProposta(userId, propostaId);
+
+  const proposta = await findNegotiationProposalById(propostaId);
+  if (!proposta) throw new MinutaServiceError("Proposta não encontrada.", 404);
+
+  const documentIdPedido = options.documentId?.trim() ?? "";
+  const documentIdCache = proposta.minutaGoogleDocumentId?.trim() ?? "";
+  const documentId = documentIdPedido || documentIdCache;
+  if (!documentId) {
+    throw new MinutaServiceError("Gere a minuta antes de baixar o arquivo.", 400);
+  }
+  if (documentIdCache && documentIdPedido && documentIdPedido !== documentIdCache) {
+    throw new MinutaServiceError("Documento da minuta inválido para esta proposta.", 400);
+  }
+
+  const exportUrl = urlExportarGoogleDocumento(documentId, formato);
+  let response: Response;
+  try {
+    response = await fetch(exportUrl, {
+      method: "GET",
+      redirect: "follow",
+      signal: AbortSignal.timeout(120_000),
+    });
+  } catch {
+    throw new MinutaServiceError("Não foi possível baixar o arquivo no Google Docs. Tente de novo.", 502);
+  }
+  if (!response.ok) {
+    throw new MinutaServiceError(
+      "Não foi possível baixar o arquivo no Google Docs. Confira o compartilhamento do documento e tente de novo.",
+      502,
+    );
+  }
+  const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
+  if (contentType.includes("text/html")) {
+    throw new MinutaServiceError(
+      "O Google Docs pediu login para exportar. Confira se a cópia da minuta está compartilhada com link e tente de novo.",
+      502,
+    );
+  }
+  const bytes = await response.arrayBuffer();
+  if (bytes.byteLength < 100) {
+    throw new MinutaServiceError("Arquivo da minuta veio vazio do Google Docs.", 502);
+  }
+  return {
+    bytes,
+    nomeArquivo: nomeArquivoMinuta(propostaId, formato),
+    contentType: MIME_MINUTA[formato],
+  };
+}
+
 async function postMinutaGoogleScript(corpo: Record<string, unknown>): Promise<MinutaScriptRespostaJson> {
   const { webAppUrl, token } = configWebAppMinuta();
   const timeoutMs = Number(process.env.MINUTA_GOOGLE_SCRIPT_TIMEOUT_MS?.trim() || 10 * 60 * 1000);

@@ -155,8 +155,10 @@ describe("config disparo whatsapp app_setting", () => {
       ...base,
       ativo: false,
       condominiosAtivos: [3, 1, 3, 1],
+      conexoesPorCondominio: { "1": "conn-a", "3": "conn-b", "9": "ignored" },
     });
     assert.deepEqual(config.condominiosAtivos, [1, 3]);
+    assert.deepEqual(config.conexoesPorCondominio, { "1": "conn-a", "3": "conn-b" });
     assert.equal(config.ativo, true);
   });
 });

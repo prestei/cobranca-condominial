@@ -1,6 +1,9 @@
 import type { Prisma } from "@prisma/client";
 import { getAppSetting, setAppSetting } from "@/lib/db/repositories/app-setting-repository";
-import { listarIdsCondominiosDisparoWhatsappAtivo } from "@/lib/integracao-whatsapp/condominio-disparo-whatsapp";
+import {
+  listarIdsCondominiosDisparoWhatsappAtivo,
+  mapaConexoesDisparoPorCondominio,
+} from "@/lib/integracao-whatsapp/condominio-disparo-whatsapp";
 import {
   CATALOGO_PROCESSOS_DISPARO_WHATSAPP,
   ORDEM_VARIAVEIS_DISPARO_WHATSAPP,
@@ -34,6 +37,8 @@ export type DisparoWhatsappConfig = {
   variaveisOrdem: string[];
   /** Vazio com `ativo` legado = todos os condomínios elegíveis; com itens = só os listados. */
   condominiosAtivos: number[];
+  /** Condomínio id (string) → connection id do assistente. */
+  conexoesPorCondominio: Record<string, string>;
   processoMensagemAtivo: string;
   mensagensPorProcesso: Record<string, MensagemDisparoProcesso>;
 };
@@ -64,6 +69,18 @@ function garantirCatalogoMensagensDisparo(
   return out;
 }
 
+function parseConexoesPorCondominio(raw: unknown): Record<string, string> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const out: Record<string, string> = {};
+  for (const [chave, valor] of Object.entries(raw as Record<string, unknown>)) {
+    const id = chave.trim();
+    const connectionId = typeof valor === "string" ? valor.trim() : "";
+    if (!id || !connectionId) continue;
+    out[id] = connectionId;
+  }
+  return out;
+}
+
 export function configPadraoDisparoWhatsapp(): DisparoWhatsappConfig {
   return {
     ativo: false,
@@ -72,6 +89,7 @@ export function configPadraoDisparoWhatsapp(): DisparoWhatsappConfig {
     languageCode: "pt_BR",
     variaveisOrdem: [...ORDEM_VARIAVEIS_DISPARO_WHATSAPP],
     condominiosAtivos: [],
+    conexoesPorCondominio: {},
     processoMensagemAtivo: PROCESSO_DISPARO_USADO_NA_FILA,
     mensagensPorProcesso: mensagensPorProcessoIniciais(),
   };
@@ -104,9 +122,16 @@ function normalizarVariaveisOrdem(ordem: string[]): string[] {
 /** Formato canônico antes de gravar em `app_setting`. */
 export function normalizarDisparoWhatsappConfig(config: DisparoWhatsappConfig): DisparoWhatsappConfig {
   const condominiosAtivos = parseCondominiosAtivos(config.condominiosAtivos);
+  const conexoesPorCondominio = parseConexoesPorCondominio(config.conexoesPorCondominio);
+  const conexoesFiltradas: Record<string, string> = {};
+  for (const id of condominiosAtivos) {
+    const connectionId = conexoesPorCondominio[String(id)];
+    if (connectionId) conexoesFiltradas[String(id)] = connectionId;
+  }
   const preparado = sincronizarCamposLegadoMensagem({
     ...config,
     condominiosAtivos,
+    conexoesPorCondominio: conexoesFiltradas,
     ativo: condominiosAtivos.length > 0,
     languageCode: config.languageCode.trim() || "pt_BR",
     variaveisOrdem: normalizarVariaveisOrdem(config.variaveisOrdem),
@@ -236,6 +261,9 @@ export function parseDisparoWhatsappConfig(raw: unknown): DisparoWhatsappConfig 
       ? ordem.map((item) => String(item).trim()).filter(Boolean)
       : base.variaveisOrdem,
     condominiosAtivos: parseCondominiosAtivos(row.condominiosAtivos ?? row.condominios_ativos),
+    conexoesPorCondominio: parseConexoesPorCondominio(
+      row.conexoesPorCondominio ?? row.conexoes_por_condominio,
+    ),
     processoMensagemAtivo,
     mensagensPorProcesso: parseMensagensPorProcesso(row.mensagensPorProcesso, {
       mensagem: mensagemLegado,
@@ -255,9 +283,11 @@ export function obterConfigDisparoWhatsappMemoria(): DisparoWhatsappConfig {
 export async function carregarConfigDisparoWhatsappDoPostgres(): Promise<DisparoWhatsappConfig> {
   const valor = await getAppSetting(CHAVE_APP_SETTING_DISPARO_WHATSAPP);
   const idsCondominios = await listarIdsCondominiosDisparoWhatsappAtivo();
+  const conexoesPorCondominio = await mapaConexoesDisparoPorCondominio();
   const config = normalizarDisparoWhatsappConfig({
     ...parseDisparoWhatsappConfig(valor),
     condominiosAtivos: idsCondominios,
+    conexoesPorCondominio,
   });
   configMemoria = config;
   return config;

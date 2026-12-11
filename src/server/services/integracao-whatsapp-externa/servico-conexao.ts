@@ -116,7 +116,7 @@ export async function concluirConexaoWhatsappExterna(payload: {
   );
 }
 
-export async function desconectarConexaoWhatsappExterna() {
+export async function desconectarConexaoWhatsappExterna(connectionId?: string) {
   exigirAssistenteConfigurado();
-  return chamarAssistente(() => desconectarWhatsappIntegracao());
+  return chamarAssistente(() => desconectarWhatsappIntegracao(connectionId));
 }

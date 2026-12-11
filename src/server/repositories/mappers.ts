@@ -97,6 +97,7 @@ export function mapCondominiumToCondominio(row: condominio): Condominio {
     delinquencyTrackingDays: row.dias_rastreamento_inadimplencia ?? null,
     issuedAmountsByMonth: parseIssuedAmountsJson(row.valores_emitidos_json),
     disparoWhatsappAtivo: row.disparo_whatsapp_ativo === true,
+    disparoWhatsappConnectionId: row.disparo_whatsapp_connection_id ?? null,
   };
 }
 

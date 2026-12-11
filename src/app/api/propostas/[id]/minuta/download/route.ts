@@ -1,10 +1,15 @@
 import { parsePropostaNegociacaoId } from "@/lib/api/parse-proposta-id";
 import { isErrorResponse, requireSession } from "@/lib/api/require-auth";
-import { MinutaServiceError, processarDownloadMinutaProposta, type MinutaDownloadFormato } from "@/lib/minutas/service";
+import {
+  baixarArquivoMinutaJaGerada,
+  MinutaServiceError,
+  processarDownloadMinutaProposta,
+  type MinutaDownloadFormato,
+} from "@/lib/minutas/service";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
-/** Redireciona para docs.google.com/export (arquivo não transita pelo servidor). */
+/** Gera o termo (Apps Script) ou devolve o arquivo já gerado como attachment (mesma guia). */
 export const maxDuration = 300;
 
 export async function GET(request: Request, context: RouteContext) {
@@ -22,8 +27,24 @@ export async function GET(request: Request, context: RouteContext) {
   const formatoParam = searchParams.get("formato")?.trim().toLowerCase();
   const formato: MinutaDownloadFormato = formatoParam === "pdf" ? "pdf" : "docx";
   const regenerar = ["1", "true", "sim"].includes(searchParams.get("regenerar")?.trim().toLowerCase() ?? "");
+  const somenteArquivo = ["1", "true", "sim"].includes(
+    searchParams.get("somenteArquivo")?.trim().toLowerCase() ?? "",
+  );
+  const documentId = searchParams.get("documentId")?.trim() || undefined;
 
   try {
+    if (somenteArquivo) {
+      const arquivo = await baixarArquivoMinutaJaGerada(session.userId, id, { formato, documentId });
+      return new Response(arquivo.bytes, {
+        status: 200,
+        headers: {
+          "Content-Type": arquivo.contentType,
+          "Content-Disposition": `attachment; filename="${arquivo.nomeArquivo.replace(/"/g, "")}"`,
+          "Cache-Control": "no-store",
+        },
+      });
+    }
+
     const resultado = await processarDownloadMinutaProposta(session.userId, id, {
       primeiroVencimento,
       vencimentoBoletoHonorarios,
@@ -31,7 +52,20 @@ export async function GET(request: Request, context: RouteContext) {
       regenerar,
     });
     if (resultado.modo === "google") {
-      return Response.redirect(resultado.links.exportUrl, 302);
+      const arquivo = await baixarArquivoMinutaJaGerada(session.userId, id, {
+        formato,
+        documentId: resultado.links.documentId || undefined,
+      });
+      return new Response(arquivo.bytes, {
+        status: 200,
+        headers: {
+          "Content-Type": arquivo.contentType,
+          "Content-Disposition": `attachment; filename="${(
+            resultado.links.fileName || arquivo.nomeArquivo
+          ).replace(/"/g, "")}"`,
+          "Cache-Control": "no-store",
+        },
+      });
     }
     const arquivo = resultado.arquivo;
     return new Response(arquivo.bytes, {

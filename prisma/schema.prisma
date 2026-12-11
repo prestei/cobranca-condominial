@@ -97,6 +97,8 @@ model condominio {
   dias_rastreamento_inadimplencia Int?
   valores_emitidos_json     String? @db.Text
   disparo_whatsapp_ativo  Boolean @default(false)
+  /// ID da conexão oficial no assistente WhatsApp (UUID) usada nos disparos deste condomínio.
+  disparo_whatsapp_connection_id String? @db.VarChar(64)
 
   unidades                 unidade[]
   debitos                 debito[]

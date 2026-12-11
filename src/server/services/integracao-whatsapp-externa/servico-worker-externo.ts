@@ -113,8 +113,12 @@ export async function despacharWorkerWhatsappExterno(
       }
       case "POST connection/signup/start":
         return Response.json(await iniciarCadastroWhatsappIntegracao());
-      case "POST connection/disconnect":
-        return Response.json(await desconectarWhatsappIntegracao());
+      case "POST connection/disconnect": {
+        const row = (body ?? {}) as Record<string, unknown>;
+        const connectionId =
+          typeof row.connection_id === "string" ? row.connection_id.trim() : undefined;
+        return Response.json(await desconectarWhatsappIntegracao(connectionId || undefined));
+      }
       case "POST connection/signup/progress": {
         const row = (body ?? {}) as Record<string, unknown>;
         const wabaId = typeof row.waba_id === "string" ? row.waba_id.trim() : "";
@@ -152,8 +156,8 @@ export async function despacharWorkerWhatsappExterno(
         );
       }
       case "POST messages": {
-        const itemsRaw = (body as { items?: unknown } | null)?.items;
-        const items = parseMessageItems(itemsRaw);
+        const row = (body ?? {}) as { items?: unknown; connection_id?: unknown };
+        const items = parseMessageItems(row.items);
         if (items.length === 0) {
           return Response.json(
             { error: "empty_batch", message: "Informe ao menos um item." },
@@ -167,7 +171,11 @@ export async function despacharWorkerWhatsappExterno(
           languageCode: item.languageCode ?? "pt_BR",
           components: item.components,
         }));
-        const result = await enviarMensagensIntegracaoWhatsapp(payload);
+        const connectionId =
+          typeof row.connection_id === "string" ? row.connection_id.trim() : undefined;
+        const result = await enviarMensagensIntegracaoWhatsapp(payload, {
+          connectionId: connectionId || undefined,
+        });
         return Response.json(result);
       }
       default:
