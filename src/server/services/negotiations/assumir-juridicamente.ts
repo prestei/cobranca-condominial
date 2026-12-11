@@ -42,7 +42,7 @@ function motivoAssuncao(proposta: PropostaNegociacao, parcelasVencidas: number):
 
 export async function assumirJuridicamenteNegociacao(
   userId: number,
-  propostaId: string,
+  propostaId: number,
   meta?: { ip?: string; userAgent?: string },
 ): Promise<{ proposta: PropostaNegociacao; encaminhamentoId: string }> {
   const perm = await resolverPermissoesUsuario(userId);

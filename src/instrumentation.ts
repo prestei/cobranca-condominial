@@ -31,7 +31,4 @@ export async function register() {
 
   const { hidratarConfigDisparoWhatsappDoPostgres } = await import("@/lib/integracao-whatsapp/config");
   await hidratarConfigDisparoWhatsappDoPostgres();
-
-  const { agendarJobDisparoWhatsappPeriodico } = await import("@/lib/integracao-whatsapp/job-candidatos");
-  agendarJobDisparoWhatsappPeriodico();
 }

@@ -12,6 +12,8 @@ py deploy/vps.py sync | status | preflight
 
 Config em **`.env`** na raiz do projeto.
 
+No auto-deploy pelo GitHub Actions, cadastre também os secrets **`MINUTA_GOOGLE_SCRIPT_TOKEN`** e **`MINUTA_GOOGLE_SCRIPT_WEB_APP_URL`** (mesmos valores do `.env` local / Apps Script), além de `VPS_*` e WhatsApp.
+
 ## Na VPS
 
 ```bash

@@ -17,6 +17,7 @@ import { usePermissao } from "@/hooks/use-permissao";
 import { calcularResumoAcordo } from "@/lib/acordos/resumo";
 import { propostaAcordoQuitado } from "@/lib/negociacoes/helpers";
 import { pendingAgreementPipelineStep } from "@/shared/lib/agreement-pipeline";
+import { parsePropostaNegociacaoId } from "@/lib/api/parse-proposta-id";
 import { resolverPerfilOperacional } from "@/lib/perfil-operacional";
 
 function NegociacoesPageContent() {
@@ -46,7 +47,10 @@ function NegociacoesPageContent() {
 
   const [visao, setVisao] = useState<"condominio" | "geral">("condominio");
 
-  const propostaSelecionadaId = searchParams?.get("proposta")?.trim() || null;
+  const propostaSelecionadaId = (() => {
+    const raw = searchParams?.get("proposta")?.trim();
+    return raw ? parsePropostaNegociacaoId(raw) : null;
+  })();
   const carregar = useCallback(async () => {
     if (!podeLer) {
       setPropostas([]);
@@ -75,9 +79,9 @@ function NegociacoesPageContent() {
   }, [podeLer, status]);
 
   const selecionarProposta = useCallback(
-    (id: string | null) => {
+    (id: number | null) => {
       const params = new URLSearchParams(searchParams?.toString() ?? "");
-      if (id) params.set("proposta", id);
+      if (id) params.set("proposta", String(id));
       else params.delete("proposta");
       const qs = params.toString();
       router.replace(qs ? `/negociacoes?${qs}` : "/negociacoes", { scroll: false });
@@ -100,7 +104,7 @@ function NegociacoesPageContent() {
   }, [podeCriar, router, searchParams]);
 
   const resumoPorProposta = useMemo(() => {
-    const mapa = new Map<string, ReturnType<typeof calcularResumoAcordo>>();
+    const mapa = new Map<number, ReturnType<typeof calcularResumoAcordo>>();
     for (const proposta of propostas) {
       if (proposta.status !== "Aceita") continue;
       const parcelas = cadastros.parcelasAcordo.filter((item) => item.propostaId === proposta.id);

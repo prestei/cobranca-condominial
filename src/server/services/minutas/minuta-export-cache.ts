@@ -28,11 +28,11 @@ export function cacheMinutaAindaValida(proposta: PropostaNegociacao): boolean {
 
 export function montarLinksExportMinuta(
   documentId: string,
-  propostaId: string,
+  propostaId: number,
   formato: MinutaDownloadFormato,
   tituloBase?: string,
 ): MinutaExportLinks {
-  const titulo = tituloBase?.trim() || `termo-acordo-${propostaId.slice(0, 8)}`;
+  const titulo = tituloBase?.trim() || `termo-acordo-${propostaId}`;
   const ext = formato === "pdf" ? ".pdf" : ".docx";
   const fileName = titulo.toLowerCase().endsWith(ext) ? titulo : `${titulo}${ext}`;
   return {

@@ -563,6 +563,8 @@ export type TableAction = {
   destructive?: boolean;
   /** Rótulo de grupo no menu (não clicável). */
   section?: boolean;
+  /** Ação da unidade inteira: no menu agrupado por lançamento aparece uma vez. */
+  escopo?: "unidade";
 };
 
 type TableActionsButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "type" | "children"> & {
@@ -598,18 +600,23 @@ export function TableActionsButton({
     function place() {
       if (!button || !menu) return;
       const buttonRect = button.getBoundingClientRect();
+      const gap = 4;
+      const margin = 8;
+      const spaceBelow = window.innerHeight - buttonRect.bottom - gap - margin;
+      const spaceAbove = buttonRect.top - gap - margin;
+      const openUp = spaceBelow < 220 && spaceAbove > spaceBelow;
+      const available = Math.max(120, openUp ? spaceAbove : spaceBelow);
+      menu.style.maxHeight = `${Math.min(available, window.innerHeight - margin * 2)}px`;
       const menuHeight = menu.offsetHeight;
       const menuWidth = menu.offsetWidth;
-      const gap = 4;
-      const spaceBelow = window.innerHeight - buttonRect.bottom;
-      const openUp = spaceBelow < menuHeight + gap && buttonRect.top > spaceBelow;
-      const top = openUp ? buttonRect.top - gap - menuHeight : buttonRect.bottom + gap;
+      const top = openUp
+        ? Math.max(margin, buttonRect.top - gap - menuHeight)
+        : Math.min(buttonRect.bottom + gap, window.innerHeight - margin - menuHeight);
       let left = buttonRect.right - menuWidth;
-      const minLeft = 8;
-      const maxLeft = window.innerWidth - menuWidth - 8;
-      if (left < minLeft) left = minLeft;
-      if (left > maxLeft) left = Math.max(minLeft, maxLeft);
-      menu.style.top = `${Math.max(8, top)}px`;
+      const maxLeft = window.innerWidth - menuWidth - margin;
+      if (left < margin) left = margin;
+      if (left > maxLeft) left = Math.max(margin, maxLeft);
+      menu.style.top = `${top}px`;
       menu.style.left = `${left}px`;
     }
 
@@ -705,14 +712,14 @@ export function TableActionsButton({
               role="menu"
               aria-label={label}
               onKeyDown={onMenuKeyDown}
-              className="fixed z-40 min-w-40 overflow-hidden rounded-lg border border-border-subtle bg-surface-card py-xs shadow-popover"
+              className="fixed z-[70] flex w-max min-w-44 max-w-[min(24rem,calc(100vw-1rem))] flex-col overflow-x-hidden overflow-y-auto overscroll-contain rounded-lg border border-border-subtle bg-surface-card py-xs shadow-popover"
             >
               {actions?.map((action, index) =>
                 action.section ? (
                   <div
                     key={`${index}-${action.label}`}
                     role="presentation"
-                    className={`truncate px-md py-xs text-label-sm font-semibold uppercase tracking-wide text-on-surface-variant ${
+                    className={`shrink-0 truncate px-md py-xs text-label-sm font-semibold uppercase tracking-wide text-on-surface-variant ${
                       index > 0 ? "mt-xs border-t border-border-subtle pt-sm" : ""
                     }`}
                   >
@@ -723,7 +730,7 @@ export function TableActionsButton({
                     key={`${index}-${action.label}`}
                     type="button"
                     role="menuitem"
-                    className={`flex min-h-11 w-full cursor-pointer items-center gap-sm px-md text-left text-body-md hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brass ${
+                    className={`flex min-h-11 shrink-0 cursor-pointer items-center gap-sm whitespace-nowrap px-md text-left text-body-md hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brass ${
                       action.destructive ? "text-status-critical" : "text-on-surface"
                     }`}
                     onClick={() => {

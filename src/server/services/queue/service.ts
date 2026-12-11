@@ -12,12 +12,7 @@ import {
   situacaoRetorno,
 } from "@/data/catalogo";
 import { situacaoOperacionalFila } from "@/lib/fila/fila-helpers";
-import {
-  consolidarUltimoAtendimentoUnidade,
-  propostaEmFluxoAtendimento,
-  resumoNegociacaoFilaUnidade,
-} from "@/shared/lib/negociacao-fila-reflexo";
-import { repararEspelhosAtendimentoPropostasEmFluxo } from "@/lib/negociacoes/atendimento-sync";
+import { consolidarUltimoAtendimentoUnidade, resumoNegociacaoFilaUnidade } from "@/shared/lib/negociacao-fila-reflexo";
 import { atendimentoComRetornoAberto } from "@/lib/fila/fila-helpers";
 import { unidadeElegivelFilaAtendimento } from "@/lib/fila/fila-helpers";
 import { debitoInadimplenciaAtiva } from "@/lib/debitos/operational-situation";
@@ -238,18 +233,8 @@ function ordenarFila(cadastros: Cadastros, lista: FilaCobrancaItem[], filtros?: 
 }
 
 export async function listarFilaCobranca(userId: number, filtros?: FilaCobrancaFiltros): Promise<FilaCobrancaItem[]> {
-  let cadastros = await loadFullOperationalCadastros();
+  const cadastros = await loadFullOperationalCadastros();
   const unidades = unidadesBase(cadastros, userId);
-  const idsUnidadesFila = new Set(unidades.map((item) => item.id));
-  const propostasReparo = cadastros.propostasNegociacao.filter(
-    (item) => idsUnidadesFila.has(item.unidadeId) && propostaEmFluxoAtendimento(item.status),
-  );
-  if (propostasReparo.length > 0) {
-    const reparados = await repararEspelhosAtendimentoPropostasEmFluxo(propostasReparo);
-    if (reparados > 0) {
-      cadastros = await loadFullOperationalCadastros();
-    }
-  }
   const base = unidades.map((u) => montarItem(cadastros, u));
   return ordenarFila(cadastros, aplicarFiltros(cadastros, base, filtros, userId), filtros);
 }

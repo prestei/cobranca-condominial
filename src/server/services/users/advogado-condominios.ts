@@ -7,7 +7,7 @@ import { listRoles } from "@/lib/db/repositories/identity-repository";
 export async function condominiosDoAdvogado(nomeAdvogado: string): Promise<Condominio[]> {
   const alvo = nomeAdvogado.trim();
   if (!alvo) return [];
-  const rows = await prisma.condominium.findMany({ orderBy: { id: "asc" } });
+  const rows = await prisma.condominio.findMany({ orderBy: { id: "asc" } });
   return rows.map(mapCondominiumToCondominio).filter((item) => item.advogados.includes(alvo));
 }
 
@@ -33,7 +33,7 @@ export async function sincronizarCondominiosAdvogado(
   if (!nome) return;
 
   const alvo = new Set(condominioIds.filter((id) => Number.isFinite(id) && id > 0));
-  const rows = await prisma.condominium.findMany({ orderBy: { id: "asc" } });
+  const rows = await prisma.condominio.findMany({ orderBy: { id: "asc" } });
   const condominios = rows.map(mapCondominiumToCondominio);
   const anteriores = condominios.filter((item) => item.advogados.includes(nome)).map((item) => item.id);
 
@@ -49,9 +49,9 @@ export async function sincronizarCondominiosAdvogado(
     } else {
       continue;
     }
-    await prisma.condominium.update({
+    await prisma.condominio.update({
       where: { id: row.id },
-      data: { lawyersJson: JSON.stringify(advogados) },
+      data: { advogados_json: JSON.stringify(advogados) },
     });
   }
 

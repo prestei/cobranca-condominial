@@ -21,78 +21,78 @@ const SENHA_INICIAL_HASH = "$2b$12$i28E0e.k2Ld.FSrys.myW.0bPQ/a9quiTz07iVchW67QF
 /** bcrypt de `prestei2026*` — conta administrativa Prestei. */
 const SENHA_PRESTEI_HASH = "$2b$12$xQjN8IDIGP.9koICKnuNGuhUKPhLfANDS31Oaw7eSO.VpTah5POry";
 
-function hashSenhaInicialUsuario(code: string) {
-  return code === "PRESTEI" ? SENHA_PRESTEI_HASH : SENHA_INICIAL_HASH;
+function hashSenhaInicialUsuario(codigo: string) {
+  return codigo === "PRESTEI" ? SENHA_PRESTEI_HASH : SENHA_INICIAL_HASH;
 }
 
 const ROLES = [
   {
     id: 1,
-    name: "Administrador",
-    description: "Cadastros, relatórios, exportações e correção de registros.",
-    permissionJson: PERMISSAO_JSON_ADMIN,
-    active: true,
+    nome: "Administrador",
+    descricao: "Cadastros, relatórios, exportações e correção de registros.",
+    permissao_json: PERMISSAO_JSON_ADMIN,
+    ativo: true,
   },
   {
     id: 2,
-    name: "Atendente",
-    description: "Registra atendimentos e acompanha os próprios retornos.",
-    permissionJson: PERMISSAO_JSON_ATENDENTE,
-    active: true,
+    nome: "Atendente",
+    descricao: "Registra atendimentos e acompanha os próprios retornos.",
+    permissao_json: PERMISSAO_JSON_ATENDENTE,
+    ativo: true,
   },
   {
     id: 3,
-    name: "Advogado",
-    description: "Consulta relatórios e o histórico dos condomínios sob sua responsabilidade.",
-    permissionJson: PERMISSAO_JSON_ADVOGADO,
-    active: true,
+    nome: "Advogado",
+    descricao: "Consulta relatórios e o histórico dos condomínios sob sua responsabilidade.",
+    permissao_json: PERMISSAO_JSON_ADVOGADO,
+    ativo: true,
   },
 ] as const;
 
 const USERS = [
   {
     id: 1,
-    code: "MILENA",
-    reCode: "RE-10001",
-    roleId: 1,
-    name: "Milena Oliveira Silva",
-    phone: "75999651216 / 71983837171",
+    codigo: "MILENA",
+    codigo_re: "RE-10001",
+    cargo_id: 1,
+    nome: "Milena Oliveira Silva",
+    telefone: "75999651216 / 71983837171",
     email: "dcjorgeadv@gmail.com",
   },
   {
     id: 2,
-    code: "RAQUEL",
-    reCode: "RE-10002",
-    roleId: 2,
-    name: "Raquel Elaine de Jesus Santos",
-    phone: "75999651216 / 71983837171",
+    codigo: "RAQUEL",
+    codigo_re: "RE-10002",
+    cargo_id: 2,
+    nome: "Raquel Elaine de Jesus Santos",
+    telefone: "75999651216 / 71983837171",
     email: "dcjorgeadv@gmail.com",
   },
   {
     id: 3,
-    code: "TATIANE",
-    reCode: "RE-10003",
-    roleId: 2,
-    name: "Tatiane Trindade Silva",
-    phone: "75999651216 / 71983837171",
+    codigo: "TATIANE",
+    codigo_re: "RE-10003",
+    cargo_id: 2,
+    nome: "Tatiane Trindade Silva",
+    telefone: "75999651216 / 71983837171",
     email: "dcjorgeadv@gmail.com",
   },
   {
     id: 4,
-    code: "TIFANE",
-    reCode: "RE-10004",
-    roleId: 2,
-    name: "Tifane Mikelly da Silva Brandão",
-    phone: "75999651216 / 71983837171",
+    codigo: "TIFANE",
+    codigo_re: "RE-10004",
+    cargo_id: 2,
+    nome: "Tifane Mikelly da Silva Brandão",
+    telefone: "75999651216 / 71983837171",
     email: "dcjorgeadv@gmail.com",
   },
   {
     id: 5,
-    code: "PRESTEI",
-    reCode: "RE-10005",
-    roleId: 1,
-    name: "Prestei",
-    phone: null,
+    codigo: "PRESTEI",
+    codigo_re: "RE-10005",
+    cargo_id: 1,
+    nome: "Prestei",
+    telefone: null,
     email: null,
   },
 ] as const;
@@ -108,64 +108,64 @@ if (!MINUTA_PADRAO_GOOGLE_DOCUMENT_ID) {
 
 async function alinharSequences() {
   await prisma.$executeRawUnsafe(
-    `SELECT setval(pg_get_serial_sequence('role', 'id'), GREATEST((SELECT MAX(id) FROM role), 1))`,
+    `SELECT setval(pg_get_serial_sequence('cargo', 'id'), GREATEST((SELECT MAX(id) FROM cargo), 1))`,
   );
   await prisma.$executeRawUnsafe(
-    `SELECT setval(pg_get_serial_sequence('"user"', 'id'), GREATEST((SELECT MAX(id) FROM "user"), 1))`,
+    `SELECT setval(pg_get_serial_sequence('usuario', 'id'), GREATEST((SELECT MAX(id) FROM usuario), 1))`,
   );
 }
 
 async function main() {
   for (const role of ROLES) {
-    await prisma.role.upsert({
+    await prisma.cargo.upsert({
       where: { id: role.id },
       create: role,
       update: {
-        name: role.name,
-        description: role.description,
-        permissionJson: role.permissionJson,
-        active: role.active,
+        nome: role.nome,
+        descricao: role.descricao,
+        permissao_json: role.permissao_json,
+        ativo: role.ativo,
       },
     });
   }
 
   for (const user of USERS) {
-    const password = hashSenhaInicialUsuario(user.code);
-    await prisma.user.upsert({
+    const senha = hashSenhaInicialUsuario(user.codigo);
+    await prisma.usuario.upsert({
       where: { id: user.id },
       create: {
         ...user,
-        password,
-        active: true,
+        senha,
+        ativo: true,
       },
       update: {
-        code: user.code,
-        reCode: user.reCode,
-        roleId: user.roleId,
-        name: user.name,
-        phone: user.phone,
+        codigo: user.codigo,
+        codigo_re: user.codigo_re,
+        cargo_id: user.cargo_id,
+        nome: user.nome,
+        telefone: user.telefone,
         email: user.email,
-        password,
-        active: true,
+        senha,
+        ativo: true,
       },
     });
   }
 
-  await prisma.agreementMinutaTemplate.upsert({
+  await prisma.acordo_modelo_minuta.upsert({
     where: { id: MINUTA_PADRAO_FABRICA_ID },
     create: {
       id: MINUTA_PADRAO_FABRICA_ID,
-      title: "Termo de acordo extrajudicial e confissão de dívida",
-      type: "termo_acordo_extrajudicial",
-      googleDocumentId: MINUTA_PADRAO_GOOGLE_DOCUMENT_ID,
-      isDefault: true,
-      createdById: 1,
+      titulo: "Termo de acordo extrajudicial e confissão de dívida",
+      tipo: "termo_acordo_extrajudicial",
+      id_documento_google: MINUTA_PADRAO_GOOGLE_DOCUMENT_ID,
+      padrao: true,
+      criado_por_id: 1,
     },
     update: {
-      title: "Termo de acordo extrajudicial e confissão de dívida",
-      type: "termo_acordo_extrajudicial",
-      googleDocumentId: MINUTA_PADRAO_GOOGLE_DOCUMENT_ID,
-      isDefault: true,
+      titulo: "Termo de acordo extrajudicial e confissão de dívida",
+      tipo: "termo_acordo_extrajudicial",
+      id_documento_google: MINUTA_PADRAO_GOOGLE_DOCUMENT_ID,
+      padrao: true,
     },
   });
 

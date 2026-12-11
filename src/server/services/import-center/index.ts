@@ -44,7 +44,7 @@ export {
 } from "@/lib/importacao-centro/normalizacao-campos";
 export { inconsistenciasDeNormalizacao } from "@/lib/importacao-centro/inconsistencias-normalizacao";
 export { validarEntradaLeitura } from "@/lib/importacao-centro/validacao";
-export { marcarDuplicidadesNoArquivo, contarPorSituacao } from "@/lib/importacao-centro/duplicidades";
+export { contarPorSituacao, linhasParseadasParaConferencia } from "@/lib/importacao-centro/conferencia";
 export {
   detectarDuplicidadeDebito,
   detectarDuplicidadeCondominio,
@@ -55,7 +55,12 @@ export {
   type DecisaoLinhaImportacao,
   type ConflitoImportacaoLinha,
 } from "@/lib/importacao-centro/detecao-duplicidades";
-export { conferirLinhasComBase, montarPreview, pipelineConferencia, montarContadores } from "@/lib/importacao-centro/conferencia";
+export {
+  conferirLinhasComBase,
+  montarPreview,
+  pipelineConferencia,
+  montarContadores,
+} from "@/lib/importacao-centro/conferencia";
 export {
   contarPreVisualizacao,
   indicadorLinhaPreVisualizacao,

@@ -17,10 +17,8 @@ export type ResumoAprovacaoImportacao = {
   registrosValidos: number;
   registrosAtencao: number;
   registrosErro: number;
-  /** Já existentes no cadastro (escopo) — não inclui linhas repetidas só no arquivo. */
+  /** Já existentes no cadastro (escopo). */
   seraoIgnorados: number;
-  /** Mesma chave repetida no arquivo enviado; não compara com a base. */
-  seraoDuplicadosNoArquivo: number;
   /** Linhas em conflito com a base (diferença em valor ou chave); não gravam sem decisão na confirmação. */
   seraoEmRevisao: number;
   seraoAtualizados: number;

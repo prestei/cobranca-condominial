@@ -1,82 +1,22 @@
--- Migration inicial única: schema completo alinhado a prisma/schema.prisma.
--- Consolidação das migrations incrementais (sem ADD COLUMN / DROP / UPDATE / repair).
--- FKs definidas como CONSTRAINT no CREATE TABLE.
+-- Migração inicial única: espelha prisma/schema.prisma (PT, sem @map).
+-- Banco novo: `prisma migrate deploy`. Sem renomeações incrementais.
 
 -- CreateSchema
 CREATE SCHEMA IF NOT EXISTS "public";
 
 -- CreateTable
-CREATE TABLE "app_setting" (
-    "chave" VARCHAR(128) NOT NULL,
-    "valor" JSONB NOT NULL,
-    "atualizado_em" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-
-    CONSTRAINT "app_setting_pkey" PRIMARY KEY ("chave")
-);
-
--- CreateTable
-CREATE TABLE "condominium" (
-    "id" SERIAL NOT NULL,
-    "nome" VARCHAR(255),
-    "identificador_externo" VARCHAR(255),
-    "status" VARCHAR(32) NOT NULL DEFAULT 'Ativo',
-    "advogados_json" TEXT,
-    "administradora" VARCHAR(255),
-    "estado" VARCHAR(255),
-    "cidade" VARCHAR(255),
-    "cep" VARCHAR(255),
-    "logradouro" VARCHAR(255),
-    "numero" TEXT,
-    "complemento" VARCHAR(255),
-    "observacao" TEXT,
-    "delinquency_tracking_days" INTEGER,
-    "issued_amounts_json" TEXT,
-
-    CONSTRAINT "condominium_pkey" PRIMARY KEY ("id")
-);
-
--- CreateTable
-CREATE TABLE "responsible_party" (
-    "id" SERIAL NOT NULL,
-    "nome" VARCHAR(255) NOT NULL,
-    "cpf_cnpj" VARCHAR(64) NOT NULL,
-    "tipo_pessoa" VARCHAR(32) NOT NULL,
-    "telefone" VARCHAR(64),
-    "whatsapp" VARCHAR(64),
-    "email" VARCHAR(255),
-    "endereco" TEXT,
-    "observacoes" TEXT,
-
-    CONSTRAINT "responsible_party_pkey" PRIMARY KEY ("id")
-);
-
--- CreateTable
-CREATE TABLE "role" (
+CREATE TABLE "cargo" (
     "id" SERIAL NOT NULL,
     "nome" VARCHAR(255),
     "descricao" VARCHAR(255),
     "permissao_json" TEXT,
     "ativo" BOOLEAN NOT NULL DEFAULT true,
 
-    CONSTRAINT "role_pkey" PRIMARY KEY ("id")
+    CONSTRAINT "cargo_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
-CREATE TABLE "unit" (
-    "id" SERIAL NOT NULL,
-    "condominio_id" INTEGER NOT NULL,
-    "identificacao" VARCHAR(64) NOT NULL,
-    "bloco" VARCHAR(64),
-    "tipo" VARCHAR(64) NOT NULL,
-    "status" VARCHAR(32) NOT NULL DEFAULT 'Ativa',
-    "situacao" VARCHAR(64) NOT NULL DEFAULT 'Sem cobrança',
-
-    CONSTRAINT "unit_pkey" PRIMARY KEY ("id"),
-    CONSTRAINT "unit_condominio_id_fkey" FOREIGN KEY ("condominio_id") REFERENCES "condominium"("id") ON DELETE RESTRICT ON UPDATE CASCADE
-);
-
--- CreateTable
-CREATE TABLE "user" (
+CREATE TABLE "usuario" (
     "id" SERIAL NOT NULL,
     "codigo" VARCHAR(32) NOT NULL,
     "cargo_id" INTEGER,
@@ -88,14 +28,66 @@ CREATE TABLE "user" (
     "senha" VARCHAR(255),
     "codigo_re" VARCHAR(16),
     "ativo" BOOLEAN NOT NULL DEFAULT true,
-    "avatar" TEXT,
+    "foto_perfil" TEXT,
+    "ultimo_acesso_em" TIMESTAMP(3),
 
-    CONSTRAINT "user_pkey" PRIMARY KEY ("id"),
-    CONSTRAINT "user_cargo_id_fkey" FOREIGN KEY ("cargo_id") REFERENCES "role"("id") ON DELETE SET NULL ON UPDATE CASCADE
+    CONSTRAINT "usuario_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "usuario_cargo_id_fkey" FOREIGN KEY ("cargo_id") REFERENCES "cargo"("id") ON DELETE SET NULL ON UPDATE CASCADE
 );
 
 -- CreateTable
-CREATE TABLE "unit_responsible_party" (
+CREATE TABLE "condominio" (
+    "id" SERIAL NOT NULL,
+    "nome" VARCHAR(255),
+    "identificador_externo" VARCHAR(255),
+    "situacao" VARCHAR(32) NOT NULL DEFAULT 'Ativo',
+    "advogados_json" TEXT,
+    "administradora" VARCHAR(255),
+    "estado" VARCHAR(255),
+    "cidade" VARCHAR(255),
+    "cep" VARCHAR(255),
+    "logradouro" VARCHAR(255),
+    "numero" TEXT,
+    "complemento" VARCHAR(255),
+    "observacao" TEXT,
+    "dias_rastreamento_inadimplencia" INTEGER,
+    "valores_emitidos_json" TEXT,
+    "disparo_whatsapp_ativo" BOOLEAN NOT NULL DEFAULT false,
+
+    CONSTRAINT "condominio_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "unidade" (
+    "id" SERIAL NOT NULL,
+    "condominio_id" INTEGER NOT NULL,
+    "identificacao" VARCHAR(64) NOT NULL,
+    "bloco" VARCHAR(64),
+    "tipo" VARCHAR(64) NOT NULL,
+    "situacao_unidade" VARCHAR(32) NOT NULL DEFAULT 'Ativa',
+    "situacao" VARCHAR(64) NOT NULL DEFAULT 'Sem cobrança',
+
+    CONSTRAINT "unidade_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "unidade_condominio_id_fkey" FOREIGN KEY ("condominio_id") REFERENCES "condominio"("id") ON DELETE RESTRICT ON UPDATE CASCADE
+);
+
+-- CreateTable
+CREATE TABLE "responsavel" (
+    "id" SERIAL NOT NULL,
+    "nome" VARCHAR(255) NOT NULL,
+    "cpf_cnpj" VARCHAR(64) NOT NULL,
+    "tipo_pessoa" VARCHAR(32) NOT NULL,
+    "telefone" VARCHAR(64),
+    "telefone_whatsapp" VARCHAR(64),
+    "email" VARCHAR(255),
+    "endereco" TEXT,
+    "observacoes" TEXT,
+
+    CONSTRAINT "responsavel_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "unidade_responsavel" (
     "id" SERIAL NOT NULL,
     "unidade_id" INTEGER NOT NULL,
     "responsavel_id" INTEGER NOT NULL,
@@ -103,49 +95,13 @@ CREATE TABLE "unit_responsible_party" (
     "principal" BOOLEAN DEFAULT true,
     "observacoes" TEXT,
 
-    CONSTRAINT "unit_responsible_party_pkey" PRIMARY KEY ("id"),
-    CONSTRAINT "unit_responsible_party_unidade_id_fkey" FOREIGN KEY ("unidade_id") REFERENCES "unit"("id") ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT "unit_responsible_party_responsavel_id_fkey" FOREIGN KEY ("responsavel_id") REFERENCES "responsible_party"("id") ON DELETE CASCADE ON UPDATE CASCADE
+    CONSTRAINT "unidade_responsavel_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "unidade_responsavel_unidade_id_fkey" FOREIGN KEY ("unidade_id") REFERENCES "unidade"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "unidade_responsavel_responsavel_id_fkey" FOREIGN KEY ("responsavel_id") REFERENCES "responsavel"("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
 
 -- CreateTable
-CREATE TABLE "audit_log" (
-    "id" SERIAL NOT NULL,
-    "usuario_id" INTEGER,
-    "entidade" VARCHAR(64) NOT NULL,
-    "registro_id" VARCHAR(64),
-    "acao" VARCHAR(32) NOT NULL,
-    "dados_anteriores" TEXT,
-    "dados_novos" TEXT,
-    "campos_alterados" TEXT,
-    "ip" VARCHAR(64),
-    "user_agent" TEXT,
-    "data_hora" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-
-    CONSTRAINT "audit_log_pkey" PRIMARY KEY ("id"),
-    CONSTRAINT "audit_log_usuario_id_fkey" FOREIGN KEY ("usuario_id") REFERENCES "user"("id") ON DELETE SET NULL ON UPDATE CASCADE
-);
-
--- CreateTable
-CREATE TABLE "collection_assignment" (
-    "id" SERIAL NOT NULL,
-    "unidade_id" INTEGER NOT NULL,
-    "atendente_id" INTEGER NOT NULL,
-    "atribuido_por_id" INTEGER NOT NULL,
-    "atribuido_em" TIMESTAMP(3) NOT NULL,
-    "encerrado_em" TIMESTAMP(3),
-    "motivo" TEXT,
-    "anterior_atendente_id" INTEGER,
-
-    CONSTRAINT "collection_assignment_pkey" PRIMARY KEY ("id"),
-    CONSTRAINT "collection_assignment_unidade_id_fkey" FOREIGN KEY ("unidade_id") REFERENCES "unit"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "collection_assignment_atendente_id_fkey" FOREIGN KEY ("atendente_id") REFERENCES "user"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "collection_assignment_atribuido_por_id_fkey" FOREIGN KEY ("atribuido_por_id") REFERENCES "user"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "collection_assignment_anterior_atendente_id_fkey" FOREIGN KEY ("anterior_atendente_id") REFERENCES "user"("id") ON DELETE SET NULL ON UPDATE CASCADE
-);
-
--- CreateTable
-CREATE TABLE "debt" (
+CREATE TABLE "debito" (
     "id" SERIAL NOT NULL,
     "condominio_id" INTEGER NOT NULL,
     "unidade_id" INTEGER NOT NULL,
@@ -157,8 +113,9 @@ CREATE TABLE "debt" (
     "multa" DECIMAL(12,2),
     "juros" DECIMAL(12,2),
     "correcao" DECIMAL(12,2),
+    "honorarios" DECIMAL(12,2),
     "valor_atualizado" DECIMAL(12,2),
-    "status" VARCHAR(32) NOT NULL,
+    "situacao" VARCHAR(32) NOT NULL,
     "data_pagamento" DATE,
     "valor_pago" DECIMAL(12,2),
     "origem" VARCHAR(64),
@@ -173,20 +130,71 @@ CREATE TABLE "debt" (
     "situacao_operacional_alterada_em" TIMESTAMP(3),
     "usuario_situacao_operacional_id" INTEGER,
 
-    CONSTRAINT "debt_pkey" PRIMARY KEY ("id"),
-    CONSTRAINT "debt_condominio_id_fkey" FOREIGN KEY ("condominio_id") REFERENCES "condominium"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "debt_unidade_id_fkey" FOREIGN KEY ("unidade_id") REFERENCES "unit"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "debt_usuario_situacao_operacional_id_fkey" FOREIGN KEY ("usuario_situacao_operacional_id") REFERENCES "user"("id") ON DELETE SET NULL ON UPDATE CASCADE
+    CONSTRAINT "debito_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "debito_condominio_id_fkey" FOREIGN KEY ("condominio_id") REFERENCES "condominio"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "debito_unidade_id_fkey" FOREIGN KEY ("unidade_id") REFERENCES "unidade"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "debito_usuario_situacao_operacional_id_fkey" FOREIGN KEY ("usuario_situacao_operacional_id") REFERENCES "usuario"("id") ON DELETE SET NULL ON UPDATE CASCADE
 );
 
 -- CreateTable
-CREATE TABLE "import" (
+CREATE TABLE "quitacao_debito" (
+    "id" SERIAL NOT NULL,
+    "debito_id" INTEGER NOT NULL,
+    "unidade_id" INTEGER NOT NULL,
+    "quitado_em" TIMESTAMP(3) NOT NULL,
+    "valor_pago" DECIMAL(12,2) NOT NULL,
+    "proposta_id" VARCHAR(64),
+    "confirmado_por_usuario_id" INTEGER,
+    "situacao_unidade_antes" VARCHAR(64),
+    "situacao_unidade_depois" VARCHAR(64),
+    "origem" VARCHAR(32) NOT NULL,
+    "observacoes" TEXT,
+
+    CONSTRAINT "quitacao_debito_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "quitacao_debito_debito_id_fkey" FOREIGN KEY ("debito_id") REFERENCES "debito"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "quitacao_debito_unidade_id_fkey" FOREIGN KEY ("unidade_id") REFERENCES "unidade"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "quitacao_debito_proposta_id_fkey" FOREIGN KEY ("proposta_id") REFERENCES "proposta_negociacao"("id") ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT "quitacao_debito_confirmado_por_usuario_id_fkey" FOREIGN KEY ("confirmado_por_usuario_id") REFERENCES "usuario"("id") ON DELETE SET NULL ON UPDATE CASCADE
+);
+
+-- CreateTable
+CREATE TABLE "debito_hist_situacao" (
+    "id" SERIAL NOT NULL,
+    "debito_id" INTEGER NOT NULL,
+    "situacao_anterior" VARCHAR(32),
+    "situacao_nova" VARCHAR(32) NOT NULL,
+    "usuario_id" INTEGER,
+    "alterado_em" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "observacoes" TEXT,
+
+    CONSTRAINT "debito_hist_situacao_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "debito_hist_situacao_debito_id_fkey" FOREIGN KEY ("debito_id") REFERENCES "debito"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "debito_hist_situacao_usuario_id_fkey" FOREIGN KEY ("usuario_id") REFERENCES "usuario"("id") ON DELETE SET NULL ON UPDATE CASCADE
+);
+
+-- CreateTable
+CREATE TABLE "unidade_periodo_inadimplencia" (
+    "id" SERIAL NOT NULL,
+    "unidade_id" INTEGER NOT NULL,
+    "inicio_em" DATE NOT NULL,
+    "fim_em" DATE,
+    "usuario_abertura_id" INTEGER,
+    "usuario_encerramento_id" INTEGER,
+
+    CONSTRAINT "unidade_periodo_inadimplencia_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "unidade_periodo_inadimplencia_unidade_id_fkey" FOREIGN KEY ("unidade_id") REFERENCES "unidade"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "unidade_periodo_inadimplencia_usuario_abertura_id_fkey" FOREIGN KEY ("usuario_abertura_id") REFERENCES "usuario"("id") ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT "unidade_periodo_inadimplencia_usuario_encerramento_id_fkey" FOREIGN KEY ("usuario_encerramento_id") REFERENCES "usuario"("id") ON DELETE SET NULL ON UPDATE CASCADE
+);
+
+-- CreateTable
+CREATE TABLE "importacao" (
     "id" SERIAL NOT NULL,
     "processo_id" VARCHAR(64),
     "origem" VARCHAR(64),
     "tipo" VARCHAR(64) NOT NULL,
     "arquivo" VARCHAR(512),
-    "status" VARCHAR(64) NOT NULL,
+    "situacao" VARCHAR(64) NOT NULL,
     "quantidade_registros" INTEGER,
     "quantidade_importados" INTEGER,
     "quantidade_atualizados" INTEGER,
@@ -199,13 +207,285 @@ CREATE TABLE "import" (
     "aprovado_em" TIMESTAMP(3),
     "data_importacao" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
-    CONSTRAINT "import_pkey" PRIMARY KEY ("id"),
-    CONSTRAINT "import_usuario_id_fkey" FOREIGN KEY ("usuario_id") REFERENCES "user"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "import_usuario_aprovacao_id_fkey" FOREIGN KEY ("usuario_aprovacao_id") REFERENCES "user"("id") ON DELETE SET NULL ON UPDATE CASCADE
+    CONSTRAINT "importacao_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "importacao_usuario_id_fkey" FOREIGN KEY ("usuario_id") REFERENCES "usuario"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "importacao_usuario_aprovacao_id_fkey" FOREIGN KEY ("usuario_aprovacao_id") REFERENCES "usuario"("id") ON DELETE SET NULL ON UPDATE CASCADE
 );
 
 -- CreateTable
-CREATE TABLE "internal_notification" (
+CREATE TABLE "log_auditoria" (
+    "id" SERIAL NOT NULL,
+    "usuario_id" INTEGER,
+    "entidade" VARCHAR(64) NOT NULL,
+    "registro_id" VARCHAR(64),
+    "acao" VARCHAR(32) NOT NULL,
+    "dados_anteriores" TEXT,
+    "dados_novos" TEXT,
+    "campos_alterados" TEXT,
+    "ip" VARCHAR(64),
+    "agente_usuario" TEXT,
+    "data_hora" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "log_auditoria_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "log_auditoria_usuario_id_fkey" FOREIGN KEY ("usuario_id") REFERENCES "usuario"("id") ON DELETE SET NULL ON UPDATE CASCADE
+);
+
+-- CreateTable
+CREATE TABLE "atribuicao_cobranca" (
+    "id" SERIAL NOT NULL,
+    "unidade_id" INTEGER NOT NULL,
+    "atendente_id" INTEGER NOT NULL,
+    "atribuido_por_id" INTEGER NOT NULL,
+    "atribuido_em" TIMESTAMP(3) NOT NULL,
+    "encerrado_em" TIMESTAMP(3),
+    "motivo" TEXT,
+    "anterior_atendente_id" INTEGER,
+
+    CONSTRAINT "atribuicao_cobranca_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "atribuicao_cobranca_unidade_id_fkey" FOREIGN KEY ("unidade_id") REFERENCES "unidade"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "atribuicao_cobranca_atendente_id_fkey" FOREIGN KEY ("atendente_id") REFERENCES "usuario"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "atribuicao_cobranca_atribuido_por_id_fkey" FOREIGN KEY ("atribuido_por_id") REFERENCES "usuario"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "atribuicao_cobranca_anterior_atendente_id_fkey" FOREIGN KEY ("anterior_atendente_id") REFERENCES "usuario"("id") ON DELETE SET NULL ON UPDATE CASCADE
+);
+
+-- CreateTable
+CREATE TABLE "atendimento" (
+    "id" VARCHAR(64) NOT NULL,
+    "unidade_id" INTEGER NOT NULL,
+    "responsavel_id" INTEGER,
+    "usuario_id" INTEGER NOT NULL,
+    "data_hora" TIMESTAMP(3) NOT NULL,
+    "canal" VARCHAR(64),
+    "respondeu" VARCHAR(16),
+    "motivo" VARCHAR(255),
+    "assunto" VARCHAR(255),
+    "descricao" TEXT,
+    "situacao" VARCHAR(32) NOT NULL,
+    "data_proxima_acao" TIMESTAMP(3),
+    "proxima_acao" VARCHAR(255),
+    "retorno_concluido_em" TIMESTAMP(3),
+    "retorno_concluido_por_id" INTEGER,
+
+    CONSTRAINT "atendimento_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "atendimento_unidade_id_fkey" FOREIGN KEY ("unidade_id") REFERENCES "unidade"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "atendimento_responsavel_id_fkey" FOREIGN KEY ("responsavel_id") REFERENCES "responsavel"("id") ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT "atendimento_usuario_id_fkey" FOREIGN KEY ("usuario_id") REFERENCES "usuario"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "atendimento_retorno_concluido_por_id_fkey" FOREIGN KEY ("retorno_concluido_por_id") REFERENCES "usuario"("id") ON DELETE SET NULL ON UPDATE CASCADE
+);
+
+-- CreateTable
+CREATE TABLE "regra_negociacao_advogado" (
+    "usuario_id" INTEGER NOT NULL,
+    "desconto_maximo_percent" DECIMAL(5,2) NOT NULL DEFAULT 30,
+    "parcelas_maximas" INTEGER NOT NULL DEFAULT 24,
+    "atualizado_em" TIMESTAMP(3) NOT NULL,
+    "atualizado_por_id" INTEGER,
+
+    CONSTRAINT "regra_negociacao_advogado_pkey" PRIMARY KEY ("usuario_id"),
+    CONSTRAINT "regra_negociacao_advogado_usuario_id_fkey" FOREIGN KEY ("usuario_id") REFERENCES "usuario"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "regra_negociacao_advogado_atualizado_por_id_fkey" FOREIGN KEY ("atualizado_por_id") REFERENCES "usuario"("id") ON DELETE SET NULL ON UPDATE CASCADE
+);
+
+-- CreateTable
+CREATE TABLE "proposta_negociacao" (
+    "id" VARCHAR(64) NOT NULL,
+    "condominio_id" INTEGER NOT NULL,
+    "unidade_id" INTEGER NOT NULL,
+    "usuario_id" INTEGER NOT NULL,
+    "criado_em" TIMESTAMP(3) NOT NULL,
+    "situacao" VARCHAR(32) NOT NULL,
+    "valor_proposto" DECIMAL(12,2) NOT NULL,
+    "valor_entrada" DECIMAL(12,2) NOT NULL DEFAULT 0,
+    "observacoes" TEXT,
+    "debito_ids_json" TEXT,
+    "acordo_confirmado_em" TIMESTAMP(3),
+    "acordo_confirmado_por_id" INTEGER,
+    "termos_aprovados" TEXT,
+    "advogado_responsavel_id" INTEGER,
+    "valor_divida_original" DECIMAL(12,2),
+    "valor_divida_atualizada" DECIMAL(12,2),
+    "quantidade_parcelas" INTEGER,
+    "valores_definidos_por_id" INTEGER,
+    "valores_aprovados_por_id" INTEGER,
+    "fila_negociacao_em" TIMESTAMP(3),
+    "fila_negociacao_por_usuario_id" INTEGER,
+    "assuncao_juridica_em" TIMESTAMP(3),
+    "assuncao_juridica_por_usuario_id" INTEGER,
+    "assuncao_juridica_encaminhamento_id" VARCHAR(64),
+    "documentos_enviados_em" TIMESTAMP(3),
+    "documentos_enviados_por_id" INTEGER,
+    "confirmacao_em" TIMESTAMP(3),
+    "confirmacao_por_id" INTEGER,
+    "boletos_condominio_enviados_em" TIMESTAMP(3),
+    "boletos_condominio_enviados_por_id" INTEGER,
+    "encaminhado_em" TIMESTAMP(3),
+    "encaminhado_por_id" INTEGER,
+    "homologado_em" TIMESTAMP(3),
+    "homologado_por_id" INTEGER,
+    "minuta_id_documento_google" VARCHAR(128),
+    "minuta_google_document_em" TIMESTAMP(3),
+
+    CONSTRAINT "proposta_negociacao_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "proposta_negociacao_condominio_id_fkey" FOREIGN KEY ("condominio_id") REFERENCES "condominio"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "proposta_negociacao_unidade_id_fkey" FOREIGN KEY ("unidade_id") REFERENCES "unidade"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "proposta_negociacao_usuario_id_fkey" FOREIGN KEY ("usuario_id") REFERENCES "usuario"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "proposta_negociacao_acordo_confirmado_por_id_fkey" FOREIGN KEY ("acordo_confirmado_por_id") REFERENCES "usuario"("id") ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT "proposta_negociacao_advogado_responsavel_id_fkey" FOREIGN KEY ("advogado_responsavel_id") REFERENCES "usuario"("id") ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT "proposta_negociacao_valores_definidos_por_id_fkey" FOREIGN KEY ("valores_definidos_por_id") REFERENCES "usuario"("id") ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT "proposta_negociacao_valores_aprovados_por_id_fkey" FOREIGN KEY ("valores_aprovados_por_id") REFERENCES "usuario"("id") ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT "proposta_negociacao_fila_negociacao_por_usuario_id_fkey" FOREIGN KEY ("fila_negociacao_por_usuario_id") REFERENCES "usuario"("id") ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT "proposta_negociacao_assuncao_juridica_por_usuario_id_fkey" FOREIGN KEY ("assuncao_juridica_por_usuario_id") REFERENCES "usuario"("id") ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT "proposta_negociacao_assuncao_juridica_encaminhamento_id_fkey" FOREIGN KEY ("assuncao_juridica_encaminhamento_id") REFERENCES "encaminhamento_juridico"("id") ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT "proposta_negociacao_documentos_enviados_por_id_fkey" FOREIGN KEY ("documentos_enviados_por_id") REFERENCES "usuario"("id") ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT "proposta_negociacao_confirmacao_por_id_fkey" FOREIGN KEY ("confirmacao_por_id") REFERENCES "usuario"("id") ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT "proposta_negociacao_boletos_condominio_enviados_por_id_fkey" FOREIGN KEY ("boletos_condominio_enviados_por_id") REFERENCES "usuario"("id") ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT "proposta_negociacao_encaminhado_por_id_fkey" FOREIGN KEY ("encaminhado_por_id") REFERENCES "usuario"("id") ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT "proposta_negociacao_homologado_por_id_fkey" FOREIGN KEY ("homologado_por_id") REFERENCES "usuario"("id") ON DELETE SET NULL ON UPDATE CASCADE
+);
+
+-- CreateTable
+CREATE TABLE "negociacao_proximo_passo" (
+    "id" VARCHAR(64) NOT NULL,
+    "proposta_id" VARCHAR(64) NOT NULL,
+    "condominio_id" INTEGER NOT NULL,
+    "unidade_id" INTEGER NOT NULL,
+    "usuario_id" INTEGER NOT NULL,
+    "decidido_em" TIMESTAMP(3) NOT NULL,
+    "acao" VARCHAR(64) NOT NULL,
+    "alvo_analise" VARCHAR(32),
+    "rotulo_destino" VARCHAR(255) NOT NULL,
+    "usuario_responsavel_id" INTEGER,
+    "encaminhamento_juridico_id" VARCHAR(64),
+    "observacoes" TEXT,
+    "chave_idempotencia" VARCHAR(128) NOT NULL,
+
+    CONSTRAINT "negociacao_proximo_passo_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "negociacao_proximo_passo_proposta_id_fkey" FOREIGN KEY ("proposta_id") REFERENCES "proposta_negociacao"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "negociacao_proximo_passo_condominio_id_fkey" FOREIGN KEY ("condominio_id") REFERENCES "condominio"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "negociacao_proximo_passo_unidade_id_fkey" FOREIGN KEY ("unidade_id") REFERENCES "unidade"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "negociacao_proximo_passo_usuario_id_fkey" FOREIGN KEY ("usuario_id") REFERENCES "usuario"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "negociacao_proximo_passo_usuario_responsavel_id_fkey" FOREIGN KEY ("usuario_responsavel_id") REFERENCES "usuario"("id") ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT "negociacao_proximo_passo_encaminhamento_juridico_id_fkey" FOREIGN KEY ("encaminhamento_juridico_id") REFERENCES "encaminhamento_juridico"("id") ON DELETE SET NULL ON UPDATE CASCADE
+);
+
+-- CreateTable
+CREATE TABLE "proposta_negociacao_debito" (
+    "id" SERIAL NOT NULL,
+    "proposta_id" VARCHAR(64) NOT NULL,
+    "debito_id" INTEGER NOT NULL,
+    "valor_original_registrado" DECIMAL(12,2),
+    "valor_negociado_alocado" DECIMAL(12,2),
+    "desconto_concedido" DECIMAL(12,2),
+    "valor_pago_confirmado" DECIMAL(12,2) NOT NULL DEFAULT 0,
+    "saldo_restante" DECIMAL(12,2),
+    "formalizado_em" TIMESTAMP(3),
+    "formalizado_por_id" INTEGER,
+
+    CONSTRAINT "proposta_negociacao_debito_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "proposta_negociacao_debito_proposta_id_fkey" FOREIGN KEY ("proposta_id") REFERENCES "proposta_negociacao"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "proposta_negociacao_debito_debito_id_fkey" FOREIGN KEY ("debito_id") REFERENCES "debito"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "proposta_negociacao_debito_formalizado_por_id_fkey" FOREIGN KEY ("formalizado_por_id") REFERENCES "usuario"("id") ON DELETE SET NULL ON UPDATE CASCADE
+);
+
+-- CreateTable
+CREATE TABLE "proposta_debito_hist_fin" (
+    "id" SERIAL NOT NULL,
+    "vinculo_id" INTEGER NOT NULL,
+    "debito_id" INTEGER NOT NULL,
+    "proposta_id" VARCHAR(64) NOT NULL,
+    "campo" VARCHAR(64) NOT NULL,
+    "valor_anterior" TEXT,
+    "valor_novo" TEXT,
+    "usuario_id" INTEGER,
+    "alterado_em" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "observacoes" TEXT,
+
+    CONSTRAINT "proposta_debito_hist_fin_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "proposta_debito_hist_fin_vinculo_id_fkey" FOREIGN KEY ("vinculo_id") REFERENCES "proposta_negociacao_debito"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "proposta_debito_hist_fin_debito_id_fkey" FOREIGN KEY ("debito_id") REFERENCES "debito"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "proposta_debito_hist_fin_proposta_id_fkey" FOREIGN KEY ("proposta_id") REFERENCES "proposta_negociacao"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "proposta_debito_hist_fin_usuario_id_fkey" FOREIGN KEY ("usuario_id") REFERENCES "usuario"("id") ON DELETE SET NULL ON UPDATE CASCADE
+);
+
+-- CreateTable
+CREATE TABLE "acordo_parcela" (
+    "id" VARCHAR(64) NOT NULL,
+    "proposta_id" VARCHAR(64) NOT NULL,
+    "condominio_id" INTEGER NOT NULL,
+    "unidade_id" INTEGER NOT NULL,
+    "numero" INTEGER NOT NULL,
+    "valor_previsto" DECIMAL(12,2) NOT NULL,
+    "vencimento_em" DATE NOT NULL,
+    "criado_em" TIMESTAMP(3) NOT NULL,
+    "criado_por_id" INTEGER NOT NULL,
+    "cancelado_em" TIMESTAMP(3),
+
+    CONSTRAINT "acordo_parcela_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "acordo_parcela_proposta_id_fkey" FOREIGN KEY ("proposta_id") REFERENCES "proposta_negociacao"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "acordo_parcela_condominio_id_fkey" FOREIGN KEY ("condominio_id") REFERENCES "condominio"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "acordo_parcela_unidade_id_fkey" FOREIGN KEY ("unidade_id") REFERENCES "unidade"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "acordo_parcela_criado_por_id_fkey" FOREIGN KEY ("criado_por_id") REFERENCES "usuario"("id") ON DELETE RESTRICT ON UPDATE CASCADE
+);
+
+-- CreateTable
+CREATE TABLE "acordo_pagamento" (
+    "id" VARCHAR(64) NOT NULL,
+    "proposta_id" VARCHAR(64) NOT NULL,
+    "parcela_id" VARCHAR(64) NOT NULL,
+    "unidade_id" INTEGER NOT NULL,
+    "valor" DECIMAL(12,2) NOT NULL,
+    "data_pagamento" TIMESTAMP(3) NOT NULL,
+    "referencia_comprovante" VARCHAR(255),
+    "confirmacao" VARCHAR(32) NOT NULL,
+    "criado_em" TIMESTAMP(3) NOT NULL,
+    "registrado_por_id" INTEGER NOT NULL,
+
+    CONSTRAINT "acordo_pagamento_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "acordo_pagamento_proposta_id_fkey" FOREIGN KEY ("proposta_id") REFERENCES "proposta_negociacao"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "acordo_pagamento_parcela_id_fkey" FOREIGN KEY ("parcela_id") REFERENCES "acordo_parcela"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "acordo_pagamento_unidade_id_fkey" FOREIGN KEY ("unidade_id") REFERENCES "unidade"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "acordo_pagamento_registrado_por_id_fkey" FOREIGN KEY ("registrado_por_id") REFERENCES "usuario"("id") ON DELETE RESTRICT ON UPDATE CASCADE
+);
+
+-- CreateTable
+CREATE TABLE "encaminhamento_juridico" (
+    "id" VARCHAR(64) NOT NULL,
+    "condominio_id" INTEGER NOT NULL,
+    "unidade_id" INTEGER NOT NULL,
+    "usuario_id" INTEGER NOT NULL,
+    "encaminhado_em" TIMESTAMP(3) NOT NULL,
+    "situacao" VARCHAR(64) NOT NULL,
+    "advogado_responsavel" VARCHAR(255) NOT NULL,
+    "observacoes" TEXT,
+    "debito_ids_json" TEXT,
+    "resumo_contexto" TEXT,
+    "atualizado_em" TIMESTAMP(3) NOT NULL,
+    "atualizado_por_id" INTEGER NOT NULL,
+
+    CONSTRAINT "encaminhamento_juridico_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "encaminhamento_juridico_condominio_id_fkey" FOREIGN KEY ("condominio_id") REFERENCES "condominio"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "encaminhamento_juridico_unidade_id_fkey" FOREIGN KEY ("unidade_id") REFERENCES "unidade"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "encaminhamento_juridico_usuario_id_fkey" FOREIGN KEY ("usuario_id") REFERENCES "usuario"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "encaminhamento_juridico_atualizado_por_id_fkey" FOREIGN KEY ("atualizado_por_id") REFERENCES "usuario"("id") ON DELETE RESTRICT ON UPDATE CASCADE
+);
+
+-- CreateTable
+CREATE TABLE "documento_juridico" (
+    "id" VARCHAR(64) NOT NULL,
+    "encaminhamento_id" VARCHAR(64) NOT NULL,
+    "titulo" VARCHAR(255) NOT NULL,
+    "descricao" TEXT,
+    "referencia_arquivo" VARCHAR(512),
+    "registrado_em" TIMESTAMP(3) NOT NULL,
+    "registrado_por_id" INTEGER NOT NULL,
+
+    CONSTRAINT "documento_juridico_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "documento_juridico_encaminhamento_id_fkey" FOREIGN KEY ("encaminhamento_id") REFERENCES "encaminhamento_juridico"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "documento_juridico_registrado_por_id_fkey" FOREIGN KEY ("registrado_por_id") REFERENCES "usuario"("id") ON DELETE RESTRICT ON UPDATE CASCADE
+);
+
+-- CreateTable
+CREATE TABLE "notificacao_interna" (
     "id" SERIAL NOT NULL,
     "chave_idempotencia" VARCHAR(255) NOT NULL,
     "evento" VARCHAR(64) NOT NULL,
@@ -219,47 +499,12 @@ CREATE TABLE "internal_notification" (
     "criado_em" TIMESTAMP(3) NOT NULL,
     "lida_em" TIMESTAMP(3),
 
-    CONSTRAINT "internal_notification_pkey" PRIMARY KEY ("id"),
-    CONSTRAINT "internal_notification_destinatario_id_fkey" FOREIGN KEY ("destinatario_id") REFERENCES "user"("id") ON DELETE RESTRICT ON UPDATE CASCADE
+    CONSTRAINT "notificacao_interna_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "notificacao_interna_destinatario_id_fkey" FOREIGN KEY ("destinatario_id") REFERENCES "usuario"("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
 
 -- CreateTable
-CREATE TABLE "lawyer_negotiation_rule" (
-    "usuario_id" INTEGER NOT NULL,
-    "desconto_maximo_percent" DECIMAL(5,2) NOT NULL DEFAULT 30,
-    "parcelas_maximas" INTEGER NOT NULL DEFAULT 24,
-    "atualizado_em" TIMESTAMP(3) NOT NULL,
-    "atualizado_por_id" INTEGER,
-
-    CONSTRAINT "lawyer_negotiation_rule_pkey" PRIMARY KEY ("usuario_id"),
-    CONSTRAINT "lawyer_negotiation_rule_usuario_id_fkey" FOREIGN KEY ("usuario_id") REFERENCES "user"("id") ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT "lawyer_negotiation_rule_atualizado_por_id_fkey" FOREIGN KEY ("atualizado_por_id") REFERENCES "user"("id") ON DELETE SET NULL ON UPDATE CASCADE
-);
-
--- CreateTable
-CREATE TABLE "legal_case_referral" (
-    "id" VARCHAR(64) NOT NULL,
-    "condominio_id" INTEGER NOT NULL,
-    "unidade_id" INTEGER NOT NULL,
-    "usuario_id" INTEGER NOT NULL,
-    "encaminhado_em" TIMESTAMP(3) NOT NULL,
-    "status" VARCHAR(64) NOT NULL,
-    "advogado_responsavel" VARCHAR(255) NOT NULL,
-    "observacoes" TEXT,
-    "debito_ids_json" TEXT,
-    "resumo_contexto" TEXT,
-    "atualizado_em" TIMESTAMP(3) NOT NULL,
-    "atualizado_por_id" INTEGER NOT NULL,
-
-    CONSTRAINT "legal_case_referral_pkey" PRIMARY KEY ("id"),
-    CONSTRAINT "legal_case_referral_condominio_id_fkey" FOREIGN KEY ("condominio_id") REFERENCES "condominium"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "legal_case_referral_unidade_id_fkey" FOREIGN KEY ("unidade_id") REFERENCES "unit"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "legal_case_referral_usuario_id_fkey" FOREIGN KEY ("usuario_id") REFERENCES "user"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "legal_case_referral_atualizado_por_id_fkey" FOREIGN KEY ("atualizado_por_id") REFERENCES "user"("id") ON DELETE RESTRICT ON UPDATE CASCADE
-);
-
--- CreateTable
-CREATE TABLE "notification_failure" (
+CREATE TABLE "falha_notificacao" (
     "id" SERIAL NOT NULL,
     "chave_idempotencia" VARCHAR(255) NOT NULL,
     "evento" VARCHAR(64) NOT NULL,
@@ -267,283 +512,193 @@ CREATE TABLE "notification_failure" (
     "erro" TEXT NOT NULL,
     "ocorrido_em" TIMESTAMP(3) NOT NULL,
 
-    CONSTRAINT "notification_failure_pkey" PRIMARY KEY ("id"),
-    CONSTRAINT "notification_failure_destinatario_id_fkey" FOREIGN KEY ("destinatario_id") REFERENCES "user"("id") ON DELETE RESTRICT ON UPDATE CASCADE
+    CONSTRAINT "falha_notificacao_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "falha_notificacao_destinatario_id_fkey" FOREIGN KEY ("destinatario_id") REFERENCES "usuario"("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
 
 -- CreateTable
-CREATE TABLE "service_ticket" (
-    "id" VARCHAR(64) NOT NULL,
-    "unidade_id" INTEGER NOT NULL,
-    "responsavel_id" INTEGER,
-    "usuario_id" INTEGER NOT NULL,
-    "data_hora" TIMESTAMP(3) NOT NULL,
-    "canal" VARCHAR(64),
-    "respondeu" VARCHAR(16),
-    "motivo" VARCHAR(255),
-    "assunto" VARCHAR(255),
-    "descricao" TEXT,
-    "status" VARCHAR(32) NOT NULL,
-    "data_proxima_acao" TIMESTAMP(3),
-    "proxima_acao" VARCHAR(255),
-    "retorno_concluido_em" TIMESTAMP(3),
-    "retorno_concluido_por_id" INTEGER,
-
-    CONSTRAINT "service_ticket_pkey" PRIMARY KEY ("id"),
-    CONSTRAINT "service_ticket_unidade_id_fkey" FOREIGN KEY ("unidade_id") REFERENCES "unit"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "service_ticket_responsavel_id_fkey" FOREIGN KEY ("responsavel_id") REFERENCES "responsible_party"("id") ON DELETE SET NULL ON UPDATE CASCADE,
-    CONSTRAINT "service_ticket_usuario_id_fkey" FOREIGN KEY ("usuario_id") REFERENCES "user"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "service_ticket_retorno_concluido_por_id_fkey" FOREIGN KEY ("retorno_concluido_por_id") REFERENCES "user"("id") ON DELETE SET NULL ON UPDATE CASCADE
-);
-
--- CreateTable
-CREATE TABLE "unit_delinquency_period" (
-    "id" SERIAL NOT NULL,
-    "unidade_id" INTEGER NOT NULL,
-    "inicio_em" DATE NOT NULL,
-    "fim_em" DATE,
-    "usuario_abertura_id" INTEGER,
-    "usuario_encerramento_id" INTEGER,
-
-    CONSTRAINT "unit_delinquency_period_pkey" PRIMARY KEY ("id"),
-    CONSTRAINT "unit_delinquency_period_unidade_id_fkey" FOREIGN KEY ("unidade_id") REFERENCES "unit"("id") ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT "unit_delinquency_period_usuario_abertura_id_fkey" FOREIGN KEY ("usuario_abertura_id") REFERENCES "user"("id") ON DELETE SET NULL ON UPDATE CASCADE,
-    CONSTRAINT "unit_delinquency_period_usuario_encerramento_id_fkey" FOREIGN KEY ("usuario_encerramento_id") REFERENCES "user"("id") ON DELETE SET NULL ON UPDATE CASCADE
-);
-
--- CreateTable
-CREATE TABLE "user_push_token" (
+CREATE TABLE "usuario_token_push" (
     "id" SERIAL NOT NULL,
     "usuario_id" INTEGER NOT NULL,
-    "fcm_token" VARCHAR(512) NOT NULL,
-    "user_agent" VARCHAR(512),
+    "token_fcm" VARCHAR(512) NOT NULL,
+    "agente_usuario" VARCHAR(512),
     "criado_em" TIMESTAMP(3) NOT NULL,
     "ultimo_uso_em" TIMESTAMP(3) NOT NULL,
 
-    CONSTRAINT "user_push_token_pkey" PRIMARY KEY ("id"),
-    CONSTRAINT "user_push_token_usuario_id_fkey" FOREIGN KEY ("usuario_id") REFERENCES "user"("id") ON DELETE CASCADE ON UPDATE CASCADE
+    CONSTRAINT "usuario_token_push_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "usuario_token_push_usuario_id_fkey" FOREIGN KEY ("usuario_id") REFERENCES "usuario"("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
 
 -- CreateTable
-CREATE TABLE "debt_operational_situation_change" (
-    "id" SERIAL NOT NULL,
-    "debito_id" INTEGER NOT NULL,
-    "situacao_anterior" VARCHAR(32),
-    "situacao_nova" VARCHAR(32) NOT NULL,
-    "usuario_id" INTEGER,
-    "alterado_em" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "observacoes" TEXT,
+CREATE TABLE "configuracao_app" (
+    "chave" VARCHAR(128) NOT NULL,
+    "valor" JSONB NOT NULL,
+    "atualizado_em" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
-    CONSTRAINT "debt_operational_situation_change_pkey" PRIMARY KEY ("id"),
-    CONSTRAINT "debt_operational_situation_change_debito_id_fkey" FOREIGN KEY ("debito_id") REFERENCES "debt"("id") ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT "debt_operational_situation_change_usuario_id_fkey" FOREIGN KEY ("usuario_id") REFERENCES "user"("id") ON DELETE SET NULL ON UPDATE CASCADE
+    CONSTRAINT "configuracao_app_pkey" PRIMARY KEY ("chave")
 );
 
 -- CreateTable
-CREATE TABLE "legal_document" (
+CREATE TABLE "acordo_modelo_minuta" (
     "id" VARCHAR(64) NOT NULL,
-    "encaminhamento_id" VARCHAR(64) NOT NULL,
     "titulo" VARCHAR(255) NOT NULL,
-    "descricao" TEXT,
-    "referencia_arquivo" VARCHAR(512),
-    "registrado_em" TIMESTAMP(3) NOT NULL,
-    "registrado_por_id" INTEGER NOT NULL,
+    "tipo" VARCHAR(64) NOT NULL,
+    "id_documento_google" VARCHAR(128),
+    "padrao" BOOLEAN NOT NULL DEFAULT false,
+    "condominios_json" TEXT,
+    "criado_em" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "atualizado_em" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "criado_por_id" INTEGER,
 
-    CONSTRAINT "legal_document_pkey" PRIMARY KEY ("id"),
-    CONSTRAINT "legal_document_encaminhamento_id_fkey" FOREIGN KEY ("encaminhamento_id") REFERENCES "legal_case_referral"("id") ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT "legal_document_registrado_por_id_fkey" FOREIGN KEY ("registrado_por_id") REFERENCES "user"("id") ON DELETE RESTRICT ON UPDATE CASCADE
+    CONSTRAINT "acordo_modelo_minuta_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "acordo_modelo_minuta_criado_por_id_fkey" FOREIGN KEY ("criado_por_id") REFERENCES "usuario"("id") ON DELETE SET NULL ON UPDATE CASCADE
 );
 
 -- CreateTable
-CREATE TABLE "negotiation_proposal" (
-    "id" VARCHAR(64) NOT NULL,
-    "condominio_id" INTEGER NOT NULL,
-    "unidade_id" INTEGER NOT NULL,
-    "usuario_id" INTEGER NOT NULL,
-    "criado_em" TIMESTAMP(3) NOT NULL,
-    "status" VARCHAR(32) NOT NULL,
-    "valor_proposto" DECIMAL(12,2) NOT NULL,
-    "observacoes" TEXT,
-    "debito_ids_json" TEXT,
-    "acordo_confirmado_em" TIMESTAMP(3),
-    "acordo_confirmado_por_id" INTEGER,
-    "termos_aprovados" TEXT,
-    "advogado_responsavel_id" INTEGER,
-    "valor_divida_original" DECIMAL(12,2),
-    "valor_divida_atualizada" DECIMAL(12,2),
-    "quantidade_parcelas" INTEGER,
-    "valores_definidos_por_id" INTEGER,
-    "valores_aprovados_por_id" INTEGER,
-    "negotiation_queue_at" TIMESTAMP(3),
-    "negotiation_queue_by_user_id" INTEGER,
-    "legal_assumption_at" TIMESTAMP(3),
-    "legal_assumption_by_user_id" INTEGER,
-    "legal_assumption_referral_id" VARCHAR(64),
-    "documents_sent_at" TIMESTAMP(3),
-    "documents_sent_by_id" INTEGER,
-    "confirmation_at" TIMESTAMP(3),
-    "confirmation_by_id" INTEGER,
-    "condo_boletos_sent_at" TIMESTAMP(3),
-    "condo_boletos_sent_by_id" INTEGER,
-    "forwarded_at" TIMESTAMP(3),
-    "forwarded_by_id" INTEGER,
-    "homologated_at" TIMESTAMP(3),
-    "homologated_by_id" INTEGER,
-
-    CONSTRAINT "negotiation_proposal_pkey" PRIMARY KEY ("id"),
-    CONSTRAINT "negotiation_proposal_condominio_id_fkey" FOREIGN KEY ("condominio_id") REFERENCES "condominium"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "negotiation_proposal_unidade_id_fkey" FOREIGN KEY ("unidade_id") REFERENCES "unit"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "negotiation_proposal_usuario_id_fkey" FOREIGN KEY ("usuario_id") REFERENCES "user"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "negotiation_proposal_acordo_confirmado_por_id_fkey" FOREIGN KEY ("acordo_confirmado_por_id") REFERENCES "user"("id") ON DELETE SET NULL ON UPDATE CASCADE,
-    CONSTRAINT "negotiation_proposal_advogado_responsavel_id_fkey" FOREIGN KEY ("advogado_responsavel_id") REFERENCES "user"("id") ON DELETE SET NULL ON UPDATE CASCADE,
-    CONSTRAINT "negotiation_proposal_valores_definidos_por_id_fkey" FOREIGN KEY ("valores_definidos_por_id") REFERENCES "user"("id") ON DELETE SET NULL ON UPDATE CASCADE,
-    CONSTRAINT "negotiation_proposal_valores_aprovados_por_id_fkey" FOREIGN KEY ("valores_aprovados_por_id") REFERENCES "user"("id") ON DELETE SET NULL ON UPDATE CASCADE,
-    CONSTRAINT "negotiation_proposal_negotiation_queue_by_user_id_fkey" FOREIGN KEY ("negotiation_queue_by_user_id") REFERENCES "user"("id") ON DELETE SET NULL ON UPDATE CASCADE,
-    CONSTRAINT "negotiation_proposal_legal_assumption_by_user_id_fkey" FOREIGN KEY ("legal_assumption_by_user_id") REFERENCES "user"("id") ON DELETE SET NULL ON UPDATE CASCADE,
-    CONSTRAINT "negotiation_proposal_legal_assumption_referral_id_fkey" FOREIGN KEY ("legal_assumption_referral_id") REFERENCES "legal_case_referral"("id") ON DELETE SET NULL ON UPDATE CASCADE,
-    CONSTRAINT "negotiation_proposal_documents_sent_by_id_fkey" FOREIGN KEY ("documents_sent_by_id") REFERENCES "user"("id") ON DELETE SET NULL ON UPDATE CASCADE,
-    CONSTRAINT "negotiation_proposal_confirmation_by_id_fkey" FOREIGN KEY ("confirmation_by_id") REFERENCES "user"("id") ON DELETE SET NULL ON UPDATE CASCADE,
-    CONSTRAINT "negotiation_proposal_condo_boletos_sent_by_id_fkey" FOREIGN KEY ("condo_boletos_sent_by_id") REFERENCES "user"("id") ON DELETE SET NULL ON UPDATE CASCADE,
-    CONSTRAINT "negotiation_proposal_forwarded_by_id_fkey" FOREIGN KEY ("forwarded_by_id") REFERENCES "user"("id") ON DELETE SET NULL ON UPDATE CASCADE,
-    CONSTRAINT "negotiation_proposal_homologated_by_id_fkey" FOREIGN KEY ("homologated_by_id") REFERENCES "user"("id") ON DELETE SET NULL ON UPDATE CASCADE
-);
-
--- CreateTable
-CREATE TABLE "agreement_installment" (
-    "id" VARCHAR(64) NOT NULL,
-    "proposta_id" VARCHAR(64) NOT NULL,
-    "condominio_id" INTEGER NOT NULL,
-    "unidade_id" INTEGER NOT NULL,
-    "numero" INTEGER NOT NULL,
-    "valor_previsto" DECIMAL(12,2) NOT NULL,
-    "vencimento_em" DATE NOT NULL,
-    "criado_em" TIMESTAMP(3) NOT NULL,
-    "criado_por_id" INTEGER NOT NULL,
-    "cancelado_em" TIMESTAMP(3),
-
-    CONSTRAINT "agreement_installment_pkey" PRIMARY KEY ("id"),
-    CONSTRAINT "agreement_installment_proposta_id_fkey" FOREIGN KEY ("proposta_id") REFERENCES "negotiation_proposal"("id") ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT "agreement_installment_condominio_id_fkey" FOREIGN KEY ("condominio_id") REFERENCES "condominium"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "agreement_installment_unidade_id_fkey" FOREIGN KEY ("unidade_id") REFERENCES "unit"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "agreement_installment_criado_por_id_fkey" FOREIGN KEY ("criado_por_id") REFERENCES "user"("id") ON DELETE RESTRICT ON UPDATE CASCADE
-);
-
--- CreateTable
-CREATE TABLE "debt_settlement" (
+CREATE TABLE "whatsapp_disparo_lote" (
     "id" SERIAL NOT NULL,
-    "debt_id" INTEGER NOT NULL,
-    "unit_id" INTEGER NOT NULL,
-    "settled_at" TIMESTAMP(3) NOT NULL,
-    "paid_amount" DECIMAL(12,2) NOT NULL,
-    "proposal_id" VARCHAR(64),
-    "confirmed_by_user_id" INTEGER,
-    "unit_situation_before" VARCHAR(64),
-    "unit_situation_after" VARCHAR(64),
-    "source" VARCHAR(32) NOT NULL,
-    "notes" TEXT,
+    "situacao" VARCHAR(32) NOT NULL,
+    "gerado_em" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "aprovado_por_usuario_id" INTEGER,
+    "aprovado_em" TIMESTAMPTZ(6),
 
-    CONSTRAINT "debt_settlement_pkey" PRIMARY KEY ("id"),
-    CONSTRAINT "debt_settlement_debt_id_fkey" FOREIGN KEY ("debt_id") REFERENCES "debt"("id") ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT "debt_settlement_unit_id_fkey" FOREIGN KEY ("unit_id") REFERENCES "unit"("id") ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT "debt_settlement_proposal_id_fkey" FOREIGN KEY ("proposal_id") REFERENCES "negotiation_proposal"("id") ON DELETE SET NULL ON UPDATE CASCADE,
-    CONSTRAINT "debt_settlement_confirmed_by_user_id_fkey" FOREIGN KEY ("confirmed_by_user_id") REFERENCES "user"("id") ON DELETE SET NULL ON UPDATE CASCADE
+    CONSTRAINT "whatsapp_disparo_lote_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "whatsapp_disparo_lote_aprovado_por_usuario_id_fkey" FOREIGN KEY ("aprovado_por_usuario_id") REFERENCES "usuario"("id") ON DELETE SET NULL ON UPDATE CASCADE
 );
 
 -- CreateTable
-CREATE TABLE "negotiation_next_step_decision" (
-    "id" VARCHAR(64) NOT NULL,
-    "proposal_id" VARCHAR(64) NOT NULL,
-    "condominio_id" INTEGER NOT NULL,
-    "unidade_id" INTEGER NOT NULL,
-    "usuario_id" INTEGER NOT NULL,
-    "decided_at" TIMESTAMP(3) NOT NULL,
-    "action" VARCHAR(64) NOT NULL,
-    "analysis_target" VARCHAR(32),
-    "destination_label" VARCHAR(255) NOT NULL,
-    "responsible_user_id" INTEGER,
-    "legal_referral_id" VARCHAR(64),
-    "notes" TEXT,
-    "idempotency_key" VARCHAR(128) NOT NULL,
-
-    CONSTRAINT "negotiation_next_step_decision_pkey" PRIMARY KEY ("id"),
-    CONSTRAINT "negotiation_next_step_decision_proposal_id_fkey" FOREIGN KEY ("proposal_id") REFERENCES "negotiation_proposal"("id") ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT "negotiation_next_step_decision_condominio_id_fkey" FOREIGN KEY ("condominio_id") REFERENCES "condominium"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "negotiation_next_step_decision_unidade_id_fkey" FOREIGN KEY ("unidade_id") REFERENCES "unit"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "negotiation_next_step_decision_usuario_id_fkey" FOREIGN KEY ("usuario_id") REFERENCES "user"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "negotiation_next_step_decision_responsible_user_id_fkey" FOREIGN KEY ("responsible_user_id") REFERENCES "user"("id") ON DELETE SET NULL ON UPDATE CASCADE,
-    CONSTRAINT "negotiation_next_step_decision_legal_referral_id_fkey" FOREIGN KEY ("legal_referral_id") REFERENCES "legal_case_referral"("id") ON DELETE SET NULL ON UPDATE CASCADE
-);
-
--- CreateTable
-CREATE TABLE "negotiation_proposal_debt" (
+CREATE TABLE "whatsapp_disparo_item" (
     "id" SERIAL NOT NULL,
-    "proposta_id" VARCHAR(64) NOT NULL,
+    "lote_id" INTEGER NOT NULL,
+    "unidade_id" INTEGER NOT NULL,
     "debito_id" INTEGER NOT NULL,
-    "valor_original_registrado" DECIMAL(12,2),
-    "valor_negociado_alocado" DECIMAL(12,2),
-    "desconto_concedido" DECIMAL(12,2),
-    "valor_pago_confirmado" DECIMAL(12,2) NOT NULL DEFAULT 0,
-    "saldo_restante" DECIMAL(12,2),
-    "formalizado_em" TIMESTAMP(3),
-    "formalizado_por_id" INTEGER,
+    "telefone" VARCHAR(32) NOT NULL,
+    "incluido" BOOLEAN NOT NULL DEFAULT true,
+    "situacao" VARCHAR(32) NOT NULL,
+    "chave_idempotencia" VARCHAR(255) NOT NULL,
+    "erro" TEXT,
+    "enviado_em" TIMESTAMPTZ(6),
+    "payload_resposta" JSONB,
+    "nome_titular" VARCHAR(255),
+    "nome_condominio" VARCHAR(255),
+    "rotulo_unidade" VARCHAR(64),
+    "dias_atraso" INTEGER,
+    "referencia_debito" VARCHAR(64),
+    "variaveis_template" JSONB,
 
-    CONSTRAINT "negotiation_proposal_debt_pkey" PRIMARY KEY ("id"),
-    CONSTRAINT "negotiation_proposal_debt_proposta_id_fkey" FOREIGN KEY ("proposta_id") REFERENCES "negotiation_proposal"("id") ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT "negotiation_proposal_debt_debito_id_fkey" FOREIGN KEY ("debito_id") REFERENCES "debt"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "negotiation_proposal_debt_formalizado_por_id_fkey" FOREIGN KEY ("formalizado_por_id") REFERENCES "user"("id") ON DELETE SET NULL ON UPDATE CASCADE
-);
-
--- CreateTable
-CREATE TABLE "agreement_payment" (
-    "id" VARCHAR(64) NOT NULL,
-    "proposta_id" VARCHAR(64) NOT NULL,
-    "parcela_id" VARCHAR(64) NOT NULL,
-    "unidade_id" INTEGER NOT NULL,
-    "valor" DECIMAL(12,2) NOT NULL,
-    "data_pagamento" TIMESTAMP(3) NOT NULL,
-    "referencia_comprovante" VARCHAR(255),
-    "confirmacao" VARCHAR(32) NOT NULL,
-    "criado_em" TIMESTAMP(3) NOT NULL,
-    "registrado_por_id" INTEGER NOT NULL,
-
-    CONSTRAINT "agreement_payment_pkey" PRIMARY KEY ("id"),
-    CONSTRAINT "agreement_payment_proposta_id_fkey" FOREIGN KEY ("proposta_id") REFERENCES "negotiation_proposal"("id") ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT "agreement_payment_parcela_id_fkey" FOREIGN KEY ("parcela_id") REFERENCES "agreement_installment"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "agreement_payment_unidade_id_fkey" FOREIGN KEY ("unidade_id") REFERENCES "unit"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "agreement_payment_registrado_por_id_fkey" FOREIGN KEY ("registrado_por_id") REFERENCES "user"("id") ON DELETE RESTRICT ON UPDATE CASCADE
-);
-
--- CreateTable
-CREATE TABLE "negotiation_proposal_debt_financial_change" (
-    "id" SERIAL NOT NULL,
-    "vinculo_id" INTEGER NOT NULL,
-    "debito_id" INTEGER NOT NULL,
-    "proposta_id" VARCHAR(64) NOT NULL,
-    "campo" VARCHAR(64) NOT NULL,
-    "valor_anterior" TEXT,
-    "valor_novo" TEXT,
-    "usuario_id" INTEGER,
-    "alterado_em" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "observacoes" TEXT,
-
-    CONSTRAINT "negotiation_proposal_debt_financial_change_pkey" PRIMARY KEY ("id"),
-    CONSTRAINT "negotiation_proposal_debt_financial_change_vinculo_id_fkey" FOREIGN KEY ("vinculo_id") REFERENCES "negotiation_proposal_debt"("id") ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT "negotiation_proposal_debt_financial_change_debito_id_fkey" FOREIGN KEY ("debito_id") REFERENCES "debt"("id") ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT "negotiation_proposal_debt_financial_change_proposta_id_fkey" FOREIGN KEY ("proposta_id") REFERENCES "negotiation_proposal"("id") ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT "negotiation_proposal_debt_financial_change_usuario_id_fkey" FOREIGN KEY ("usuario_id") REFERENCES "user"("id") ON DELETE SET NULL ON UPDATE CASCADE
+    CONSTRAINT "whatsapp_disparo_item_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "whatsapp_disparo_item_lote_id_fkey" FOREIGN KEY ("lote_id") REFERENCES "whatsapp_disparo_lote"("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
 
 -- CreateIndex
-CREATE UNIQUE INDEX "negotiation_next_step_decision_proposal_id_key" ON "negotiation_next_step_decision"("proposal_id");
+CREATE INDEX "unit_condominio_id_idx" ON "unidade"("condominio_id");
+
 -- CreateIndex
-CREATE UNIQUE INDEX "negotiation_next_step_decision_idempotency_key_key" ON "negotiation_next_step_decision"("idempotency_key");
+CREATE INDEX "debt_condominio_id_idx" ON "debito"("condominio_id");
+
 -- CreateIndex
-CREATE UNIQUE INDEX "negotiation_proposal_debt_proposta_id_debito_id_key" ON "negotiation_proposal_debt"("proposta_id", "debito_id");
+CREATE INDEX "debt_unidade_id_idx" ON "debito"("unidade_id");
+
 -- CreateIndex
-CREATE UNIQUE INDEX "agreement_installment_proposta_id_numero_key" ON "agreement_installment"("proposta_id", "numero");
+CREATE UNIQUE INDEX "negociacao_proximo_passo_proposta_id_key" ON "negociacao_proximo_passo"("proposta_id");
+
 -- CreateIndex
-CREATE UNIQUE INDEX "internal_notification_chave_idempotencia_key" ON "internal_notification"("chave_idempotencia");
+CREATE UNIQUE INDEX "negociacao_proximo_passo_chave_idempotencia_key" ON "negociacao_proximo_passo"("chave_idempotencia");
+
 -- CreateIndex
-CREATE UNIQUE INDEX "user_push_token_fcm_token_key" ON "user_push_token"("fcm_token");
+CREATE UNIQUE INDEX "negotiation_proposal_debt_proposta_id_debito_id_key" ON "proposta_negociacao_debito"("proposta_id", "debito_id");
+
 -- CreateIndex
-CREATE INDEX "user_push_token_usuario_id_idx" ON "user_push_token"("usuario_id");
+CREATE UNIQUE INDEX "agreement_installment_proposta_id_numero_key" ON "acordo_parcela"("proposta_id", "numero");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "notificacao_interna_chave_idempotencia_key" ON "notificacao_interna"("chave_idempotencia");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "usuario_token_push_token_fcm_key" ON "usuario_token_push"("token_fcm");
+
+-- CreateIndex
+CREATE INDEX "user_push_token_usuario_id_idx" ON "usuario_token_push"("usuario_id");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "whatsapp_disparo_item_chave_idempotencia_key" ON "whatsapp_disparo_item"("chave_idempotencia");
+
+-- CreateIndex
+CREATE INDEX "whatsapp_disparo_item_lote_id_idx" ON "whatsapp_disparo_item"("lote_id");
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

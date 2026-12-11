@@ -9,9 +9,11 @@
     "start": "TZ=America/Bahia UNDICI_HEADERS_TIMEOUT=600000 UNDICI_BODY_TIMEOUT=600000 next start",
     "clean": "node --input-type=module -e \"import fs from 'fs'; fs.rmSync('.next',{recursive:true,force:true}); try{fs.unlinkSync('tsconfig.tsbuildinfo')}catch{}\"",
     "db:seed": "prisma db seed",
-    "test": "node --import tsx --test src/test/unit/fuso-operacional.test.ts src/test/unit/agreement-pipeline.test.ts src/test/unit/fila-atendimento-negociacao.test.ts src/test/unit/negociacao-fila-reflexo.test.ts src/test/unit/atendimento-sync-espelho.test.ts src/test/unit/agrupar-retornos-por-unidade.test.ts src/test/unit/integracao-whatsapp-elegibilidade.test.ts src/server/services/minutas/minutas-regras.test.ts src/server/services/minutas/composicao-anexo-debitos.test.ts src/server/services/minutas/minuta-export-cache.test.ts src/test/fluxos-permissoes.integracao.test.ts src/test/conferencia-indicadores.integracao.test.ts",
-    "vps:subir": "py deploy/vps.py subir",
-    "vps:push": "py deploy/vps.py push"
+    "test": "node --import tsx --import ./src/test/shim-server-only.mts --test src/test/unit/fuso-operacional.test.ts src/test/unit/debitos-vinculados-historico.test.ts src/test/unit/agreement-pipeline.test.ts src/test/unit/fila-atendimento-negociacao.test.ts src/test/unit/negociacao-fila-reflexo.test.ts src/test/unit/agrupar-retornos-por-unidade.test.ts src/test/unit/integracao-whatsapp-elegibilidade.test.ts src/server/services/minutas/minutas-regras.test.ts src/server/services/minutas/composicao-anexo-debitos.test.ts src/server/services/minutas/minuta-export-cache.test.ts src/server/services/audit/periodo-inadimplencia-historico.test.ts",
+    "test:integracao": "env -u DATABASE_URL node --import tsx --import ./src/test/shim-server-only.mts --test src/test/fluxos-permissoes.integracao.test.ts src/test/conferencia-indicadores.integracao.test.ts",
+    "vps:subir": "python3 deploy/vps.py subir",
+    "vps:push": "python3 deploy/vps.py push",
+    "vps:zerar-banco": "python3 deploy/vps.py push --zerar-banco"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.3",

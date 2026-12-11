@@ -8,10 +8,7 @@ import {
 import { interpretarPlanilhaUnidades } from "@/lib/unidades/importar-planilha";
 import type { UnidadeInput } from "@/lib/unidades/service";
 import { serializarObservacaoImportacao } from "@/lib/importacoes/hash-arquivo";
-import {
-  chaveDuplicidadeUnidadeNoArquivo,
-  detectarDuplicidadeUnidade,
-} from "@/lib/importacao-centro/detecao-duplicidades";
+import { detectarDuplicidadeUnidade } from "@/lib/importacao-centro/detecao-duplicidades";
 import { situacaoAPartirDaDetecao } from "@/lib/importacao-centro/detecao-duplicidades/mapear-linha";
 import type {
   AdaptadorImportacao,
@@ -74,10 +71,6 @@ export const adaptadorImportacaoUnidades: AdaptadorImportacao<UnidadeInput, Cont
       return "Informe a origem do arquivo (ex.: exportação da carteira).";
     }
     return null;
-  },
-
-  chaveDuplicidadeNoArquivo(payload) {
-    return chaveDuplicidadeUnidadeNoArquivo(payload);
   },
 
   classificarContraBase(payload, contexto) {

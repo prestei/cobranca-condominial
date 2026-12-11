@@ -634,12 +634,6 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
         });
         return;
       }
-      if (processoId) {
-        void fetch(`/api/importacoes/processo/${encodeURIComponent(processoId)}/aprovacao`, {
-          method: "POST",
-          credentials: "same-origin",
-        }).then(() => onHistoricoAtualizado?.());
-      }
       void executarImportacao();
       return;
     }

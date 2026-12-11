@@ -45,16 +45,15 @@ export type ContextoLeituraImportacao = {
 };
 
 async function nextAuditLogId(): Promise<number> {
-  const agg = await prisma.auditLog.aggregate({ _max: { id: true } });
+  const agg = await prisma.log_auditoria.aggregate({ _max: { id: true } });
   return (agg._max.id ?? 0) + 1;
 }
 
 export async function criarContextoLeituraImportacao(
   modulo: ModuloPipelineImportacao,
-  userId: number,
+  usuario_id: number,
 ): Promise<ContextoLeituraImportacao> {
-  void userId;
-  const cadastros = await loadCadastrosParaPipelineImportacao(modulo, userId);
+  const cadastros = await loadCadastrosParaPipelineImportacao(modulo, usuario_id);
   const [
     importacao,
     auditoria,

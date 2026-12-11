@@ -18,8 +18,8 @@ import {
 } from "@/lib/dashboard/indicadores-operacionais-atendente";
 import {
   calcularIndicadoresInadimplencia,
-  somarValorAtualizadoSemDuplicata,
-  somarValorOriginalSemDuplicata,
+  somarValorAtualizado,
+  somarValorOriginal,
 } from "@/lib/debitos/indicadores";
 import { percentuaisInadimplenciaCondominio } from "@/lib/debitos/percentual-inadimplencia";
 import { listarDebitos } from "@/lib/debitos/service";
@@ -225,7 +225,7 @@ function distribuicaoFaixas(debitos: Debito[], dataBase: string, total: number):
       const dias = diasDeAtraso(item.dataVencimento, dataBase);
       return dias >= faixa.min && dias <= faixa.max;
     });
-    const valor = somarValorAtualizadoSemDuplicata(itens);
+    const valor = somarValorAtualizado(itens);
     return {
       id: faixa.id,
       nome: faixa.label,
@@ -289,8 +289,8 @@ function inadimplenciaPorCondominioComCadastros(
         unidadesTotal: pct.unidadesTotal,
         percentualUnidades: pct.percentualUnidades,
         percentualValor: pct.percentualValor,
-        valorOriginal: somarValorOriginalSemDuplicata(itens),
-        valorAtualizado: somarValorAtualizadoSemDuplicata(itens),
+        valorOriginal: somarValorOriginal(itens),
+        valorAtualizado: somarValorAtualizado(itens),
       };
     })
     .filter((linha) => {
@@ -346,7 +346,7 @@ export async function montarGraficosAtendente(
 
   const hoje = hojeIso();
   const debitos = debitosAbertosCarteiraComCadastros(base, userId, input.dataBase);
-  const totalAtualizado = somarValorAtualizadoSemDuplicata(debitos);
+  const totalAtualizado = somarValorAtualizado(debitos);
   const fila = await listarFilaCobranca(userId);
 
   return {
@@ -360,7 +360,7 @@ export async function montarGraficosAtendente(
     },
     regras: {
       faixasAtraso:
-        "Dias de atraso = diferença entre a data-base e o vencimento do débito (diasDeAtraso). Cada débito entra em uma única faixa; valores somam valorAtualizado com deduplicação por identificador_externo.",
+        "Dias de atraso = diferença entre a data-base e o vencimento do débito (diasDeAtraso). Cada débito entra em uma única faixa; valores somam o saldo persistido de cada registro.",
       situacaoCarteira:
         "Uma unidade por fatia na fila da carteira vigente (collection_assignment). Prioridade: jurídico → negociação → quitada/concluído → aguardando retorno → aguardando atendimento → em acompanhamento.",
       evolucao:

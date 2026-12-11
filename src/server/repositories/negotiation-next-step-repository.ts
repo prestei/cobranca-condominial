@@ -10,39 +10,39 @@ function texto(value: string | null | undefined): string | null {
 function decisaoToData(item: DecisaoProximoPassoNegociacao) {
   return {
     id: item.id,
-    proposalId: item.propostaId,
-    condominiumId: item.condominioId,
-    unitId: item.unidadeId,
-    userId: item.usuarioId,
-    decidedAt: dateFromIsoDateTime(item.decididoEm) ?? new Date(),
-    action: item.acao,
-    analysisTarget: texto(item.destinoAnalise) || null,
-    destinationLabel: item.destinoRotulo,
-    responsibleUserId: item.responsavelUsuarioId,
-    legalReferralId: texto(item.encaminhamentoJuridicoId) || null,
-    notes: texto(item.observacoes),
-    idempotencyKey: item.idempotencyKey,
+    proposta_id: item.propostaId,
+    condominio_id: item.condominioId,
+    unidade_id: item.unidadeId,
+    usuario_id: item.usuarioId,
+    decidido_em: dateFromIsoDateTime(item.decididoEm) ?? new Date(),
+    acao: item.acao,
+    alvo_analise: texto(item.destinoAnalise) || null,
+    rotulo_destino: item.destinoRotulo,
+    usuario_responsavel_id: item.responsavelUsuarioId,
+    encaminhamento_juridico_id: texto(item.encaminhamentoJuridicoId) || null,
+    observacoes: texto(item.observacoes),
+    chave_idempotencia: item.idempotencyKey,
   };
 }
 
 export async function findNextStepDecisionByProposalId(
-  proposalId: string,
+  proposalId: number,
 ): Promise<DecisaoProximoPassoNegociacao | null> {
-  const row = await prisma.negotiationNextStepDecision.findUnique({ where: { proposalId } });
+  const row = await prisma.negociacao_proximo_passo.findUnique({ where: { proposta_id: proposalId } });
   return row ? mapNextStepDecisionToDecisao(row) : null;
 }
 
 export async function findNextStepDecisionByIdempotencyKey(
   idempotencyKey: string,
 ): Promise<DecisaoProximoPassoNegociacao | null> {
-  const row = await prisma.negotiationNextStepDecision.findUnique({ where: { idempotencyKey } });
+  const row = await prisma.negociacao_proximo_passo.findUnique({ where: { chave_idempotencia: idempotencyKey } });
   return row ? mapNextStepDecisionToDecisao(row) : null;
 }
 
 export async function listNextStepDecisionsByUnit(unitId: number): Promise<DecisaoProximoPassoNegociacao[]> {
-  const rows = await prisma.negotiationNextStepDecision.findMany({
-    where: { unitId },
-    orderBy: { decidedAt: "asc" },
+  const rows = await prisma.negociacao_proximo_passo.findMany({
+    where: { unidade_id: unitId },
+    orderBy: { decidido_em: "asc" },
   });
   return rows.map(mapNextStepDecisionToDecisao);
 }
@@ -50,6 +50,6 @@ export async function listNextStepDecisionsByUnit(unitId: number): Promise<Decis
 export async function createNextStepDecision(
   item: DecisaoProximoPassoNegociacao,
 ): Promise<DecisaoProximoPassoNegociacao> {
-  const row = await prisma.negotiationNextStepDecision.create({ data: decisaoToData(item) });
+  const row = await prisma.negociacao_proximo_passo.create({ data: decisaoToData(item) });
   return mapNextStepDecisionToDecisao(row);
 }

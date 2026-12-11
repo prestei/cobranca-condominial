@@ -37,7 +37,7 @@ export function PropostaDetalheResumo({
         <dd>{unidadeIdentificacao ?? "—"}</dd>
       </div>
       <div>
-        <dt className="text-on-surface-variant">Devedor</dt>
+        <dt className="text-on-surface-variant">Responsável</dt>
         <dd>{devedorNome ?? "—"}</dd>
       </div>
       <div>
@@ -87,14 +87,6 @@ export function PropostaDetalheResumo({
           {proposta.advogadoResponsavelId != null
             ? identificadorColaboradorPorId(proposta.advogadoResponsavelId, cadastros)
             : "—"}
-        </dd>
-      </div>
-      <div>
-        <dt className="text-on-surface-variant">Valores definidos por</dt>
-        <dd>
-          {proposta.valoresDefinidosPorId != null
-            ? identificadorColaboradorPorId(proposta.valoresDefinidosPorId, cadastros)
-            : identificadorColaboradorPorId(proposta.usuarioId, cadastros)}
         </dd>
       </div>
       {proposta.valoresAprovadosPorId != null ? (

@@ -6,7 +6,6 @@ import {
   linhaSeraGravada,
   type ContagensPreVisualizacaoImportacao,
 } from "@/lib/importacao-centro/pre-visualizacao";
-import { MENSAGEM_LINHA_DUPLICADA_NO_ARQUIVO } from "@/lib/importacao-centro/duplicidades";
 import type { ContadoresImportacao, LinhaConferencia, PreviewImportacaoCentral } from "@/lib/importacao-centro/types";
 
 export type { ResumoAprovacaoImportacao, TotalFinanceiroResumoAprovacao } from "@/shared/types/import-approval";
@@ -35,7 +34,7 @@ function linhaIgnoradaNaConferencia(item: LinhaConferencia, ignoradas: ReadonlyS
   return Boolean(ignoradas?.has(item.linha));
 }
 
-/** Igual à base (PostgreSQL no escopo) ou manual protegido — não inclui repetição dentro do arquivo. */
+/** Débito idêntico já salvo (mesma unidade e chave natural). */
 function contarJaNaBase(
   linhas: LinhaConferencia[],
   ignoradas: ReadonlySet<number> | undefined,
@@ -43,32 +42,12 @@ function contarJaNaBase(
   let total = 0;
   for (const item of linhas) {
     if (linhaIgnoradaNaConferencia(item, ignoradas)) continue;
-    if (item.situacao === "manual_protegido") {
-      total += 1;
-      continue;
-    }
-    if (item.situacao === "duplicado" && item.mensagem !== MENSAGEM_LINHA_DUPLICADA_NO_ARQUIVO) {
-      total += 1;
-    }
+    if (item.situacao === "duplicado") total += 1;
   }
   return total;
 }
 
-function contarDuplicadosNoArquivo(
-  linhas: LinhaConferencia[],
-  ignoradas: ReadonlySet<number> | undefined,
-): number {
-  let total = 0;
-  for (const item of linhas) {
-    if (linhaIgnoradaNaConferencia(item, ignoradas)) continue;
-    if (item.situacao === "duplicado" && item.mensagem === MENSAGEM_LINHA_DUPLICADA_NO_ARQUIVO) {
-      total += 1;
-    }
-  }
-  return total;
-}
-
-/** Linhas que não serão gravadas por erro, revisão ou decisão — duplicatas já na base não contam como parcial. */
+/** Linhas que não serão gravadas por erro, revisão ou decisão. */
 function contarExclusoesPorProblema(
   linhas: LinhaConferencia[],
   ignoradas: ReadonlySet<number> | undefined,
@@ -130,7 +109,6 @@ export function montarResumoAprovacaoImportacao(params: {
   const { novos, atualizacoes } = contarNovosAtualizacoes(params.preview.linhas, ignoradas);
   const seraoGravados = novos + atualizacoes;
   const seraoIgnorados = contarJaNaBase(params.preview.linhas, ignoradas);
-  const seraoDuplicadosNoArquivo = contarDuplicadosNoArquivo(params.preview.linhas, ignoradas);
   const exclusoesPorProblema = contarExclusoesPorProblema(params.preview.linhas, ignoradas);
 
   const errosArquivo = errosBloqueantesArquivo(params.preview.inconsistenciasArquivo ?? []);
@@ -170,13 +148,11 @@ export function montarResumoAprovacaoImportacao(params: {
   const mensagemImpacto = params.preview.arquivoJaImportado
     ? "Este arquivo já foi importado. Uma nova confirmação não duplicará registros já gravados."
     : seraoGravados === 0 && seraoIgnorados > 0 && exclusoesPorProblema === 0
-      ? "Todos os registros deste arquivo já existem na base. Você pode seguir para registrar a conferência sem gravar duplicatas."
+      ? "Todos os registros deste arquivo já constam na base (mesma unidade e mesmos dados). Nada novo será gravado."
       : importacaoParcial
-      ? `${seraoGravados} registro(s) serão gravados; ${exclusoesPorProblema} ficarão de fora nesta operação por erro ou decisão de conferência.`
-      : seraoIgnorados > 0
-        ? `${seraoGravados} registro(s) serão gravados; ${seraoIgnorados} já constam na base e serão ignorados.`
-        : seraoDuplicadosNoArquivo > 0
-          ? `${seraoGravados} registro(s) serão gravados; ${seraoDuplicadosNoArquivo} repetido(s) no arquivo (só a primeira de cada grupo entra).`
+        ? `${seraoGravados} registro(s) serão gravados; ${exclusoesPorProblema} ficarão de fora nesta operação por erro ou decisão de conferência.`
+        : seraoIgnorados > 0
+          ? `${seraoGravados} registro(s) serão gravados; ${seraoIgnorados} já na base (idênticos na mesma unidade).`
           : `${seraoGravados} registro(s) serão gravados no módulo de destino (${params.moduloDestino}).`;
 
   return {
@@ -190,7 +166,6 @@ export function montarResumoAprovacaoImportacao(params: {
     registrosAtencao: contagens.atencao,
     registrosErro: contagens.erros,
     seraoIgnorados,
-    seraoDuplicadosNoArquivo,
     seraoEmRevisao: params.preview.contadores.revisoes,
     seraoAtualizados: atualizacoes,
     seraoNovos: novos,

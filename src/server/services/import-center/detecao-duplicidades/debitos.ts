@@ -44,20 +44,31 @@ function semCorrespondencia(): ResultadoDetecaoDuplicidade {
   };
 }
 
+function noMesmoEscopoUnidade(a: Pick<Debito, "condominioId" | "unidadeId">, row: Pick<DebitoImportRow, "condominioId" | "unidadeId">): boolean {
+  return a.condominioId === row.condominioId && a.unidadeId === row.unidadeId;
+}
+
+/** Mesma unidade (condomínio + unidade) e todos os campos comparados idênticos. */
+export function debitoJaNaBaseIdentico(existente: Debito, row: DebitoImportRow): boolean {
+  if (!noMesmoEscopoUnidade(existente, row)) return false;
+  return camposEquivalentes(existente, row).iguais;
+}
+
 export function encontrarDebitoCorrespondente(
   debitos: Debito[],
   row: DebitoImportRow,
 ): { debito?: Debito; via: "externo" | "natural" | null } {
+  const noEscopo = debitos.filter((item) => noMesmoEscopoUnidade(item, row));
+  const natural = chaveNaturalDebito(row);
+  const porNatural = noEscopo.find((item) => chaveNaturalDebito(item) === natural);
+  if (porNatural) return { debito: porNatural, via: "natural" };
+
   const ext = chaveIdentificadorExterno(row.identificadorExterno);
   if (ext) {
-    const porExt = debitos.find((item) => chaveIdentificadorExterno(item.identificadorExterno) === ext);
+    const porExt = noEscopo.find((item) => chaveIdentificadorExterno(item.identificadorExterno) === ext);
     if (porExt) return { debito: porExt, via: "externo" };
   }
-  const natural = chaveNaturalDebito(row);
-  const porNatural = debitos.find(
-    (item) => !chaveIdentificadorExterno(item.identificadorExterno) && chaveNaturalDebito(item) === natural,
-  );
-  if (porNatural) return { debito: porNatural, via: "natural" };
+
   return { via: null };
 }
 
@@ -65,63 +76,23 @@ export function detectarDuplicidadeDebito(
   row: DebitoImportRow,
   debitos: Debito[],
 ): ResultadoDetecaoDuplicidade & { manualProtegido?: boolean } {
-  const { debito: existente, via } = encontrarDebitoCorrespondente(debitos, row);
-  if (!existente || !via) return semCorrespondencia();
-
-  if (!existente.identificadorExterno.trim() && !row.identificadorExterno.trim()) {
-    const eq = camposEquivalentes(existente, row);
-    if (eq.iguais) {
-      return {
-        correspondencia: "exata",
-        registroExistenteId: existente.id,
-        chaveComparacao: chaveNaturalDebito(row),
-        criteriosCoincidentes: eq.coincidentes,
-        acoesPermitidas: ["ignorar_existente"],
-        acaoPadrao: "ignorar_existente",
-        mensagem: "Débito já registrado (cadastro manual ou anterior).",
-      };
-    }
-    return {
-      correspondencia: "possivel",
-      registroExistenteId: existente.id,
-      manualProtegido: true,
-      criteriosCoincidentes: eq.coincidentes,
-      criteriosDivergentes: eq.divergentes,
-      acoesPermitidas: ["ignorar_existente", "revisao_manual", "solicitar_correcao"],
-      acaoPadrao: "ignorar_existente",
-      mensagem: "Registro manual existente sem ID externo; não será alterado automaticamente.",
-    };
-  }
+  const existente = debitos.find((item) => debitoJaNaBaseIdentico(item, row));
+  if (!existente) return semCorrespondencia();
 
   const eq = camposEquivalentes(existente, row);
-  if (eq.iguais) {
-    return {
-      correspondencia: "exata",
-      registroExistenteId: existente.id,
-      chaveComparacao: via === "externo" ? `externo:${chaveIdentificadorExterno(row.identificadorExterno)}` : chaveNaturalDebito(row),
-      criteriosCoincidentes: eq.coincidentes,
-      acoesPermitidas: ["ignorar_existente"],
-      acaoPadrao: "ignorar_existente",
-      mensagem: "Sem alterações em relação ao cadastro.",
-    };
-  }
-
   return {
-    correspondencia: "possivel",
+    correspondencia: "exata",
     registroExistenteId: existente.id,
-    chaveComparacao: via === "externo" ? `externo:${chaveIdentificadorExterno(row.identificadorExterno)}` : chaveNaturalDebito(row),
-    criteriosCoincidentes: eq.coincidentes,
-    criteriosDivergentes: eq.divergentes,
-    acoesPermitidas: ["ignorar_existente", "atualizar_existente", "revisao_manual", "solicitar_correcao"],
-    acaoPadrao: "revisao_manual",
-    mensagem: "Registro existente com diferenças; atualização exige decisão explícita.",
+    chaveComparacao: chaveNaturalDebito(row),
+    criteriosCoincidentes:
+      eq.coincidentes.length > 0
+        ? eq.coincidentes
+        : ["unidade", "categoria", "competencia", "vencimento", "valorPrincipal", "valorAtualizado", "status"],
+    acoesPermitidas: ["ignorar_existente"],
+    acaoPadrao: "ignorar_existente",
+    mensagem:
+      "Já salvo na base (mesma unidade, categoria, competência, vencimento, valores e status idênticos).",
   };
-}
-
-export function chaveDuplicidadeDebitoNoArquivo(row: DebitoImportRow): string {
-  const ext = chaveIdentificadorExterno(row.identificadorExterno);
-  if (ext) return `ext:${ext}`;
-  return `nat:${chaveNaturalDebito(row)}`;
 }
 
 /** @deprecated use chaveNaturalDebito — mantido para testes legados */

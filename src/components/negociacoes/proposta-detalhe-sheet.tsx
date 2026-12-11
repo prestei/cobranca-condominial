@@ -20,7 +20,7 @@ import { useCadastros } from "@/context/cadastros-context";
 import { nomeCondominio, nomeUnidade } from "@/data/catalogo";
 
 type Props = {
-  propostaId: string | null;
+  propostaId: number | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onChanged?: () => void;

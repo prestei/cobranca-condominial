@@ -1,6 +1,10 @@
 import { nomeUsuario, type Auditoria, type Cadastros } from "@/data/catalogo";
-import { rotuloAutorAuditoria, usuarioCorrespondeFiltroAutor } from "@/lib/auditoria/utils";
-import { registroDentroDoPeriodo } from "@/lib/auditoria/utils";
+import {
+  auditoriaAberturaFechamentoPeriodoInadimplencia,
+  registroDentroDoPeriodo,
+  rotuloAutorAuditoria,
+  usuarioCorrespondeFiltroAutor,
+} from "@/lib/auditoria/utils";
 import { loadFullOperationalCadastros } from "@/lib/db/cadastros-scope";
 import { listAuditLogs } from "@/lib/db/repositories/audit-repository";
 import { temPermissao } from "@/lib/permissions/check";
@@ -69,6 +73,7 @@ export async function listarAuditoria(userId: number, filtros: AuditoriaFiltros 
 
   return lista
     .filter((item) => {
+      if (auditoriaAberturaFechamentoPeriodoInadimplencia(item)) return false;
       if (!registroDentroDoPeriodo(item.dataHora, dataDe, dataAte)) return false;
       if (
         autorBusca &&

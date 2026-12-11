@@ -176,7 +176,7 @@ export type Atendimento = {
 
 /** Proposta de negociação (T15) — não equivale a pagamento recebido. */
 export type PropostaNegociacao = {
-  id: string;
+  id: number;
   condominioId: number;
   unidadeId: number;
   usuarioId: number;
@@ -242,7 +242,7 @@ export type DestinoAnaliseNegociacao = (typeof destinosAnaliseNegociacao)[number
 
 export type DecisaoProximoPassoNegociacao = {
   id: string;
-  propostaId: string;
+  propostaId: number;
   condominioId: number;
   unidadeId: number;
   usuarioId: number;
@@ -268,7 +268,7 @@ export type RegraNegociacaoAdvogado = {
 /** Parcela de acordo confirmado (T16) — valor previsto, não equivale a recebimento. */
 export type ParcelaAcordo = {
   id: string;
-  propostaId: string;
+  propostaId: number;
   condominioId: number;
   unidadeId: number;
   numero: number;
@@ -312,7 +312,7 @@ export type DocumentoJuridico = {
 /** Pagamento vinculado a parcela de acordo (T16). */
 export type PagamentoAcordo = {
   id: string;
-  propostaId: string;
+  propostaId: number;
   parcelaId: string;
   unidadeId: number;
   valor: string;

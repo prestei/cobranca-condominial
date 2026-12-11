@@ -9,7 +9,7 @@ function money(value: Decimal | null | undefined): string {
 
 export type VinculoNegociacaoDebito = {
   id: number;
-  proposalId: string;
+  proposalId: number;
   debtId: number;
   valorOriginalRegistrado: string;
   valorNegociadoAlocado: string;
@@ -22,46 +22,46 @@ export type VinculoNegociacaoDebito = {
 
 function mapLink(row: {
   id: number;
-  proposalId: string;
-  debtId: number;
-  registeredOriginalAmount: { toString(): string } | null;
-  allocatedNegotiatedAmount: { toString(): string } | null;
-  grantedDiscount: { toString(): string } | null;
-  confirmedPaidAmount: { toString(): string };
-  remainingBalance: { toString(): string } | null;
-  formalizedAt: Date | null;
-  formalizedByUserId: number | null;
+  proposta_id: number;
+  debito_id: number;
+  valor_original_registrado: Decimal | null;
+  valor_negociado_alocado: Decimal | null;
+  desconto_concedido: Decimal | null;
+  valor_pago_confirmado: Decimal;
+  saldo_restante: Decimal | null;
+  formalizado_em: Date | null;
+  formalizado_por_id: number | null;
 }): VinculoNegociacaoDebito {
   return {
     id: row.id,
-    proposalId: row.proposalId,
-    debtId: row.debtId,
-    valorOriginalRegistrado: money(row.registeredOriginalAmount),
-    valorNegociadoAlocado: money(row.allocatedNegotiatedAmount),
-    descontoConcedido: money(row.grantedDiscount),
-    valorPagoConfirmado: money(row.confirmedPaidAmount) || "0.00",
-    saldoRestante: money(row.remainingBalance),
-    formalizadoEm: row.formalizedAt ? row.formalizedAt.toISOString() : "",
-    formalizadoPorId: row.formalizedByUserId,
+    proposalId: row.proposta_id,
+    debtId: row.debito_id,
+    valorOriginalRegistrado: money(row.valor_original_registrado),
+    valorNegociadoAlocado: money(row.valor_negociado_alocado),
+    descontoConcedido: money(row.desconto_concedido),
+    valorPagoConfirmado: money(row.valor_pago_confirmado) || "0.00",
+    saldoRestante: money(row.saldo_restante),
+    formalizadoEm: row.formalizado_em ? row.formalizado_em.toISOString() : "",
+    formalizadoPorId: row.formalizado_por_id,
   };
 }
 
-export async function listProposalDebtLinksByProposal(proposalId: string): Promise<VinculoNegociacaoDebito[]> {
-  const rows = await prisma.negotiationProposalDebt.findMany({
-    where: { proposalId },
-    orderBy: { debtId: "asc" },
+export async function listProposalDebtLinksByProposal(proposalId: number): Promise<VinculoNegociacaoDebito[]> {
+  const rows = await prisma.proposta_negociacao_debito.findMany({
+    where: { proposta_id: proposalId },
+    orderBy: { debito_id: "asc" },
   });
   return rows.map(mapLink);
 }
 
 export async function listFormalizedProposalDebtLinksByDebtIds(debtIds: number[]): Promise<VinculoNegociacaoDebito[]> {
   if (debtIds.length === 0) return [];
-  const rows = await prisma.negotiationProposalDebt.findMany({
+  const rows = await prisma.proposta_negociacao_debito.findMany({
     where: {
-      debtId: { in: debtIds },
-      formalizedAt: { not: null },
+      debito_id: { in: debtIds },
+      formalizado_em: { not: null },
     },
-    orderBy: [{ formalizedAt: "desc" }, { id: "desc" }],
+    orderBy: [{ formalizado_em: "desc" }, { id: "desc" }],
   });
   return rows.map(mapLink);
 }
@@ -71,12 +71,12 @@ export async function listFormalizedProposalDebtLinksByCondominiumIds(
 ): Promise<VinculoNegociacaoDebito[]> {
   const ids = [...new Set(condominiumIds)].filter((id) => id > 0);
   if (ids.length === 0) return [];
-  const rows = await prisma.negotiationProposalDebt.findMany({
+  const rows = await prisma.proposta_negociacao_debito.findMany({
     where: {
-      formalizedAt: { not: null },
-      debt: { condominiumId: { in: ids } },
+      formalizado_em: { not: null },
+      debito: { condominio_id: { in: ids } },
     },
-    orderBy: [{ formalizedAt: "desc" }, { id: "desc" }],
+    orderBy: [{ formalizado_em: "desc" }, { id: "desc" }],
   });
   return rows.map(mapLink);
 }
@@ -93,16 +93,16 @@ export async function updateProposalDebtFinancial(
     formalizadoPorId: number | null;
   },
 ): Promise<VinculoNegociacaoDebito> {
-  const row = await prisma.negotiationProposalDebt.update({
+  const row = await prisma.proposta_negociacao_debito.update({
     where: { id: linkId },
     data: {
-      registeredOriginalAmount: decimalFromString(data.valorOriginalRegistrado),
-      allocatedNegotiatedAmount: decimalFromString(data.valorNegociadoAlocado),
-      grantedDiscount: decimalFromString(data.descontoConcedido),
-      confirmedPaidAmount: decimalFromString(data.valorPagoConfirmado) ?? 0,
-      remainingBalance: decimalFromString(data.saldoRestante),
-      formalizedAt: data.formalizadoEm ? new Date(data.formalizadoEm) : null,
-      formalizedByUserId: data.formalizadoPorId,
+      valor_original_registrado: decimalFromString(data.valorOriginalRegistrado),
+      valor_negociado_alocado: decimalFromString(data.valorNegociadoAlocado),
+      desconto_concedido: decimalFromString(data.descontoConcedido),
+      valor_pago_confirmado: decimalFromString(data.valorPagoConfirmado) ?? 0,
+      saldo_restante: decimalFromString(data.saldoRestante),
+      formalizado_em: data.formalizadoEm ? new Date(data.formalizadoEm) : null,
+      formalizado_por_id: data.formalizadoPorId,
     },
   });
   return mapLink(row);
@@ -111,35 +111,35 @@ export async function updateProposalDebtFinancial(
 export async function recordProposalDebtFinancialChange(input: {
   linkId: number;
   debtId: number;
-  proposalId: string;
+  proposalId: number;
   fieldName: string;
   previousValue: string;
   newValue: string;
   userId?: number | null;
   notes?: string;
 }): Promise<void> {
-  await prisma.negotiationProposalDebtFinancialChange.create({
+  await prisma.proposta_debito_hist_fin.create({
     data: {
-      linkId: input.linkId,
-      debtId: input.debtId,
-      proposalId: input.proposalId,
-      fieldName: input.fieldName,
-      previousValue: input.previousValue,
-      newValue: input.newValue,
-      userId: input.userId ?? null,
-      notes: input.notes?.trim() || null,
+      vinculo_id: input.linkId,
+      debito_id: input.debtId,
+      proposta_id: input.proposalId,
+      campo: input.fieldName,
+      valor_anterior: input.previousValue,
+      valor_novo: input.newValue,
+      usuario_id: input.userId ?? null,
+      observacoes: input.notes?.trim() || null,
     },
   });
 }
 
 export async function debtIdsComNegociacaoFormalizadaAtiva(): Promise<Set<number>> {
-  const rows = await prisma.negotiationProposalDebt.findMany({
-    where: { formalizedAt: { not: null } },
-    select: { debtId: true, proposal: { select: { status: true } } },
+  const rows = await prisma.proposta_negociacao_debito.findMany({
+    where: { formalizado_em: { not: null } },
+    select: { debito_id: true, proposta: { select: { situacao: true } } },
   });
   const ids = new Set<number>();
   for (const row of rows) {
-    if (row.proposal.status === "Aceita") ids.add(row.debtId);
+    if (row.proposta.situacao === "Aceita") ids.add(row.debito_id);
   }
   return ids;
 }

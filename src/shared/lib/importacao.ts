@@ -36,6 +36,18 @@ export function importacaoConcluidaOuParcial(status: string): boolean {
   return sit === "Concluida" || sit === "Concluida parcialmente" || sit === "Aprovada";
 }
 
+/** Rascunhos de prévia não entram no histórico — só importações concluídas ou com desfecho final. */
+export function importacaoExibeNoHistorico(status: string): boolean {
+  const sit = normalizarSituacaoImportacao(status);
+  return (
+    sit !== "Em processamento" && sit !== "Aguardando conferencia" && sit !== "Aguardando aprovacao"
+  );
+}
+
+export const SITUACOES_IMPORTACAO_FILTRO = SITUACOES_IMPORTACAO_UI.filter((item) =>
+  importacaoExibeNoHistorico(item),
+);
+
 export function rotuloSituacaoImportacao(status: string): string {
   const sit = normalizarSituacaoImportacao(status);
   const rotulos: Record<SituacaoImportacao, string> = {
@@ -75,6 +87,11 @@ export function badgeVariantSituacaoImportacao(
   }
 }
 
+/** Correspondência exata com débito já salvo (mesma unidade e chave natural). */
+export function linhaJaNaBase(item: Pick<LinhaConferencia, "situacao">): boolean {
+  return item.situacao === "duplicado";
+}
+
 export function situacaoPermiteIgnorarNaPrevia(situacao: SituacaoLinhaImportacao, ignoradoLocal?: boolean): boolean {
   if (ignoradoLocal) return true;
   return situacao === "duplicado" || situacao === "manual_protegido";
@@ -86,7 +103,7 @@ export function indicadorLinhaPreVisualizacao(
   if (item.situacao === "erro") return "erro";
   const motor: ResultadoValidacaoImportacao | undefined = item.validacao?.resultado;
   if (motor === "erro") return "erro";
-  /** Igual ao cadastro: será pulado na gravação, mas os dados do arquivo estão ok — não sinalizar como revisão. */
+  /** Igual ao cadastro: será pulado na gravação, mas os dados do arquivo estão ok. */
   if (item.situacao === "duplicado") return "valido";
   if (item.situacao === "manual_protegido" || item.situacao === "revisao" || motor === "atencao") {
     return "atencao";

@@ -18,16 +18,16 @@ export type AuditWriteInput = {
 
 function auditLogCreateData(input: AuditWriteInput) {
   return {
-    userId: input.userId ?? null,
-    entity: input.entity,
-    recordId: input.recordId || null,
-    action: input.action,
-    previousData: input.previousData?.trim() || null,
-    newData: input.newData?.trim() || null,
-    changedFields: input.changedFields?.trim() || null,
+    usuario_id: input.userId ?? null,
+    entidade: input.entity,
+    registro_id: input.recordId || null,
+    acao: input.action,
+    dados_anteriores: input.previousData?.trim() || null,
+    dados_novos: input.newData?.trim() || null,
+    campos_alterados: input.changedFields?.trim() || null,
     ip: input.ip?.trim() || null,
-    userAgent: input.userAgent?.trim() || null,
-    occurredAt: new Date(),
+    agente_usuario: input.userAgent?.trim() || null,
+    data_hora: new Date(),
   };
 }
 
@@ -56,11 +56,11 @@ function shouldRetryAuditLogInsert(error: unknown): boolean {
 export async function writeAuditLog(input: AuditWriteInput): Promise<void> {
   const data = auditLogCreateData(input);
   try {
-    await prisma.auditLog.create({ data });
+    await prisma.log_auditoria.create({ data });
   } catch (error) {
     if (!shouldRetryAuditLogInsert(error)) throw error;
-    await bumpPgAutoIncrementSequence(prisma, "audit_log");
-    await prisma.auditLog.create({ data });
+    await bumpPgAutoIncrementSequence(prisma, "log_auditoria");
+    await prisma.log_auditoria.create({ data });
   }
 }
 
@@ -72,21 +72,21 @@ export type AuditListFilters = {
 
 /** Lista registros de auditoria para consulta administrativa. */
 export async function listAuditLogs(filters: AuditListFilters = {}): Promise<Auditoria[]> {
-  const where: Parameters<typeof prisma.auditLog.findMany>[0]["where"] = {};
+  const where: Prisma.log_auditoriaWhereInput = {};
   const entidade = filters.entidade?.trim();
   const acao = filters.acao?.trim();
   if (entidade && entidade !== "todas") {
-    where.entity = entidade;
+    where.entidade = entidade;
   }
   if (acao && acao !== "todas") {
-    where.action = acao;
+    where.acao = acao;
   }
   if (filters.userId !== undefined && Number.isFinite(filters.userId)) {
-    where.userId = filters.userId;
+    where.usuario_id = filters.userId;
   }
-  const rows = await prisma.auditLog.findMany({
+  const rows = await prisma.log_auditoria.findMany({
     where,
-    orderBy: { occurredAt: "desc" },
+    orderBy: { data_hora: "desc" },
   });
   return rows.map(mapAuditToAuditoria);
 }

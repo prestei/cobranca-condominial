@@ -24,7 +24,7 @@ import {
 type ModoAcordoAcompanhamento = "completo" | "nova-parcela" | "registrar-pagamento";
 
 type Props = {
-  propostaId: string;
+  propostaId: number;
   /** Quantidade acordada na proposta — usada para sugerir o valor da próxima parcela. */
   quantidadeParcelas?: number | null;
   podeRegistrar: boolean;

@@ -26,7 +26,7 @@ export function podeOperarEtapaAcordo(permissoes: Awaited<ReturnType<typeof reso
 
 export async function completarEtapaAcordo(
   userId: number,
-  propostaId: string,
+  propostaId: number,
   stepRaw: string,
   meta?: { ip?: string; userAgent?: string },
 ): Promise<PropostaNegociacao> {

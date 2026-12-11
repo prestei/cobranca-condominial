@@ -16,58 +16,58 @@ function intOuNull(value: string | number | null | undefined): number | null {
 function importacaoToData(item: Importacao) {
   return {
     id: item.id,
-    processId: texto(item.processoId),
-    origin: texto(item.origem),
-    type: item.tipo,
-    fileName: texto(item.arquivo),
-    status: item.status,
-    recordCount: intOuNull(item.quantidadeRegistros),
-    importedCount: intOuNull(item.quantidadeImportados),
-    updatedCount: intOuNull(item.quantidadeAtualizados),
-    ignoredCount: intOuNull(item.quantidadeIgnorados),
-    errorCount: intOuNull(item.quantidadeErros),
-    internalNotes: texto(item.observacaoInterna),
-    userId: item.usuarioId,
-    startedAt: item.iniciadoEm ? dateFromIsoDateTime(item.iniciadoEm) : null,
-    approvalUserId: item.usuarioAprovacaoId,
-    approvedAt: item.aprovadoEm ? dateFromIsoDateTime(item.aprovadoEm) : null,
-    importedAt: dateFromIsoDateTime(item.dataImportacao) ?? new Date(),
+    processo_id: texto(item.processoId),
+    origem: texto(item.origem),
+    tipo: item.tipo,
+    arquivo: texto(item.arquivo),
+    situacao: item.status,
+    quantidade_registros: intOuNull(item.quantidadeRegistros),
+    quantidade_importados: intOuNull(item.quantidadeImportados),
+    quantidade_atualizados: intOuNull(item.quantidadeAtualizados),
+    quantidade_ignorados: intOuNull(item.quantidadeIgnorados),
+    quantidade_erros: intOuNull(item.quantidadeErros),
+    observacao_interna: texto(item.observacaoInterna),
+    usuario_id: item.usuarioId,
+    iniciado_em: item.iniciadoEm ? dateFromIsoDateTime(item.iniciadoEm) : null,
+    usuario_aprovacao_id: item.usuarioAprovacaoId,
+    aprovado_em: item.aprovadoEm ? dateFromIsoDateTime(item.aprovadoEm) : null,
+    data_importacao: dateFromIsoDateTime(item.dataImportacao) ?? new Date(),
   };
 }
 
 export async function listImports(): Promise<Importacao[]> {
-  const rows = await prisma.import.findMany({ orderBy: { id: "asc" } });
+  const rows = await prisma.importacao.findMany({ orderBy: { id: "asc" } });
   return rows.map(mapImportToImportacao);
 }
 
 export async function findImportByProcessId(processId: string): Promise<Importacao | null> {
   const trimmed = processId.trim();
   if (!trimmed) return null;
-  const row = await prisma.import.findFirst({
-    where: { processId: trimmed },
+  const row = await prisma.importacao.findFirst({
+    where: { processo_id: trimmed },
     orderBy: { id: "desc" },
   });
   return row ? mapImportToImportacao(row) : null;
 }
 
 export async function findImportById(id: number): Promise<Importacao | null> {
-  const row = await prisma.import.findUnique({ where: { id } });
+  const row = await prisma.importacao.findUnique({ where: { id } });
   return row ? mapImportToImportacao(row) : null;
 }
 
 export async function nextImportId(): Promise<number> {
-  const agg = await prisma.import.aggregate({ _max: { id: true } });
+  const agg = await prisma.importacao.aggregate({ _max: { id: true } });
   return (agg._max.id ?? 0) + 1;
 }
 
 export async function createImport(item: Importacao): Promise<Importacao> {
-  const row = await prisma.import.create({ data: importacaoToData(item) });
+  const row = await prisma.importacao.create({ data: importacaoToData(item) });
   return mapImportToImportacao(row);
 }
 
 export async function updateImport(item: Importacao): Promise<Importacao> {
   const data = importacaoToData(item);
-  const row = await prisma.import.update({
+  const row = await prisma.importacao.update({
     where: { id: item.id },
     data: { ...data, id: undefined },
   });
@@ -77,7 +77,7 @@ export async function updateImport(item: Importacao): Promise<Importacao> {
 /** Grava ou atualiza rascunho / etapa intermediária do fluxo de importação (fora do save em massa na confirmação). */
 export async function upsertImport(item: Importacao): Promise<Importacao> {
   const data = importacaoToData(item);
-  const row = await prisma.import.upsert({
+  const row = await prisma.importacao.upsert({
     where: { id: item.id },
     create: data,
     update: { ...data, id: undefined },
@@ -86,5 +86,5 @@ export async function upsertImport(item: Importacao): Promise<Importacao> {
 }
 
 export async function deleteImport(id: number): Promise<void> {
-  await prisma.import.delete({ where: { id } });
+  await prisma.importacao.delete({ where: { id } });
 }

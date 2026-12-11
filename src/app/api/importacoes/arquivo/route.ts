@@ -7,8 +7,6 @@ import {
   tamanhoRequisicaoExcedeLimite,
   type ModuloImportacaoArquivo,
 } from "@/lib/importacoes/limites";
-import { criarImportacaoEmProcessamento } from "@/lib/importacao-centro/historico-auditoria";
-import { upsertImport } from "@/lib/db/repositories/import-repository";
 import { receberUploadImportacao } from "@/lib/importacoes/entrada-arquivo";
 import { registrarErroTecnicoImportacao } from "@/lib/importacoes/module-facades";
 
@@ -63,14 +61,6 @@ export async function POST(request: Request) {
       nomeArquivo: campoArquivo.name,
       buffer,
       mimeDeclarado,
-    });
-    const registro = await criarImportacaoEmProcessamento({
-      processoId: recebido.processoId,
-      userId: session.userId,
-      modulo: recebido.moduloEfetivo,
-      arquivo: recebido.nomeArquivo,
-      quantidadeRegistros: recebido.quantidadeRegistros,
-      hashArquivo: recebido.hashArquivo,
     });
     return Response.json({ recebimento: recebido });
   } catch (error) {

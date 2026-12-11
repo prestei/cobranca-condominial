@@ -75,7 +75,7 @@ import { ImportacaoHistoricoDetalheSheet } from "@/components/importacao-histori
 import type { ImportacaoConsulta } from "@/lib/importacao-centro/historico-types";
 import type { RetomadaImportacaoHistorico } from "@/shared/types/import-history";
 import {
-  SITUACOES_IMPORTACAO,
+  SITUACOES_IMPORTACAO_FILTRO,
   badgeVariantSituacaoImportacao,
   normalizarSituacaoImportacao,
   rotuloSituacaoImportacao,
@@ -692,12 +692,6 @@ function ImportacoesPage() {
         });
         return;
       }
-      if (processoId) {
-        void fetch(`/api/importacoes/processo/${encodeURIComponent(processoId)}/aprovacao`, {
-          method: "POST",
-          credentials: "same-origin",
-        }).then(() => recarregarImportacoes());
-      }
       void executarImportacao();
       return;
     }
@@ -1077,7 +1071,10 @@ function ImportacoesPage() {
                 onChange: setStatus,
                 options: [
                   { value: "todos", label: "Todas" },
-                  ...SITUACOES_IMPORTACAO.map((item) => ({ value: item, label: rotuloSituacaoImportacao(item) })),
+                  ...SITUACOES_IMPORTACAO_FILTRO.map((item) => ({
+                    value: item,
+                    label: rotuloSituacaoImportacao(item),
+                  })),
                 ],
               },
             ]}

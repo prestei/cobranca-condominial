@@ -1,6 +1,5 @@
 import type { LinhaParseada } from "@/lib/importacao-centro/types";
 import { inconsistenciasDeNormalizacao } from "@/lib/importacao-centro/inconsistencias-normalizacao";
-import { chaveNaturalDebito } from "@/lib/importacao-centro/detecao-duplicidades";
 import { classificarResultadoValidacao } from "@/lib/importacao-centro/motor-validacao/classificacao";
 import {
   REGRAS_CADASTRAIS_MOTOR,
@@ -11,13 +10,10 @@ import {
   CODIGOS_VALIDACAO,
 } from "@/lib/importacao-centro/motor-validacao/codigos";
 import { extrairCabecalhoNormalizado } from "@/lib/importacao-centro/motor-validacao/estrutural";
-import { inconsistenciaRegistroFinanceiroDuplicado } from "@/lib/importacao-centro/motor-validacao/financeira";
 import { finalizarRegistroValidado, registroValidadoParaLinhaParseada } from "@/lib/importacao-centro/motor-validacao/registro";
 import { obterValidadorModuloImportacao } from "@/lib/importacao-centro/motor-validacao/registry";
 import type { InconsistenciaValidacao, RegistroValidadoImportacao, ValidadorModuloImportacao } from "@/lib/importacao-centro/motor-validacao/types";
 import { criarValidadorGenericoImportacao } from "@/lib/importacao-centro/motor-validacao/validador-generico";
-import type { DebitoImportRow } from "@/lib/importacoes/importar-debitos-planilha";
-
 export type ResultadoMotorValidacaoImportacao<TPayload> = {
   linhas: LinhaParseada<TPayload>[];
   registros: RegistroValidadoImportacao<TPayload>[];
@@ -37,20 +33,6 @@ function regrasBaseDoMotor(validador: ValidadorModuloImportacao, moduloRegistrad
     ...REGRAS_NEGOCIO_MOTOR,
     ...(validador.regrasDoModulo ?? []),
   ];
-}
-
-function chaveDuplicidadeFinanceira(payload: unknown): string | null {
-  if (!payload || typeof payload !== "object") return null;
-  const row = payload as Partial<DebitoImportRow>;
-  if (row.condominioId == null || row.unidadeId == null || !row.referencia || !row.dataVencimento) return null;
-  return chaveNaturalDebito({
-    condominioId: row.condominioId,
-    unidadeId: row.unidadeId,
-    referencia: row.referencia,
-    dataVencimento: row.dataVencimento,
-    valor: row.valor ?? "",
-    descricao: row.descricao ?? "",
-  });
 }
 
 /**
@@ -84,8 +66,6 @@ export function aplicarMotorValidacaoImportacao<TPayload, TContexto>(
     linhaPorNumero.set(i + 1, params.matriz[i] ?? []);
   }
 
-  const chavesFinanceiras = new Map<string, number[]>();
-
   const aplicarLinha = (item: LinhaParseada<TPayload>) => {
     const parcial = validador.validarRegistro({
       linha: item.linha,
@@ -111,13 +91,6 @@ export function aplicarMotorValidacaoImportacao<TPayload, TContexto>(
     registro.resultado = classificarResultadoValidacao(registro.inconsistencias);
     registros.push(registro);
 
-    const chave = chaveDuplicidadeFinanceira(item.payload);
-    if (chave) {
-      const linhasChave = chavesFinanceiras.get(chave) ?? [];
-      linhasChave.push(item.linha);
-      chavesFinanceiras.set(chave, linhasChave);
-    }
-
     const convertido = registroValidadoParaLinhaParseada(registro, item.payload);
     linhas.push({
       linha: item.linha,
@@ -128,33 +101,6 @@ export function aplicarMotorValidacaoImportacao<TPayload, TContexto>(
 
   for (const item of parseadas) {
     aplicarLinha(item);
-  }
-
-  const linhasDuplicadas = new Set<number>();
-  for (const numeros of chavesFinanceiras.values()) {
-    if (numeros.length < 2) continue;
-    for (const numero of numeros.slice(1)) linhasDuplicadas.add(numero);
-  }
-
-  if (linhasDuplicadas.size > 0) {
-    for (let i = 0; i < registros.length; i += 1) {
-      if (!linhasDuplicadas.has(registros[i].linha)) continue;
-      registros[i].inconsistencias.push(
-        inconsistenciaRegistroFinanceiroDuplicado(
-          "Registro financeiro duplicado neste arquivo (mesma unidade, referência, vencimento e valor).",
-        ),
-      );
-      registros[i].regrasAplicadas = [
-        ...new Set([...registros[i].regrasAplicadas, CODIGOS_VALIDACAO.financeira.registroDuplicado]),
-      ];
-      registros[i].resultado = classificarResultadoValidacao(registros[i].inconsistencias);
-      const convertido = registroValidadoParaLinhaParseada(registros[i], parseadas[i]?.payload);
-      linhas[i] = {
-        linha: registros[i].linha,
-        camposNormalizados: linhas[i].camposNormalizados,
-        ...convertido,
-      };
-    }
   }
 
   if (parseadas.length === 0) {

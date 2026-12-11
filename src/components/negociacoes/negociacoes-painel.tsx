@@ -43,9 +43,9 @@ type Props = {
   totalFiltradas: number;
   page: number;
   onPageChange: (page: number) => void;
-  resumoPorProposta: Map<string, ResumoAcordo>;
-  selecionadaId: string | null;
-  onSelecionar: (id: string | null) => void;
+  resumoPorProposta: Map<number, ResumoAcordo>;
+  selecionadaId: number | null;
+  onSelecionar: (id: number | null) => void;
   onRecarregar: () => void;
   erro?: string;
   status: string;

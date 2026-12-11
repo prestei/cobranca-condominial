@@ -1,15 +1,33 @@
 "use client";
 
-import { Download, RefreshCw } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { ChevronDown, Download } from "lucide-react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type KeyboardEvent,
+} from "react";
+import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { usePermissao } from "@/hooks/use-permissao";
 
 type FormatoTermo = "docx" | "pdf";
 
+type MinutaExportResposta = {
+  exportUrl?: string;
+  documentId?: string;
+  fileName?: string;
+  usarDownloadArquivo?: boolean;
+  avisoScriptDesatualizado?: string;
+  error?: string;
+};
+
 type Props = {
-  propostaId: string;
+  propostaId: number;
   minutaGoogleDocumentId?: string | null;
   onMinutaDocumentIdChange?: (documentId: string) => void;
   className?: string;
@@ -22,10 +40,6 @@ function progressoGeracaoTermo(elapsedMs: number) {
 
 function rotuloFormato(formato: FormatoTermo) {
   return formato === "pdf" ? "PDF" : "DOCX";
-}
-
-function urlExportGoogle(documentId: string, formato: FormatoTermo) {
-  return `https://docs.google.com/document/d/${documentId}/export?format=${formato}`;
 }
 
 function nomeArquivoResposta(contentDisposition: string | null): string | null {
@@ -56,49 +70,6 @@ function dispararDownloadBlob(blob: Blob, nome: string) {
   URL.revokeObjectURL(url);
 }
 
-function MinutaFormatoToggle({
-  value,
-  onChange,
-  disabled,
-}: {
-  value: FormatoTermo;
-  onChange: (value: FormatoTermo) => void;
-  disabled?: boolean;
-}) {
-  const opcoes: FormatoTermo[] = ["docx", "pdf"];
-  return (
-    <div
-      role="radiogroup"
-      aria-label="Formato do download"
-      className="inline-flex shrink-0 rounded-lg border border-outline-variant p-0.5"
-    >
-      {opcoes.map((opcao) => {
-        const selecionado = value === opcao;
-        return (
-          <button
-            key={opcao}
-            type="button"
-            role="radio"
-            aria-checked={selecionado}
-            disabled={disabled}
-            onClick={() => onChange(opcao)}
-            className={[
-              "min-w-[3.25rem] rounded-md px-sm py-1 text-body-sm font-medium transition-colors",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass/30",
-              selecionado
-                ? "bg-primary-container text-on-primary-container"
-                : "text-on-surface-variant hover:bg-surface-container",
-              disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer",
-            ].join(" ")}
-          >
-            {rotuloFormato(opcao)}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 export function MinutaGerarBaixarButton({
   propostaId,
   minutaGoogleDocumentId,
@@ -109,17 +80,76 @@ export function MinutaGerarBaixarButton({
   const { toast, dismiss, updateToast } = useToast();
   const { pode } = usePermissao();
   const [gerando, setGerando] = useState(false);
-  const [formato, setFormato] = useState<FormatoTermo>("docx");
   const [documentId, setDocumentId] = useState(minutaGoogleDocumentId?.trim() ?? "");
+  const [menuAberto, setMenuAberto] = useState(false);
+  const menuId = useId();
+  const botaoRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const progressoQuadroRef = useRef(0);
+  const isClient = useSyncExternalStore(
+    () => () => undefined,
+    () => true,
+    () => false,
+  );
 
   useEffect(() => {
     setDocumentId(minutaGoogleDocumentId?.trim() ?? "");
   }, [minutaGoogleDocumentId]);
 
+  useLayoutEffect(() => {
+    if (!menuAberto) return;
+    const botao = botaoRef.current;
+    const menu = menuRef.current;
+    if (!botao || !menu) return;
+
+    function place() {
+      if (!botao || !menu) return;
+      const rect = botao.getBoundingClientRect();
+      const gap = 4;
+      const margin = 8;
+      const spaceBelow = window.innerHeight - rect.bottom - gap - margin;
+      const spaceAbove = rect.top - gap - margin;
+      const openUp = spaceBelow < 120 && spaceAbove > spaceBelow;
+      const menuHeight = menu.offsetHeight;
+      const menuWidth = Math.max(menu.offsetWidth, rect.width);
+      menu.style.width = `${menuWidth}px`;
+      const top = openUp
+        ? Math.max(margin, rect.top - gap - menuHeight)
+        : Math.min(rect.bottom + gap, window.innerHeight - margin - menuHeight);
+      let left = rect.left;
+      const maxLeft = window.innerWidth - menuWidth - margin;
+      if (left > maxLeft) left = Math.max(margin, maxLeft);
+      if (left < margin) left = margin;
+      menu.style.top = `${top}px`;
+      menu.style.left = `${left}px`;
+    }
+
+    place();
+    menu.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [menuAberto]);
+
+  useEffect(() => {
+    if (!menuAberto) return;
+
+    function onPointerDown(event: PointerEvent) {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      if (botaoRef.current?.contains(target) || menuRef.current?.contains(target)) return;
+      setMenuAberto(false);
+    }
+
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [menuAberto]);
+
   const podeGerar = pode("negociacoes", "ler") || pode("atendimentos", "ler");
   if (!podeGerar) return null;
-
-  const progressoQuadroRef = useRef(0);
 
   async function atualizarDocumentIdDaProposta() {
     const res = await fetch(`/api/propostas/${propostaId}`, { credentials: "same-origin" });
@@ -132,68 +162,77 @@ export function MinutaGerarBaixarButton({
     }
   }
 
-  function baixarComDocumentId(docId: string) {
-    dispararDownloadGoogleDocs(urlExportGoogle(docId, formato));
-    toast({
-      variant: "success",
-      title: "Download",
-      description: `Abrindo ${rotuloFormato(formato)} no Google Docs.`,
-    });
-  }
-
-  async function solicitarDownload(regenerar: boolean) {
-    const params = new URLSearchParams({ formato });
-    if (regenerar) params.set("regenerar", "1");
+  async function baixarArquivoPeloServidor(params: URLSearchParams, formatoEscolhido: FormatoTermo) {
     const res = await fetch(`/api/propostas/${propostaId}/minuta/download?${params}`, {
       credentials: "same-origin",
-      redirect: "manual",
     });
-
-    if (res.status === 302) {
-      const loc = res.headers.get("Location");
-      if (!loc) throw new Error("Não foi possível obter o link de download.");
-      dispararDownloadGoogleDocs(loc);
-      await atualizarDocumentIdDaProposta();
-      toast({
-        variant: "success",
-        title: "Termo pronto",
-        description: `Download em ${rotuloFormato(formato)} aberto pelo Google Docs.`,
-      });
-      return;
-    }
-
     if (!res.ok) {
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       throw new Error(data.error ?? "Não foi possível gerar o termo.");
     }
-
     const blob = await res.blob();
-    const ext = formato === "pdf" ? ".pdf" : ".docx";
+    const ext = formatoEscolhido === "pdf" ? ".pdf" : ".docx";
     const nome =
-      nomeArquivoResposta(res.headers.get("Content-Disposition")) ?? `termo-acordo-${propostaId.slice(0, 8)}${ext}`;
+      nomeArquivoResposta(res.headers.get("Content-Disposition")) ?? `termo-acordo-${propostaId}${ext}`;
     dispararDownloadBlob(blob, nome);
-
     const avisoHdr = res.headers.get("X-Minuta-Aviso");
     const aviso = avisoHdr ? decodeURIComponent(avisoHdr) : null;
     toast({
       variant: aviso ? "info" : "success",
       title: "Termo gerado",
-      description: aviso ?? `O download do ${rotuloFormato(formato)} começou.`,
+      description: aviso ?? `O download do ${rotuloFormato(formatoEscolhido)} começou.`,
     });
   }
 
-  async function gerarEBaixar(regenerar = false) {
-    if (gerando || disabled) return;
+  /** JSON com `exportUrl` — `fetch` no navegador não expõe 302 com `redirect: manual`. */
+  async function solicitarDownload(formatoEscolhido: FormatoTermo) {
+    const params = new URLSearchParams({ formato: formatoEscolhido });
 
-    if (documentId && !regenerar) {
-      baixarComDocumentId(documentId);
+    const res = await fetch(`/api/propostas/${propostaId}/minuta/export?${params}`, {
+      credentials: "same-origin",
+    });
+    const data = (await res.json().catch(() => ({}))) as MinutaExportResposta;
+    if (!res.ok) {
+      throw new Error(data.error ?? "Não foi possível gerar o termo.");
+    }
+
+    if (data.usarDownloadArquivo) {
+      await baixarArquivoPeloServidor(params, formatoEscolhido);
+      await atualizarDocumentIdDaProposta();
       return;
     }
+
+    const exportUrl = data.exportUrl?.trim();
+    if (!exportUrl) {
+      throw new Error("Não foi possível obter o link de download.");
+    }
+
+    dispararDownloadGoogleDocs(exportUrl);
+    const docId = data.documentId?.trim();
+    if (docId) {
+      setDocumentId(docId);
+      onMinutaDocumentIdChange?.(docId);
+    } else {
+      await atualizarDocumentIdDaProposta();
+    }
+
+    const aviso = data.avisoScriptDesatualizado?.trim();
+    toast({
+      variant: aviso ? "info" : "success",
+      title: "Termo pronto",
+      description:
+        aviso ?? `Download em ${rotuloFormato(formatoEscolhido)} aberto pelo Google Docs.`,
+    });
+  }
+
+  async function gerarEBaixar(formatoEscolhido: FormatoTermo) {
+    if (gerando || disabled) return;
+    setMenuAberto(false);
 
     setGerando(true);
     const toastId = toast({
       variant: "info",
-      title: regenerar ? "Regenerando termo" : "Gerando termo",
+      title: "Gerando termo",
       description: `Preenchendo o termo no Google Docs… 0%`,
       loading: true,
       progress: 0,
@@ -210,7 +249,7 @@ export function MinutaGerarBaixarButton({
     progressoQuadroRef.current = requestAnimationFrame(atualizarProgresso);
 
     try {
-      await solicitarDownload(regenerar);
+      await solicitarDownload(formatoEscolhido);
       cancelAnimationFrame(progressoQuadroRef.current);
       dismiss(toastId);
     } catch (error) {
@@ -226,35 +265,88 @@ export function MinutaGerarBaixarButton({
     }
   }
 
+  function onMenuKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    const menu = menuRef.current;
+    if (!menu) return;
+    const items = [...menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')];
+    const current = items.findIndex((item) => item === document.activeElement);
+
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      items[(current + 1) % items.length]?.focus();
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      items[current <= 0 ? items.length - 1 : current - 1]?.focus();
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      items[0]?.focus();
+    } else if (event.key === "End") {
+      event.preventDefault();
+      items[items.length - 1]?.focus();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      setMenuAberto(false);
+      botaoRef.current?.focus();
+    } else if (event.key === "Tab") {
+      setMenuAberto(false);
+    }
+  }
+
   const temCache = Boolean(documentId);
+  const rotuloBaixar = gerando ? "Gerando…" : temCache ? "Baixar minuta" : "Gerar e baixar minuta";
+  const opcoes: FormatoTermo[] = ["docx", "pdf"];
 
   return (
     <div className={`flex flex-wrap items-center gap-sm ${className ?? ""}`}>
-      <MinutaFormatoToggle value={formato} onChange={setFormato} disabled={disabled || gerando} />
       <Button
+        ref={botaoRef}
         type="button"
         size="sm"
         variant="outline"
         disabled={disabled || gerando}
-        onClick={() => void gerarEBaixar(false)}
+        aria-haspopup="menu"
+        aria-expanded={menuAberto}
+        aria-controls={menuAberto ? menuId : undefined}
+        onClick={() => setMenuAberto((atual) => !atual)}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            event.preventDefault();
+            setMenuAberto(true);
+          } else if (event.key === "Escape" && menuAberto) {
+            event.preventDefault();
+            setMenuAberto(false);
+          }
+        }}
       >
         <Download className="size-4" aria-hidden />
-        {gerando ? "Gerando…" : temCache ? "Baixar termo" : "Gerar e baixar termo"}
+        {rotuloBaixar}
+        <ChevronDown className="size-4" aria-hidden />
       </Button>
-      {temCache ?
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          className="text-on-surface-variant"
-          disabled={disabled || gerando}
-          onClick={() => void gerarEBaixar(true)}
-          title="Gera de novo no Google Docs se os dados do acordo mudaram"
-        >
-          <RefreshCw className="size-4" aria-hidden />
-          Regenerar
-        </Button>
-      : null}
+      {menuAberto && isClient
+        ? createPortal(
+            <div
+              ref={menuRef}
+              id={menuId}
+              role="menu"
+              aria-label="Formato da minuta"
+              onKeyDown={onMenuKeyDown}
+              className="fixed z-[70] flex min-w-44 flex-col overflow-hidden rounded-lg border border-border-subtle bg-surface-card py-xs shadow-popover"
+            >
+              {opcoes.map((opcao) => (
+                <button
+                  key={opcao}
+                  type="button"
+                  role="menuitem"
+                  className="flex min-h-11 cursor-pointer items-center gap-sm px-md text-left text-body-md text-on-surface hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brass"
+                  onClick={() => void gerarEBaixar(opcao)}
+                >
+                  {rotuloFormato(opcao)}
+                </button>
+              ))}
+            </div>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }

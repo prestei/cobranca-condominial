@@ -26,6 +26,7 @@ export type LinhaPreVisualizacaoImportacaoUi = {
   resumo?: Record<string, string>;
   validacao?: RegistroValidadoImportacao;
   indicador: IndicadorPreVisualizacaoImportacao;
+  jaNaBase: boolean;
   ignoradoPeloUsuario: boolean;
   valoresEditados?: Record<string, string>;
   correcoes?: CorrecaoPreviaSerializada[];

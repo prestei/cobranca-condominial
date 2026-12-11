@@ -61,3 +61,35 @@ export function registroDentroDoPeriodo(dataHora: string, dataDe?: string, dataA
   if (fim && instante > fimDiaIso(fim)) return false;
   return true;
 }
+
+function normalizarNomeCampoAuditoria(campo: string): string {
+  return campo.trim().toLowerCase().replaceAll(" ", "_");
+}
+
+/** Abertura/fechamento de período já consta em `unidade_periodo_inadimplencia` — não exibir em linhas do tempo nem em `/auditoria`. */
+export function auditoriaSomentePeriodoInadimplencia(camposAlterados: string): boolean {
+  const campos = camposAlterados
+    .split(",")
+    .map(normalizarNomeCampoAuditoria)
+    .filter(Boolean);
+  return campos.length > 0 && campos.every((campo) => campo === "periodo_inadimplencia");
+}
+
+export function auditoriaAberturaFechamentoPeriodoInadimplencia(registro: {
+  entidade: string;
+  acao: string;
+  camposAlterados: string;
+  dadosNovos?: string;
+}): boolean {
+  if (registro.entidade !== "unit" || registro.acao !== "UPDATE") return false;
+  if (auditoriaSomentePeriodoInadimplencia(registro.camposAlterados)) return true;
+  if (registro.camposAlterados.trim()) return false;
+  try {
+    const parsed = JSON.parse(registro.dadosNovos ?? "") as Record<string, unknown>;
+    const chaves = Object.keys(parsed);
+    if (chaves.length === 1 && chaves[0] === "periodoInadimplencia") return true;
+    return chaves.length === 1 && chaves[0] === "fimEm";
+  } catch {
+    return false;
+  }
+}

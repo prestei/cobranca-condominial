@@ -43,7 +43,7 @@ jobs:
           REMOTE_URL: https://github.com/${{ github.repository }}.git
           GITHUB_DEPLOY_TOKEN: ${{ secrets.DEPLOY_REPO_TOKEN }}
 
-      - name: Ajustar .env WhatsApp (produção)
+      - name: Ajustar .env integrações (produção)
         uses: appleboy/ssh-action@v1.2.5
         with:
           host: ${{ secrets.VPS_HOST }}
@@ -51,7 +51,7 @@ jobs:
           password: ${{ secrets.VPS_SSH_PASSWORD }}
           port: 22
           command_timeout: 5m
-          envs: WHATSAPP_ASSISTANT_API_URL,WHATSAPP_ASSISTANT_INTEGRATION_SECRET
+          envs: WHATSAPP_ASSISTANT_API_URL,WHATSAPP_ASSISTANT_INTEGRATION_SECRET,MINUTA_GOOGLE_SCRIPT_TOKEN,MINUTA_GOOGLE_SCRIPT_WEB_APP_URL,MINUTA_GOOGLE_SCRIPT_TIMEOUT_MS
           script: |
             set -euo pipefail
             APP_DIR="${{ secrets.VPS_APP_DIR }}"
@@ -69,9 +69,15 @@ jobs:
             }
             ensure_env WHATSAPP_ASSISTANT_API_URL "${WHATSAPP_ASSISTANT_API_URL:-https://assistente.prestei.com}"
             ensure_env WHATSAPP_ASSISTANT_INTEGRATION_SECRET "${WHATSAPP_ASSISTANT_INTEGRATION_SECRET:-}"
+            ensure_env MINUTA_GOOGLE_SCRIPT_TOKEN "${MINUTA_GOOGLE_SCRIPT_TOKEN:-}"
+            ensure_env MINUTA_GOOGLE_SCRIPT_WEB_APP_URL "${MINUTA_GOOGLE_SCRIPT_WEB_APP_URL:-}"
+            ensure_env MINUTA_GOOGLE_SCRIPT_TIMEOUT_MS "${MINUTA_GOOGLE_SCRIPT_TIMEOUT_MS:-600000}"
         env:
           WHATSAPP_ASSISTANT_API_URL: https://assistente.prestei.com
           WHATSAPP_ASSISTANT_INTEGRATION_SECRET: ${{ secrets.WHATSAPP_INTEGRATION_SECRET }}
+          MINUTA_GOOGLE_SCRIPT_TOKEN: ${{ secrets.MINUTA_GOOGLE_SCRIPT_TOKEN }}
+          MINUTA_GOOGLE_SCRIPT_WEB_APP_URL: ${{ secrets.MINUTA_GOOGLE_SCRIPT_WEB_APP_URL }}
+          MINUTA_GOOGLE_SCRIPT_TIMEOUT_MS: ${{ secrets.MINUTA_GOOGLE_SCRIPT_TIMEOUT_MS }}
 
       - name: Deploy na VPS (reset opcional)
         uses: appleboy/ssh-action@v1.2.5

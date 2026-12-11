@@ -199,7 +199,7 @@ function FilaCobrancasOperacaoPanel({
       unidadeId: item.unidadeId,
       condominioId: item.condominioId,
       unidade: rotuloIdentificacaoUnidade(item.identificacao, item.bloco, { separador: " - " }),
-      condominio: nomeCondominio(item.condominioId),
+      condominio: nomeCondominio(item.condominioId, cadastros),
       debitoIds,
     });
   }
@@ -209,7 +209,7 @@ function FilaCobrancasOperacaoPanel({
       unidadeId: item.unidadeId,
       condominioId: item.condominioId,
       unidade: rotuloIdentificacaoUnidade(item.identificacao, item.bloco, { separador: " - " }),
-      condominio: nomeCondominio(item.condominioId),
+      condominio: nomeCondominio(item.condominioId, cadastros),
     });
   }
 

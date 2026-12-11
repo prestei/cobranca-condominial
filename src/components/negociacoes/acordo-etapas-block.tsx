@@ -27,7 +27,7 @@ const ACAO_ETAPA: Record<AgreementPipelineManualStepKey, string> = {
   homologation: "Confirmar homologação",
 };
 
-async function concluirEtapaApi(propostaId: string, step: AgreementPipelineManualStepKey) {
+async function concluirEtapaApi(propostaId: number, step: AgreementPipelineManualStepKey) {
   const response = await fetch(`/api/propostas/${propostaId}/etapas`, {
     method: "POST",
     credentials: "same-origin",
@@ -217,7 +217,7 @@ export function AcordoEtapasBlock({ proposta, podeRegistrar, onChanged, classNam
                   </p>
                 ) : null}
                 {atual && step.key === "documents_sent" ? (
-                  <div className="mt-sm flex flex-wrap gap-sm">
+                  <div className="mt-sm flex flex-wrap items-center gap-sm">
                     <MinutaGerarBaixarButton
                       propostaId={proposta.id}
                       minutaGoogleDocumentId={proposta.minutaGoogleDocumentId}

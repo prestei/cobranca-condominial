@@ -114,7 +114,7 @@ async function montarDestino(
 
 export async function montarResumoProximoPassoNegociacao(
   userId: number,
-  propostaId: string,
+  propostaId: number,
   input: Pick<NegociacaoProximoPassoInput, "acao" | "destinoAnalise" | "advogadoResponsavel">,
 ): Promise<NegociacaoProximoPassoResumo> {
   const validacao = validarCombinacaoProximoPasso(input.acao, input.destinoAnalise);
@@ -140,7 +140,7 @@ export async function montarResumoProximoPassoNegociacao(
 
 export async function confirmarProximoPassoNegociacao(
   userId: number,
-  propostaId: string,
+  propostaId: number,
   input: NegociacaoProximoPassoInput,
   meta?: { ip?: string; userAgent?: string },
 ): Promise<NegociacaoProximoPassoResultado> {

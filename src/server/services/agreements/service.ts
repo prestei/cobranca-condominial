@@ -129,25 +129,25 @@ function normalizarDataPagamento(raw: string): string {
   return new Date(parsed).toISOString();
 }
 
-async function pagamentosDaProposta(propostaId: string) {
+async function pagamentosDaProposta(propostaId: number) {
   const todos = await listAgreementPayments();
   return todos.filter((item) => item.propostaId === propostaId);
 }
 
-export async function listarParcelasAcordo(userId: number, propostaId: string): Promise<ParcelaAcordo[]> {
+export async function listarParcelasAcordo(userId: number, propostaId: number): Promise<ParcelaAcordo[]> {
   const proposta = await obterPropostaNegociacao(userId, propostaId);
   assertPropostaAcordo(proposta);
   return listAgreementInstallmentsByProposal(propostaId);
 }
 
-export async function listarPagamentosAcordo(userId: number, propostaId: string): Promise<PagamentoAcordo[]> {
+export async function listarPagamentosAcordo(userId: number, propostaId: number): Promise<PagamentoAcordo[]> {
   const proposta = await obterPropostaNegociacao(userId, propostaId);
   assertPropostaAcordo(proposta);
   const lista = await pagamentosDaProposta(propostaId);
   return lista.sort((a, b) => b.dataPagamento.localeCompare(a.dataPagamento));
 }
 
-export async function obterResumoAcordo(userId: number, propostaId: string): Promise<ResumoAcordo> {
+export async function obterResumoAcordo(userId: number, propostaId: number): Promise<ResumoAcordo> {
   const proposta = await obterPropostaNegociacao(userId, propostaId);
   assertPropostaAcordo(proposta);
   const parcelas = await listAgreementInstallmentsByProposal(propostaId);
@@ -158,7 +158,7 @@ export async function obterResumoAcordo(userId: number, propostaId: string): Pro
 /** Leitura do cronograma: retorna vazio sem erro enquanto a proposta não estiver Aceita. */
 export async function consultarCronogramaAcordo(
   userId: number,
-  propostaId: string,
+  propostaId: number,
 ): Promise<{ parcelas: ParcelaAcordo[]; resumo: ResumoAcordo | null }> {
   const proposta = await obterPropostaNegociacao(userId, propostaId);
   if (proposta.status !== "Aceita") {
@@ -174,7 +174,7 @@ export async function consultarCronogramaAcordo(
 
 export async function registrarParcelasAcordo(
   userId: number,
-  propostaId: string,
+  propostaId: number,
   parcelasInput: ParcelaAcordoInput[],
   meta?: { ip?: string; userAgent?: string },
 ): Promise<ParcelaAcordo[]> {
@@ -423,7 +423,7 @@ export async function confirmarRecebimentoParcela(
 
 export async function registrarPagamentoAcordo(
   userId: number,
-  propostaId: string,
+  propostaId: number,
   input: PagamentoAcordoInput,
   meta?: { ip?: string; userAgent?: string },
 ): Promise<PagamentoAcordo> {

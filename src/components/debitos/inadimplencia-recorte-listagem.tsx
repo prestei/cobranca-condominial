@@ -258,7 +258,7 @@ export function InadimplenciaRecorteListagem({
           </TableCell>
           <TableCell className="text-body-sm text-on-surface-variant">
             {n?.propostaId ? (
-              <span title={n.propostaId}>Acordo {n.propostaId.slice(0, 8)}…</span>
+              <span title={String(n.propostaId)}>Acordo {n.propostaId}</span>
             ) : (
               "—"
             )}

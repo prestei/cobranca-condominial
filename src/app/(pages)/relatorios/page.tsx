@@ -79,7 +79,7 @@ import {
   percentualInadimplenciaValor,
   valorTotalEmitidoNoMes,
 } from "@/lib/debitos/percentual-inadimplencia";
-import { somarValorOriginalSemDuplicata } from "@/lib/debitos/indicadores";
+import { somarValorOriginal } from "@/lib/debitos/indicadores";
 
 const filtroInicial = {
   busca: "",
@@ -691,7 +691,7 @@ function RelatoriosPage() {
   const percentualValorInadimplencia =
     emitidoCarteira == null
       ? null
-      : percentualInadimplenciaValor(somarValorOriginalSemDuplicata(vencidosNoMes), emitidoCarteira);
+      : percentualInadimplenciaValor(somarValorOriginal(vencidosNoMes), emitidoCarteira);
   const parteJuridica = totalAberto ? (valorAcima60 / totalAberto) * 100 : 0;
 
   const rankingCondominio = [...new Set(debitos.map((item) => item.condominioId))]
@@ -714,7 +714,7 @@ function RelatoriosPage() {
         percentualValor: totalAberto ? (somar(itens) / totalAberto) * 100 : 0,
         percentualUnidades: percentualInadimplenciaUnidades(devedoras, unidadesCondo),
         percentualInadimplenciaValor:
-          emitido == null ? null : percentualInadimplenciaValor(somarValorOriginalSemDuplicata(vencidosCondo), emitido),
+          emitido == null ? null : percentualInadimplenciaValor(somarValorOriginal(vencidosCondo), emitido),
       };
     })
     .sort((a, b) => b.valor - a.valor);

@@ -53,6 +53,22 @@ import {
   componentesComposicaoDebito,
   vencimentoComposicaoDebito,
 } from "@/lib/minutas/composicao-anexo-debitos";
+import {
+  CampoMoedaMobileEditavel,
+  CelulaMoedaEditavelRelatorio,
+  CelulaMoedaSomenteLeitura,
+  CelulaTextoEditavelRelatorio,
+  EdicaoInlineRelatorioProvider,
+  useEdicaoInlineRelatorio,
+  type EdicaoInlineRelatorioConfig,
+} from "@/components/debitos/inadimplencia-relatorio-edicao-inline";
+import {
+  BotaoExcluirDebitoRelatorio,
+  CelulaAcaoRelatorio,
+  CelulaExcluirDebitoRelatorio,
+  RelatorioColunaAcaoConteudo,
+  type ExcluirDebitoRelatorioConfig,
+} from "@/components/debitos/inadimplencia-relatorio-excluir-debito";
 
 export type TotaisDebitoRelatorio = {
   valor: number;
@@ -203,12 +219,8 @@ function CelulaMoeda({
   valor: number | string;
   destaque?: boolean;
 }) {
-  const texto = typeof valor === "number" ? moedaTotais(valor) : formatarMoeda(valor);
-  return (
-    <TableCell className={`tabular-nums whitespace-nowrap ${destaque ? "font-semibold" : ""}`}>
-      {texto}
-    </TableCell>
-  );
+  const numerico = typeof valor === "number" ? valor : Number(String(valor).replace(",", "."));
+  return <CelulaMoedaSomenteLeitura valor={Number.isFinite(numerico) ? numerico : 0} destaque={destaque} />;
 }
 
 type Props = {
@@ -225,9 +237,18 @@ type Props = {
   rolagemInterna?: boolean;
   /** Rótulo da linha de totais no rodapé (ex.: visão Geral em todos os condomínios). */
   rotuloRodapeTotal?: string;
+  excluirDebito?: ExcluirDebitoRelatorioConfig;
 };
 
 const COL_SPAN = COLUNAS_ANEXO_COMPOSICAO_DEBITOS.length;
+
+function colSpanTabela(comColunaExcluir: boolean) {
+  return COL_SPAN + (comColunaExcluir ? 1 : 0);
+}
+
+function CelulaAcoesDebitoVazia() {
+  return <CelulaAcaoRelatorio ariaHidden />;
+}
 
 function rotuloCabecalhoComposicao(coluna: (typeof COLUNAS_ANEXO_COMPOSICAO_DEBITOS)[number]) {
   return coluna === "Total" ? (
@@ -239,30 +260,21 @@ function rotuloCabecalhoComposicao(coluna: (typeof COLUNAS_ANEXO_COMPOSICAO_DEBI
   );
 }
 
-function rotuloLancamentoRelatorio(debito: Debito): string {
-  const descricao = debito.descricao?.trim();
-  if (descricao) return descricao;
-  const referencia = debito.referencia?.trim();
-  return referencia || "Lançamento";
-}
-
 function acoesMenuRelatorioUnidade(
   grupo: GrupoUnidadeInadimplencia,
   acoes: (item: Debito) => TableAction[],
 ): TableAction[] {
-  if (grupo.debitos.length === 1) {
-    return acoes(grupo.debitos[0]!);
+  const porDebito = grupo.debitos.map((debito) => acoes(debito));
+  const daUnidade: TableAction[] = [];
+  const vistas = new Set<string>();
+  for (const lista of porDebito) {
+    for (const acao of lista) {
+      if (acao.escopo !== "unidade" || vistas.has(acao.label)) continue;
+      vistas.add(acao.label);
+      daUnidade.push(acao);
+    }
   }
-  const saida: TableAction[] = [];
-  for (const debito of grupo.debitos) {
-    saida.push({
-      label: rotuloLancamentoRelatorio(debito),
-      section: true,
-      onSelect: () => undefined,
-    });
-    saida.push(...acoes(debito));
-  }
-  return saida;
+  return daUnidade;
 }
 
 export function InadimplenciaRelatorioDesktop({
@@ -275,7 +287,19 @@ export function InadimplenciaRelatorioDesktop({
   embutida = false,
   rolagemInterna = true,
   rotuloRodapeTotal = "Total do condomínio",
+  excluirDebito,
 }: Props) {
+  const comColunaExcluir = Boolean(excluirDebito);
+  const colunasTabela = colSpanTabela(comColunaExcluir);
+  const edicao = useEdicaoInlineRelatorio();
+  const gruposExibicao = useMemo(
+    () =>
+      grupos.map((grupo) => {
+        const debitos = grupo.debitos.map((item) => edicao.ajustarDebito(item));
+        return { ...grupo, debitos, totais: somarTotaisDebitos(debitos) };
+      }),
+    [grupos, edicao],
+  );
   let condominioAnterior: number | null = null;
 
   return (
@@ -303,20 +327,29 @@ export function InadimplenciaRelatorioDesktop({
           <col className="w-[9%]" />
           <col className="w-[9%]" />
           <col className="w-[10%]" />
+          {comColunaExcluir ? <col className="w-10" /> : null}
         </colgroup>
       ) : null}
       <TableHeader className={inadimplenciaRelatorioEmbeddedTableHeaderClassName}>
         <TableRow className="border-0 hover:bg-transparent">
           {COLUNAS_ANEXO_COMPOSICAO_DEBITOS.map((coluna) => rotuloCabecalhoComposicao(coluna))}
+          {comColunaExcluir ? (
+            <TableHead align="right" className="w-10 !p-0 align-middle">
+              <RelatorioColunaAcaoConteudo>
+                <span className="sr-only">Excluir</span>
+              </RelatorioColunaAcaoConteudo>
+            </TableHead>
+          ) : null}
         </TableRow>
       </TableHeader>
       <TableBody>
-        {grupos.length === 0 ? (
-          <TableEmpty colSpan={COL_SPAN}>{emptyState}</TableEmpty>
+        {gruposExibicao.length === 0 ? (
+          <TableEmpty colSpan={colunasTabela}>{emptyState}</TableEmpty>
         ) : (
-          grupos.flatMap((grupo, indiceGrupo) => {
+          gruposExibicao.flatMap((grupo, indiceGrupo) => {
+            const grupoOriginal = grupos[indiceGrupo] ?? grupo;
             const linhas: ReactNode[] = [];
-            const acoesUnidade = acoesMenuRelatorioUnidade(grupo, acoes);
+            const acoesUnidade = acoesMenuRelatorioUnidade(grupoOriginal, acoes);
 
             if (indiceGrupo > 0) {
               linhas.push(
@@ -325,7 +358,7 @@ export function InadimplenciaRelatorioDesktop({
                   className={inadimplenciaRelatorioUnitSpacerRowClassName}
                   aria-hidden
                 >
-                  <TableCell colSpan={COL_SPAN} />
+                  <TableCell colSpan={colunasTabela} />
                 </TableRow>,
               );
             }
@@ -337,7 +370,7 @@ export function InadimplenciaRelatorioDesktop({
                   key={`condo-${grupo.condominioId}`}
                   className="border-t-2 border-border-strong bg-surface-subtle hover:bg-surface-subtle"
                 >
-                  <TableCell colSpan={COL_SPAN} className="py-sm">
+                  <TableCell colSpan={colunasTabela} className="py-sm">
                     <div className="flex items-center gap-sm text-label-lg font-semibold text-on-surface">
                       <Icon icon={Building2} size="sm" className="text-on-surface-variant" />
                       {nomeCondominio(grupo.condominioId)}
@@ -352,24 +385,32 @@ export function InadimplenciaRelatorioDesktop({
                 key={`unidade-${grupo.unidadeId}`}
                 className={inadimplenciaUnitGroupRowClassName}
               >
-                <TableCell colSpan={COL_SPAN} className="max-w-0 py-sm text-left">
-                  <div className="flex min-w-0 items-center justify-between gap-sm">
-                    <div className="flex min-w-0 items-center gap-sm">
-                      <span className={inadimplenciaRelatorioUnitIconClassName} aria-hidden>
-                        <Icon icon={DoorOpen} size="sm" />
+                <TableCell
+                  colSpan={comColunaExcluir ? COL_SPAN : colunasTabela}
+                  className="max-w-0 py-sm text-left"
+                >
+                  <div
+                    className={[
+                      "flex min-w-0 items-center gap-sm",
+                      !comColunaExcluir && acoesUnidade.length > 0 ? "justify-between" : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                  >
+                    <span className={inadimplenciaRelatorioUnitIconClassName} aria-hidden>
+                      <Icon icon={DoorOpen} size="sm" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <span className="block text-body-md font-semibold text-on-surface">
+                        Unidade {grupo.identificacao}
                       </span>
-                      <div className="min-w-0">
-                        <span className="block text-body-md font-semibold text-on-surface">
-                          Unidade {grupo.identificacao}
+                      {grupo.responsavel !== "—" ? (
+                        <span className="mt-xs block truncate text-body-sm font-normal text-on-surface-variant">
+                          {grupo.responsavel}
                         </span>
-                        {grupo.responsavel !== "—" ? (
-                          <span className="mt-xs block truncate text-body-sm font-normal text-on-surface-variant">
-                            {grupo.responsavel}
-                          </span>
-                        ) : null}
-                      </div>
+                      ) : null}
                     </div>
-                    {acoesUnidade.length > 0 ? (
+                    {!comColunaExcluir && acoesUnidade.length > 0 ? (
                       <TableActionsButton
                         className="shrink-0"
                         label={`Ações da unidade ${grupo.identificacao}`}
@@ -378,34 +419,93 @@ export function InadimplenciaRelatorioDesktop({
                     ) : null}
                   </div>
                 </TableCell>
+                {comColunaExcluir ? (
+                  acoesUnidade.length > 0 ? (
+                    <CelulaAcaoRelatorio>
+                      <TableActionsButton
+                        label={`Ações da unidade ${grupo.identificacao}`}
+                        actions={acoesUnidade}
+                      />
+                    </CelulaAcaoRelatorio>
+                  ) : (
+                    <CelulaAcoesDebitoVazia />
+                  )
+                ) : null}
               </TableRow>,
             );
 
-            for (const item of grupo.debitos) {
+            grupo.debitos.forEach((item, indiceDebito) => {
+              const itemOriginal = grupoOriginal.debitos[indiceDebito] ?? item;
               const partes = componentesComposicaoDebito(item);
               linhas.push(
                 <TableRow key={item.id} className={inadimplenciaUnitDebitoRowClassName}>
-                  <TableCell className="whitespace-nowrap">
-                    {vencimentoComposicaoDebito(item)}
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap">
-                    {competenciaComposicaoDebito(item)}
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap tabular-nums">
-                    {codigoComposicaoDebito(item) || "—"}
-                  </TableCell>
-                  <TableCell className="max-w-0 text-left" title={item.descricao?.trim() || undefined}>
-                    {item.descricao?.trim() || "—"}
-                  </TableCell>
-                  <CelulaMoeda valor={partes.valor} />
-                  <CelulaMoeda valor={partes.juros} />
-                  <CelulaMoeda valor={partes.multa} />
-                  <CelulaMoeda valor={partes.atualiz} />
-                  <CelulaMoeda valor={partes.honor} />
-                  <CelulaMoeda valor={partes.total} destaque />
+                  <CelulaTextoEditavelRelatorio
+                    debito={itemOriginal}
+                    parte="vencimento"
+                    textoExibido={vencimentoComposicaoDebito(item)}
+                    rotulo="Vencimento"
+                    alinhamento="left"
+                  />
+                  <CelulaTextoEditavelRelatorio
+                    debito={itemOriginal}
+                    parte="competencia"
+                    textoExibido={competenciaComposicaoDebito(item)}
+                    rotulo="Competência"
+                    alinhamento="left"
+                  />
+                  <CelulaTextoEditavelRelatorio
+                    debito={itemOriginal}
+                    parte="codigo"
+                    textoExibido={codigoComposicaoDebito(item) || "—"}
+                    rotulo="Código"
+                    alinhamento="left"
+                    className="whitespace-nowrap tabular-nums"
+                  />
+                  <CelulaTextoEditavelRelatorio
+                    debito={itemOriginal}
+                    parte="descricao"
+                    textoExibido={item.descricao?.trim() || "—"}
+                    rotulo="Descrição"
+                    alinhamento="left"
+                    className="max-w-0 text-left"
+                  />
+                  <CelulaMoedaEditavelRelatorio
+                    debito={itemOriginal}
+                    parte="valor"
+                    valorNumerico={partes.valor}
+                    rotulo="Valor"
+                  />
+                  <CelulaMoedaEditavelRelatorio
+                    debito={itemOriginal}
+                    parte="juros"
+                    valorNumerico={partes.juros}
+                    rotulo="Juros"
+                  />
+                  <CelulaMoedaEditavelRelatorio
+                    debito={itemOriginal}
+                    parte="multa"
+                    valorNumerico={partes.multa}
+                    rotulo="Multa"
+                  />
+                  <CelulaMoedaEditavelRelatorio
+                    debito={itemOriginal}
+                    parte="atualiz"
+                    valorNumerico={partes.atualiz}
+                    rotulo="Atualização monetária"
+                  />
+                  <CelulaMoedaEditavelRelatorio
+                    debito={itemOriginal}
+                    parte="honor"
+                    valorNumerico={partes.honor}
+                    rotulo="Honorários"
+                  />
+                  <CelulaMoedaSomenteLeitura valor={partes.total} destaque />
+                  {comColunaExcluir && excluirDebito ? (
+                    <CelulaExcluirDebitoRelatorio debito={itemOriginal} onExcluir={excluirDebito.onExcluir} />
+                  ) : null}
                 </TableRow>,
               );
-            }
+            });
 
             linhas.push(
               <TableRow
@@ -424,6 +524,7 @@ export function InadimplenciaRelatorioDesktop({
                 <CelulaMoeda valor={grupo.totais.correcao} destaque />
                 <CelulaMoeda valor={grupo.totais.honorarios} destaque />
                 <CelulaMoeda valor={grupo.totais.total} destaque />
+                {comColunaExcluir ? <CelulaAcoesDebitoVazia /> : null}
               </TableRow>,
             );
 
@@ -431,7 +532,7 @@ export function InadimplenciaRelatorioDesktop({
           })
         )}
       </TableBody>
-      {grupos.length > 0 ? (
+      {gruposExibicao.length > 0 ? (
         <TableFooter className="border-t-0 bg-transparent">
           <TableRow className={inadimplenciaRelatorioRodapeTotalRowClassName}>
             <TableCell colSpan={4} className="py-md">
@@ -448,6 +549,7 @@ export function InadimplenciaRelatorioDesktop({
             <CelulaMoeda valor={totalGeral.correcao} destaque />
             <CelulaMoeda valor={totalGeral.honorarios} destaque />
             <CelulaMoeda valor={totalGeral.total} destaque />
+            {comColunaExcluir ? <CelulaAcoesDebitoVazia /> : null}
           </TableRow>
         </TableFooter>
       ) : null}
@@ -465,8 +567,18 @@ export function InadimplenciaRelatorioMobile({
   rotuloRodapeTotal = "Total do condomínio",
   pageOffset = 0,
   totalGrupos = 0,
+  excluirDebito,
 }: Props & { pageOffset?: number; totalGrupos?: number }) {
-  if (grupos.length === 0) {
+  const edicao = useEdicaoInlineRelatorio();
+  const gruposExibicao = useMemo(
+    () =>
+      grupos.map((grupo) => {
+        const debitos = grupo.debitos.map((item) => edicao.ajustarDebito(item));
+        return { ...grupo, debitos, totais: somarTotaisDebitos(debitos) };
+      }),
+    [grupos, edicao],
+  );
+  if (gruposExibicao.length === 0) {
     return <TableMobileEmpty>{emptyState}</TableMobileEmpty>;
   }
 
@@ -474,11 +586,12 @@ export function InadimplenciaRelatorioMobile({
 
   return (
     <TableMobileList aria-label="Inadimplência por condomínio">
-      {grupos.map((grupo, index) => {
+      {gruposExibicao.map((grupo, index) => {
+        const grupoOriginal = grupos[index] ?? grupo;
         const mostrarCondo = destacarCondominios && grupo.condominioId !== condominioAnterior;
         if (mostrarCondo) condominioAnterior = grupo.condominioId;
 
-        const acoesUnidade = acoesMenuRelatorioUnidade(grupo, acoes);
+        const acoesUnidade = acoesMenuRelatorioUnidade(grupoOriginal, acoes);
 
         return (
           <div key={grupo.unidadeId} className="mt-lg flex flex-col gap-sm first:mt-0">
@@ -516,31 +629,60 @@ export function InadimplenciaRelatorioMobile({
                 </div>
               </TableMobileCardHeader>
               <div className="mt-sm flex flex-col gap-sm border-t border-border-subtle/30 pt-sm">
-                {grupo.debitos.map((item) => {
+                {grupo.debitos.map((item, indiceDebito) => {
+                  const itemOriginal = grupoOriginal.debitos[indiceDebito] ?? item;
                   const partes = componentesComposicaoDebito(item);
                   const codigo = codigoComposicaoDebito(item);
                   return (
                   <div key={item.id} className="flex flex-col gap-xs border-b border-border-subtle/30 pb-sm last:border-b-0 last:pb-0">
-                    <div className="min-w-0">
-                      <p className="text-body-md font-medium text-on-surface">
-                        {item.descricao?.trim() || "—"}
-                      </p>
-                      <p className="text-body-sm text-on-surface-variant">
-                        Venc. {vencimentoComposicaoDebito(item)} · Comp. {competenciaComposicaoDebito(item)}
-                        {codigo ? ` · Cód. ${codigo}` : ""}
-                      </p>
+                    <div className="flex min-w-0 items-start justify-between gap-sm">
+                      <div className="min-w-0">
+                        <p className="text-body-md font-medium text-on-surface">
+                          {item.descricao?.trim() || "—"}
+                        </p>
+                        <p className="text-body-sm text-on-surface-variant">
+                          Venc. {vencimentoComposicaoDebito(item)} · Comp. {competenciaComposicaoDebito(item)}
+                          {codigo ? ` · Cód. ${codigo}` : ""}
+                        </p>
+                      </div>
+                      {excluirDebito ? (
+                        <BotaoExcluirDebitoRelatorio
+                          debito={itemOriginal}
+                          onExcluir={excluirDebito.onExcluir}
+                        />
+                      ) : null}
                     </div>
                     <div className="grid grid-cols-2 gap-xs text-body-sm">
-                      <span className="text-on-surface-variant">Valor</span>
-                      <span className="tabular-nums">{formatarMoeda(String(partes.valor))}</span>
-                      <span className="text-on-surface-variant">Juros</span>
-                      <span className="tabular-nums">{formatarMoeda(String(partes.juros))}</span>
-                      <span className="text-on-surface-variant">Multa</span>
-                      <span className="tabular-nums">{formatarMoeda(String(partes.multa))}</span>
-                      <span className="text-on-surface-variant">Atualiz.</span>
-                      <span className="tabular-nums">{formatarMoeda(String(partes.atualiz))}</span>
-                      <span className="text-on-surface-variant">Honor.</span>
-                      <span className="tabular-nums">{formatarMoeda(String(partes.honor))}</span>
+                      <CampoMoedaMobileEditavel
+                        rotulo="Valor"
+                        debito={itemOriginal}
+                        parte="valor"
+                        valorNumerico={partes.valor}
+                      />
+                      <CampoMoedaMobileEditavel
+                        rotulo="Juros"
+                        debito={itemOriginal}
+                        parte="juros"
+                        valorNumerico={partes.juros}
+                      />
+                      <CampoMoedaMobileEditavel
+                        rotulo="Multa"
+                        debito={itemOriginal}
+                        parte="multa"
+                        valorNumerico={partes.multa}
+                      />
+                      <CampoMoedaMobileEditavel
+                        rotulo="Atualiz."
+                        debito={itemOriginal}
+                        parte="atualiz"
+                        valorNumerico={partes.atualiz}
+                      />
+                      <CampoMoedaMobileEditavel
+                        rotulo="Honor."
+                        debito={itemOriginal}
+                        parte="honor"
+                        valorNumerico={partes.honor}
+                      />
                       <span className="font-medium text-on-surface">Total</span>
                       <span className="font-semibold tabular-nums">{formatarMoeda(String(partes.total))}</span>
                     </div>
@@ -590,6 +732,8 @@ type ListaProps = {
   /** `desktop` usa tabela; `mobile` usa cards. */
   variante: "desktop" | "mobile";
   descricaoPrazoCondominio?: (condominioId: number) => string | undefined;
+  edicaoInline?: EdicaoInlineRelatorioConfig;
+  excluirDebito?: ExcluirDebitoRelatorioConfig;
 };
 
 function PainelCondominio({
@@ -600,6 +744,7 @@ function PainelCondominio({
   dataBase,
   variante,
   descricaoPrazoCondominio,
+  excluirDebito,
 }: {
   condominio: GrupoCondominioInadimplencia;
   aberto: boolean;
@@ -608,6 +753,7 @@ function PainelCondominio({
   dataBase: string;
   variante: "desktop" | "mobile";
   descricaoPrazoCondominio?: (condominioId: number) => string | undefined;
+  excluirDebito?: ExcluirDebitoRelatorioConfig;
 }) {
   const painelId = useId();
   const [page, setPage] = useState(1);
@@ -635,6 +781,15 @@ function PainelCondominio({
   useEffect(() => {
     setPage(1);
   }, [condominio.condominioId, qtdUnidades]);
+
+  const edicao = useEdicaoInlineRelatorio();
+  const totaisRodapeCondominio = useMemo(
+    () =>
+      somarTotaisDebitos(
+        condominio.unidades.flatMap((grupo) => grupo.debitos.map((debito) => edicao.ajustarDebito(debito))),
+      ),
+    [condominio.unidades, edicao],
+  );
 
   const linhaPrazo = descricaoPrazoCondominio?.(condominio.condominioId);
   const rotuloTotalUnidades =
@@ -691,24 +846,26 @@ function PainelCondominio({
           {variante === "desktop" ? (
             <InadimplenciaRelatorioDesktop
               grupos={unidadesPagina}
-              totalGeral={condominio.totais}
+              totalGeral={totaisRodapeCondominio}
               emptyState={null}
               acoes={acoes}
               dataBase={dataBase}
               destacarCondominios={false}
               embutida
               rolagemInterna={false}
+              excluirDebito={excluirDebito}
             />
           ) : (
             <InadimplenciaRelatorioMobile
               grupos={unidadesPagina}
-              totalGeral={condominio.totais}
+              totalGeral={totaisRodapeCondominio}
               emptyState={null}
               acoes={acoes}
               dataBase={dataBase}
               destacarCondominios={false}
               pageOffset={offsetUnidadesPagina}
               totalGrupos={qtdUnidades}
+              excluirDebito={excluirDebito}
             />
           )}
           {qtdUnidades > 0 ? (
@@ -745,6 +902,8 @@ export function InadimplenciaPorCondominioLista({
   dataBase,
   variante,
   descricaoPrazoCondominio,
+  edicaoInline,
+  excluirDebito,
 }: ListaProps) {
   const [abertos, setAbertos] = useState<Set<number>>(() => new Set());
 
@@ -754,9 +913,11 @@ export function InadimplenciaPorCondominioLista({
 
   if (condominios.length === 0) {
     return (
-      <div className="overflow-hidden rounded-lg border border-border-subtle bg-surface-card shadow-card">
-        {emptyState}
-      </div>
+      <EdicaoInlineRelatorioProvider config={edicaoInline}>
+        <div className="overflow-hidden rounded-lg border border-border-subtle bg-surface-card shadow-card">
+          {emptyState}
+        </div>
+      </EdicaoInlineRelatorioProvider>
     );
   }
 
@@ -770,19 +931,22 @@ export function InadimplenciaPorCondominioLista({
   }
 
   return (
-    <div className="flex flex-col gap-lg" aria-label="Inadimplência por condomínio">
-      {condominios.map((condominio) => (
-        <PainelCondominio
-          key={condominio.condominioId}
-          condominio={condominio}
-          aberto={abertos.has(condominio.condominioId)}
-          onToggle={() => alternar(condominio.condominioId)}
-          acoes={acoes}
-          dataBase={dataBase}
-          variante={variante}
-          descricaoPrazoCondominio={descricaoPrazoCondominio}
-        />
-      ))}
-    </div>
+    <EdicaoInlineRelatorioProvider config={edicaoInline}>
+      <div className="flex flex-col gap-lg" aria-label="Inadimplência por condomínio">
+        {condominios.map((condominio) => (
+          <PainelCondominio
+            key={condominio.condominioId}
+            condominio={condominio}
+            aberto={abertos.has(condominio.condominioId)}
+            onToggle={() => alternar(condominio.condominioId)}
+            acoes={acoes}
+            dataBase={dataBase}
+            variante={variante}
+            descricaoPrazoCondominio={descricaoPrazoCondominio}
+            excluirDebito={excluirDebito}
+          />
+        ))}
+      </div>
+    </EdicaoInlineRelatorioProvider>
   );
 }

@@ -22,7 +22,7 @@ const atendente: PermissoesCargo = {
   dashboard: { ler: true },
   atendimentos: { ler: true, criar: true, editar: true },
   negociacoes: { ler: true, criar: true, confirmar: true },
-  debitos: { ler: true },
+  debitos: { ler: true, editar: true, excluir: true },
   condominios: { ler: true },
   unidades: { ler: true },
   importacoes: { ler: true, criar: true, editar: true },

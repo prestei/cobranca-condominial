@@ -1,5 +1,4 @@
 import { formatarMoeda, type Cadastros, type Debito } from "@/data/catalogo";
-import { chaveUnicaIndicador } from "@/lib/debitos/indicadores";
 import type { DebitoNegociacaoFinanceira } from "@/lib/debitos/negotiation-financial-sync";
 import {
   saldoPendenteDebito,
@@ -13,18 +12,6 @@ export type IndicadorRecorteItem = {
   valor: string;
   detalhe?: string;
 };
-
-function deduplicar(itens: Debito[]): Debito[] {
-  const vistos = new Set<string>();
-  const saida: Debito[] = [];
-  for (const item of itens) {
-    const chave = chaveUnicaIndicador(item);
-    if (vistos.has(chave)) continue;
-    vistos.add(chave);
-    saida.push(item);
-  }
-  return saida;
-}
 
 function somaOriginal(itens: Debito[]): number {
   let total = 0;
@@ -49,7 +36,7 @@ export function calcularIndicadoresRecorte(
   cadastros: Cadastros,
   negociacaoPorDebito: Map<number, DebitoNegociacaoFinanceira>,
 ): IndicadorRecorteItem[] {
-  const base = deduplicar(itens);
+  const base = itens;
   const qtd = base.length;
   const original = somaOriginal(base);
   const moeda = (n: number) => formatarMoeda(String(n.toFixed(2)));

@@ -126,7 +126,7 @@ export function formatoLinhaExportacaoRecorte(
         formatarMoeda(item.valorOriginal),
         formatarMoeda(item.valorPago || item.valorAtualizado),
         item.dataPagamento ? formatarData(item.dataPagamento) : "—",
-        negociacao?.propostaId ? `Proposta ${negociacao.propostaId.slice(0, 8)}` : "—",
+        negociacao?.propostaId ? `Proposta ${negociacao.propostaId}` : "—",
         item.usuarioSituacaoOperacionalId
           ? nomeUsuario(item.usuarioSituacaoOperacionalId, cadastros)
           : "—",

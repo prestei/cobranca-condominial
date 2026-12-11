@@ -41,7 +41,7 @@ Agregação: `src/lib/indicadores/service.ts`.
 | KPI | Definição |
 | --- | --- |
 | Cobranças | Atendimentos registrados nos últimos 7 dias |
-| Inadimplência total | Soma deduplicada em aberto na data-base |
+| Inadimplência total | Soma em aberto na data-base (cada registro) |
 | Retornos na semana | Retornos pendentes com data prevista nos últimos 7 dias |
 | Produtividade recente | Valor de pagamentos registrados nos últimos 7 dias |
 

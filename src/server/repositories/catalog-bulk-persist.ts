@@ -41,16 +41,16 @@ export async function postgresCatalogoDisponivel(): Promise<boolean> {
   if (!databaseUrlConfigured()) return false;
   try {
     const rows = await prisma.$queryRaw<
-      Array<{ debt: string | null; import: string | null; service_ticket: string | null; app_setting: string | null }>
+      Array<{ debito: string | null; importacao: string | null; atendimento: string | null; configuracao_app: string | null }>
     >`
       SELECT
-        to_regclass('public.debt') AS debt,
-        to_regclass('public.import') AS import,
-        to_regclass('public.service_ticket') AS service_ticket,
-        to_regclass('public.app_setting') AS app_setting
+        to_regclass('public.debito') AS debito,
+        to_regclass('public.importacao') AS importacao,
+        to_regclass('public.atendimento') AS atendimento,
+        to_regclass('public.configuracao_app') AS configuracao_app
     `;
     const row = rows[0];
-    return Boolean(row?.debt && row?.import && row?.service_ticket && row?.app_setting);
+    return Boolean(row?.debito && row?.importacao && row?.atendimento && row?.configuracao_app);
   } catch {
     return false;
   }
@@ -58,199 +58,199 @@ export async function postgresCatalogoDisponivel(): Promise<boolean> {
 
 async function upsertCondominiums(tx: Tx, condominios: Condominio[]): Promise<void> {
   for (const item of condominios) {
-    await tx.condominium.upsert({
+    await tx.condominio.upsert({
       where: { id: item.id },
       create: {
         id: item.id,
-        name: item.nome,
-        externalId: trimText(item.identificadorExterno),
-        status: item.status,
-        lawyersJson: JSON.stringify(item.advogados ?? []),
-        administrator: trimText(item.administradora),
-        state: trimText(item.estado),
-        city: trimText(item.cidade),
-        zipCode: trimText(item.cep),
-        street: trimText(item.logradouro),
-        number: trimText(item.numero),
-        complement: trimText(item.complemento),
-        notes: trimText(item.observacao),
-        delinquencyTrackingDays: item.delinquencyTrackingDays,
-        issuedAmountsJson: serializeIssuedAmountsJson(item.issuedAmountsByMonth),
+        nome: item.nome,
+        identificador_externo: trimText(item.identificadorExterno),
+        situacao: item.status === "Inativo" ? "Inativo" : "Ativo",
+        advogados_json: JSON.stringify(item.advogados ?? []),
+        administradora: trimText(item.administradora),
+        estado: trimText(item.estado),
+        cidade: trimText(item.cidade),
+        cep: trimText(item.cep),
+        logradouro: trimText(item.logradouro),
+        numero: trimText(item.numero),
+        complemento: trimText(item.complemento),
+        observacao: trimText(item.observacao),
+        dias_rastreamento_inadimplencia: item.delinquencyTrackingDays,
+        valores_emitidos_json: serializeIssuedAmountsJson(item.issuedAmountsByMonth),
       },
       update: {
-        name: item.nome,
-        externalId: trimText(item.identificadorExterno),
-        status: item.status,
-        lawyersJson: JSON.stringify(item.advogados ?? []),
-        administrator: trimText(item.administradora),
-        state: trimText(item.estado),
-        city: trimText(item.cidade),
-        zipCode: trimText(item.cep),
-        street: trimText(item.logradouro),
-        number: trimText(item.numero),
-        complement: trimText(item.complemento),
-        notes: trimText(item.observacao),
-        delinquencyTrackingDays: item.delinquencyTrackingDays,
-        issuedAmountsJson: serializeIssuedAmountsJson(item.issuedAmountsByMonth),
+        nome: item.nome,
+        identificador_externo: trimText(item.identificadorExterno),
+        situacao: item.status === "Inativo" ? "Inativo" : "Ativo",
+        advogados_json: JSON.stringify(item.advogados ?? []),
+        administradora: trimText(item.administradora),
+        estado: trimText(item.estado),
+        cidade: trimText(item.cidade),
+        cep: trimText(item.cep),
+        logradouro: trimText(item.logradouro),
+        numero: trimText(item.numero),
+        complemento: trimText(item.complemento),
+        observacao: trimText(item.observacao),
+        dias_rastreamento_inadimplencia: item.delinquencyTrackingDays,
+        valores_emitidos_json: serializeIssuedAmountsJson(item.issuedAmountsByMonth),
       },
     });
   }
-  await bumpAutoIncrementSequence(tx, "condominium");
+  await bumpAutoIncrementSequence(tx, "condominio");
 }
 
 async function upsertUnits(tx: Tx, unidades: Unidade[]): Promise<void> {
   for (const item of unidades) {
-    await tx.unit.upsert({
+    await tx.unidade.upsert({
       where: { id: item.id },
       create: {
         id: item.id,
-        condominiumId: item.condominioId,
-        identification: item.identificacao,
-        block: trimText(item.bloco),
-        type: item.tipo,
-        status: item.status,
-        collectionStatus: item.situacao,
+        condominio_id: item.condominioId,
+        identificacao: item.identificacao,
+        bloco: trimText(item.bloco),
+        tipo: item.tipo,
+        situacao_unidade: item.status,
+        situacao: item.situacao,
       },
       update: {
-        condominiumId: item.condominioId,
-        identification: item.identificacao,
-        block: trimText(item.bloco),
-        type: item.tipo,
-        status: item.status,
-        collectionStatus: item.situacao,
+        condominio_id: item.condominioId,
+        identificacao: item.identificacao,
+        bloco: trimText(item.bloco),
+        tipo: item.tipo,
+        situacao_unidade: item.status,
+        situacao: item.situacao,
       },
     });
   }
-  await bumpAutoIncrementSequence(tx, "unit");
+  await bumpAutoIncrementSequence(tx, "unidade");
 }
 
 async function upsertResponsibleParties(tx: Tx, responsaveis: Responsavel[]): Promise<void> {
   for (const item of responsaveis) {
-    await tx.responsibleParty.upsert({
+    await tx.responsavel.upsert({
       where: { id: item.id },
       create: {
         id: item.id,
-        name: item.nome,
-        taxId: item.cpfCnpj,
-        personType: item.tipoPessoa,
-        phone: trimText(item.telefone),
-        whatsapp: trimText(item.whatsapp),
+        nome: item.nome,
+        cpf_cnpj: item.cpfCnpj,
+        tipo_pessoa: item.tipoPessoa,
+        telefone: trimText(item.telefone),
+        telefone_whatsapp: trimText(item.whatsapp),
         email: trimText(item.email),
-        address: trimText(item.endereco),
-        notes: trimText(item.observacoes),
+        endereco: trimText(item.endereco),
+        observacoes: trimText(item.observacoes),
       },
       update: {
-        name: item.nome,
-        taxId: item.cpfCnpj,
-        personType: item.tipoPessoa,
-        phone: trimText(item.telefone),
-        whatsapp: trimText(item.whatsapp),
+        nome: item.nome,
+        cpf_cnpj: item.cpfCnpj,
+        tipo_pessoa: item.tipoPessoa,
+        telefone: trimText(item.telefone),
+        telefone_whatsapp: trimText(item.whatsapp),
         email: trimText(item.email),
-        address: trimText(item.endereco),
-        notes: trimText(item.observacoes),
+        endereco: trimText(item.endereco),
+        observacoes: trimText(item.observacoes),
       },
     });
   }
-  await bumpAutoIncrementSequence(tx, "responsible_party");
+  await bumpAutoIncrementSequence(tx, "responsavel");
 }
 
 async function upsertUnitLinks(tx: Tx, vinculos: Vinculo[]): Promise<void> {
   for (const item of vinculos) {
-    await tx.unitResponsibleParty.upsert({
+    await tx.unidade_responsavel.upsert({
       where: { id: item.id },
       create: {
         id: item.id,
-        unitId: item.unidadeId,
-        responsiblePartyId: item.responsavelId,
-        linkType: item.tipoVinculo,
-        primary: Boolean(item.principal),
-        notes: trimText(item.observacoes),
+        unidade_id: item.unidadeId,
+        responsavel_id: item.responsavelId,
+        tipo_vinculo: item.tipoVinculo,
+        principal: Boolean(item.principal),
+        observacoes: trimText(item.observacoes),
       },
       update: {
-        unitId: item.unidadeId,
-        responsiblePartyId: item.responsavelId,
-        linkType: item.tipoVinculo,
-        primary: Boolean(item.principal),
-        notes: trimText(item.observacoes),
+        unidade_id: item.unidadeId,
+        responsavel_id: item.responsavelId,
+        tipo_vinculo: item.tipoVinculo,
+        principal: Boolean(item.principal),
+        observacoes: trimText(item.observacoes),
       },
     });
   }
-  await bumpAutoIncrementSequence(tx, "unit_responsible_party");
+  await bumpAutoIncrementSequence(tx, "unidade_responsavel");
 }
 
 type DebtProtegidoNegociacao = {
-  originalAmount: Decimal | null;
-  updatedAmount: Decimal | null;
-  operationalSituation: string;
+  valor_original: Decimal | null;
+  valor_atualizado: Decimal | null;
+  situacao_operacional: string;
 };
 
 function debtPrismaCreate(item: Debito) {
   return {
     id: item.id,
-    condominiumId: item.condominioId,
-    unitId: item.unidadeId,
-    reference: item.referencia,
-    description: trimText(item.descricao),
-    dueDate: requiredDueDate(item.dataVencimento),
-    amount: decimalFromString(item.valor),
-    originalAmount: decimalFromString(item.valorOriginal),
-    fine: decimalFromString(item.multa),
-    interest: decimalFromString(item.juros),
-    correction: decimalFromString(item.correcao),
-    fees: decimalFromString(item.honorarios),
-    updatedAmount: decimalFromString(item.valorAtualizado),
-    status: item.status,
-    paymentDate: dateFromIsoDate(item.dataPagamento),
-    paidAmount: decimalFromString(item.valorPago),
-    origin: trimText(item.origem),
-    externalId: trimText(item.identificadorExterno),
-    updatedAt: dateFromIsoDateTime(item.atualizadoEm),
-    valueSource: item.fonteValores,
-    delinquencySituation: item.situacaoInadimplencia?.trim() || "Ativa",
-    prescriptionUserId: item.usuarioPrescricaoId ?? null,
-    prescribedAt: dateFromIsoDateTime(item.prescritoEm),
-    prescriptionJustification: trimText(item.justificativaPrescricao),
-    operationalSituation: item.situacaoOperacional?.trim() || "Em aberto",
-    operationalSituationChangedAt: dateFromIsoDateTime(item.situacaoOperacionalAlteradaEm),
-    operationalSituationUserId: item.usuarioSituacaoOperacionalId ?? null,
+    condominio_id: item.condominioId,
+    unidade_id: item.unidadeId,
+    referencia: item.referencia,
+    descricao: trimText(item.descricao),
+    data_vencimento: requiredDueDate(item.dataVencimento),
+    valor: decimalFromString(item.valor),
+    valor_original: decimalFromString(item.valorOriginal),
+    multa: decimalFromString(item.multa),
+    juros: decimalFromString(item.juros),
+    correcao: decimalFromString(item.correcao),
+    honorarios: decimalFromString(item.honorarios),
+    valor_atualizado: decimalFromString(item.valorAtualizado),
+    situacao: item.status,
+    data_pagamento: dateFromIsoDate(item.dataPagamento),
+    valor_pago: decimalFromString(item.valorPago),
+    origem: trimText(item.origem),
+    identificador_externo: trimText(item.identificadorExterno),
+    atualizado_em: dateFromIsoDateTime(item.atualizadoEm),
+    fonte_valores: item.fonteValores,
+    situacao_inadimplencia: item.situacaoInadimplencia?.trim() || "Ativa",
+    usuario_prescricao_id: item.usuarioPrescricaoId ?? null,
+    prescrito_em: dateFromIsoDateTime(item.prescritoEm),
+    justificativa_prescricao: trimText(item.justificativaPrescricao),
+    situacao_operacional: item.situacaoOperacional?.trim() || "Em aberto",
+    situacao_operacional_alterada_em: dateFromIsoDateTime(item.situacaoOperacionalAlteradaEm),
+    usuario_situacao_operacional_id: item.usuarioSituacaoOperacionalId ?? null,
   };
 }
 
 function debtPrismaUpdate(item: Debito, protegido?: DebtProtegidoNegociacao) {
   const base = {
-    condominiumId: item.condominioId,
-    unitId: item.unitId,
-    reference: item.referencia,
-    description: trimText(item.descricao),
-    dueDate: requiredDueDate(item.dataVencimento),
-    amount: decimalFromString(item.valor),
-    originalAmount: decimalFromString(item.valorOriginal),
-    fine: decimalFromString(item.multa),
-    interest: decimalFromString(item.juros),
-    correction: decimalFromString(item.correcao),
-    fees: decimalFromString(item.honorarios),
-    updatedAmount: decimalFromString(item.valorAtualizado),
-    status: item.status,
-    paymentDate: dateFromIsoDate(item.dataPagamento),
-    paidAmount: decimalFromString(item.valorPago),
-    origin: trimText(item.origem),
-    externalId: trimText(item.identificadorExterno),
-    updatedAt: dateFromIsoDateTime(item.atualizadoEm),
-    valueSource: item.fonteValores,
-    delinquencySituation: item.situacaoInadimplencia?.trim() || "Ativa",
-    prescriptionUserId: item.usuarioPrescricaoId ?? null,
-    prescribedAt: dateFromIsoDateTime(item.prescritoEm),
-    prescriptionJustification: trimText(item.justificativaPrescricao),
-    operationalSituation: item.situacaoOperacional?.trim() || "Em aberto",
-    operationalSituationChangedAt: dateFromIsoDateTime(item.situacaoOperacionalAlteradaEm),
-    operationalSituationUserId: item.usuarioSituacaoOperacionalId ?? null,
+    condominio_id: item.condominioId,
+    unidade_id: item.unidadeId,
+    referencia: item.referencia,
+    descricao: trimText(item.descricao),
+    data_vencimento: requiredDueDate(item.dataVencimento),
+    valor: decimalFromString(item.valor),
+    valor_original: decimalFromString(item.valorOriginal),
+    multa: decimalFromString(item.multa),
+    juros: decimalFromString(item.juros),
+    correcao: decimalFromString(item.correcao),
+    honorarios: decimalFromString(item.honorarios),
+    valor_atualizado: decimalFromString(item.valorAtualizado),
+    situacao: item.status,
+    data_pagamento: dateFromIsoDate(item.dataPagamento),
+    valor_pago: decimalFromString(item.valorPago),
+    origem: trimText(item.origem),
+    identificador_externo: trimText(item.identificadorExterno),
+    atualizado_em: dateFromIsoDateTime(item.atualizadoEm),
+    fonte_valores: item.fonteValores,
+    situacao_inadimplencia: item.situacaoInadimplencia?.trim() || "Ativa",
+    usuario_prescricao_id: item.usuarioPrescricaoId ?? null,
+    prescrito_em: dateFromIsoDateTime(item.prescritoEm),
+    justificativa_prescricao: trimText(item.justificativaPrescricao),
+    situacao_operacional: item.situacaoOperacional?.trim() || "Em aberto",
+    situacao_operacional_alterada_em: dateFromIsoDateTime(item.situacaoOperacionalAlteradaEm),
+    usuario_situacao_operacional_id: item.usuarioSituacaoOperacionalId ?? null,
   };
   if (!protegido) return base;
   return {
     ...base,
-    originalAmount: protegido.originalAmount,
-    updatedAmount: protegido.updatedAmount,
-    operationalSituation: protegido.operationalSituation,
+    valor_original: protegido.valor_original,
+    valor_atualizado: protegido.valor_atualizado,
+    situacao_operacional: protegido.situacao_operacional,
   };
 }
 
@@ -261,17 +261,17 @@ async function carregarDebitosProtegidosNegociacao(
 ): Promise<Map<number, DebtProtegidoNegociacao>> {
   const ids = debitos.map((item) => item.id).filter((id) => debitosNegociacaoFormalizada.has(id));
   if (ids.length === 0) return new Map();
-  const linhas = await tx.debt.findMany({
+  const linhas = await tx.debito.findMany({
     where: { id: { in: ids } },
-    select: { id: true, originalAmount: true, updatedAmount: true, operationalSituation: true },
+    select: { id: true, valor_original: true, valor_atualizado: true, situacao_operacional: true },
   });
   return new Map(
     linhas.map((linha) => [
       linha.id,
       {
-        originalAmount: linha.originalAmount,
-        updatedAmount: linha.updatedAmount,
-        operationalSituation: linha.operationalSituation,
+        valor_original: linha.valor_original,
+        valor_atualizado: linha.valor_atualizado,
+        situacao_operacional: linha.situacao_operacional,
       },
     ]),
   );
@@ -283,12 +283,12 @@ async function inserirDebtsEmLote(tx: Tx, debitos: Debito[]): Promise<void> {
   if (debitos.length === 0) return;
   for (let i = 0; i < debitos.length; i += TAMANHO_LOTE_DEBT_CREATE_MANY) {
     const lote = debitos.slice(i, i + TAMANHO_LOTE_DEBT_CREATE_MANY);
-    await tx.debt.createMany({
+    await tx.debito.createMany({
       data: lote.map((item) => debtPrismaCreate(item)),
       skipDuplicates: true,
     });
   }
-  await bumpAutoIncrementSequence(tx, "debt");
+  await bumpAutoIncrementSequence(tx, "debito");
 }
 
 async function atualizarDebtsIndividuais(
@@ -297,109 +297,109 @@ async function atualizarDebtsIndividuais(
   protegidos: Map<number, DebtProtegidoNegociacao>,
 ): Promise<void> {
   for (const item of debitos) {
-    await tx.debt.update({
+    await tx.debito.update({
       where: { id: item.id },
       data: debtPrismaUpdate(item, protegidos.get(item.id)),
     });
   }
   if (debitos.length > 0) {
-    await bumpAutoIncrementSequence(tx, "debt");
+    await bumpAutoIncrementSequence(tx, "debito");
   }
 }
 
 async function upsertImports(tx: Tx, importacoes: Importacao[]): Promise<void> {
   for (const item of importacoes) {
-    await tx.import.upsert({
+    await tx.importacao.upsert({
       where: { id: item.id },
       create: {
         id: item.id,
-        processId: trimText(item.processoId),
-        origin: trimText(item.origem),
-        type: item.tipo,
-        fileName: trimText(item.arquivo),
-        status: item.status,
-        recordCount: intOrNull(item.quantidadeRegistros),
-        importedCount: intOrNull(item.quantidadeImportados),
-        updatedCount: intOrNull(item.quantidadeAtualizados),
-        ignoredCount: intOrNull(item.quantidadeIgnorados),
-        errorCount: intOrNull(item.quantidadeErros),
-        internalNotes: trimText(item.observacaoInterna),
-        userId: item.usuarioId,
-        startedAt: dateFromIsoDateTime(item.iniciadoEm),
-        approvalUserId: item.usuarioAprovacaoId ?? null,
-        approvedAt: dateFromIsoDateTime(item.aprovadoEm ?? undefined),
-        importedAt: requiredDateTime(item.dataImportacao),
+        processo_id: trimText(item.processoId),
+        origem: trimText(item.origem),
+        tipo: item.tipo,
+        arquivo: trimText(item.arquivo),
+        situacao: item.status,
+        quantidade_registros: intOrNull(item.quantidadeRegistros),
+        quantidade_importados: intOrNull(item.quantidadeImportados),
+        quantidade_atualizados: intOrNull(item.quantidadeAtualizados),
+        quantidade_ignorados: intOrNull(item.quantidadeIgnorados),
+        quantidade_erros: intOrNull(item.quantidadeErros),
+        observacao_interna: trimText(item.observacaoInterna),
+        usuario_id: item.usuarioId,
+        iniciado_em: dateFromIsoDateTime(item.iniciadoEm),
+        usuario_aprovacao_id: item.usuarioAprovacaoId ?? null,
+        aprovado_em: dateFromIsoDateTime(item.aprovadoEm ?? undefined),
+        data_importacao: requiredDateTime(item.dataImportacao),
       },
       update: {
-        processId: trimText(item.processoId),
-        origin: trimText(item.origem),
-        type: item.tipo,
-        fileName: trimText(item.arquivo),
-        status: item.status,
-        recordCount: intOrNull(item.quantidadeRegistros),
-        importedCount: intOrNull(item.quantidadeImportados),
-        updatedCount: intOrNull(item.quantidadeAtualizados),
-        ignoredCount: intOrNull(item.quantidadeIgnorados),
-        errorCount: intOrNull(item.quantidadeErros),
-        internalNotes: trimText(item.observacaoInterna),
-        userId: item.usuarioId,
-        startedAt: dateFromIsoDateTime(item.iniciadoEm),
-        approvalUserId: item.usuarioAprovacaoId ?? null,
-        approvedAt: dateFromIsoDateTime(item.aprovadoEm ?? undefined),
-        importedAt: requiredDateTime(item.dataImportacao),
+        processo_id: trimText(item.processoId),
+        origem: trimText(item.origem),
+        tipo: item.tipo,
+        arquivo: trimText(item.arquivo),
+        situacao: item.status,
+        quantidade_registros: intOrNull(item.quantidadeRegistros),
+        quantidade_importados: intOrNull(item.quantidadeImportados),
+        quantidade_atualizados: intOrNull(item.quantidadeAtualizados),
+        quantidade_ignorados: intOrNull(item.quantidadeIgnorados),
+        quantidade_erros: intOrNull(item.quantidadeErros),
+        observacao_interna: trimText(item.observacaoInterna),
+        usuario_id: item.usuarioId,
+        iniciado_em: dateFromIsoDateTime(item.iniciadoEm),
+        usuario_aprovacao_id: item.usuarioAprovacaoId ?? null,
+        aprovado_em: dateFromIsoDateTime(item.aprovadoEm ?? undefined),
+        data_importacao: requiredDateTime(item.dataImportacao),
       },
     });
   }
-  await bumpAutoIncrementSequence(tx, "import");
+  await bumpAutoIncrementSequence(tx, "importacao");
 }
 
 async function upsertAuditLogs(tx: Tx, auditoria: Auditoria[]): Promise<void> {
   if (auditoria.length === 0) return;
-  await tx.auditLog.createMany({
+  await tx.log_auditoria.createMany({
     data: auditoria.map((item) => ({
       id: item.id,
-      userId: intOrNull(item.usuarioId),
-      entity: item.entidade,
-      recordId: trimText(item.registroId),
-      action: item.acao,
-      previousData: trimText(item.dadosAnteriores),
-      newData: trimText(item.dadosNovos),
-      changedFields: trimText(item.camposAlterados),
+      usuario_id: intOrNull(item.usuarioId),
+      entidade: item.entidade,
+      registro_id: trimText(item.registroId),
+      acao: item.acao,
+      dados_anteriores: trimText(item.dadosAnteriores),
+      dados_novos: trimText(item.dadosNovos),
+      campos_alterados: trimText(item.camposAlterados),
       ip: trimText(item.ip),
-      userAgent: trimText(item.userAgent),
-      occurredAt: requiredDateTime(item.dataHora),
+      agente_usuario: trimText(item.userAgent),
+      data_hora: requiredDateTime(item.dataHora),
     })),
     skipDuplicates: true,
   });
-  await bumpAutoIncrementSequence(tx, "audit_log");
+  await bumpAutoIncrementSequence(tx, "log_auditoria");
 }
 
 async function upsertCollectionAssignments(tx: Tx, itens: AtribuicaoCobranca[]): Promise<void> {
   for (const item of itens) {
-    await tx.collectionAssignment.upsert({
+    await tx.atribuicao_cobranca.upsert({
       where: { id: item.id },
       create: {
         id: item.id,
-        unitId: item.unidadeId,
-        attendantId: item.atendenteId,
-        assignedById: item.atribuidoPorId,
-        assignedAt: requiredDateTime(item.atribuidoEm),
-        closedAt: dateFromIsoDateTime(item.encerradoEm ?? undefined),
-        reason: trimText(item.motivo),
-        previousAttendantId: item.anteriorAtendenteId,
+        unidade_id: item.unidadeId,
+        atendente_id: item.atendenteId,
+        atribuido_por_id: item.atribuidoPorId,
+        atribuido_em: requiredDateTime(item.atribuidoEm),
+        encerrado_em: dateFromIsoDateTime(item.encerradoEm ?? undefined),
+        motivo: trimText(item.motivo),
+        anterior_atendente_id: item.anteriorAtendenteId,
       },
       update: {
-        unitId: item.unidadeId,
-        attendantId: item.atendenteId,
-        assignedById: item.atribuidoPorId,
-        assignedAt: requiredDateTime(item.atribuidoEm),
-        closedAt: dateFromIsoDateTime(item.encerradoEm ?? undefined),
-        reason: trimText(item.motivo),
-        previousAttendantId: item.anteriorAtendenteId,
+        unidade_id: item.unidadeId,
+        atendente_id: item.atendenteId,
+        atribuido_por_id: item.atribuidoPorId,
+        atribuido_em: requiredDateTime(item.atribuidoEm),
+        encerrado_em: dateFromIsoDateTime(item.encerradoEm ?? undefined),
+        motivo: trimText(item.motivo),
+        anterior_atendente_id: item.anteriorAtendenteId,
       },
     });
   }
-  await bumpAutoIncrementSequence(tx, "collection_assignment");
+  await bumpAutoIncrementSequence(tx, "atribuicao_cobranca");
 }
 
 

@@ -1,3 +1,4 @@
+import { parsePropostaNegociacaoId } from "@/lib/api/parse-proposta-id";
 import { isErrorResponse, requireSession } from "@/lib/api/require-auth";
 import { requirePropostaEditar, requirePropostaLer } from "@/lib/api/require-proposta-auth";
 import {
@@ -51,8 +52,9 @@ export async function GET(_request: Request, context: RouteContext) {
   const denied = await requirePropostaLer(session);
   if (denied) return denied;
 
-  const { id } = await context.params;
-  if (!id?.trim()) {
+  const { id: rawId } = await context.params;
+  const id = parsePropostaNegociacaoId(rawId ?? "");
+  if (id === null) {
     return Response.json({ error: "Identificador inválido." }, { status: 400 });
   }
 
@@ -73,8 +75,9 @@ export async function PATCH(request: Request, context: RouteContext) {
   const denied = await requirePropostaEditar(session);
   if (denied) return denied;
 
-  const { id } = await context.params;
-  if (!id?.trim()) {
+  const { id: rawId } = await context.params;
+  const id = parsePropostaNegociacaoId(rawId ?? "");
+  if (id === null) {
     return Response.json({ error: "Identificador inválido." }, { status: 400 });
   }
 

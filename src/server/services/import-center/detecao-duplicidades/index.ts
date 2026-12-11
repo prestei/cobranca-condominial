@@ -6,26 +6,19 @@ export type {
   ConflitoImportacaoLinha,
 } from "@/lib/importacao-centro/detecao-duplicidades/types";
 
-export {
-  detectarDuplicidadeCondominio,
-  chaveDuplicidadeCondominioNoArquivo,
-} from "@/lib/importacao-centro/detecao-duplicidades/condominios";
+export { detectarDuplicidadeCondominio } from "@/lib/importacao-centro/detecao-duplicidades/condominios";
 
-export {
-  detectarDuplicidadeUnidade,
-  chaveDuplicidadeUnidadeNoArquivo,
-} from "@/lib/importacao-centro/detecao-duplicidades/unidades";
+export { detectarDuplicidadeUnidade } from "@/lib/importacao-centro/detecao-duplicidades/unidades";
 
 export {
   detectarDuplicidadeResponsavel,
-  chaveDuplicidadeResponsavelNoArquivo,
   type ResponsavelImportDetecao,
 } from "@/lib/importacao-centro/detecao-duplicidades/responsaveis";
 
 export {
   detectarDuplicidadeDebito,
+  debitoJaNaBaseIdentico,
   encontrarDebitoCorrespondente,
-  chaveDuplicidadeDebitoNoArquivo,
   chaveNaturalDebito,
 } from "@/lib/importacao-centro/detecao-duplicidades/debitos";
 

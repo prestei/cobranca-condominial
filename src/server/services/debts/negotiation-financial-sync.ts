@@ -21,7 +21,7 @@ import { findNegotiationProposalById } from "@/lib/db/repositories/negotiation-r
 import { reavaliarQuitacaoESituacaoUnidade } from "@/lib/debitos/settlement-sync";
 
 export type DebitoNegociacaoFinanceira = {
-  propostaId: string;
+  propostaId: number;
   valorOriginal: string;
   valorNegociado: string;
   descontoConcedido: string;
@@ -38,7 +38,7 @@ export type SyncNegotiationFinancialMeta = {
   observacao?: string;
 };
 
-async function somaPagamentosConfirmadosProposta(proposalId: string): Promise<number> {
+async function somaPagamentosConfirmadosProposta(proposalId: number): Promise<number> {
   const pagamentos = await listAgreementPayments();
   return pagamentos
     .filter((item) => item.propostaId === proposalId && item.confirmacao === "Confirmado")
@@ -182,7 +182,7 @@ export async function formalizarFinanceiroNegociacao(
 
 /** Recalcula saldos dos débitos conforme pagamentos confirmados do acordo. */
 export async function sincronizarFinanceiroPagamentosAcordo(
-  propostaId: string,
+  propostaId: number,
   meta?: SyncNegotiationFinancialMeta,
 ): Promise<void> {
   const vinculos = (await listProposalDebtLinksByProposal(propostaId)).filter((item) =>

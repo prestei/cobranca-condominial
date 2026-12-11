@@ -13,7 +13,7 @@
 
 var MENU_TITULO_ = "Termo de acordo e confissão da dívida";
 /** Identificador da lógica do anexo (mesclagem DocumentApp, sem batchUpdate de borda). */
-var SCRIPT_BUILD_MINUTA_ = "export-reuse-v19-anexo-vertical-zero-2026-12-10";
+var SCRIPT_BUILD_MINUTA_ = "docs-api-batch-quota-v23-2026-12-11";
 var DOC_MODELO_MINUTA_ID_ = "1gG6O_Z1FVy4hoC50hVZneqGBCpBSJ5OLZ11LOI1vMWo";
 
 function onOpen() {
@@ -236,7 +236,7 @@ function doPost(e) {
   }
   return ContentService.createTextOutput(JSON.stringify(resposta)).setMimeType(ContentService.MimeType.JSON);
   } catch (err) {
-    var msg = err && err.message ? err.message : String(err);
+    var msg = mensagemErroDocsApi_(err);
     return ContentService.createTextOutput(
       JSON.stringify({ error: msg, build: SCRIPT_BUILD_MINUTA_ }),
     ).setMimeType(ContentService.MimeType.JSON);
@@ -404,14 +404,30 @@ function respostaExportacaoMinuta_(docId, tituloArquivo, reutilizado) {
   };
 }
 
+/** Atualiza só [CHAVE] em cópia já gerada (evita duplicar anexo/tabelas). */
+function atualizarVariaveisDocumentoMinuta_(docId, corpo) {
+  var payload = montarPayloadPreenchimento_(corpo);
+  var doc = DocumentApp.openById(docId);
+  var substituicoes = aplicarSubstituicoesNoDocumento_(payload.variaveis, doc);
+  substituicoes += preencherNomesBlocoAssinatura_(doc, payload.variaveis);
+  doc.saveAndClose();
+  substituicoes += aplicarSubstituicoesViaDocsApi_(docId, payload.variaveis);
+  doc = DocumentApp.openById(docId);
+  substituicoes += preencherNomesBlocoAssinatura_(doc, payload.variaveis);
+  doc.saveAndClose();
+  return substituicoes;
+}
+
 /** Preenche cópia do modelo e devolve links de exportação nativos do Google Docs (download no navegador). */
 function prepararMinutaPropostaExport_(propostaId, googleDocumentId, corpo) {
   var tituloArquivo = tituloArquivoMinuta_(propostaId);
   if (!regenerarMinutaSolicitado_(corpo)) {
     var existente = buscarCopiaMinutaExistente_(propostaId);
     if (existente) {
+      var docIdExistente = existente.getId();
+      atualizarVariaveisDocumentoMinuta_(docIdExistente, corpo);
       existente.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-      return respostaExportacaoMinuta_(existente.getId(), tituloArquivo, true);
+      return respostaExportacaoMinuta_(docIdExistente, tituloArquivo, true);
     }
   }
   var criado = criarCopiaPreenchidaMinuta_(propostaId, googleDocumentId, corpo);
@@ -440,9 +456,11 @@ function gerarPdfMinutaProposta_(propostaId, googleDocumentId, corpo) {
 function preencherDocumentoComPayload_(docId, payload) {
   var doc = DocumentApp.openById(docId);
   var substituicoes = aplicarSubstituicoesNoDocumento_(payload.variaveis, doc);
+  substituicoes += preencherNomesBlocoAssinatura_(doc, payload.variaveis);
   doc.saveAndClose();
   substituicoes += aplicarSubstituicoesViaDocsApi_(docId, payload.variaveis);
   doc = DocumentApp.openById(docId);
+  substituicoes += preencherNomesBlocoAssinatura_(doc, payload.variaveis);
   var anexoInserido = false;
   if (payload.anexoComposicaoDebitos) {
     var anexo = inserirAnexoComposicaoDebitosNoDoc_(payload.anexoComposicaoDebitos, doc);
@@ -491,61 +509,131 @@ function buscasAlternativasTextoMoeda_(literal) {
   return saida;
 }
 
+/** Máx. de replaceAllText por batchUpdate (evita Quota exceeded). */
+var DOCS_API_REPLACE_BATCH_SIZE_ = 40;
+
+function mensagemErroDocsApi_(err) {
+  var msg = err && err.message ? String(err.message) : String(err || "");
+  if (/quota exceeded/i.test(msg) || /Rate Limit/i.test(msg)) {
+    return "Cota da API do Google Docs esgotada. Aguarde cerca de 1 minuto e tente baixar a minuta de novo.";
+  }
+  return msg || "Falha na API do Google Docs.";
+}
+
+function replaceAllTextRequest_(busca, substituicao, matchCase) {
+  return {
+    replaceAllText: {
+      containsText: {
+        text: String(busca),
+        matchCase: matchCase === true,
+      },
+      replaceText: String(substituicao == null ? "" : substituicao),
+    },
+  };
+}
+
+/**
+ * Envia vários replaceAllText em poucos batchUpdate (em vez de 1 chamada por marcador).
+ * @return {number} ocorrências trocadas (aprox.)
+ */
+function batchReplaceAllTextDocs_(docId, pedidos) {
+  if (!docId || !pedidos || !pedidos.length) return 0;
+  var total = 0;
+  for (var ini = 0; ini < pedidos.length; ini += DOCS_API_REPLACE_BATCH_SIZE_) {
+    var fatia = pedidos.slice(ini, ini + DOCS_API_REPLACE_BATCH_SIZE_);
+    var requests = [];
+    for (var i = 0; i < fatia.length; i++) {
+      var p = fatia[i];
+      if (!p || !p.busca) continue;
+      requests.push(replaceAllTextRequest_(p.busca, p.substituicao, p.matchCase));
+    }
+    if (!requests.length) continue;
+    try {
+      var resp = Docs.Documents.batchUpdate({ requests: requests }, docId);
+      var replies = (resp && resp.replies) || [];
+      for (var r = 0; r < replies.length; r++) {
+        var reply = replies[r] && replies[r].replaceAllText;
+        if (reply && reply.occurrencesChanged) total += reply.occurrencesChanged;
+      }
+    } catch (err) {
+      Logger.log("batchReplaceAllTextDocs_: " + (err && err.message ? err.message : err));
+      throw new Error(mensagemErroDocsApi_(err));
+    }
+  }
+  return total;
+}
+
 function replaceAllTextDocs_(docId, busca, substituicao, matchCase) {
   if (!docId || !busca || substituicao == null) return 0;
-  try {
-    var resp = Docs.Documents.batchUpdate(
-      {
-        requests: [
-          {
-            replaceAllText: {
-              containsText: {
-                text: String(busca),
-                matchCase: matchCase === true,
-              },
-              replaceText: String(substituicao),
-            },
-          },
-        ],
-      },
-      docId,
-    );
-    var reply = resp.replies && resp.replies[0] && resp.replies[0].replaceAllText;
-    return reply && reply.occurrencesChanged ? reply.occurrencesChanged : 0;
-  } catch (err) {
-    Logger.log(
-      "replaceAllText: " + busca + " → " + (err && err.message ? err.message : err),
-    );
-    return 0;
-  }
+  return batchReplaceAllTextDocs_(docId, [
+    { busca: busca, substituicao: substituicao, matchCase: matchCase === true },
+  ]);
 }
 
 function substituirTodasVariantesDocs_(docId, busca, substituicao, matchCase) {
   var variantes = buscasAlternativasTextoMoeda_(busca);
-  var total = 0;
+  var pedidos = [];
   for (var i = 0; i < variantes.length; i++) {
-    total += replaceAllTextDocs_(docId, variantes[i], substituicao, matchCase);
+    pedidos.push({ busca: variantes[i], substituicao: substituicao, matchCase: matchCase === true });
   }
-  return total;
+  return batchReplaceAllTextDocs_(docId, pedidos);
 }
 
-/** Marcadores [CHAVE] e exemplos fixos — Docs API (texto em negrito / vários runs). */
+function textoCorpoDocumento_(docId) {
+  try {
+    return DocumentApp.openById(docId).getBody().getText() || "";
+  } catch (err) {
+    Logger.log("textoCorpoDocumento_: " + (err && err.message ? err.message : err));
+    return "";
+  }
+}
+
+/** Só usa Docs API nos marcadores/exemplos que o DocumentApp deixou no texto. */
 function aplicarSubstituicoesViaDocsApi_(docId, variaveis) {
   if (!docId || !variaveis) return 0;
-  var total = 0;
+  var texto = textoCorpoDocumento_(docId);
+  if (!texto) return 0;
+
+  var pedidos = [];
   var chaves = Object.keys(variaveis).sort();
   for (var i = 0; i < chaves.length; i++) {
     var chave = chaves[i];
     if (chave === "ANEXO_COMPOSICAO_DEBITOS") continue;
+    var marcador = "[" + chave + "]";
+    if (texto.indexOf(marcador) < 0) continue;
     var valor = valorPreenchimentoVariavel_(variaveis, chave);
     if (!valor) continue;
-    total += replaceAllTextDocs_(docId, "[" + chave + "]", valor, true);
+    // Um replace case-sensitive basta para [CHAVE].
+    pedidos.push({ busca: marcador, substituicao: valor, matchCase: true });
   }
-  total += aplicarSubstituicoesLiteraisExemploViaDocsApi_(docId, variaveis);
+
+  pedidos = pedidos.concat(pedidosLiteraisExemploAindaPresentes_(texto, variaveis));
+  if (!pedidos.length) return 0;
+
+  var total = batchReplaceAllTextDocs_(docId, pedidos);
+  total += substituirMarcadoresRemanescentesLiteral_(docId, variaveis);
   return total;
 }
 
-function aplicarSubstituicoesLiteraisExemploViaDocsApi_(docId, variaveis) {
+/** Última passagem: marcadores que ainda restaram (negrito / runs quebrados). */
+function substituirMarcadoresRemanescentesLiteral_(docId, variaveis) {
+  var texto = textoCorpoDocumento_(docId);
+  var pedidos = [];
+  var chaves = Object.keys(variaveis).sort();
+  for (var i = 0; i < chaves.length; i++) {
+    var chave = chaves[i];
+    if (chave === "ANEXO_COMPOSICAO_DEBITOS") continue;
+    var marcador = "[" + chave + "]";
+    if (texto.indexOf(marcador) < 0) continue;
+    var valor = valorPreenchimentoVariavel_(variaveis, chave);
+    if (!valor) continue;
+    pedidos.push({ busca: marcador, substituicao: valor, matchCase: true });
+    pedidos.push({ busca: marcador, substituicao: valor, matchCase: false });
+  }
+  return batchReplaceAllTextDocs_(docId, pedidos);
+}
+
+function pedidosLiteraisExemploAindaPresentes_(texto, variaveis) {
   var pares = paresExemploParaMarcadoresPagamento_();
   var mapaChave = {
     "[ADVOGADO_CPF]": "ADVOGADO_CPF",
@@ -556,7 +644,7 @@ function aplicarSubstituicoesLiteraisExemploViaDocsApi_(docId, variaveis) {
     "[VALOR_ENTRADA_EXTENSO]": "VALOR_ENTRADA_EXTENSO",
     "[DIA_VENCIMENTO_PARCELAS]": "DIA_VENCIMENTO_PARCELAS",
   };
-  var total = 0;
+  var pedidos = [];
   for (var i = 0; i < pares.length; i++) {
     var exemplo = pares[i][0];
     var marcador = pares[i][1];
@@ -564,29 +652,43 @@ function aplicarSubstituicoesLiteraisExemploViaDocsApi_(docId, variaveis) {
     var chave = mapaChave[marcador];
     var valor = chave ? valorPreenchimentoVariavel_(variaveis, chave) : "";
     if (!valor) continue;
-    total += substituirTodasVariantesDocs_(docId, exemplo, valor, false);
+    var variantes = buscasAlternativasTextoMoeda_(exemplo);
+    for (var v = 0; v < variantes.length; v++) {
+      if (texto.indexOf(variantes[v]) < 0) continue;
+      pedidos.push({ busca: variantes[v], substituicao: valor, matchCase: false });
+    }
   }
   var qtd = valorPreenchimentoVariavel_(variaveis, "QTD_PARCELAS");
   var qtdEx = valorPreenchimentoVariavel_(variaveis, "QTD_PARCELAS_EXTENSO");
   if (qtd && qtdEx) {
-    total += replaceAllTextDocs_(docId, "16 (dezesseis)", qtd + " (" + qtdEx + ")", false);
-    total += replaceAllTextDocs_(
-      docId,
-      "Mais 16 (dezesseis) parcelas",
-      "Mais " + qtd + " (" + qtdEx + ") parcelas",
-      false,
-    );
+    if (texto.indexOf("16 (dezesseis)") >= 0) {
+      pedidos.push({
+        busca: "16 (dezesseis)",
+        substituicao: qtd + " (" + qtdEx + ")",
+        matchCase: false,
+      });
+    }
+    if (texto.indexOf("Mais 16 (dezesseis) parcelas") >= 0) {
+      pedidos.push({
+        busca: "Mais 16 (dezesseis) parcelas",
+        substituicao: "Mais " + qtd + " (" + qtdEx + ") parcelas",
+        matchCase: false,
+      });
+    }
   }
-  return total;
+  return pedidos;
 }
 
 function aplicarMarcadoresPagamentoViaDocsApi_(docId) {
   var pares = paresExemploParaMarcadoresPagamento_();
-  var total = 0;
+  var pedidos = [];
   for (var i = 0; i < pares.length; i++) {
-    total += substituirTodasVariantesDocs_(docId, pares[i][0], pares[i][1], false);
+    var variantes = buscasAlternativasTextoMoeda_(pares[i][0]);
+    for (var v = 0; v < variantes.length; v++) {
+      pedidos.push({ busca: variantes[v], substituicao: pares[i][1], matchCase: false });
+    }
   }
-  return total;
+  return batchReplaceAllTextDocs_(docId, pedidos);
 }
 
 /**
@@ -734,8 +836,138 @@ function aplicarSubstituicoesClausulaPagamentoPorParagrafo_(variaveis, doc) {
 function valorPreenchimentoVariavel_(variaveis, chave) {
   var v = variaveis[chave] != null ? String(variaveis[chave]) : "";
   v = v.replace(/\u2014/g, "—").trim();
-  if (!v || v === "—") return "";
+  if (!v || v === "—" || v === "-") return "";
   return v;
+}
+
+/**
+ * Bloco de assinatura: sob «CONDÔMINA DEVEDORA» / «CONDOMÍNIO CREDOR» o modelo
+ * costuma ter «-» ou linha vazia em vez de [DEVEDOR_NOME]/[CREDOR_NOME].
+ * Preenche (ou corrige) o parágrafo imediatamente abaixo do rótulo.
+ */
+function preencherNomesBlocoAssinatura_(doc, variaveis) {
+  if (!doc || !variaveis) return 0;
+  var total = 0;
+  var secoes = secoesSubstituicaoDocumento_(doc);
+  var pares = [
+    { rotulos: ["CONDÔMINA DEVEDORA", "CONDOMINA DEVEDORA", "CONDÔMINO DEVEDOR", "CONDOMINO DEVEDOR"], chave: "DEVEDOR_NOME" },
+    { rotulos: ["CONDOMÍNIO CREDOR", "CONDOMINIO CREDOR"], chave: "CREDOR_NOME" },
+  ];
+  for (var s = 0; s < secoes.length; s++) {
+    for (var p = 0; p < pares.length; p++) {
+      var valor = valorPreenchimentoVariavel_(variaveis, pares[p].chave);
+      if (!valor) continue;
+      total += preencherNomeAposRotuloAssinatura_(secoes[s], pares[p].rotulos, valor);
+    }
+  }
+  return total;
+}
+
+function textoParagrafoNormalizado_(texto) {
+  return String(texto || "")
+    .replace(/\u00a0/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLocaleUpperCase("pt-BR");
+}
+
+function paragrafoEhPlaceholderNomeAssinatura_(texto) {
+  var t = String(texto || "")
+    .replace(/\u00a0/g, " ")
+    .trim();
+  if (!t) return true;
+  if (t === "-" || t === "—" || t === "–" || t === ".") return true;
+  if (t === "[DEVEDOR_NOME]" || t === "[CREDOR_NOME]") return true;
+  if (/^_+$/.test(t)) return true;
+  return false;
+}
+
+function paragrafoEhRotuloAssinatura_(texto, rotulos) {
+  var normalizado = textoParagrafoNormalizado_(texto);
+  if (!normalizado) return false;
+  for (var i = 0; i < rotulos.length; i++) {
+    if (normalizado === textoParagrafoNormalizado_(rotulos[i])) return true;
+  }
+  return false;
+}
+
+function preencherNomeAposRotuloAssinatura_(secao, rotulos, valor) {
+  if (!secao || !valor) return 0;
+  var total = 0;
+  total += preencherNomeAposRotuloEmContainer_(secao, rotulos, valor);
+  if (total > 0) return total;
+
+  // Assinatura costuma estar em tabela 2 colunas (devedor | credor).
+  var n = secao.getNumChildren();
+  for (var i = 0; i < n; i++) {
+    var filho = secao.getChild(i);
+    if (filho.getType() !== DocumentApp.ElementType.TABLE) continue;
+    var tabela = filho.asTable();
+    for (var r = 0; r < tabela.getNumRows(); r++) {
+      var row = tabela.getRow(r);
+      for (var c = 0; c < row.getNumCells(); c++) {
+        total += preencherNomeAposRotuloEmContainer_(row.getCell(c), rotulos, valor);
+        if (total > 0) return total;
+      }
+    }
+  }
+  return total;
+}
+
+function preencherNomeAposRotuloEmContainer_(container, rotulos, valor) {
+  if (!container || !valor || typeof container.getNumChildren !== "function") return 0;
+  var n = container.getNumChildren();
+  for (var i = 0; i < n; i++) {
+    var filho = container.getChild(i);
+    if (filho.getType() !== DocumentApp.ElementType.PARAGRAPH) continue;
+    var paragrafo = filho.asParagraph();
+    if (!paragrafoEhRotuloAssinatura_(paragrafo.getText(), rotulos)) continue;
+
+    for (var j = i + 1; j < Math.min(i + 5, n); j++) {
+      var proximo = container.getChild(j);
+      if (proximo.getType() !== DocumentApp.ElementType.PARAGRAPH) continue;
+      var alvo = proximo.asParagraph();
+      var texto = alvo.getText();
+      var normalizado = textoParagrafoNormalizado_(texto);
+
+      // Próximo rótulo de assinatura/testemunha — não há linha de nome; inserir.
+      if (
+        normalizado.indexOf("TESTEMUNHA") >= 0 ||
+        normalizado.indexOf("CONDÔMIN") >= 0 ||
+        normalizado.indexOf("CONDOMIN") >= 0 ||
+        (normalizado.indexOf("CREDOR") >= 0 && !paragrafoEhRotuloAssinatura_(texto, rotulos))
+      ) {
+        if (typeof container.insertParagraph === "function") {
+          container.insertParagraph(j, valor);
+          return 1;
+        }
+        break;
+      }
+
+      if (paragrafoEhPlaceholderNomeAssinatura_(texto)) {
+        alvo.setText(valor);
+        return 1;
+      }
+
+      if (textoParagrafoNormalizado_(texto) === textoParagrafoNormalizado_(valor)) {
+        return 0;
+      }
+
+      // Nome antigo / exemplo curto sob o rótulo.
+      if (String(texto || "").trim().length <= 120) {
+        alvo.setText(valor);
+        return 1;
+      }
+      return 0;
+    }
+
+    if (typeof container.insertParagraph === "function") {
+      container.insertParagraph(i + 1, valor);
+      return 1;
+    }
+    return 0;
+  }
+  return 0;
 }
 
 /**
@@ -821,7 +1053,11 @@ function aplicarSubstituicoesNoDocumento_(variaveis, doc) {
     if (chave === "ANEXO_COMPOSICAO_DEBITOS") {
       continue;
     }
-    var valor = escaparSubstituicaoReplaceText_(variaveis[chave] != null ? String(variaveis[chave]) : "");
+    var valorBruto = valorPreenchimentoVariavel_(variaveis, chave);
+    if (!valorBruto) {
+      continue;
+    }
+    var valor = escaparSubstituicaoReplaceText_(valorBruto);
     var pattern = "\\[" + escapeRegex_(chave) + "\\]";
     total += substituirMarcadorNoDocumento_(doc, pattern, valor);
   }
@@ -921,19 +1157,24 @@ function inserirAnexoComposicaoDebitos_(anexo, docOuId) {
   return resultado.inserido;
 }
 
-/** Insere a tabela do Anexo I; mescla rótulo Total via Docs API (somente mergeTableCells). */
+/** Insere ou preenche a tabela do Anexo I (preserva o layout do modelo quando existir). */
 function inserirAnexoComposicaoDebitosNoDoc_(anexo, doc) {
   if (!anexo) return { doc: doc, inserido: false };
   var body = doc.getBody();
   var ponto = localizarParagrafoInsercaoAnexo_(body);
   if (!ponto) return { doc: doc, inserido: false };
 
+  var tabelaModelo = encontrarTabelaAnexoModelo_(body, ponto);
+  if (tabelaModelo && tabelaAnexoModeloValida_(tabelaModelo)) {
+    if (ponto.marcador) {
+      removerMarcadorAnexoDoDocumento_(ponto.marcador);
+    }
+    preencherTabelaAnexoModelo_(tabelaModelo, anexo);
+    return { doc: doc, inserido: true };
+  }
+
   if (ponto.marcador) {
-    var element = ponto.marcador.getElement();
-    var texto = element.editAsText();
-    var inicio = ponto.marcador.getStartOffset();
-    var fim = inicio + MARCADOR_ANEXO_COMPOSICAO_.length - 1;
-    texto.deleteText(inicio, fim);
+    removerMarcadorAnexoDoDocumento_(ponto.marcador);
   }
 
   var indice = ponto.indiceParagrafo;
@@ -954,6 +1195,143 @@ function inserirAnexoComposicaoDebitosNoDoc_(anexo, doc) {
   aplicarEstiloVisualAnexoViaApi_(docId);
   doc = DocumentApp.openById(docId);
   return { doc: doc, inserido: true };
+}
+
+function removerMarcadorAnexoDoDocumento_(found) {
+  if (!found) return;
+  var element = found.getElement();
+  var texto = element.editAsText();
+  var inicio = found.getStartOffset();
+  var fim = inicio + MARCADOR_ANEXO_COMPOSICAO_.length - 1;
+  texto.deleteText(inicio, fim);
+}
+
+/** Tabela do modelo (10 colunas + linha Venc.) logo após o Anexo I ou envolvendo o marcador. */
+function encontrarTabelaAnexoModelo_(body, ponto) {
+  if (ponto.marcador) {
+    var el = ponto.marcador.getElement();
+    var parent = el.getParent();
+    while (parent) {
+      if (parent.getType && parent.getType() === DocumentApp.ElementType.TABLE) {
+        return parent.asTable();
+      }
+      if (parent.getType && parent.getType() === DocumentApp.ElementType.BODY_SECTION) break;
+      parent = parent.getParent ? parent.getParent() : null;
+    }
+  }
+  for (var i = ponto.indiceParagrafo + 1; i < body.getNumChildren(); i++) {
+    var child = body.getChild(i);
+    if (child.getType() === DocumentApp.ElementType.TABLE) {
+      return child.asTable();
+    }
+    if (child.getType() === DocumentApp.ElementType.PARAGRAPH) {
+      var txt = child.asParagraph().getText().trim();
+      if (/^CLÁUSULA\s+2/i.test(txt) || /^E,\s+por estarem/i.test(txt)) break;
+    }
+  }
+  if (
+    ponto.indiceParagrafo > 0 &&
+    body.getChild(ponto.indiceParagrafo - 1).getType() === DocumentApp.ElementType.TABLE
+  ) {
+    return body.getChild(ponto.indiceParagrafo - 1).asTable();
+  }
+  return null;
+}
+
+function tabelaAnexoModeloValida_(tabela) {
+  try {
+    if (tabela.getNumRows() < 3) return false;
+    if (tabela.getRow(0).getNumCells() < COLUNAS_ANEXO_.length) return false;
+    var idxCab = indiceLinhaCabecalhoColunasAnexoDocumentApp_(tabela);
+    return primeiraCelulaEhCabecalhoColunasAnexo_(tabela.getRow(idxCab).getCell(0).getText());
+  } catch (err) {
+    return false;
+  }
+}
+
+function setTextoCelulaAnexo_(celula, texto) {
+  var t = String(texto == null ? "" : texto);
+  var edit = celula.editAsText();
+  if (edit.getText() === t) return;
+  edit.setText(t);
+}
+
+function preencherLinhaTabelaAnexo_(row, valores) {
+  var numCells = row.getNumCells();
+  for (var c = 0; c < numCells && c < valores.length; c++) {
+    setTextoCelulaAnexo_(row.getCell(c), valores[c]);
+  }
+}
+
+function preencherLinhaTotalAnexo_(row, totalRow) {
+  if (row.getNumCells() >= COLUNAS_ANEXO_.length) {
+    preencherLinhaTabelaAnexo_(row, totalRow);
+    return;
+  }
+  setTextoCelulaAnexo_(row.getCell(0), "Total");
+  var celulaMoeda = 1;
+  for (var c = INDICE_COLUNAS_MOEDA_ANEXO_; c < COLUNAS_ANEXO_.length && celulaMoeda < row.getNumCells(); c++, celulaMoeda++) {
+    setTextoCelulaAnexo_(row.getCell(celulaMoeda), totalRow[c]);
+  }
+}
+
+function copiarEstiloLinhaTabelaAnexo_(tabela, indiceOrigem, indiceDestino) {
+  var origem = tabela.getRow(indiceOrigem);
+  var destino = tabela.getRow(indiceDestino);
+  var n = Math.min(origem.getNumCells(), destino.getNumCells());
+  for (var c = 0; c < n; c++) {
+    var src = origem.getCell(c);
+    var dst = destino.getCell(c);
+    dst.setBackgroundColor(src.getBackgroundColor());
+    try {
+      dst.getChild(0).asParagraph().setAlignment(src.getChild(0).asParagraph().getAlignment());
+    } catch (e) {}
+    try {
+      var textoSrc = src.editAsText();
+      var textoDst = dst.editAsText();
+      if (textoSrc.getText().length > 0) {
+        textoDst.setBold(0, Math.max(0, textoDst.getText().length - 1), textoSrc.isBold(0));
+        textoDst.setFontFamily(textoSrc.getFontFamily(0));
+        textoDst.setFontSize(0, Math.max(0, textoDst.getText().length - 1), textoSrc.getFontSize(0));
+      }
+    } catch (e2) {}
+  }
+}
+
+/** Só troca textos e ajusta linhas; cores, bordas e mesclas do modelo permanecem. */
+function preencherTabelaAnexoModelo_(tabela, anexo) {
+  var matriz = montarMatrizAnexoComposicao_(anexo);
+  var comTitulo = comTituloAnexoNaMatriz_(matriz);
+  var idxCab = indiceLinhaCabecalhoColunasAnexoDocumentApp_(tabela);
+  var offsetTitulo = comTitulo ? 1 : 0;
+
+  if (comTitulo && idxCab > 0) {
+    var titulo = String(matriz[0][0] || "").trim();
+    if (titulo) {
+      setTextoCelulaAnexo_(tabela.getRow(0).getCell(0), titulo);
+    }
+  }
+
+  var linhasDados = matriz.slice(offsetTitulo + 1, matriz.length - 1);
+  var linhaTotal = matriz[matriz.length - 1];
+  var idxFirstData = idxCab + 1;
+  var idxTotal = tabela.getNumRows() - 1;
+  var modeloLinhaDados = idxFirstData < idxTotal ? idxFirstData : idxCab;
+
+  while (idxTotal - idxFirstData < linhasDados.length) {
+    tabela.insertTableRow(idxTotal);
+    copiarEstiloLinhaTabelaAnexo_(tabela, modeloLinhaDados, idxTotal);
+    idxTotal++;
+  }
+  while (idxTotal - idxFirstData > linhasDados.length && tabela.getNumRows() > idxCab + 2) {
+    tabela.removeRow(idxTotal - 1);
+    idxTotal--;
+  }
+
+  for (var i = 0; i < linhasDados.length; i++) {
+    preencherLinhaTabelaAnexo_(tabela.getRow(idxFirstData + i), linhasDados[i]);
+  }
+  preencherLinhaTotalAnexo_(tabela.getRow(tabela.getNumRows() - 1), linhaTotal);
 }
 
 function textoCampoAnexo_(obj, chaves) {
@@ -1380,7 +1758,12 @@ function aplicarEstiloVisualAnexoViaApi_(docId) {
     }
   }
   for (var ini = 0; ini < pedidos.length; ini += 80) {
-    Docs.Documents.batchUpdate({ requests: pedidos.slice(ini, ini + 80) }, docId);
+    try {
+      Docs.Documents.batchUpdate({ requests: pedidos.slice(ini, ini + 80) }, docId);
+    } catch (err) {
+      Logger.log("aplicarEstiloVisualAnexoViaApi_: " + (err && err.message ? err.message : err));
+      throw new Error(mensagemErroDocsApi_(err));
+    }
   }
   aplicarBordasVerticaisZeroAnexoViaApi_(docId);
 }
@@ -1549,6 +1932,11 @@ function templateizarModeloTermoPorId_(docId) {
     ["Tainá Barbosa do Nascimento", "[DEVEDOR_NOME]"],
     ["059.864.735-07", "[DEVEDOR_DOCUMENTO]"],
     ["CONDOMÍNIO RESERVA HUMAITÁ", "[CREDOR_NOME]"],
+    // Assinatura: placeholder «-» sob o rótulo → marcador
+    ["CONDÔMINA DEVEDORA\n-", "CONDÔMINA DEVEDORA\n[DEVEDOR_NOME]"],
+    ["CONDÔMINA DEVEDORA\n—", "CONDÔMINA DEVEDORA\n[DEVEDOR_NOME]"],
+    ["CONDOMÍNIO CREDOR\n-", "CONDOMÍNIO CREDOR\n[CREDOR_NOME]"],
+    ["CONDOMÍNIO CREDOR\n—", "CONDOMÍNIO CREDOR\n[CREDOR_NOME]"],
     ["64.591.904/0001-11", "[CREDOR_CNPJ]"],
     [
       "residente e domiciliada na Avenida Antônio Ribeiro Marques, n.º 1401, Condominio Reserva Humaitá, Unidade 132, Bairro Registro, Feira de Santana - Bahia - CEP 44.073-100",

@@ -42,7 +42,3 @@ export function detectarDuplicidadeUnidade(
     mensagem: "Unidade já cadastrada neste condomínio.",
   };
 }
-
-export function chaveDuplicidadeUnidadeNoArquivo(payload: UnidadeInput): string {
-  return chaveUnidade(payload);
-}

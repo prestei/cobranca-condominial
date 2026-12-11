@@ -14,7 +14,6 @@ export { normalizarCabecalhoPlanilha } from "@/lib/importacao-centro/normalizaca
 export { aplicarNormalizacaoRegistro } from "@/lib/importacao-centro/normalizacao-campos";
 export { validarEntradaLeitura } from "@/lib/importacao-centro/validacao";
 export { aplicarMotorValidacaoImportacao } from "@/lib/importacao-centro/motor-validacao";
-export { marcarDuplicidadesNoArquivo } from "@/lib/importacao-centro/duplicidades";
 export {
   detectarDuplicidadeCondominio,
   detectarDuplicidadeDebito,

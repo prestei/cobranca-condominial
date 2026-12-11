@@ -305,7 +305,7 @@ export default function DisparosWhatsappPage() {
         title: restantes > 0 ? "Envio iniciado" : "Envio concluído",
         description:
           restantes > 0
-            ? `${data.enviados ?? 0} mensagem(ns) no primeiro grupo. As demais seguem em grupos de até 25 a cada 5 minutos (${restantes} ainda na fila).`
+            ? `${data.enviados ?? 0} mensagem(ns) no primeiro grupo. Atualize o painel após 5 minutos para o próximo grupo de até 25 (${restantes} ainda na fila).`
             : `${data.enviados ?? 0} enviada(s), ${data.falhas ?? 0} falha(s).`,
       });
       await carregar();

@@ -59,7 +59,7 @@ export function debitoEmNegociacaoPainel(
 }
 
 export type VinculoObrigacaoDebito = {
-  proposalId: string;
+  proposalId: number;
   formalizadoEm: string;
   valorNegociadoAlocado: string;
   valorPagoConfirmado: string;

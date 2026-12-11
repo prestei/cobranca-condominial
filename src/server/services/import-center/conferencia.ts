@@ -5,9 +5,54 @@ import type {
   AdaptadorImportacao,
   ContadoresImportacao,
   LinhaConferencia,
+  LinhaParseada,
   PreviewImportacaoCentral,
+  SituacaoLinhaImportacao,
 } from "@/lib/importacao-centro/types";
-import { contarPorSituacao, marcarDuplicidadesNoArquivo } from "@/lib/importacao-centro/duplicidades";
+
+export function contarPorSituacao(linhas: LinhaConferencia[]): Record<SituacaoLinhaImportacao, number> {
+  const base: Record<SituacaoLinhaImportacao, number> = {
+    novo: 0,
+    atualizacao: 0,
+    duplicado: 0,
+    erro: 0,
+    manual_protegido: 0,
+    ignorado: 0,
+    revisao: 0,
+  };
+  for (const linha of linhas) {
+    base[linha.situacao] += 1;
+  }
+  return base;
+}
+
+export function linhasParseadasParaConferencia<TPayload>(
+  parseadas: LinhaParseada<TPayload>[],
+): LinhaConferencia<TPayload>[] {
+  const resultado: LinhaConferencia<TPayload>[] = [];
+
+  for (const item of parseadas) {
+    if (item.erro) {
+      resultado.push({
+        linha: item.linha,
+        situacao: "erro",
+        mensagem: item.erro,
+        validacao: item.validacao,
+      });
+      continue;
+    }
+    if (!item.payload) continue;
+
+    resultado.push({
+      linha: item.linha,
+      situacao: "novo",
+      payload: item.payload,
+      validacao: item.validacao,
+    });
+  }
+
+  return resultado;
+}
 
 export function conferirLinhasComBase<TPayload, TContexto>(
   linhas: LinhaConferencia<TPayload>[],
@@ -98,12 +143,9 @@ export function montarPreview<TPayload, TContexto>(
 }
 
 export function pipelineConferencia<TPayload, TContexto>(
-  parseadas: Parameters<typeof marcarDuplicidadesNoArquivo<TPayload>>[0],
+  parseadas: LinhaParseada<TPayload>[],
   adapter: AdaptadorImportacao<TPayload, TContexto>,
   contexto: TContexto,
 ): LinhaConferencia<TPayload>[] {
-  const comDuplicidadeArquivo = marcarDuplicidadesNoArquivo(parseadas, (p) =>
-    adapter.chaveDuplicidadeNoArquivo(p),
-  );
-  return conferirLinhasComBase(comDuplicidadeArquivo, adapter, contexto);
+  return conferirLinhasComBase(linhasParseadasParaConferencia(parseadas), adapter, contexto);
 }

@@ -16,41 +16,41 @@ function intOuNull(value: string | number | null | undefined): number | null {
 function atendimentoToData(item: Atendimento) {
   return {
     id: item.id,
-    unitId: intOuNull(item.unidadeId) ?? 0,
-    responsiblePartyId: intOuNull(item.responsavelId),
-    userId: item.usuarioId,
-    occurredAt: dateFromIsoDateTime(item.dataHora) ?? new Date(),
-    channel: texto(item.canal),
-    answered: texto(item.respondeu),
-    reason: texto(item.motivo),
-    subject: texto(item.assunto),
-    description: texto(item.descricao),
-    status: item.status,
-    nextActionAt: item.dataProximaAcao ? dateFromIsoDateTime(item.dataProximaAcao) : null,
-    nextAction: texto(item.proximaAcao),
-    returnCompletedAt: item.retornoConcluidoEm ? dateFromIsoDateTime(item.retornoConcluidoEm) : null,
-    returnCompletedById: item.retornoConcluidoPorId,
+    unidade_id: intOuNull(item.unidadeId) ?? 0,
+    responsavel_id: intOuNull(item.responsavelId),
+    usuario_id: item.usuarioId,
+    data_hora: dateFromIsoDateTime(item.dataHora) ?? new Date(),
+    canal: texto(item.canal),
+    respondeu: texto(item.respondeu),
+    motivo: texto(item.motivo),
+    assunto: texto(item.assunto),
+    descricao: texto(item.descricao),
+    situacao: item.status,
+    data_proxima_acao: item.dataProximaAcao ? dateFromIsoDateTime(item.dataProximaAcao) : null,
+    proxima_acao: texto(item.proximaAcao),
+    retorno_concluido_em: item.retornoConcluidoEm ? dateFromIsoDateTime(item.retornoConcluidoEm) : null,
+    retorno_concluido_por_id: item.retornoConcluidoPorId,
   };
 }
 
 export async function listServiceTickets(): Promise<Atendimento[]> {
-  const rows = await prisma.serviceTicket.findMany({ orderBy: [{ occurredAt: "asc" }, { id: "asc" }] });
+  const rows = await prisma.atendimento.findMany({ orderBy: [{ data_hora: "asc" }, { id: "asc" }] });
   return rows.map(mapTicketToAtendimento);
 }
 
 export async function findServiceTicketById(id: string): Promise<Atendimento | null> {
-  const row = await prisma.serviceTicket.findUnique({ where: { id } });
+  const row = await prisma.atendimento.findUnique({ where: { id } });
   return row ? mapTicketToAtendimento(row) : null;
 }
 
 export async function createServiceTicket(item: Atendimento): Promise<Atendimento> {
-  const row = await prisma.serviceTicket.create({ data: atendimentoToData(item) });
+  const row = await prisma.atendimento.create({ data: atendimentoToData(item) });
   return mapTicketToAtendimento(row);
 }
 
 export async function updateServiceTicket(item: Atendimento): Promise<Atendimento> {
   const data = atendimentoToData(item);
-  const row = await prisma.serviceTicket.update({
+  const row = await prisma.atendimento.update({
     where: { id: item.id },
     data: { ...data, id: undefined },
   });
@@ -58,5 +58,5 @@ export async function updateServiceTicket(item: Atendimento): Promise<Atendiment
 }
 
 export async function deleteServiceTicket(id: string): Promise<void> {
-  await prisma.serviceTicket.delete({ where: { id } });
+  await prisma.atendimento.delete({ where: { id } });
 }

@@ -13,6 +13,7 @@ import {
 } from "@/lib/negociacoes/parcelamento";
 import type { AcaoPermissao, PermissoesCargo } from "@/lib/permissions/modulos";
 import { temPermissao } from "@/lib/permissions/check";
+import { contatoResponsavelDaUnidade } from "@/shared/lib/contato-responsavel";
 
 /** Saldo restante em centavos (mesma regra de `calcularResumoAcordo`). */
 function saldoEmCentavos(valor: string): number {
@@ -109,11 +110,8 @@ export function montarResumoCamposProposta(
   proposta: PropostaNegociacao,
   cadastros: Cadastros,
 ): PropostaNegociacaoResumoCampos {
-  const vinculos = cadastros.vinculos.filter((item) => item.unidadeId === proposta.unidadeId);
-  const vinculoPrincipal = vinculos.find((item) => item.principal) ?? vinculos[0];
-  const devedor = vinculoPrincipal
-    ? (cadastros.responsaveis.find((item) => item.id === vinculoPrincipal.responsavelId)?.nome ?? "—")
-    : "—";
+  const nomeResponsavel = contatoResponsavelDaUnidade(cadastros, proposta.unidadeId).nome;
+  const devedor = nomeResponsavel || "—";
 
   const atualizadoCent = centavosMonetarios(proposta.valorDividaAtualizada || "0");
   const propostoCent = centavosMonetarios(proposta.valorProposto);
@@ -139,6 +137,63 @@ export function montarResumoCamposProposta(
     descontoPercent,
     valorParcelaIndicativo,
   };
+}
+
+export type TextoTermosAcordoResumoInput = {
+  proposta: PropostaNegociacao;
+  cadastros: Cadastros;
+  condominioNome: string;
+  unidadeIdentificacao: string;
+};
+
+/** Texto padrão dos termos ao confirmar acordo (resumo da proposta, editável na UI). */
+export function montarTextoTermosAcordoResumo({
+  proposta,
+  cadastros,
+  condominioNome,
+  unidadeIdentificacao,
+}: TextoTermosAcordoResumoInput): string {
+  const resumo = montarResumoCamposProposta(proposta, cadastros);
+  const linhas: string[] = [
+    `Condomínio: ${condominioNome}`,
+    `Unidade: ${unidadeIdentificacao}`,
+    `Devedor: ${resumo.devedorNome}`,
+  ];
+
+  if (proposta.valorDividaOriginal?.trim()) {
+    linhas.push(`Valor original da dívida: ${formatarMoeda(proposta.valorDividaOriginal)}`);
+  }
+  if (proposta.valorDividaAtualizada?.trim()) {
+    linhas.push(`Valor atualizado: ${formatarMoeda(proposta.valorDividaAtualizada)}`);
+  }
+
+  const descontoCent = Math.max(
+    0,
+    centavosMonetarios(proposta.valorDividaAtualizada || "0") - centavosMonetarios(proposta.valorProposto),
+  );
+  if (descontoCent > 0) {
+    linhas.push(`Desconto concedido: ${resumo.descontoConcedido} (${resumo.descontoPercent}%)`);
+  }
+
+  linhas.push(`Valor negociado: ${formatarMoeda(proposta.valorProposto)}`);
+
+  const entrada = proposta.valorEntrada?.trim() ? proposta.valorEntrada : "0.00";
+  if (centavosMonetarios(entrada) > 0) {
+    linhas.push(`Entrada: ${formatarMoeda(entrada)}`);
+  }
+
+  if (proposta.quantidadeParcelas != null && proposta.quantidadeParcelas > 0) {
+    linhas.push(`Parcelas: ${proposta.quantidadeParcelas}`);
+    if (resumo.valorParcelaIndicativo !== "—") {
+      linhas.push(`Valor por parcela (indicativo): ${resumo.valorParcelaIndicativo}`);
+    }
+  }
+
+  if (proposta.observacoes?.trim()) {
+    linhas.push(`Observações: ${proposta.observacoes.trim()}`);
+  }
+
+  return linhas.join("\n");
 }
 
 /** Rótulo da ação para UI e histórico (pt-BR). */

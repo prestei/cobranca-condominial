@@ -27,6 +27,8 @@ import {
   atendenteAutorPropostaAceitaNaUnidadeDb,
 } from "@/lib/negociacoes/escopo-atendente-autor";
 import { agreementPipelineProgress } from "@/shared/lib/agreement-pipeline";
+import { textoSemDebitosVinculados } from "@/shared/lib/debitos-vinculados-historico";
+import { auditoriaAberturaFechamentoPeriodoInadimplencia } from "@/lib/auditoria/utils";
 import { temPermissao } from "@/lib/permissions/check";
 import { permissoesDoUsuarioId } from "@/lib/permissions/access";
 
@@ -126,8 +128,17 @@ function resultadoTentativa(atendimento: Atendimento) {
   return partes.join(" · ");
 }
 
+/** Legado: atendimentos espelhados automaticamente pela proposta (fluxo removido). */
+function atendimentoEspelhoPropostaLegado(descricao: string | undefined): boolean {
+  return (descricao ?? "").includes("[[sync:proposta:");
+}
+
 function eventosDeTentativa(atendimento: Atendimento, cadastros: Cadastros): EventoHistoricoUnidade[] {
+  if (atendimentoEspelhoPropostaLegado(atendimento.descricao)) {
+    return [];
+  }
   const { ator, atorPerfil } = rotuloAutor(atendimento.usuarioId, cadastros);
+  const observacaoDescricao = textoSemDebitosVinculados(atendimento.descricao);
   const eventos: EventoHistoricoUnidade[] = [
     {
       id: `tentativa-${atendimento.id}`,
@@ -140,7 +151,7 @@ function eventosDeTentativa(atendimento: Atendimento, cadastros: Cadastros): Eve
       meio: atendimento.canal,
       resultado: resultadoTentativa(atendimento),
       motivo: atendimento.motivo || undefined,
-      observacao: atendimento.descricao || undefined,
+      observacao: observacaoDescricao || undefined,
       proximoPasso:
         atendimento.dataProximaAcao.trim() && atendimento.proximaAcao.trim()
           ? `${atendimento.proximaAcao} (${rotuloDataProximaAcao(atendimento.dataProximaAcao)})`
@@ -205,7 +216,6 @@ function eventoEncaminhamentoJuridico(
   const observacao = [
     encaminhamento.resumoContexto.trim(),
     encaminhamento.observacoes.trim(),
-    encaminhamento.debitoIds.length > 0 ? `Débitos: ${encaminhamento.debitoIds.join(", ")}` : "",
     `Advogado: ${encaminhamento.advogadoResponsavel}`,
   ]
     .filter(Boolean)
@@ -249,7 +259,7 @@ function eventoDecisaoProximoPasso(
     resultado: decisao.destinoRotulo,
     observacao: partes.join(" · ") || undefined,
     proximoPasso: decisao.destinoRotulo,
-    registroOrigemId: decisao.propostaId,
+    registroOrigemId: String(decisao.propostaId),
   };
 }
 
@@ -269,7 +279,7 @@ function eventosEtapasAcordo(proposta: PropostaNegociacao, cadastros: Cadastros)
       titulo: step.label,
       resultado: "Etapa concluída",
       observacao: step.description,
-      registroOrigemId: proposta.id,
+      registroOrigemId: String(proposta.id),
     });
   }
   return eventos;
@@ -289,7 +299,6 @@ function eventoPropostaNegociacao(proposta: PropostaNegociacao, cadastros: Cadas
   const observacao = [
     proposta.observacoes.trim(),
     proposta.termosAprovados.trim() ? `Termos: ${proposta.termosAprovados.trim()}` : "",
-    proposta.debitoIds.length > 0 ? `Débitos: ${proposta.debitoIds.join(", ")}` : "",
   ]
     .filter(Boolean)
     .join(" · ");
@@ -304,7 +313,7 @@ function eventoPropostaNegociacao(proposta: PropostaNegociacao, cadastros: Cadas
     titulo,
     resultado,
     observacao: observacao || undefined,
-    registroOrigemId: proposta.id,
+    registroOrigemId: String(proposta.id),
   };
 }
 
@@ -442,6 +451,7 @@ function eventosAuditoriaUnidade(
     }
 
     if (registro.entidade === "unit" && registro.registroId === String(unidadeId)) {
+      if (auditoriaAberturaFechamentoPeriodoInadimplencia(registro)) continue;
       const userId = Number(registro.usuarioId);
       const { ator, atorPerfil } = Number.isFinite(userId)
         ? rotuloAutor(userId, cadastros)
@@ -536,7 +546,7 @@ export async function obterHistoricoUnidade(
   const propostas = base.propostasNegociacao.filter((item) => item.unidadeId === unidadeId);
   const encaminhamentos = base.encaminhamentosJuridicos.filter((item) => item.unidadeId === unidadeId);
   const idsAtendimento = new Set(atendimentos.map((item) => item.id));
-  const idsProposta = new Set(propostas.map((item) => item.id));
+  const idsProposta = new Set(propostas.map((item) => String(item.id)));
   const idsEncaminhamento = new Set(encaminhamentos.map((item) => item.id));
   const eventos: EventoHistoricoUnidade[] = [];
 
@@ -575,7 +585,7 @@ export async function obterHistoricoUnidade(
           titulo: "Acordo — potencial descumprimento",
           resultado: `${resumo.parcelasVencidas} parcela(s) vencida(s) sem quitação confirmada`,
           observacao: "Indício operacional; não marca acordo como quebrado.",
-          registroOrigemId: proposta.id,
+          registroOrigemId: String(proposta.id),
         });
       }
     }

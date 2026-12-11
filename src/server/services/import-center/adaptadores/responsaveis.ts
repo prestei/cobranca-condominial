@@ -5,10 +5,7 @@ import {
   registrarAuditoriaLeitura,
   resolverIdRegistroImportacao,
 } from "@/lib/importacao-centro/contexto-leitura-importacao";
-import {
-  chaveDuplicidadeResponsavelNoArquivo,
-  detectarDuplicidadeResponsavel,
-} from "@/lib/importacao-centro/detecao-duplicidades";
+import { detectarDuplicidadeResponsavel } from "@/lib/importacao-centro/detecao-duplicidades";
 import { situacaoAPartirDaDetecao } from "@/lib/importacao-centro/detecao-duplicidades/mapear-linha";
 import { serializarObservacaoImportacao } from "@/lib/importacoes/hash-arquivo";
 import {
@@ -130,14 +127,6 @@ export const adaptadorImportacaoResponsaveis: AdaptadorImportacao<
       return "Informe a origem do arquivo (ex.: exportação da carteira).";
     }
     return null;
-  },
-
-  chaveDuplicidadeNoArquivo(payload) {
-    return `${payload.unidadeId}:${chaveDuplicidadeResponsavelNoArquivo({
-      nome: payload.responsavel.nome,
-      cpfCnpj: payload.responsavel.cpfCnpj,
-      identificadorExterno: payload.identificadorExterno,
-    })}:${payload.tipoVinculo}`;
   },
 
   classificarContraBase(payload, contexto) {

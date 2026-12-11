@@ -1,3 +1,4 @@
+import { parsePropostaNegociacaoId } from "@/lib/api/parse-proposta-id";
 import { isErrorResponse, requireSession } from "@/lib/api/require-auth";
 import { consultarMinutaProposta, MinutaServiceError } from "@/lib/minutas/service";
 
@@ -7,7 +8,11 @@ export async function GET(_request: Request, context: RouteContext) {
   const session = await requireSession();
   if (isErrorResponse(session)) return session;
 
-  const { id } = await context.params;
+  const { id: rawId } = await context.params;
+  const id = parsePropostaNegociacaoId(rawId ?? "");
+  if (id === null) {
+    return Response.json({ error: "Identificador inválido." }, { status: 400 });
+  }
 
   try {
     const resultado = await consultarMinutaProposta(session.userId, id);

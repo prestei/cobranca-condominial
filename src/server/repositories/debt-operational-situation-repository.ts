@@ -1,4 +1,4 @@
-import { agoraIso, SITUACAO_OPERACIONAL_EM_ABERTO, type Debito } from "@/data/catalogo";
+import { Debito, agoraIso } from "@/data/catalogo";
 import { prisma } from "@/lib/db/prisma";
 import { mapDebtToDebito } from "@/lib/db/mappers";
 import type { SituacaoOperacionalDebito } from "@/lib/debitos/operational-situation";
@@ -15,14 +15,14 @@ export type AlteracaoSituacaoOperacionalRegistro = {
 export async function recordDebtOperationalSituationChange(
   input: AlteracaoSituacaoOperacionalRegistro,
 ): Promise<void> {
-  await prisma.debtOperationalSituationChange.create({
+  await prisma.debito_hist_situacao.create({
     data: {
-      debtId: input.debtId,
-      previousSituation: input.previousSituation,
-      newSituation: input.newSituation,
-      userId: input.userId,
-      changedAt: input.changedAt ? new Date(input.changedAt) : new Date(),
-      notes: input.notes?.trim() || null,
+      debito_id: input.debtId,
+      situacao_anterior: input.previousSituation,
+      situacao_nova: input.newSituation,
+      usuario_id: input.userId,
+      alterado_em: input.changedAt ? new Date(input.changedAt) : new Date(),
+      observacoes: input.notes?.trim() || null,
     },
   });
 }
@@ -33,46 +33,46 @@ export async function applyDebtOperationalSituation(
   userId: number | null,
   alteradoEm = agoraIso(),
 ): Promise<Debito> {
-  const row = await prisma.debt.update({
+  const row = await prisma.debito.update({
     where: { id: debtId },
     data: {
-      operationalSituation: nova,
-      operationalSituationChangedAt: new Date(alteradoEm),
-      operationalSituationUserId: userId,
+      situacao_operacional: nova,
+      situacao_operacional_alterada_em: new Date(alteradoEm),
+      usuario_situacao_operacional_id: userId,
     },
   });
   return mapDebtToDebito(row);
 }
 
 export async function listDebtOperationalSituationChanges(debtId: number) {
-  const rows = await prisma.debtOperationalSituationChange.findMany({
-    where: { debtId },
-    orderBy: { changedAt: "asc" },
+  const rows = await prisma.debito_hist_situacao.findMany({
+    where: { debito_id: debtId },
+    orderBy: { alterado_em: "asc" },
   });
   return rows.map((row) => ({
     id: row.id,
-    debtId: row.debtId,
-    situacaoAnterior: row.previousSituation,
-    situacaoNova: row.newSituation,
-    usuarioId: row.userId,
-    alteradoEm: row.changedAt.toISOString(),
-    observacoes: row.notes ?? "",
+    debtId: row.debito_id,
+    situacaoAnterior: row.situacao_anterior,
+    situacaoNova: row.situacao_nova,
+    usuarioId: row.usuario_id,
+    alteradoEm: row.alterado_em.toISOString(),
+    observacoes: row.observacoes ?? "",
   }));
 }
 
 export async function listDebtOperationalSituationChangesByDebtIds(debtIds: number[]) {
   if (debtIds.length === 0) return [];
-  const rows = await prisma.debtOperationalSituationChange.findMany({
-    where: { debtId: { in: debtIds } },
-    orderBy: { changedAt: "asc" },
+  const rows = await prisma.debito_hist_situacao.findMany({
+    where: { debito_id: { in: debtIds } },
+    orderBy: { alterado_em: "asc" },
   });
   return rows.map((row) => ({
     id: row.id,
-    debtId: row.debtId,
-    situacaoAnterior: row.previousSituation,
-    situacaoNova: row.newSituation,
-    usuarioId: row.userId,
-    alteradoEm: row.changedAt.toISOString(),
-    observacoes: row.notes ?? "",
+    debtId: row.debito_id,
+    situacaoAnterior: row.situacao_anterior,
+    situacaoNova: row.situacao_nova,
+    usuarioId: row.usuario_id,
+    alteradoEm: row.alterado_em.toISOString(),
+    observacoes: row.observacoes ?? "",
   }));
 }

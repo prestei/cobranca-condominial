@@ -84,7 +84,7 @@ async function emitirParaDestinatarios(
       titulo,
       descricao,
       entidadeTipo: "negotiation_proposal",
-      registroId: proposta.id,
+      registroId: String(proposta.id),
       unidadeId: proposta.unidadeId,
       condominioId: proposta.condominioId,
     });

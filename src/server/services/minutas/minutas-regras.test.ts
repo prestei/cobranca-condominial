@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import type { AgreementMinutaTemplate } from "@prisma/client";
+import type { acordo_modelo_minuta } from "@prisma/client";
 import {
   removerCondominiosDeOutrasMinutas,
   selecionarMinutaParaCondominio,
@@ -11,25 +11,25 @@ import {
 } from "@/lib/minutas/preencher-variaveis";
 import type { Cadastros, Debito, PropostaNegociacao } from "@/data/catalogo";
 
-function template(parcial: Partial<AgreementMinutaTemplate> & Pick<AgreementMinutaTemplate, "id">): AgreementMinutaTemplate {
+function template(parcial: Partial<acordo_modelo_minuta> & Pick<acordo_modelo_minuta, "id">): acordo_modelo_minuta {
   return {
     id: parcial.id,
-    title: parcial.title ?? "T",
-    type: parcial.type ?? "termo_acordo_extrajudicial",
-    googleDocumentId: parcial.googleDocumentId ?? null,
-    isDefault: parcial.isDefault ?? false,
-    condominiumsJson: parcial.condominiumsJson ?? null,
-    createdAt: parcial.createdAt ?? new Date(),
-    updatedAt: parcial.updatedAt ?? new Date(),
-    createdById: parcial.createdById ?? null,
+    titulo: parcial.titulo ?? "T",
+    tipo: parcial.tipo ?? "termo_acordo_extrajudicial",
+    id_documento_google: parcial.id_documento_google ?? null,
+    padrao: parcial.padrao ?? false,
+    condominios_json: parcial.condominios_json ?? null,
+    criado_em: parcial.criado_em ?? new Date(),
+    atualizado_em: parcial.atualizado_em ?? new Date(),
+    criado_por_id: parcial.criado_por_id ?? null,
   };
 }
 
 describe("seleção de minuta por condomínio", () => {
   test("minuta específica vence a padrão", () => {
     const lista = [
-      template({ id: "pad", isDefault: true }),
-      template({ id: "esp", condominiumsJson: JSON.stringify([10, 20]) }),
+      template({ id: "pad", padrao: true }),
+      template({ id: "esp", condominios_json: JSON.stringify([10, 20]) }),
     ];
     assert.equal(selecionarMinutaParaCondominio(lista, 10)?.id, "esp");
     assert.equal(selecionarMinutaParaCondominio(lista, 99)?.id, "pad");
@@ -39,13 +39,13 @@ describe("seleção de minuta por condomínio", () => {
 describe("exclusividade de condomínios", () => {
   test("remove vínculos antigos ao associar a outra minuta", () => {
     const lista = [
-      template({ id: "a", condominiumsJson: JSON.stringify([1, 2]) }),
-      template({ id: "b", condominiumsJson: JSON.stringify([3]) }),
+      template({ id: "a", condominios_json: JSON.stringify([1, 2]) }),
+      template({ id: "b", condominios_json: JSON.stringify([3]) }),
     ];
     const patches = removerCondominiosDeOutrasMinutas(lista, "b", [2, 3]);
     const patchA = patches.find((item) => item.id === "a");
     assert.ok(patchA);
-    assert.equal(patchA.condominiumsJson, JSON.stringify([1]));
+    assert.equal(patchA.condominios_json, JSON.stringify([1]));
   });
 });
 
@@ -59,8 +59,34 @@ describe("marcadores", () => {
     assert.match(html, /101/);
   });
 
+  test("DEVEDOR_NOME vem do responsável vinculado à unidade", () => {
+    const proposta = {
+      id: 1,
+      condominioId: 1,
+      unidadeId: 10,
+      usuarioId: 1,
+      criadoEm: "2026-01-01",
+      status: "Aceita",
+      valorProposto: "100.00",
+      valorEntrada: "0.00",
+      observacoes: "",
+      debitoIds: [],
+      termosAprovados: "",
+      quantidadeParcelas: 1,
+    } as unknown as PropostaNegociacao;
+    const cadastros = {
+      condominios: [{ id: 1, nome: "Condomínio Teste" }],
+      unidades: [{ id: 10, condominioId: 1, identificacao: "132" }],
+      vinculos: [{ unidadeId: 10, responsavelId: 5, principal: true }],
+      responsaveis: [{ id: 5, nome: "Maria Responsável", cpfCnpj: "", telefone: "", email: "" }],
+      debitos: [],
+    } as unknown as Cadastros;
+    const mapa = montarMapaVariaveisMinuta({ proposta, cadastros });
+    assert.equal(mapa.DEVEDOR_NOME, "Maria Responsável");
+  });
+
   test("PERIODO_DEBITOS usa mês por extenso e barra no ano", () => {
-    const debitos: Debito[] = [
+    const debitos = [
       {
         id: 1,
         unidadeId: 1,
@@ -71,7 +97,7 @@ describe("marcadores", () => {
         valor: "100.00",
         valorOriginal: "100.00",
         valorAtualizado: "100.00",
-        situacao: "Em aberto",
+        status: "Em aberto",
         situacaoOperacional: "Em aberto",
       },
       {
@@ -84,12 +110,12 @@ describe("marcadores", () => {
         valor: "100.00",
         valorOriginal: "100.00",
         valorAtualizado: "100.00",
-        situacao: "Em aberto",
+        status: "Em aberto",
         situacaoOperacional: "Em aberto",
       },
-    ];
+    ] as unknown as Debito[];
     const proposta = {
-      id: "p1",
+      id: 1,
       condominioId: 1,
       unidadeId: 1,
       usuarioId: 1,
@@ -108,7 +134,7 @@ describe("marcadores", () => {
       quantidadeParcelas: null,
       valoresDefinidosPorId: null,
       valoresAprovadosPorId: null,
-    } satisfies PropostaNegociacao;
+    } as unknown as PropostaNegociacao;
     const cadastros = {
       debitos,
       condominios: [],
@@ -141,7 +167,7 @@ describe("marcadores", () => {
       quantidadeParcelas: 16,
       valoresDefinidosPorId: null,
       valoresAprovadosPorId: null,
-    } satisfies PropostaNegociacao;
+    } as unknown as PropostaNegociacao;
     const cadastros = {
       debitos: [],
       condominios: [],
@@ -185,7 +211,7 @@ describe("marcadores", () => {
       quantidadeParcelas: 3,
       valoresDefinidosPorId: null,
       valoresAprovadosPorId: null,
-    } satisfies PropostaNegociacao;
+    } as unknown as PropostaNegociacao;
     const cadastros = {
       debitos: [],
       condominios: [],

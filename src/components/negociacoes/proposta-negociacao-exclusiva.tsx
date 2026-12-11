@@ -63,7 +63,7 @@ import type { PropostaNegociacaoDetalhe } from "@/lib/negociacoes/detalhe";
 import type { ParcelaAcordoEnriquecida } from "@/lib/acordos/resumo";
 
 type Props = {
-  propostaId: string;
+  propostaId: number;
   cadastros: Cadastros;
   onVoltar: () => void;
   onRecarregar: () => void;
@@ -81,7 +81,7 @@ const HISTORICO_PREVIEW = 4;
 
 function rotuloProposta(proposta: PropostaNegociacao) {
   const ano = proposta.criadoEm.slice(0, 4) || "2025";
-  const sufixo = proposta.id.replace(/-/g, "").slice(0, 4).toUpperCase();
+  const sufixo = String(proposta.id).padStart(4, "0");
   return `PN-${ano}-${sufixo}`;
 }
 
@@ -348,7 +348,7 @@ export function PropostaNegociacaoExclusiva({ propostaId, cadastros, onVoltar, o
   const metas: { icon: typeof Building2; rotulo: string; valor: string }[] = [
     { icon: Building2, rotulo: "Condomínio", valor: detalhe.condominioNome },
     { icon: DoorOpen, rotulo: "Unidade", valor: detalhe.unidadeIdentificacao },
-    { icon: User, rotulo: "Devedor", valor: detalhe.devedorNome },
+    { icon: User, rotulo: "Responsável", valor: detalhe.devedorNome },
     { icon: Scale, rotulo: "Advogado responsável", valor: detalhe.advogadoResponsavelRotulo },
     { icon: Calendar, rotulo: "Criada em", valor: formatarData(proposta.criadoEm) },
   ];

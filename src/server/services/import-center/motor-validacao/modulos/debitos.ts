@@ -1,6 +1,5 @@
 import type { DebitoImportRow } from "@/lib/importacoes/importar-debitos-planilha";
 import type { ContextoImportacaoDebitos } from "@/lib/importacao-centro/adaptadores/debitos";
-import { detectarDuplicidadeDebito } from "@/lib/importacao-centro/detecao-duplicidades";
 import { normalizarCabecalhoPlanilha } from "@/lib/importacao-centro/normalizacao";
 import { statusDebito } from "@/data/catalogo";
 import { validarCodigoQuandoInformado } from "@/lib/importacao-centro/motor-validacao/cadastral";
@@ -19,7 +18,6 @@ import {
   validarCabecalhoEstrutural,
 } from "@/lib/importacao-centro/motor-validacao/estrutural";
 import {
-  inconsistenciaRegistroFinanceiroDuplicado,
   validarValoresFinanceiros,
 } from "@/lib/importacao-centro/motor-validacao/financeira";
 import { validarRestricaoCadastroInativo } from "@/lib/importacao-centro/motor-validacao/negocio";
@@ -123,14 +121,6 @@ function validarCadastralDebito(row: DebitoImportRow, contexto: ContextoImportac
         mensagem: "Responsável financeiro não identificado na linha.",
         campo: "responsavel",
       }),
-    );
-  }
-  const detecao = detectarDuplicidadeDebito(row, contexto.debitos);
-  if (detecao.correspondencia === "possivel") {
-    itens.push(
-      inconsistenciaRegistroFinanceiroDuplicado(
-        "Já existe débito semelhante na base com diferenças; revise antes de atualizar.",
-      ),
     );
   }
   return itens;

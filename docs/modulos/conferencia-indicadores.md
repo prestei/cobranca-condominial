@@ -44,7 +44,7 @@ Catálogo completo (oficiais): `src/lib/indicadores/catalogo-oficial.ts` e `GET 
 
 O painel `/relatorios/produtividade` e a exportação `tipo=produtividade` usam a mesma agregação que a consulta de referência (`src/lib/indicadores/produtividade-eventos.ts`). Campo `conciliacaoPainel.coincide` compara total de linhas com totais do painel.
 
-Dashboard e `/indicadores` exibem `meta.geradoEm` e filtros aplicados; débitos seguem deduplicação compartilhada com `/api/debitos/indicadores`.
+Dashboard e `/indicadores` exibem `meta.geradoEm` e filtros aplicados; totais de débitos seguem a mesma soma de `/api/debitos/indicadores`.
 
 ## Conexões
 

@@ -5,6 +5,11 @@ import {
   anexarAcaoConfirmacao,
   aplicarDataBaseNaImportacao,
 } from "@/lib/importacao-centro/historico-auditoria";
+import {
+  montarResumoInconsistencias,
+  resultadoFinanceiroDeResumo,
+} from "@/lib/importacao-centro/situacao-importacao";
+import { obterProcessoArquivoTemporario } from "@/lib/importacoes/armazenamento-temporario";
 import { executarPersistenciaAprovada } from "@/lib/importacao-centro/persistencia";
 import { processarArquivoImportacao } from "@/lib/importacao-centro/processamento";
 import { comBloqueioConfirmacaoImportacao } from "@/lib/importacao-centro/transacao-confirmacao";
@@ -24,6 +29,14 @@ import type { LinhaConferencia, LinhaParseada } from "@/lib/importacao-centro/ty
 function arquivoPadrao(nome: string, fallback: string): string {
   const trimmed = nome.trim();
   return trimmed || fallback;
+}
+
+function iniciadoEmDoEnvio(userId: number, processoId?: string): string | undefined {
+  const id = processoId?.trim();
+  if (!id) return undefined;
+  const processo = obterProcessoArquivoTemporario(id, userId);
+  if (!processo) return undefined;
+  return new Date(processo.criadoEm).toISOString();
 }
 
 function resultadoIdempotente(
@@ -144,6 +157,7 @@ export async function executarConfirmacaoImportacaoTransacional<TPayload, TConte
           : undefined,
     };
 
+    const processoId = input.processoId?.trim() || entrada.processoId;
     const importacao = aplicarDataBaseNaImportacao(
       adapter.montarRegistroImportacao(
         {
@@ -151,12 +165,20 @@ export async function executarConfirmacaoImportacaoTransacional<TPayload, TConte
           origem,
           arquivo,
           hashArquivo,
-          processoId: input.processoId?.trim() || entrada.processoId,
+          processoId,
           contadores,
           quantidadeRegistros: preview.quantidadeRegistros,
           importacaoParcial: resumoAprovacao.importacaoParcial,
           aprovacao: dadosAprovacao,
           relatorio: relatorioFinal,
+          iniciadoEm: iniciadoEmDoEnvio(userId, processoId),
+          dataBase: input.dataBase ?? preview.dataBase,
+          resumoInconsistencias: montarResumoInconsistencias({
+            contadores: preview.contadores,
+            contagensPrevia: preview.resumoAprovacao?.contagens,
+            relatorio: relatorioFinal,
+          }),
+          resultadoFinanceiro: resultadoFinanceiroDeResumo(preview.resumoAprovacao),
         },
         leitura,
       ),

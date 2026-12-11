@@ -22,7 +22,7 @@ const badgeStatus: Record<string, "success" | "secondary" | "error" | "neutral">
 };
 
 type Props = {
-  propostaId: string | null;
+  propostaId: number | null;
   /** Quando false, não dispara fetch (ex.: sheet fechado). */
   ativo?: boolean;
   onChanged?: () => void;

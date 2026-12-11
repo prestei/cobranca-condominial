@@ -177,7 +177,10 @@ export function montarMapaVariaveisMinuta(ctx: ContextoPreenchimentoMinuta): Rec
     CREDOR_NOME: nomeCredor,
     CREDOR_CNPJ: condominio?.identificadorExterno?.trim() ?? "",
     CREDOR_ENDERECO: enderecoCondominio(condominio),
-    DEVEDOR_NOME: responsavel?.nome?.trim() || resumo.devedorNome || "",
+    DEVEDOR_NOME:
+      contato.nome.trim() ||
+      responsavel?.nome?.trim() ||
+      (resumo.devedorNome.trim() !== "—" ? resumo.devedorNome.trim() : ""),
     DEVEDOR_DOCUMENTO: responsavel?.cpfCnpj?.trim() ?? "",
     DEVEDOR_ENDERECO: responsavel?.endereco?.trim() ?? "",
     UNIDADE: identificacaoUnidade,

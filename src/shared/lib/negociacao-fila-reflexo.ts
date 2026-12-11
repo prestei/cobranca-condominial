@@ -16,7 +16,7 @@ type SituacaoFilaReflexo = "Novo" | "Em cobrança" | "Em negociação" | "Revisa
 export const STATUS_PROPOSTA_REFLETE_EM_NEGOCIACAO_FILA = ["Pendente", "Em análise"] as const;
 
 export type FilaNegociacaoResumo = {
-  propostaId: string;
+  propostaId: number;
   statusProposta: string;
   valorProposto: string;
   indicador: string;
@@ -42,7 +42,7 @@ export function propostasDaUnidadeOrdenadas(
 ): PropostaNegociacao[] {
   return cadastros.propostasNegociacao
     .filter((item) => item.unidadeId === unidadeId)
-    .sort((a, b) => b.criadoEm.localeCompare(a.criadoEm) || b.id.localeCompare(a.id));
+    .sort((a, b) => b.criadoEm.localeCompare(a.criadoEm) || b.id - a.id);
 }
 
 export function propostaMaisRecenteUnidade(

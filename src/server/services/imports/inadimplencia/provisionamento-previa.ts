@@ -90,7 +90,7 @@ async function unidadeElegivelReversao(unidadeId: number): Promise<boolean> {
   return debitos.length === 0;
 }
 
-async function removerUnidadeProvisionada(unidadeId: number, userId: number, meta?: { ip?: string; userAgent?: string }) {
+async function removerUnidadeProvisionada(unidadeId: number, usuario_id: number, meta?: { ip?: string; userAgent?: string }) {
   if (!(await unidadeElegivelReversao(unidadeId))) return;
   const unidade = await findUnitById(unidadeId);
   if (!unidade) return;
@@ -108,13 +108,13 @@ async function removerUnidadeProvisionada(unidadeId: number, userId: number, met
     previousData: JSON.stringify(unidade),
     newData: "",
     changedFields: "reversao_provisionamento_previa",
-    userId,
+    userId: usuario_id,
     ip: meta?.ip,
     userAgent: meta?.userAgent,
   });
 }
 
-async function removerResponsavelSeOrfao(responsavelId: number, userId: number, meta?: { ip?: string; userAgent?: string }) {
+async function removerResponsavelSeOrfao(responsavelId: number, usuario_id: number, meta?: { ip?: string; userAgent?: string }) {
   const responsavel = await findResponsiblePartyById(responsavelId);
   if (!responsavel || !responsavelProvisionadoNaPrevia(responsavel)) return;
   const cadastros = await loadFullOperationalCadastros();
@@ -128,16 +128,16 @@ async function removerResponsavelSeOrfao(responsavelId: number, userId: number, 
     previousData: JSON.stringify({ id: responsavelId, nome: responsavel.nome }),
     newData: "",
     changedFields: "reversao_provisionamento_previa",
-    userId,
+    userId: usuario_id,
     ip: meta?.ip,
     userAgent: meta?.userAgent,
   });
 }
 
-async function removerCondominioSeVazio(condominioId: number, userId: number, meta?: { ip?: string; userAgent?: string }) {
+async function removerCondominioSeVazio(condominioId: number, usuario_id: number, meta?: { ip?: string; userAgent?: string }) {
   const condominio = await findCondominiumById(condominioId);
   if (!condominio || !condominioProvisionadoNaPrevia(condominio)) return;
-  const unidadesNoBanco = await prisma.unit.count({ where: { condominiumId: condominioId } });
+  const unidadesNoBanco = await prisma.unidade.count({ where: { condominio_id: condominioId } });
   if (unidadesNoBanco > 0) return;
   const cadastros = await loadFullOperationalCadastros();
   const temDebito = cadastros.debitos.some((item) => item.condominioId === condominioId);
@@ -150,7 +150,7 @@ async function removerCondominioSeVazio(condominioId: number, userId: number, me
     previousData: JSON.stringify(condominio),
     newData: "",
     changedFields: "reversao_provisionamento_previa",
-    userId,
+    userId: usuario_id,
     ip: meta?.ip,
     userAgent: meta?.userAgent,
   });
@@ -158,7 +158,7 @@ async function removerCondominioSeVazio(condominioId: number, userId: number, me
 
 async function reverterPorIdsProvisionamento(
   ids: ProvisionamentoPreviaImportacao,
-  userId: number,
+  usuario_id: number,
   meta?: { ip?: string; userAgent?: string },
 ) {
   const condominioIds = (
@@ -196,27 +196,27 @@ async function reverterPorIdsProvisionamento(
     await deleteUnitLink(vinculoId).catch(() => undefined);
   }
   for (const unidadeId of idsFiltrados.unidadeIds) {
-    await removerUnidadeProvisionada(unidadeId, userId, meta);
+    await removerUnidadeProvisionada(unidadeId, usuario_id, meta);
   }
   for (const responsavelId of responsavelIds) {
-    await removerResponsavelSeOrfao(responsavelId, userId, meta);
+    await removerResponsavelSeOrfao(responsavelId, usuario_id, meta);
   }
   for (const condominioId of idsFiltrados.condominioIds) {
-    await removerCondominioSeVazio(condominioId, userId, meta);
+    await removerCondominioSeVazio(condominioId, usuario_id, meta);
   }
 }
 
 /** Remove cadastros auxiliares gravados na prévia quando a importação de débitos não foi confirmada. */
 export async function reverterProvisionamentoPreviaImportacaoDebitos(
   importacao: Importacao,
-  userId: number,
+  usuario_id: number,
   meta?: { ip?: string; userAgent?: string },
 ): Promise<void> {
   if (importacao.tipo.trim() !== "debitos") return;
   if (importacaoConcluidaOuParcial(importacao.status)) return;
   const obs = parseObservacaoImportacao(importacao.observacaoInterna);
   if (obs.provisionamentoPrevia) {
-    await reverterPorIdsProvisionamento(obs.provisionamentoPrevia, userId, meta);
+    await reverterPorIdsProvisionamento(obs.provisionamentoPrevia, usuario_id, meta);
   }
 }
 
@@ -237,14 +237,14 @@ export function resetThrottleLimpezaPreviaParaTestes(): void {
  * (arquivo temporário ausente/expirado) e limpa registros órfãos sem histórico.
  */
 export async function limparCadastrosProvisionadosPreviaAbandonada(
-  userId: number,
+  usuario_id: number,
   meta?: { ip?: string; userAgent?: string },
 ): Promise<void> {
   if (process.env.NODE_ENV !== "test") {
     const agora = Date.now();
-    const ultima = ultimaLimpezaPreviaPorUsuario.get(userId) ?? 0;
+    const ultima = ultimaLimpezaPreviaPorUsuario.get(usuario_id) ?? 0;
     if (agora - ultima < INTERVALO_LIMPEZA_PREVIA_MS) return;
-    ultimaLimpezaPreviaPorUsuario.set(userId, agora);
+    ultimaLimpezaPreviaPorUsuario.set(usuario_id, agora);
   }
 
   const importacoes = await listImports();
@@ -257,7 +257,7 @@ export async function limparCadastrosProvisionadosPreviaAbandonada(
 }
 
 export async function reverterProvisionamentoOrfaoImportacaoDebitos(
-  userId: number,
+  usuario_id: number,
   meta?: { ip?: string; userAgent?: string },
 ): Promise<void> {
   const [cadastros, importacoes] = await Promise.all([loadFullOperationalCadastros(), listImports()]);
@@ -285,11 +285,11 @@ export async function reverterProvisionamentoOrfaoImportacaoDebitos(
         responsavelIds.add(vinculo.responsavelId);
         await deleteUnitLink(vinculo.id);
       }
-      await removerUnidadeProvisionada(unidade.id, userId, meta);
+      await removerUnidadeProvisionada(unidade.id, usuario_id, meta);
     }
     for (const responsavelId of responsavelIds) {
-      await removerResponsavelSeOrfao(responsavelId, userId, meta);
+      await removerResponsavelSeOrfao(responsavelId, usuario_id, meta);
     }
-    await removerCondominioSeVazio(condominio.id, userId, meta);
+    await removerCondominioSeVazio(condominio.id, usuario_id, meta);
   }
 }

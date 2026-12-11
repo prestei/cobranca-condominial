@@ -4,9 +4,9 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import type { FormEvent } from "react";
 import { FileText, Handshake, Wallet } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
-import { FormField, Input, Switch, Textarea } from "@/components/ui/input";
+import { DebitosSelecaoInadimplencia } from "@/components/debitos/debitos-selecao-inadimplencia";
+import { FormField, Input, Textarea } from "@/components/ui/input";
 import { SkeletonCardList } from "@/components/ui/skeleton";
 import {
   Sheet,
@@ -35,17 +35,17 @@ import {
 import { aplicarMascaraMoedaPtBr } from "@/lib/moeda-input";
 import { distribuirValorEmParcelas, valorLiquidoParaParcelamento } from "@/lib/negociacoes/parcelamento";
 import { AcordoAcompanhamentoBlock } from "@/components/negociacoes/acordo-acompanhamento-block";
-import { AcordoPendenciaAtualAlert } from "@/components/negociacoes/acordo-etapas-block";
-import { DebitoVinculadoLinha, DebitoVinculadoTotal } from "@/components/negociacoes/debito-vinculado-linha";
+import { DebitoVinculadoTotal } from "@/components/negociacoes/debito-vinculado-linha";
 import { PropostaDetalheResumo } from "@/components/negociacoes/proposta-detalhe-resumo";
 import { useCadastros, useCadastrosStatus } from "@/context/cadastros-context";
+import { useEdicaoInlineDebitos } from "@/hooks/use-edicao-inline-debitos";
 import { useGarantirDadosOperacionais } from "@/hooks/use-garantir-dados-operacionais";
 import { usePermissao } from "@/hooks/use-permissao";
-import {
-  podeDecidirPropostaEmAnalise,
-  podeDecidirStatusProposta,
-} from "@/lib/negociacoes/helpers";
 import { montarResumoCamposProposta } from "@/lib/negociacoes/helpers";
+import {
+  mensagemBloqueioNovaProposta,
+  propostaBloqueandoNovaNaUnidade,
+} from "@/shared/lib/proposta-helpers";
 
 function mascaraMoedaParaApi(valor: string): string {
   const limpo = valor.trim().replace(/\s/g, "").replace(/\./g, "").replace(",", ".");
@@ -86,13 +86,9 @@ export function PropostaNegociacaoSheet({
   const { refetch } = useCadastrosStatus();
   const formId = useId();
   const { toast } = useToast();
-  const { pode, permissoes } = usePermissao();
+  const { pode } = usePermissao();
   const podeCriar = pode("atendimentos", "criar") || pode("negociacoes", "criar");
   const podeEditar = pode("atendimentos", "editar") || pode("negociacoes", "editar");
-  const podeConfirmarAcordo = podeDecidirStatusProposta(permissoes, "Aceita");
-  const podeRecusarProposta = podeDecidirStatusProposta(permissoes, "Recusada");
-  const podeCancelarProposta = podeDecidirStatusProposta(permissoes, "Cancelada");
-  const podeDecidirEmAnalise = podeDecidirPropostaEmAnalise(permissoes);
 
   const [propostas, setPropostas] = useState<PropostaNegociacao[]>([]);
   const [loading, setLoading] = useState(false);
@@ -102,11 +98,7 @@ export function PropostaNegociacaoSheet({
   const [entradaErro, setEntradaErro] = useState("");
   const [observacoes, setObservacoes] = useState("");
   const [debitoIds, setDebitoIds] = useState<number[]>([]);
-  const [termosPorId, setTermosPorId] = useState<Record<string, string>>({});
-  const [termosErroPorId, setTermosErroPorId] = useState<Record<string, string>>({});
-  const [statusSalvandoId, setStatusSalvandoId] = useState<string | null>(null);
   const [quantidadeParcelas, setQuantidadeParcelas] = useState("");
-  const [primeiroVencimentoPorId, setPrimeiroVencimentoPorId] = useState<Record<string, string>>({});
   const debitosUnidade = useMemo(() => {
     if (unidadeId === null) return [];
     return cadastros.debitos
@@ -118,6 +110,8 @@ export function PropostaNegociacaoSheet({
     () => debitosUnidade.filter(debitoEmAberto),
     [debitosUnidade],
   );
+
+  const edicaoInlineDebitos = useEdicaoInlineDebitos(debitosSelecionaveis);
 
   const carregar = useCallback(async () => {
     if (unidadeId === null) return;
@@ -225,13 +219,35 @@ export function PropostaNegociacaoSheet({
     }
   }
 
-  function toggleDebito(id: number) {
-    setDebitoIds((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]));
+  function alternarDebito(id: number, checked: boolean) {
+    setDebitoIds((current) => {
+      if (checked) return current.includes(id) ? current : [...current, id];
+      return current.filter((item) => item !== id);
+    });
   }
+
+  function alternarTodosDebitos(checked: boolean) {
+    setDebitoIds(checked ? debitosSelecionaveis.map((item) => item.id) : []);
+  }
+
+  const propostaBloqueandoNova = useMemo(() => {
+    if (unidadeId === null) return null;
+    return propostaBloqueandoNovaNaUnidade(propostas, unidadeId);
+  }, [propostas, unidadeId]);
+
+  const podeRegistrarNovaProposta = podeCriar && !propostaBloqueandoNova;
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     if (unidadeId === null || condominioId === null || !podeCriar) return;
+    if (propostaBloqueandoNova) {
+      toast({
+        variant: "error",
+        title: "Proposta",
+        description: mensagemBloqueioNovaProposta(propostaBloqueandoNova),
+      });
+      return;
+    }
     const totalApi = mascaraMoedaParaApi(valorProposto);
     const entradaApi = mascaraMoedaParaApi(valorEntrada || "0") || "0.00";
     if (!totalApi) {
@@ -279,63 +295,11 @@ export function PropostaNegociacaoSheet({
     }
   }
 
-  async function alterarStatus(proposta: PropostaNegociacao, status: string) {
-    if (statusSalvandoId !== null) return;
-    if (!podeDecidirStatusProposta(permissoes, status)) return;
-    const termosAprovados = (termosPorId[proposta.id] ?? "").trim();
-    if (status === "Aceita" && !termosAprovados) {
-      const mensagem = "Informe os termos aprovados do acordo antes de confirmar.";
-      setTermosErroPorId((current) => ({ ...current, [proposta.id]: mensagem }));
-      toast({ variant: "error", title: "Termos obrigatórios", description: mensagem });
-      return;
-    }
-    setTermosErroPorId((current) => {
-      if (!current[proposta.id]) return current;
-      const next = { ...current };
-      delete next[proposta.id];
-      return next;
-    });
-    setStatusSalvandoId(proposta.id);
-    try {
-      const response = await fetch(`/api/propostas/${proposta.id}`, {
-        method: "PATCH",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          status,
-          ...(status === "Aceita"
-            ? {
-                termosAprovados,
-                primeiroVencimento: (primeiroVencimentoPorId[proposta.id] ?? "").trim() || undefined,
-              }
-            : {}),
-        }),
-      });
-      const payload = (await response.json()) as { error?: string; proposta?: PropostaNegociacao };
-      if (!response.ok || !payload.proposta) {
-        toast({ variant: "error", title: "Alteração não realizada", description: payload.error });
-        return;
-      }
-      void refetch();
-      toast({
-        variant: "success",
-        title: status === "Aceita" ? "Acordo confirmado" : `Status: ${status}`,
-        description:
-          status === "Aceita"
-            ? "A unidade saiu da fila de atendimentos. Acompanhe o acordo em Negociações."
-            : undefined,
-      });
-      await carregar();
-      onSalvo?.();
-      if (status === "Aceita") onClose();
-    } finally {
-      setStatusSalvandoId(null);
-    }
-  }
-
   const aberto = unidadeId !== null && condominioId !== null;
+  const sheetLargoNovaProposta = podeRegistrarNovaProposta && propostas.length === 0;
   const titulo = tituloUnidade ?? "Unidade";
-  const condominio = tituloCondominio ?? "";
+  const condominioBruto = tituloCondominio?.trim() ?? "";
+  const condominio = condominioBruto && condominioBruto !== "—" ? condominioBruto : "";
 
   return (
     <Sheet
@@ -344,7 +308,7 @@ export function PropostaNegociacaoSheet({
         if (!open) onClose();
       }}
     >
-      <SheetContent aria-labelledby={`${formId}-proposta-title`}>
+      <SheetContent size={sheetLargoNovaProposta ? "xl" : "default"} aria-labelledby={`${formId}-proposta-title`}>
         <SheetHeader>
           <SheetHeaderLead>
             <SheetHeaderIcon>
@@ -384,95 +348,6 @@ export function PropostaNegociacaoSheet({
                         {formatarData(item.criadoEm)}
                       </time>
                     </div>
-                    <AcordoPendenciaAtualAlert
-                      proposta={item}
-                      podeConfirmarAcordo={podeConfirmarAcordo}
-                      podeRegistrarEtapa={podeCriar || podeEditar}
-                      onEtapaConcluida={() => {
-                        void refetch();
-                        void carregar();
-                        onSalvo?.();
-                      }}
-                    />
-                    {item.status === "Em análise" && podeDecidirEmAnalise ? (
-                      <div className="flex flex-col gap-sm">
-                        {podeConfirmarAcordo ? (
-                          <>
-                            <FormField label="1º vencimento do cronograma (opcional)">
-                              <Input
-                                type="date"
-                                value={primeiroVencimentoPorId[item.id] ?? ""}
-                                onChange={(event) =>
-                                  setPrimeiroVencimentoPorId((current) => ({
-                                    ...current,
-                                    [item.id]: event.target.value,
-                                  }))
-                                }
-                              />
-                            </FormField>
-                            <FormField
-                              label="Termos do acordo (obrigatório ao aceitar)"
-                              error={termosErroPorId[item.id]}
-                              required
-                            >
-                              <Textarea
-                                icon={FileText}
-                                value={termosPorId[item.id] ?? ""}
-                                onChange={(event) => {
-                                  const value = event.target.value;
-                                  setTermosPorId((current) => ({ ...current, [item.id]: value }));
-                                  if (value.trim()) {
-                                    setTermosErroPorId((current) => {
-                                      if (!current[item.id]) return current;
-                                      const next = { ...current };
-                                      delete next[item.id];
-                                      return next;
-                                    });
-                                  }
-                                }}
-                                rows={2}
-                                placeholder="Descreva o que foi aprovado (sem parcelas automáticas)."
-                                aria-invalid={termosErroPorId[item.id] ? true : undefined}
-                              />
-                            </FormField>
-                          </>
-                        ) : null}
-                        <div className="flex w-full min-w-0 flex-row flex-nowrap items-center justify-end gap-sm overflow-x-auto">
-                          {podeConfirmarAcordo ? (
-                            <Button
-                              type="button"
-                              size="sm"
-                              disabled={statusSalvandoId === item.id || !(termosPorId[item.id] ?? "").trim()}
-                              onClick={() => void alterarStatus(item, "Aceita")}
-                            >
-                              {statusSalvandoId === item.id ? "Salvando…" : "Confirmar acordo"}
-                            </Button>
-                          ) : null}
-                          {podeRecusarProposta ? (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="critical"
-                              disabled={statusSalvandoId === item.id}
-                              onClick={() => void alterarStatus(item, "Recusada")}
-                            >
-                              Recusar
-                            </Button>
-                          ) : null}
-                          {podeCancelarProposta ? (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              disabled={statusSalvandoId === item.id}
-                              onClick={() => void alterarStatus(item, "Cancelada")}
-                            >
-                              Cancelar
-                            </Button>
-                          ) : null}
-                        </div>
-                      </div>
-                    ) : null}
                     <PropostaDetalheResumo
                       proposta={item}
                       condominioNome={condominio}
@@ -510,8 +385,12 @@ export function PropostaNegociacaoSheet({
           </SheetPanel>
 
           {podeCriar ? (
+            propostaBloqueandoNova ? (
+              <p className="text-body-sm text-on-surface-variant">
+                {mensagemBloqueioNovaProposta(propostaBloqueandoNova)}
+              </p>
+            ) : (
             <div className="flex flex-col gap-md">
-                <h3 className="text-label-lg text-on-surface">Nova proposta</h3>
                 <FormField label="Valor proposto (R$)" required>
                   <Input
                     icon={Wallet}
@@ -524,7 +403,7 @@ export function PropostaNegociacaoSheet({
                 </FormField>
                 <FormField
                   label="Entrada (R$)"
-                  description="Padrão: honorários. Restante nas parcelas."
+                  description="Soma dos honorários dos débitos selecionados. O restante vai nas parcelas."
                   error={entradaErro}
                 >
                   <Input
@@ -539,29 +418,31 @@ export function PropostaNegociacaoSheet({
                   />
                 </FormField>
                 <FormField label="Quantidade de parcelas">
-                  <Input
-                    value={quantidadeParcelas}
-                    onChange={(event) => setQuantidadeParcelas(event.target.value.replace(/\D/g, ""))}
-                    inputMode="numeric"
-                    placeholder="Ex.: 12"
-                  />
-                </FormField>
-                {parcelamentoIndicativo ? (
-                  <div className="flex flex-col gap-2xs text-body-sm text-on-surface-variant">
-                    <p>
-                      Saldo a parcelar (total − entrada):{" "}
-                      <span className="font-medium tabular-nums text-on-surface">
-                        {parcelamentoIndicativo.saldoParcelavel}
-                      </span>
-                    </p>
-                    <p>
-                      Valor indicativo por parcela:{" "}
-                      <span className="font-medium tabular-nums text-on-surface">
-                        {parcelamentoIndicativo.parcela}
-                      </span>
-                    </p>
+                  <div className="flex flex-col gap-2xs">
+                    <Input
+                      value={quantidadeParcelas}
+                      onChange={(event) => setQuantidadeParcelas(event.target.value.replace(/\D/g, ""))}
+                      inputMode="numeric"
+                      placeholder="Ex.: 12"
+                    />
+                    {parcelamentoIndicativo ? (
+                      <div className="flex flex-col gap-2xs text-body-sm text-on-surface-variant">
+                        <p>
+                          Saldo a parcelar (total − entrada):{" "}
+                          <span className="font-medium tabular-nums text-on-surface">
+                            {parcelamentoIndicativo.saldoParcelavel}
+                          </span>
+                        </p>
+                        <p>
+                          Valor indicativo por parcela:{" "}
+                          <span className="font-medium tabular-nums text-on-surface">
+                            {parcelamentoIndicativo.parcela}
+                          </span>
+                        </p>
+                      </div>
+                    ) : null}
                   </div>
-                ) : null}
+                </FormField>
                 <FormField label="Observações">
                   <Textarea
                     icon={FileText}
@@ -582,34 +463,25 @@ export function PropostaNegociacaoSheet({
                         Não há débitos em aberto nesta unidade. A proposta exige ao menos um débito pertinente.
                       </p>
                     ) : (
-                      debitosSelecionaveis.map((debito) => {
-                        const debitoInputId = `${formId}-debito-${debito.id}`;
-                        return (
-                          <label
-                            key={debito.id}
-                            htmlFor={debitoInputId}
-                            className="flex cursor-pointer items-start gap-sm"
-                          >
-                            <Switch
-                              id={debitoInputId}
-                              className="mt-0.5 shrink-0"
-                              checked={debitoIds.includes(debito.id)}
-                              onChange={() => toggleDebito(debito.id)}
-                            />
-                            <DebitoVinculadoLinha debito={debito} />
-                          </label>
-                        );
-                      })
+                      <DebitosSelecaoInadimplencia
+                        debitos={debitosSelecionaveis}
+                        selecionados={debitoIds}
+                        onAlternarDebito={alternarDebito}
+                        onAlternarTodos={alternarTodosDebitos}
+                        edicaoInline={edicaoInlineDebitos}
+                        layout="responsivo"
+                      />
                     )}
                     <DebitoVinculadoTotal centavos={totalDebitosCentavos} />
                   </div>
                 </FormField>
             </div>
+            )
           ) : (
             <p className="text-body-sm text-on-surface-variant">Sem permissão para registrar novas propostas.</p>
           )}
           </SheetBody>
-          {podeCriar ? (
+          {podeRegistrarNovaProposta ? (
             <SheetFooterForm
               onClose={onClose}
               saveLabel={salvando ? "Salvando…" : "Registrar proposta"}

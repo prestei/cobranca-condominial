@@ -242,19 +242,23 @@ export default function CondominiosPage() {
 
   useEffect(() => {
     const digitos = digitosCep(form.cep);
+    const editando = editingId !== null;
     if (digitos.length !== 8) {
       if (ultimoCepBuscado.current !== "") {
         ultimoCepBuscado.current = "";
         setBuscandoCep(false);
         setCepErro("");
-        setEnderecoLiberado(false);
-        setForm((current) => ({
-          ...current,
-          logradouro: "",
-          complemento: "",
-          cidade: "",
-          estado: "",
-        }));
+        // Na edição, não trava nem apaga o endereço só porque o CEP ficou incompleto.
+        if (!editando) {
+          setEnderecoLiberado(false);
+          setForm((current) => ({
+            ...current,
+            logradouro: "",
+            complemento: "",
+            cidade: "",
+            estado: "",
+          }));
+        }
       }
       return;
     }
@@ -266,7 +270,9 @@ export default function CondominiosPage() {
     let ativo = true;
     setBuscandoCep(true);
     setCepErro("");
-    setEnderecoLiberado(false);
+    if (!editando) {
+      setEnderecoLiberado(false);
+    }
 
     buscarCep(digitos, controller.signal)
       .then((endereco) => {
@@ -304,7 +310,7 @@ export default function CondominiosPage() {
       window.clearTimeout(timeout);
       controller.abort();
     };
-  }, [form.cep]);
+  }, [editingId, form.cep]);
 
   const administradoras = [...new Set(condominios.map((item) => item.administradora.trim()).filter(Boolean))].sort((a, b) =>
     a.localeCompare(b, "pt-BR"),
@@ -488,11 +494,15 @@ export default function CondominiosPage() {
 
   function openEdit(item: Condominio) {
     const digitos = digitosCep(item.cep);
-    const enderecoPreenchido = Boolean(item.logradouro || item.cidade || item.estado);
-    ultimoCepBuscado.current = enderecoPreenchido && digitos.length === 8 ? digitos : "";
+    const enderecoJaInformado = Boolean(
+      item.logradouro || item.cidade || item.estado || item.numero || item.complemento,
+    );
+    // Com endereço já salvo, não refetcha ViaCEP ao abrir. Sem endereço, consulta o CEP e preenche.
+    // Em ambos os casos os campos ficam editáveis (não dependem mais do unlock do CEP).
+    ultimoCepBuscado.current = enderecoJaInformado && digitos.length === 8 ? digitos : "";
     setBuscandoCep(false);
     setCepErro("");
-    setEnderecoLiberado(enderecoPreenchido);
+    setEnderecoLiberado(true);
     setEditingId(item.id);
     setForm({
       nome: item.nome,
@@ -1376,6 +1386,19 @@ export default function CondominiosPage() {
                     />
                   </FormField>
                   {buscandoCep ? <SheetHelpText>Buscando CEP…</SheetHelpText> : null}
+                  {editingId === null && !enderecoLiberado && !buscandoCep ? (
+                    <SheetHelpText>
+                      Informe um CEP válido para preencher automaticamente, ou{" "}
+                      <button
+                        type="button"
+                        className="text-label-md text-primary-container underline underline-offset-2"
+                        onClick={() => setEnderecoLiberado(true)}
+                      >
+                        editar o endereço manualmente
+                      </button>
+                      .
+                    </SheetHelpText>
+                  ) : null}
                     <div className="grid grid-cols-[minmax(0,1fr)_6.5rem] gap-md">
                       <FormField label="Logradouro" htmlFor={`${formId}-logradouro`}>
                         <Input
@@ -1383,7 +1406,7 @@ export default function CondominiosPage() {
                           icon={MapPin}
                           placeholder="Ex.: Rua das Flores"
                           value={form.logradouro}
-                          disabled={!enderecoLiberado}
+                          disabled={editingId === null && !enderecoLiberado}
                           onChange={(event) => setForm((current) => ({ ...current, logradouro: event.target.value }))}
                         />
                       </FormField>
@@ -1393,7 +1416,7 @@ export default function CondominiosPage() {
                           icon={Hash}
                           placeholder="123"
                           value={form.numero}
-                          disabled={!enderecoLiberado}
+                          disabled={editingId === null && !enderecoLiberado}
                           onChange={(event) => setForm((current) => ({ ...current, numero: event.target.value }))}
                         />
                       </FormField>
@@ -1404,7 +1427,7 @@ export default function CondominiosPage() {
                         icon={Hash}
                         placeholder="Ex.: Bloco A, apto 101"
                         value={form.complemento}
-                        disabled={!enderecoLiberado}
+                        disabled={editingId === null && !enderecoLiberado}
                         onChange={(event) =>
                           setForm((current) => ({ ...current, complemento: event.target.value }))
                         }
@@ -1417,7 +1440,7 @@ export default function CondominiosPage() {
                           icon={MapPin}
                           placeholder="Ex.: São Paulo"
                           value={form.cidade}
-                          disabled={!enderecoLiberado}
+                          disabled={editingId === null && !enderecoLiberado}
                           onChange={(event) => setForm((current) => ({ ...current, cidade: event.target.value }))}
                         />
                       </FormField>
@@ -1426,7 +1449,7 @@ export default function CondominiosPage() {
                           id={`${formId}-estado`}
                           icon={MapPin}
                           value={form.estado}
-                          disabled={!enderecoLiberado}
+                          disabled={editingId === null && !enderecoLiberado}
                           onChange={(event) => setForm((current) => ({ ...current, estado: event.target.value }))}
                         >
                           <option value="">Selecione</option>

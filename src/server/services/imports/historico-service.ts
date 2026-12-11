@@ -4,7 +4,10 @@ import { tryGetRequestCatalog } from "@/lib/db/request-catalog";
 import { sanitizarImportacaoParaConsulta } from "@/lib/importacao-centro/historico-auditoria";
 import type { ImportacaoConsulta } from "@/lib/importacao-centro/historico-types";
 import { removerSessaoPreviaImportacao } from "@/lib/importacao-centro/correcao-previa/sessao";
-import { normalizarSituacaoImportacao } from "@/lib/importacao-centro/situacao-importacao";
+import {
+  importacaoExibeNoHistorico,
+  normalizarSituacaoImportacao,
+} from "@/lib/importacao-centro/situacao-importacao";
 import { assertPermissaoAcaoImportacao } from "@/lib/importacoes/permissoes";
 import { parseObservacaoImportacao } from "@/lib/importacoes/hash-arquivo";
 import { obterProcessoArquivoTemporario, removerProcessoArquivoTemporario } from "@/lib/importacoes/armazenamento-temporario";
@@ -39,6 +42,7 @@ export async function listarImportacoesHistorico(
 
   const importacoes = await listImports();
   return [...importacoes]
+    .filter((item) => importacaoExibeNoHistorico(item.status))
     .sort((a, b) => (b.aprovadoEm ?? b.dataImportacao).localeCompare(a.aprovadoEm ?? a.dataImportacao))
     .map((item) => sanitizarImportacaoParaConsulta(item, { exporDetalhesInternos }));
 }
@@ -50,7 +54,7 @@ export async function obterImportacaoHistorico(
 ): Promise<ImportacaoConsulta | null> {
   await assertPermissaoAcaoImportacao(userId, "consultarHistorico");
   const item = await findImportById(id);
-  if (!item) return null;
+  if (!item || !importacaoExibeNoHistorico(item.status)) return null;
   const perm = await resolverPermissoesUsuario(userId);
   const exporDetalhesInternos =
     opcoes?.exporDetalhesInternos ??

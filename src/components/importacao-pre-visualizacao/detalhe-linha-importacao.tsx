@@ -22,6 +22,7 @@ import type { ColunaPreVisualizacaoImportacao, LinhaPreVisualizacaoImportacaoUi 
 import type { CategoriaValidacaoImportacao } from "@/shared/types/import-validation";
 import { mesclarResumoLinhaImportacao } from "@/lib/importacao-centro/adaptadores/debitos-resumo";
 import {
+  linhaJaNaBase,
   mensagensLinhaPreVisualizacao,
   situacaoPermiteIgnorarNaPrevia,
 } from "@/shared/lib/importacao";
@@ -135,8 +136,8 @@ export function DetalheLinhaImportacao({
   if (!linha) return null;
 
   const mensagens = mensagensLinhaPreVisualizacao(linha);
-  const alertaSomenteDuplicataExata =
-    linha.situacao === "duplicado" && linha.indicador === "valido" && mensagens.length > 0;
+  const jaNaBase = linhaJaNaBase(linha);
+  const alertaSomenteDuplicataExata = jaNaBase && mensagens.length > 0;
   const dadosOriginais = linha.validacao?.dadosOriginais ?? {};
   const dadosNormalizados =
     linha.validacao?.dadosNormalizados && typeof linha.validacao.dadosNormalizados === "object"
@@ -176,6 +177,11 @@ export function DetalheLinhaImportacao({
                   Linha {linha.linha}
                 </DialogTitle>
                 <Badge variant={badgeIndicador[linha.indicador]}>{rotuloIndicador[linha.indicador]}</Badge>
+                {jaNaBase ? (
+                  <Badge variant="neutral" className="border-slate-300 bg-slate-100 text-slate-800">
+                    Já na base
+                  </Badge>
+                ) : null}
                 {linha.ignoradoPeloUsuario ? <Badge variant="secondary">Ignorado na prévia</Badge> : null}
               </div>
               <DialogDescription className="line-clamp-2">

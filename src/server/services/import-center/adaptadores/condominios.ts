@@ -10,10 +10,7 @@ import {
   type CondominioImportPayload,
 } from "@/lib/condominios/importar-planilha";
 import { serializarObservacaoImportacao } from "@/lib/importacoes/hash-arquivo";
-import {
-  chaveDuplicidadeCondominioNoArquivo,
-  detectarDuplicidadeCondominio,
-} from "@/lib/importacao-centro/detecao-duplicidades";
+import { detectarDuplicidadeCondominio } from "@/lib/importacao-centro/detecao-duplicidades";
 import { situacaoAPartirDaDetecao } from "@/lib/importacao-centro/detecao-duplicidades/mapear-linha";
 import { chaveIdentificadorExterno } from "@/lib/importacao-centro/detecao-duplicidades/chaves";
 import type {
@@ -99,10 +96,6 @@ export const adaptadorImportacaoCondominios: AdaptadorImportacao<CondominioImpor
         return "Informe a origem do arquivo (ex.: exportação da carteira).";
       }
       return null;
-    },
-
-    chaveDuplicidadeNoArquivo(payload) {
-      return chaveDuplicidadeCondominioNoArquivo(payload);
     },
 
     classificarContraBase(payload, contexto) {

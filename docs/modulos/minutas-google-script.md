@@ -45,7 +45,7 @@ Resposta JSON:
 - `variaveis` — mapa chave → texto (substituição `[CHAVE]` via Docs API)
 - `anexoComposicaoDebitos` — linhas e totais do **Anexo I** (Venc., Comp., Cód. [vazio por ora], Descrição, Valor, Juros, Multa, Atualiz., Honor., Total — valores sem `R$`; fonte 7,5 pt no Google Docs), inserida no marcador `[ANEXO_COMPOSICAO_DEBITOS]`. Os lançamentos são os débitos em aberto da unidade.
 
-No modelo, deixe **somente** o texto `[ANEXO_COMPOSICAO_DEBITOS]` onde deve entrar a tabela (o script remove o marcador, apaga tabelas de exemplo abaixo do anexo e insere a tabela formatada). Após preencher, o alerta do menu mostra `Build script: anexo-inadimplencia-v6-…` — se não aparecer, o código no Google ainda está desatualizado.
+O modelo pode ter a **tabela de exemplo já formatada** (cabeçalho `[UNIDADE_TITULO] - [CREDOR_NOME]`, colunas Venc.…Total e linha Total) **ou** apenas o marcador `[ANEXO_COMPOSICAO_DEBITOS]`. Quando a tabela do modelo existe, o script **só preenche os textos e ajusta a quantidade de linhas**, preservando cores, bordas e mesclas. Sem tabela, ele insere uma nova com o layout do repositório. Após reimplantar, o `build` na resposta do Apps Script deve conter `anexo-preencher-tabela-modelo-v20`.
 
 **Sincronizar o editor do Apps Script** com o repositório: copie o conteúdo de `google-apps-script/termo-acordo-confissao-divida/Code.gs` ou execute no console do editor (Monaco) o conteúdo de `google-apps-script/termo-acordo-confissao-divida/cdp/cdp-sync-expr.txt` (usa `decodeURIComponent(escape(atob(...)))` para preservar acentos em UTF-8; não use só `atob` + `setValue`). Reimplante o aplicativo da Web depois de alterar `doPost`.
 

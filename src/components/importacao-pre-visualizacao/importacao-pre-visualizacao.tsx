@@ -36,6 +36,7 @@ import type {
 import type { LinhaPreVisualizacaoSerializada } from "@/shared/types/import-preview";
 import {
   indicadorLinhaPreVisualizacao,
+  linhaJaNaBase,
   valoresEditadosDaLinha,
 } from "@/shared/lib/importacao";
 import type { PreviewImportacaoModulo } from "@/shared/types/preview-importacao-modulo";
@@ -50,6 +51,7 @@ function mapLinhasUi(
   return linhas.map((item) => ({
     ...item,
     indicador: indicadorLinhaPreVisualizacao(item),
+    jaNaBase: linhaJaNaBase(item),
     ignoradoPeloUsuario: ignoradas.has(item.linha),
     valoresEditados: valoresEditadosDaLinha(item),
   }));
@@ -66,6 +68,20 @@ const indicadorDotTitulo: Record<string, string> = {
   atencao: "Atenção — confira a linha",
   erro: "Erro",
 };
+
+const indicadorDotJaNaBaseClass = "bg-slate-500";
+const indicadorDotJaNaBaseTitulo =
+  "Já na base — mesma unidade e dados idênticos (categoria, competência, vencimento, valores e status); não será gravado de novo.";
+
+function classeIndicadorDotLinha(linha: LinhaPreVisualizacaoImportacaoUi): string {
+  if (linha.jaNaBase) return indicadorDotJaNaBaseClass;
+  return indicadorDotClass[linha.indicador];
+}
+
+function tituloIndicadorDotLinha(linha: LinhaPreVisualizacaoImportacaoUi): string {
+  if (linha.jaNaBase) return indicadorDotJaNaBaseTitulo;
+  return indicadorDotTitulo[linha.indicador] ?? linha.indicador;
+}
 
 function responsavelGrupoUnidadePrevia(linha: LinhaPreVisualizacaoImportacaoUi): string | null {
   const responsavel = linha.resumo?.responsavel?.trim();
@@ -628,9 +644,9 @@ export function ImportacaoPreVisualizacao({
                       >
                         <TableCell className={stickyStatusClass}>
                           <span
-                            className={`inline-block size-2.5 rounded-full shadow-sm ${indicadorDotClass[item.indicador]}`}
-                            title={indicadorDotTitulo[item.indicador] ?? item.indicador}
-                            aria-hidden
+                            className={`inline-block size-2.5 rounded-full shadow-sm ${classeIndicadorDotLinha(item)}`}
+                            title={tituloIndicadorDotLinha(item)}
+                            aria-label={tituloIndicadorDotLinha(item)}
                           />
                         </TableCell>
                         <TableCell className={stickyLinhaClass}>{item.linha}</TableCell>

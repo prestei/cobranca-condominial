@@ -21,7 +21,7 @@ function unidade(parcial: Partial<Unidade> = {}): Unidade {
 
 function proposta(parcial: Partial<PropostaNegociacao> = {}): PropostaNegociacao {
   return {
-    id: "p1",
+    id: 1,
     condominioId: 1,
     unidadeId: 1,
     usuarioId: 2,

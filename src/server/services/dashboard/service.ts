@@ -5,7 +5,7 @@ import {
 } from "@/lib/inadimplencia/delinquency-tracking";
 import { listarAtendimentos } from "@/lib/atendimentos/service";
 import type { DebitoIndicadores } from "@/shared/types/dashboard";
-import { somarValorAtualizadoSemDuplicata } from "@/lib/debitos/indicadores";
+import { somarValorAtualizado } from "@/lib/debitos/indicadores";
 import { percentuaisInadimplenciaCondominio } from "@/lib/debitos/percentual-inadimplencia";
 import { listarDebitos, obterIndicadoresDebitos } from "@/lib/debitos/service";
 import { resumoFilaCobranca } from "@/lib/fila/service";
@@ -218,7 +218,7 @@ async function rankingCondominios(
       return {
         condominioId,
         nome: condominio?.nome ?? "—",
-        valor: somarValorAtualizadoSemDuplicata(itens),
+        valor: somarValorAtualizado(itens),
         unidadesDevedoras: pct.unidadesDevedoras,
         unidadesTotal: pct.unidadesTotal,
         percentualUnidades: pct.percentualUnidades,
@@ -231,7 +231,7 @@ async function rankingCondominios(
 function distribuicaoGrupos(debitos: Debito[], totalAberto: number): DashboardDistribuicaoValor[] {
   return gruposDebito.map((grupo) => {
     const itens = debitos.filter((item) => grupoDebito(item.descricao) === grupo);
-    const valor = somarValorAtualizadoSemDuplicata(itens);
+    const valor = somarValorAtualizado(itens);
     return {
       nome: grupo,
       valor,
@@ -246,7 +246,7 @@ function distribuicaoFaixas(debitos: Debito[], dataBase: string, totalAberto: nu
       const dias = diasDeAtraso(item.dataVencimento, dataBase);
       return dias >= faixa.min && dias <= faixa.max;
     });
-    const valor = somarValorAtualizadoSemDuplicata(itens);
+    const valor = somarValorAtualizado(itens);
     return {
       nome: faixa.label,
       valor,
@@ -273,15 +273,15 @@ function distribuicaoAdvogados(
         condominios.filter((item) => item.advogados.includes(nome)).map((item) => item.id),
       );
       const itens = debitos.filter((item) => ids.has(item.condominioId));
-      const valor = somarValorAtualizadoSemDuplicata(itens);
-      const ateLimite = somarValorAtualizadoSemDuplicata(
+      const valor = somarValorAtualizado(itens);
+      const ateLimite = somarValorAtualizado(
         itens.filter((item) => {
           const prazo = delinquencyTrackingDaysForCondominiumId(item.condominioId, cadastros);
           const dias = diasDeAtraso(item.dataVencimento, dataBase);
           return !isAboveDelinquencyTrackingLimit(dias, prazo);
         }),
       );
-      const acimaLimite = somarValorAtualizadoSemDuplicata(
+      const acimaLimite = somarValorAtualizado(
         itens.filter((item) => {
           const prazo = delinquencyTrackingDaysForCondominiumId(item.condominioId, cadastros);
           const dias = diasDeAtraso(item.dataVencimento, dataBase);

@@ -6,7 +6,7 @@ export type RegistroQuitacaoDebito = {
   unitId: number;
   settledAt: string;
   paidAmount: string;
-  proposalId?: string | null;
+  proposalId?: number | null;
   confirmedByUserId?: number | null;
   unitSituationBefore?: string | null;
   unitSituationAfter?: string | null;
@@ -15,57 +15,57 @@ export type RegistroQuitacaoDebito = {
 };
 
 export async function findSettlementByDebtId(debtId: number): Promise<RegistroQuitacaoDebito | null> {
-  const row = await prisma.debtSettlement.findFirst({
-    where: { debtId },
-    orderBy: { settledAt: "desc" },
+  const row = await prisma.quitacao_debito.findFirst({
+    where: { debito_id: debtId },
+    orderBy: { quitado_em: "desc" },
   });
   if (!row) return null;
   return {
-    debtId: row.debtId,
-    unitId: row.unitId,
-    settledAt: row.settledAt.toISOString(),
-    paidAmount: row.paidAmount.toFixed(2),
-    proposalId: row.proposalId,
-    confirmedByUserId: row.confirmedByUserId,
-    unitSituationBefore: row.unitSituationBefore,
-    unitSituationAfter: row.unitSituationAfter,
-    source: row.source,
-    notes: row.notes,
+    debtId: row.debito_id,
+    unitId: row.unidade_id,
+    settledAt: row.quitado_em.toISOString(),
+    paidAmount: row.valor_pago.toFixed(2),
+    proposalId: row.proposta_id,
+    confirmedByUserId: row.confirmado_por_usuario_id,
+    unitSituationBefore: row.situacao_unidade_antes,
+    unitSituationAfter: row.situacao_unidade_depois,
+    source: row.origem,
+    notes: row.observacoes,
   };
 }
 
 export async function listSettlementsByUnit(unitId: number): Promise<RegistroQuitacaoDebito[]> {
-  const rows = await prisma.debtSettlement.findMany({
-    where: { unitId },
-    orderBy: { settledAt: "asc" },
+  const rows = await prisma.quitacao_debito.findMany({
+    where: { unidade_id: unitId },
+    orderBy: { quitado_em: "asc" },
   });
   return rows.map((row) => ({
-    debtId: row.debtId,
-    unitId: row.unitId,
-    settledAt: row.settledAt.toISOString(),
-    paidAmount: row.paidAmount.toFixed(2),
-    proposalId: row.proposalId,
-    confirmedByUserId: row.confirmedByUserId,
-    unitSituationBefore: row.unitSituationBefore,
-    unitSituationAfter: row.unitSituationAfter,
-    source: row.source,
-    notes: row.notes,
+    debtId: row.debito_id,
+    unitId: row.unidade_id,
+    settledAt: row.quitado_em.toISOString(),
+    paidAmount: row.valor_pago.toFixed(2),
+    proposalId: row.proposta_id,
+    confirmedByUserId: row.confirmado_por_usuario_id,
+    unitSituationBefore: row.situacao_unidade_antes,
+    unitSituationAfter: row.situacao_unidade_depois,
+    source: row.origem,
+    notes: row.observacoes,
   }));
 }
 
 export async function createDebtSettlement(registro: RegistroQuitacaoDebito): Promise<void> {
-  await prisma.debtSettlement.create({
+  await prisma.quitacao_debito.create({
     data: {
-      debtId: registro.debtId,
-      unitId: registro.unitId,
-      settledAt: new Date(registro.settledAt),
-      paidAmount: decimalFromString(registro.paidAmount) ?? 0,
-      proposalId: registro.proposalId ?? null,
-      confirmedByUserId: registro.confirmedByUserId ?? null,
-      unitSituationBefore: registro.unitSituationBefore ?? null,
-      unitSituationAfter: registro.unitSituationAfter ?? null,
-      source: registro.source,
-      notes: registro.notes ?? null,
+      debito_id: registro.debtId,
+      unidade_id: registro.unitId,
+      quitado_em: new Date(registro.settledAt),
+      valor_pago: decimalFromString(registro.paidAmount) ?? 0,
+      proposta_id: registro.proposalId ?? null,
+      confirmado_por_usuario_id: registro.confirmedByUserId ?? null,
+      situacao_unidade_antes: registro.unitSituationBefore ?? null,
+      situacao_unidade_depois: registro.unitSituationAfter ?? null,
+      origem: registro.source,
+      observacoes: registro.notes ?? null,
     },
   });
 }

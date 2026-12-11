@@ -10,52 +10,52 @@ function texto(value: string | null | undefined): string | null {
 function encaminhamentoToData(item: EncaminhamentoJuridico) {
   return {
     id: item.id,
-    condominiumId: item.condominioId,
-    unitId: item.unidadeId,
-    userId: item.usuarioId,
-    referredAt: dateFromIsoDateTime(item.encaminhadoEm) ?? new Date(),
-    status: item.status,
-    lawyerName: item.advogadoResponsavel,
-    notes: texto(item.observacoes),
-    debtIdsJson: JSON.stringify(item.debitoIds ?? []),
-    contextSummary: texto(item.resumoContexto),
-    updatedAt: dateFromIsoDateTime(item.atualizadoEm) ?? new Date(),
-    updatedById: item.atualizadoPorId,
+    condominio_id: item.condominioId,
+    unidade_id: item.unidadeId,
+    usuario_id: item.usuarioId,
+    encaminhado_em: dateFromIsoDateTime(item.encaminhadoEm) ?? new Date(),
+    situacao: item.status,
+    advogado_responsavel: item.advogadoResponsavel,
+    observacoes: texto(item.observacoes),
+    debito_ids_json: JSON.stringify(item.debitoIds ?? []),
+    resumo_contexto: texto(item.resumoContexto),
+    atualizado_em: dateFromIsoDateTime(item.atualizadoEm) ?? new Date(),
+    atualizado_por_id: item.atualizadoPorId,
   };
 }
 
 function documentoToData(item: DocumentoJuridico) {
   return {
     id: item.id,
-    referralId: item.encaminhamentoId,
-    title: item.titulo,
-    description: texto(item.descricao),
-    fileReference: texto(item.referenciaArquivo),
-    registeredAt: dateFromIsoDateTime(item.registradoEm) ?? new Date(),
-    registeredById: item.registradoPorId,
+    encaminhamento_id: item.encaminhamentoId,
+    titulo: item.titulo,
+    descricao: texto(item.descricao),
+    referencia_arquivo: texto(item.referenciaArquivo),
+    registrado_em: dateFromIsoDateTime(item.registradoEm) ?? new Date(),
+    registrado_por_id: item.registradoPorId,
   };
 }
 
 export async function listLegalReferrals(): Promise<EncaminhamentoJuridico[]> {
-  const rows = await prisma.legalCaseReferral.findMany({
-    orderBy: [{ referredAt: "asc" }, { id: "asc" }],
+  const rows = await prisma.encaminhamento_juridico.findMany({
+    orderBy: [{ encaminhado_em: "asc" }, { id: "asc" }],
   });
   return rows.map(mapReferralToEncaminhamento);
 }
 
 export async function findLegalReferralById(id: string): Promise<EncaminhamentoJuridico | null> {
-  const row = await prisma.legalCaseReferral.findUnique({ where: { id } });
+  const row = await prisma.encaminhamento_juridico.findUnique({ where: { id } });
   return row ? mapReferralToEncaminhamento(row) : null;
 }
 
 export async function createLegalReferral(item: EncaminhamentoJuridico): Promise<EncaminhamentoJuridico> {
-  const row = await prisma.legalCaseReferral.create({ data: encaminhamentoToData(item) });
+  const row = await prisma.encaminhamento_juridico.create({ data: encaminhamentoToData(item) });
   return mapReferralToEncaminhamento(row);
 }
 
 export async function updateLegalReferral(item: EncaminhamentoJuridico): Promise<EncaminhamentoJuridico> {
   const data = encaminhamentoToData(item);
-  const row = await prisma.legalCaseReferral.update({
+  const row = await prisma.encaminhamento_juridico.update({
     where: { id: item.id },
     data: { ...data, id: undefined },
   });
@@ -63,25 +63,25 @@ export async function updateLegalReferral(item: EncaminhamentoJuridico): Promise
 }
 
 export async function deleteLegalReferralById(id: string): Promise<void> {
-  await prisma.legalCaseReferral.delete({ where: { id } });
+  await prisma.encaminhamento_juridico.delete({ where: { id } });
 }
 
 export async function listLegalDocuments(): Promise<DocumentoJuridico[]> {
-  const rows = await prisma.legalDocument.findMany({
-    orderBy: [{ registeredAt: "asc" }, { id: "asc" }],
+  const rows = await prisma.documento_juridico.findMany({
+    orderBy: [{ registrado_em: "asc" }, { id: "asc" }],
   });
   return rows.map(mapLegalDocToDocumento);
 }
 
 export async function listLegalDocumentsByReferral(referralId: string): Promise<DocumentoJuridico[]> {
-  const rows = await prisma.legalDocument.findMany({
-    where: { referralId },
-    orderBy: { registeredAt: "asc" },
+  const rows = await prisma.documento_juridico.findMany({
+    where: { encaminhamento_id: referralId },
+    orderBy: { registrado_em: "asc" },
   });
   return rows.map(mapLegalDocToDocumento);
 }
 
 export async function createLegalDocument(item: DocumentoJuridico): Promise<DocumentoJuridico> {
-  const row = await prisma.legalDocument.create({ data: documentoToData(item) });
+  const row = await prisma.documento_juridico.create({ data: documentoToData(item) });
   return mapLegalDocToDocumento(row);
 }

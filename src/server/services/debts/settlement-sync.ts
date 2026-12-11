@@ -45,7 +45,7 @@ export type SyncSettlementMeta = {
   source?: string;
 };
 
-function dataUltimoPagamentoConfirmadoProposta(proposalId: string, pagamentos: Awaited<ReturnType<typeof listAgreementPayments>>): string {
+function dataUltimoPagamentoConfirmadoProposta(proposalId: number, pagamentos: Awaited<ReturnType<typeof listAgreementPayments>>): string {
   let max = "";
   for (const item of pagamentos) {
     if (item.propostaId !== proposalId || item.confirmacao !== "Confirmado") continue;
@@ -179,30 +179,8 @@ export async function reavaliarQuitacaoESituacaoUnidade(
 
   if (transicao.tipo === "abrir") {
     await openDelinquencyPeriod(unitId, transicao.inicioEm, userId);
-    await writeAuditLog({
-      entity: "unit",
-      recordId: String(unitId),
-      action: "UPDATE",
-      previousData: "",
-      newData: JSON.stringify({ periodoInadimplencia: { inicioEm: transicao.inicioEm } }),
-      changedFields: "periodo_inadimplencia",
-      userId: userId ?? undefined,
-      ip: meta?.ip,
-      userAgent: meta?.userAgent,
-    });
   } else if (transicao.tipo === "fechar" && periodoAberto) {
     await closeDelinquencyPeriod(periodoAberto.id, transicao.fimEm, userId);
-    await writeAuditLog({
-      entity: "unit",
-      recordId: String(unitId),
-      action: "UPDATE",
-      previousData: JSON.stringify({ periodoId: periodoAberto.id, inicioEm: periodoAberto.inicioEm }),
-      newData: JSON.stringify({ fimEm: transicao.fimEm }),
-      changedFields: "periodo_inadimplencia",
-      userId: userId ?? undefined,
-      ip: meta?.ip,
-      userAgent: meta?.userAgent,
-    });
   }
 
   const unidadeAtualizada = (await findUnitById(unitId)) ?? unidade;

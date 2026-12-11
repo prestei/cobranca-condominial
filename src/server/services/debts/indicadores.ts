@@ -33,33 +33,18 @@ export type DebitoIndicadoresInput = {
 export type { DebitoIndicadores } from "@/shared/types/dashboard";
 import type { DebitoIndicadores } from "@/shared/types/dashboard";
 
-/** Chave para evitar somar o mesmo encargo duas vezes nos indicadores (ID externo ou id interno). */
-export function chaveUnicaIndicador(item: Pick<Debito, "id" | "identificadorExterno">): string {
-  const ext = item.identificadorExterno.trim();
-  if (ext) return `ext:${ext.toLocaleLowerCase("pt-BR")}`;
-  return `id:${item.id}`;
-}
-
-/** Soma `valorAtualizado` sem duplicar registros que representam o mesmo encargo. */
-export function somarValorAtualizadoSemDuplicata(itens: Debito[]): number {
-  const vistos = new Set<string>();
+/** Soma saldo persistido de cada registro do recorte (um valor por linha na base). */
+export function somarValorAtualizado(itens: Debito[]): number {
   let total = 0;
   for (const item of itens) {
-    const chave = chaveUnicaIndicador(item);
-    if (vistos.has(chave)) continue;
-    vistos.add(chave);
     total += persistedDebtBalanceAmount(item);
   }
   return total;
 }
 
-export function somarValorOriginalSemDuplicata(itens: Debito[]): number {
-  const vistos = new Set<string>();
+export function somarValorOriginal(itens: Debito[]): number {
   let total = 0;
   for (const item of itens) {
-    const chave = chaveUnicaIndicador(item);
-    if (vistos.has(chave)) continue;
-    vistos.add(chave);
     total += Number(item.valorOriginal) || 0;
   }
   return total;
@@ -80,14 +65,14 @@ export function calcularIndicadoresInadimplencia(input: DebitoIndicadoresInput):
   const emAbertoNaData = debitos.filter((item) => debitoAbertoNaData(item, dataBase));
   const diasNaBase = (item: Debito) => diasDeAtraso(item.dataVencimento, dataBase);
 
-  const totalOriginal = somarValorOriginalSemDuplicata(emAbertoNaData);
-  const totalAtualizado = somarValorAtualizadoSemDuplicata(emAbertoNaData);
-  const ateLimite = somarValorAtualizadoSemDuplicata(
+  const totalOriginal = somarValorOriginal(emAbertoNaData);
+  const totalAtualizado = somarValorAtualizado(emAbertoNaData);
+  const ateLimite = somarValorAtualizado(
     emAbertoNaData.filter(
       (item) => !isAboveDelinquencyTrackingLimit(diasNaBase(item), trackingDaysForDebt(item, input)),
     ),
   );
-  const acimaLimite = somarValorAtualizadoSemDuplicata(
+  const acimaLimite = somarValorAtualizado(
     emAbertoNaData.filter((item) =>
       isAboveDelinquencyTrackingLimit(diasNaBase(item), trackingDaysForDebt(item, input)),
     ),
@@ -103,7 +88,7 @@ export function calcularIndicadoresInadimplencia(input: DebitoIndicadoresInput):
   const vencidosNoMes = yearMonth
     ? emAbertoNaData.filter((item) => yearMonthFromIso(item.dataVencimento) === yearMonth)
     : [];
-  const valorVencidoNaoPagoPeriodo = somarValorOriginalSemDuplicata(vencidosNoMes);
+  const valorVencidoNaoPagoPeriodo = somarValorOriginal(vencidosNoMes);
   const condominiosNoRecorte =
     input.condominiosNoRecorte ??
     input.catalog?.condominios.filter((item) => emAbertoNaData.some((debito) => debito.condominioId === item.id)) ??

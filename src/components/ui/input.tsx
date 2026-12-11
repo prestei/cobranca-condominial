@@ -525,12 +525,22 @@ type FormFieldProps = {
   /** Id do rótulo para `aria-labelledby` em grupos (ex.: IconChoiceGroup). */
   labelId?: string;
   required?: boolean;
+  description?: string;
   error?: string;
   children: ReactNode;
   className?: string;
 };
 
-export function FormField({ label, htmlFor, labelId, required, error, children, className }: FormFieldProps) {
+export function FormField({
+  label,
+  htmlFor,
+  labelId,
+  required,
+  description,
+  error,
+  children,
+  className,
+}: FormFieldProps) {
   const invalid = Boolean(error);
   const generatedLabelId = useId();
   const resolvedLabelId = labelId ?? (htmlFor ? undefined : generatedLabelId);
@@ -546,6 +556,7 @@ export function FormField({ label, htmlFor, labelId, required, error, children, 
         {required ? <span className="text-status-critical"> *</span> : null}
       </label>
       {children}
+      {description ? <p className="text-body-sm text-on-surface-variant">{description}</p> : null}
       {error ? <p className="text-body-sm leading-none text-status-critical">{error}</p> : null}
     </div>
   );

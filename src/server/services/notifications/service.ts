@@ -390,8 +390,8 @@ async function notificacoesVisiveisAgrupadas(userId: number): Promise<Notificaca
             item.entidadeTipo === "negotiation_proposal" &&
             (item.evento === "acordo_etapa_pendente" || item.evento === "acordo_etapa_lembrete"),
         )
-        .map((item) => item.registroId.trim())
-        .filter(Boolean),
+        .map((item) => Number(item.registroId.trim()))
+        .filter((id) => Number.isFinite(id) && id > 0),
     ),
   ];
   const propostas = await listNegotiationProposalsByIds(propostaIds);

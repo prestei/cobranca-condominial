@@ -5,19 +5,7 @@ import {
   type Debito,
 } from "@/data/catalogo";
 import { issuedAmountForMonth, yearMonthFromIso } from "@/lib/condominios/issued-amounts";
-
-function somarValorOriginalVencido(itens: Debito[]): number {
-  const vistos = new Set<string>();
-  let total = 0;
-  for (const item of itens) {
-    const ext = item.identificadorExterno.trim();
-    const chave = ext ? `ext:${ext.toLocaleLowerCase("pt-BR")}` : `id:${item.id}`;
-    if (vistos.has(chave)) continue;
-    vistos.add(chave);
-    total += Number(item.valorOriginal) || 0;
-  }
-  return total;
-}
+import { somarValorOriginal } from "@/lib/debitos/indicadores";
 
 export type PercentuaisInadimplenciaCondominio = {
   unidadesDevedoras: number;
@@ -88,6 +76,6 @@ export function percentuaisInadimplenciaCondominio(
     unidadesTotal: unidadesTotalCondominio,
     percentualUnidades: percentualInadimplenciaUnidades(unidadesDevedoras, unidadesTotalCondominio),
     percentualValor:
-      emitido == null ? null : percentualInadimplenciaValor(somarValorOriginalVencido(vencidosNoMes), emitido),
+      emitido == null ? null : percentualInadimplenciaValor(somarValorOriginal(vencidosNoMes), emitido),
   };
 }

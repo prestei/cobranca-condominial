@@ -5,28 +5,24 @@ type PgClient = Prisma.TransactionClient | typeof prisma;
 
 /** Tabelas com SERIAL `id` preenchido via upsert/createMany com ID explícito. */
 export const OPERATIONAL_INCREMENT_TABLES = [
-  "role",
-  "user",
-  "condominium",
-  "unit",
-  "responsible_party",
-  "unit_responsible_party",
-  "debt",
-  "import",
-  "audit_log",
-  "collection_assignment",
-  "internal_notification",
-  "notification_failure",
+  "cargo",
+  "usuario",
+  "condominio",
+  "unidade",
+  "responsavel",
+  "unidade_responsavel",
+  "debito",
+  "importacao",
+  "log_auditoria",
+  "atribuicao_cobranca",
+  "notificacao_interna",
+  "falha_notificacao",
 ] as const;
 
 export type OperationalIncrementTable = (typeof OPERATIONAL_INCREMENT_TABLES)[number];
 
-function tableSqlName(table: OperationalIncrementTable): string {
-  return table === "user" ? `"user"` : table;
-}
-
 function pgSerialSequenceName(table: OperationalIncrementTable): string {
-  return table === "user" ? "user_id_seq" : `${table}_id_seq`;
+  return `${table}_id_seq`;
 }
 
 /** Garante sequence + DEFAULT em ambientes legados (001_schema sem SERIAL). */
@@ -35,25 +31,22 @@ export async function ensurePgAutoIncrementSequence(
   table: OperationalIncrementTable,
   column = "id",
 ): Promise<void> {
-  const tableSql = tableSqlName(table);
-  const seqTable = table === "user" ? "user" : table;
   const seqName = pgSerialSequenceName(table);
 
   const rows = await client.$queryRawUnsafe<Array<{ seq: string | null }>>(
     `SELECT pg_get_serial_sequence($1, $2) AS seq`,
-    seqTable,
+    table,
     column,
   );
   if (rows[0]?.seq) return;
 
-  // Nomes vêm só de OPERATIONAL_INCREMENT_TABLES (whitelist).
   await client.$executeRawUnsafe(`CREATE SEQUENCE IF NOT EXISTS ${seqName}`);
-  await client.$executeRawUnsafe(`ALTER SEQUENCE ${seqName} OWNED BY ${tableSql}.${column}`);
+  await client.$executeRawUnsafe(`ALTER SEQUENCE ${seqName} OWNED BY ${table}.${column}`);
   await client.$executeRawUnsafe(
-    `SELECT setval('${seqName}', GREATEST(COALESCE((SELECT MAX(${column}) FROM ${tableSql}), 1), 1))`,
+    `SELECT setval('${seqName}', GREATEST(COALESCE((SELECT MAX(${column}) FROM ${table}), 1), 1))`,
   );
   await client.$executeRawUnsafe(
-    `ALTER TABLE ${tableSql} ALTER COLUMN ${column} SET DEFAULT nextval('${seqName}')`,
+    `ALTER TABLE ${table} ALTER COLUMN ${column} SET DEFAULT nextval('${seqName}')`,
   );
 }
 
@@ -64,15 +57,13 @@ export async function bumpPgAutoIncrementSequence(
   column = "id",
 ): Promise<void> {
   await ensurePgAutoIncrementSequence(client, table, column);
-  const tableSql = tableSqlName(table);
-  const seqTable = table === "user" ? "user" : table;
   await client.$executeRawUnsafe(
     `SELECT setval(
        pg_get_serial_sequence($1, $2),
-       GREATEST(COALESCE((SELECT MAX(${column}) FROM ${tableSql}), 1), 1),
+       GREATEST(COALESCE((SELECT MAX(${column}) FROM ${table}), 1), 1),
        true
      )`,
-    seqTable,
+    table,
     column,
   );
 }

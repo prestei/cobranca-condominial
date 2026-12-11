@@ -11,30 +11,30 @@ function texto(value: string | null | undefined): string | null {
 function condominioToCreateData(item: Condominio) {
   return {
     id: item.id,
-    name: item.nome,
-    externalId: texto(item.identificadorExterno),
-    status: item.status === "Inativo" ? "Inativo" : "Ativo",
-    lawyersJson: JSON.stringify(item.advogados ?? []),
-    administrator: texto(item.administradora),
-    state: texto(item.estado),
-    city: texto(item.cidade),
-    zipCode: texto(item.cep),
-    street: texto(item.logradouro),
-    number: texto(item.numero),
-    complement: texto(item.complemento),
-    notes: texto(item.observacao),
-    delinquencyTrackingDays: item.delinquencyTrackingDays,
-    issuedAmountsJson: serializeIssuedAmountsJson(item.issuedAmountsByMonth),
+    nome: item.nome,
+    identificador_externo: texto(item.identificadorExterno),
+    situacao: item.status === "Inativo" ? "Inativo" : "Ativo",
+    advogados_json: JSON.stringify(item.advogados ?? []),
+    administradora: texto(item.administradora),
+    estado: texto(item.estado),
+    cidade: texto(item.cidade),
+    cep: texto(item.cep),
+    logradouro: texto(item.logradouro),
+    numero: texto(item.numero),
+    complemento: texto(item.complemento),
+    observacao: texto(item.observacao),
+    dias_rastreamento_inadimplencia: item.delinquencyTrackingDays,
+    valores_emitidos_json: serializeIssuedAmountsJson(item.issuedAmountsByMonth),
   };
 }
 
 export async function listCondominiums(): Promise<Condominio[]> {
-  const rows = await prisma.condominium.findMany({ orderBy: { id: "asc" } });
+  const rows = await prisma.condominio.findMany({ orderBy: { id: "asc" } });
   return rows.map(mapCondominiumToCondominio);
 }
 
 export async function findCondominiumById(id: number): Promise<Condominio | null> {
-  const row = await prisma.condominium.findUnique({ where: { id } });
+  const row = await prisma.condominio.findUnique({ where: { id } });
   return row ? mapCondominiumToCondominio(row) : null;
 }
 
@@ -44,68 +44,68 @@ export async function condominiumExternalIdExists(
 ): Promise<boolean> {
   const chave = externalId.trim().toLocaleLowerCase("pt-BR");
   if (!chave) return false;
-  const rows = await prisma.condominium.findMany({
+  const rows = await prisma.condominio.findMany({
     where: excludeId !== null ? { NOT: { id: excludeId } } : undefined,
-    select: { id: true, externalId: true },
+    select: { id: true, identificador_externo: true },
   });
   return rows.some(
-    (row) => (row.externalId ?? "").trim().toLocaleLowerCase("pt-BR") === chave,
+    (row) => (row.identificador_externo ?? "").trim().toLocaleLowerCase("pt-BR") === chave,
   );
 }
 
 export async function nextCondominiumId(): Promise<number> {
-  const agg = await prisma.condominium.aggregate({ _max: { id: true } });
+  const agg = await prisma.condominio.aggregate({ _max: { id: true } });
   return (agg._max.id ?? 0) + 1;
 }
 
 export async function createCondominium(item: Condominio): Promise<Condominio> {
-  const row = await prisma.condominium.create({ data: condominioToCreateData(item) });
+  const row = await prisma.condominio.create({ data: condominioToCreateData(item) });
   return mapCondominiumToCondominio(row);
 }
 
 export async function updateCondominium(item: Condominio): Promise<Condominio> {
   const base = condominioToCreateData(item);
-  const row = await prisma.condominium.update({
+  const row = await prisma.condominio.update({
     where: { id: item.id },
     data: {
-      name: base.name,
-      externalId: base.externalId,
-      status: base.status,
-      lawyersJson: base.lawyersJson,
-      administrator: base.administrator,
-      state: base.state,
-      city: base.city,
-      zipCode: base.zipCode,
-      street: base.street,
-      number: base.number,
-      complement: base.complement,
-      notes: base.notes,
-      delinquencyTrackingDays: base.delinquencyTrackingDays,
-      issuedAmountsJson: base.issuedAmountsJson,
+      nome: base.nome,
+      identificador_externo: base.identificador_externo,
+      situacao: base.situacao,
+      advogados_json: base.advogados_json,
+      administradora: base.administradora,
+      estado: base.estado,
+      cidade: base.cidade,
+      cep: base.cep,
+      logradouro: base.logradouro,
+      numero: base.numero,
+      complemento: base.complemento,
+      observacao: base.observacao,
+      dias_rastreamento_inadimplencia: base.dias_rastreamento_inadimplencia,
+      valores_emitidos_json: base.valores_emitidos_json,
     },
   });
   return mapCondominiumToCondominio(row);
 }
 
 export async function deleteCondominium(id: number): Promise<void> {
-  await prisma.condominium.delete({ where: { id } });
+  await prisma.condominio.delete({ where: { id } });
 }
 
 /** Verifica vínculos operacionais que impedem exclusão física. */
 export async function condominiumHasOperationalHistory(condominiumId: number): Promise<boolean> {
-  const unitIds = await prisma.unit.findMany({
-    where: { condominiumId },
+  const unitIds = await prisma.unidade.findMany({
+    where: { condominio_id: condominiumId },
     select: { id: true },
   });
   if (unitIds.length === 0) {
-    const debtCount = await prisma.debt.count({ where: { condominiumId } });
+    const debtCount = await prisma.debito.count({ where: { condominio_id: condominiumId } });
     return debtCount > 0;
   }
   const ids = unitIds.map((u) => u.id);
   const [debts, tickets, assignments] = await Promise.all([
-    prisma.debt.count({ where: { condominiumId } }),
-    prisma.serviceTicket.count({ where: { unitId: { in: ids } } }),
-    prisma.collectionAssignment.count({ where: { unitId: { in: ids } } }),
+    prisma.debito.count({ where: { condominio_id: condominiumId } }),
+    prisma.atendimento.count({ where: { unidade_id: { in: ids } } }),
+    prisma.atribuicao_cobranca.count({ where: { unidade_id: { in: ids } } }),
   ]);
   return unitIds.length > 0 || debts > 0 || tickets > 0 || assignments > 0;
 }

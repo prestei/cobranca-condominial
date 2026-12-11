@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Icon } from "@/components/ui/icon";
 import { SkeletonTimeline } from "@/components/ui/skeleton";
 import { formatarData, formatarMoeda } from "@/data/catalogo";
+import { rotuloEhDebitosVinculados } from "@/shared/lib/debitos-vinculados-historico";
 import type { EventoHistoricoUnidade, HistoricoUnidadeReferencia } from "@/shared/types/historico-unidade";
 
 const rotuloTipo: Record<EventoHistoricoUnidade["tipo"], string> = {
@@ -118,9 +119,10 @@ function eventosDaSecao(eventos: EventoHistoricoUnidade[], secao?: "debito" | "a
 function partesTextoHistorico(texto: string | undefined): string[] {
   if (!texto?.trim()) return [];
   return texto
-    .split(/\s*·\s*/)
+    .split(/\n|\s*·\s*/)
     .map((parte) => parte.trim())
-    .filter(Boolean);
+    .filter(Boolean)
+    .filter((parte) => !parte.startsWith("[[sync:proposta:"));
 }
 
 /** Troca travessão por ponto médio na cópia exibida ao operador (dados da API podem manter —). */
@@ -188,12 +190,12 @@ function normalizarParteDetalhe(
 ): { tipo: "linha"; rotulo: string; valor: string } | { tipo: "nota"; texto: string } | null {
   const par = parseRotuloValor(parte);
   if (par) {
+    if (rotuloEhDebitosVinculados(par.rotulo)) {
+      return null;
+    }
     let valor = par.valor;
     if (par.rotulo.toLowerCase() === "proposta" || valor.includes("mock-neg-")) {
       valor = encurtarTextoLongo(valor);
-    }
-    if (par.rotulo.toLowerCase() === "débitos") {
-      return { tipo: "linha", rotulo: "Débitos vinculados", valor: valor.replace(/,/g, ", ") };
     }
     return { tipo: "linha", rotulo: par.rotulo, valor };
   }

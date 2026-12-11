@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, Suspense } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { FormEvent } from "react";
 import {
   ImportacaoWizardSheet,
   type ImportacaoWizardHandle,
 } from "@/components/importacao-wizard/importacao-wizard-sheet";
+import type { AlteracaoInlineRelatorioDebito } from "@/components/debitos/inadimplencia-relatorio-edicao-inline";
 import {
   agruparDebitosPorCondominio,
   InadimplenciaPorCondominioLista,
@@ -55,7 +56,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
-import { PercentuaisInadimplenciaGlossario } from "@/components/debitos/percentuais-inadimplencia-glossario";
 import { ValorEmitidoCampo } from "@/components/debitos/valor-emitido-campo";
 import { FilterBar } from "@/components/ui/filter-bar";
 import { FiltrosSection } from "@/components/ui/filtros-section";
@@ -125,7 +125,6 @@ import { useCadastros, useCadastrosStatus } from "@/context/cadastros-context";
 import { usePermissao } from "@/hooks/use-permissao";
 import { calcularIndicadoresInadimplencia } from "@/lib/debitos/indicadores";
 import { yearMonthFromIso } from "@/lib/condominios/issued-amounts";
-import { formatarPercentualInadimplencia } from "@/lib/debitos/percentual-inadimplencia";
 import {
   colunasExportacaoRecorte,
   contextoCobrancaUnidade,
@@ -148,6 +147,7 @@ import {
   componentesComposicaoDebito,
   vencimentoComposicaoDebito,
 } from "@/lib/minutas/composicao-anexo-debitos";
+import { corpoAtualizacaoDebito } from "@/lib/debitos/corpo-atualizacao-debito";
 import { aplicarMascaraMoedaPtBr } from "@/lib/moeda-input";
 
 const etapas = ["Identificação", "Valores e acréscimos", "Pagamento"] as const;
@@ -192,34 +192,6 @@ function aplicarMascaraReferenciaMesAno(valor: string): string {
   const digitos = valor.replace(/\D/g, "").slice(0, 6);
   if (digitos.length <= 2) return digitos;
   return `${digitos.slice(0, 2)}/${digitos.slice(2)}`;
-}
-
-function corpoAtualizacaoDebito(
-  item: Debito,
-  extra?: { situacaoInadimplencia?: string; justificativaPrescricao?: string },
-) {
-  const canon = (value: string) => (value ?? "").trim().replace(",", ".");
-  return {
-    condominioId: item.condominioId,
-    unidadeId: item.unidadeId,
-    referencia: item.referencia,
-    descricao: item.descricao ?? "",
-    dataVencimento: item.dataVencimento,
-    valor: canon(item.valor),
-    valorOriginal: canon(item.valorOriginal),
-    multa: canon(item.multa),
-    juros: canon(item.juros),
-    correcao: canon(item.correcao),
-    honorarios: canon(item.honorarios),
-    valorAtualizado: canon(item.valorAtualizado),
-    status: item.status,
-    dataPagamento: item.dataPagamento ?? "",
-    valorPago: canon(item.valorPago),
-    origem: item.origem ?? "",
-    identificadorExterno: item.identificadorExterno ?? "",
-    situacaoInadimplencia: extra?.situacaoInadimplencia ?? situacaoInadimplenciaDebito(item),
-    justificativaPrescricao: extra?.justificativaPrescricao ?? item.justificativaPrescricao ?? "",
-  };
 }
 
 function percentual(valor: number) {
@@ -290,6 +262,8 @@ function DebitosPage() {
   const { pode } = usePermissao();
   const { abrir: abrirAgendar } = useAgendarAtendimento();
   const podeImportar = pode("importacoes", "criar");
+  const podeEditarDebitos = pode("debitos", "editar");
+  const podeExcluirDebitos = pode("debitos", "excluir");
   const formId = useId();
   const importacaoWizardRef = useRef<ImportacaoWizardHandle>(null);
   const cadastros = useCadastros();
@@ -672,8 +646,6 @@ function DebitosPage() {
   const ateLimite = indicadores.ateLimite;
   const acimaLimite = indicadores.acimaLimite;
   const unidadesDevedoras = indicadores.unidadesDevedoras;
-  const percentualUnidades = indicadores.percentualUnidades;
-  const percentualValor = indicadores.percentualValor;
   const yearMonthDataBase = yearMonthFromIso(appliedDataBase) ?? appliedDataBase.slice(0, 7);
   const percentualValorAcima =
     totalAtualizado > 0 ? (acimaLimite / totalAtualizado) * 100 : null;
@@ -986,10 +958,16 @@ function DebitosPage() {
   function acoes(item: Debito) {
     const lista = [];
     if (pode("atendimentos", "criar")) {
-      lista.push({ label: "Iniciar atendimento", icon: ClipboardList, onSelect: () => iniciarAtendimento(item) });
+      lista.push({
+        label: "Iniciar atendimento",
+        icon: ClipboardList,
+        escopo: "unidade",
+        onSelect: () => iniciarAtendimento(item),
+      });
       lista.push({
         label: "Agendar atendimento",
         icon: CalendarClock,
+        escopo: "unidade",
         onSelect: () =>
           abrirAgendar({
             unidadeId: item.unidadeId,
@@ -1019,6 +997,7 @@ function DebitosPage() {
         lista.push({
           label: "Confirmar unidade quitada",
           icon: CheckCircle2,
+          escopo: "unidade",
           onSelect: () => void confirmarQuitacaoUnidade(item),
         });
       }
@@ -1280,6 +1259,78 @@ function DebitosPage() {
     }
   }
 
+  const salvarEdicoesInlineRelatorio = useCallback(
+    async (alteracoes: AlteracaoInlineRelatorioDebito[]) => {
+      try {
+        for (const { debitoId, debito } of alteracoes) {
+          const body = corpoAtualizacaoDebito(debito);
+          const response = await fetch(`/api/debitos/${debitoId}`, {
+            method: "PATCH",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+          });
+          if (!response.ok) {
+            toast({ variant: "error", title: "Não foi possível salvar." });
+            return false;
+          }
+        }
+        await recarregarDebitosDoServidor();
+        toast({ variant: "success", title: "Salvo com sucesso." });
+        return true;
+      } catch {
+        toast({ variant: "error", title: "Não foi possível salvar." });
+        return false;
+      }
+    },
+    [toast],
+  );
+
+  const excluirDebitoInlineRelatorio = useCallback(
+    async (item: Debito) => {
+      try {
+        const response = await fetch(`/api/debitos/${item.id}`, {
+          method: "DELETE",
+          credentials: "same-origin",
+        });
+        if (!response.ok) {
+          toast({ variant: "error", title: "Não foi possível excluir." });
+          return false;
+        }
+        if (editingId === item.id) {
+          setSheetOpen(false);
+          setLeaveConfirmOpen(false);
+        }
+        await recarregarDebitosDoServidor();
+        toast({ variant: "success", title: "Excluído com sucesso." });
+        return true;
+      } catch {
+        toast({ variant: "error", title: "Não foi possível excluir." });
+        return false;
+      }
+    },
+    [editingId, toast],
+  );
+
+  const edicaoInlineRelatorio = useMemo(
+    () =>
+      podeEditarDebitos && usarRelatorioCondominio
+        ? {
+            debitos: visibleComRe,
+            onSalvar: salvarEdicoesInlineRelatorio,
+          }
+        : undefined,
+    [podeEditarDebitos, salvarEdicoesInlineRelatorio, usarRelatorioCondominio, visibleComRe],
+  );
+
+  const excluirDebitoRelatorio = useMemo(
+    () =>
+      podeExcluirDebitos && usarRelatorioCondominio
+        ? { onExcluir: excluirDebitoInlineRelatorio }
+        : undefined,
+    [podeExcluirDebitos, excluirDebitoInlineRelatorio, usarRelatorioCondominio],
+  );
+
   const desktopTableCondominio = (
     <InadimplenciaPorCondominioLista
       condominios={gruposCondominio}
@@ -1288,6 +1339,8 @@ function DebitosPage() {
       dataBase={appliedDataBase}
       variante="desktop"
       descricaoPrazoCondominio={descricaoPrazoCondominio}
+      edicaoInline={edicaoInlineRelatorio}
+      excluirDebito={excluirDebitoRelatorio}
     />
   );
 
@@ -1299,6 +1352,8 @@ function DebitosPage() {
       dataBase={appliedDataBase}
       variante="mobile"
       descricaoPrazoCondominio={descricaoPrazoCondominio}
+      edicaoInline={edicaoInlineRelatorio}
+      excluirDebito={excluirDebitoRelatorio}
     />
   );
 
@@ -1317,37 +1372,34 @@ function DebitosPage() {
           ) : undefined
         }
       />
-      {!paginaCarregando ? (
+      {!paginaCarregando && condominioFiltrado ? (
         <div className="px-md min-[768px]:px-8">
-          {condominioFiltrado ? (
-            <div className="mt-sm">
-              <ValorEmitidoCampo
-                condominio={condominioFiltrado}
-                yearMonth={yearMonthFromIso(dataBase || appliedDataBase) ?? yearMonthDataBase}
-                disabled={!pode("condominios", "editar")}
-                onSave={async (issuedAmount) => {
-                  const yearMonth = yearMonthFromIso(dataBase || appliedDataBase) ?? yearMonthDataBase;
-                  const response = await fetch(`/api/condominios/${condominioFiltrado.id}`, {
-                    method: "PATCH",
-                    credentials: "same-origin",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ yearMonth, issuedAmount }),
+          <div className="mt-sm">
+            <ValorEmitidoCampo
+              condominio={condominioFiltrado}
+              yearMonth={yearMonthFromIso(dataBase || appliedDataBase) ?? yearMonthDataBase}
+              disabled={!pode("condominios", "editar")}
+              onSave={async (issuedAmount) => {
+                const yearMonth = yearMonthFromIso(dataBase || appliedDataBase) ?? yearMonthDataBase;
+                const response = await fetch(`/api/condominios/${condominioFiltrado.id}`, {
+                  method: "PATCH",
+                  credentials: "same-origin",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ yearMonth, issuedAmount }),
+                });
+                const body = (await response.json()) as { error?: string };
+                if (!response.ok) {
+                  toast({
+                    variant: "error",
+                    title: "Não foi possível gravar o valor emitido",
+                    description: body.error ?? "Tente novamente.",
                   });
-                  const body = (await response.json()) as { error?: string };
-                  if (!response.ok) {
-                    toast({
-                      variant: "error",
-                      title: "Não foi possível gravar o valor emitido",
-                      description: body.error ?? "Tente novamente.",
-                    });
-                    return;
-                  }
-                  await refetch();
-                }}
-              />
-            </div>
-          ) : null}
-          <PercentuaisInadimplenciaGlossario className="mt-sm" />
+                  return;
+                }
+                await refetch();
+              }}
+            />
+          </div>
         </div>
       ) : null}
       <PageContent>
@@ -1361,18 +1413,6 @@ function DebitosPage() {
             <KpiMobileCard rotulo="Valor atualizado" valor={moeda(totalAtualizado)} icon={Wallet} />
             <KpiMobileCard rotulo={rotuloDentroPrazo} valor={moeda(ateLimite)} icon={Clock} />
             <KpiMobileCard rotulo={rotuloAcimaPrazo} valor={moeda(acimaLimite)} icon={Scale} />
-            <KpiMobileCard
-              rotulo="% de inadimplência (valor)"
-              valor={formatarPercentualInadimplencia(percentualValor)}
-              icon={Percent}
-              detalhe="Vencido e não pago ÷ emitido no mês da data-base"
-            />
-            <KpiMobileCard
-              rotulo="% de inadimplência (unidades)"
-              valor={formatarPercentualInadimplencia(percentualUnidades)}
-              icon={Building2}
-              detalhe={`${unidadesDevedoras} de ${unidadesCarteira} unidades com débito vencido`}
-            />
           </div>
           <div className="hidden grid-cols-1 gap-md min-[768px]:grid min-[768px]:grid-cols-2 min-[1024px]:grid-cols-4">
             <CardMetric
@@ -1402,22 +1442,6 @@ function DebitosPage() {
               icon={<Icon icon={Scale} size="md" className="text-status-critical" />}
               rotulo={rotuloAcimaPrazo}
               valor={moeda(acimaLimite)}
-            />
-            <CardMetric
-              accent="brass"
-              iconClassName="bg-gold-subtle text-brass"
-              icon={<Icon icon={Percent} size="md" className="text-brass" />}
-              rotulo="% de inadimplência (valor)"
-              valor={formatarPercentualInadimplencia(percentualValor)}
-              detalhe="Vencido e não pago ÷ valor total emitido no mesmo período × 100"
-            />
-            <CardMetric
-              accent="primary"
-              iconClassName="bg-primary-fixed/50 text-primary-container"
-              icon={<Icon icon={Building2} size="md" className="text-primary-container" />}
-              rotulo="% de inadimplência (unidades)"
-              valor={formatarPercentualInadimplencia(percentualUnidades)}
-              detalhe={`${unidadesDevedoras} de ${unidadesCarteira} unidades com débito vencido`}
             />
           </div>
         </section>

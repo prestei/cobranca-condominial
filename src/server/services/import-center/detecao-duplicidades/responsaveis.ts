@@ -72,12 +72,3 @@ export function detectarDuplicidadeResponsavel(
 
   return semCorrespondencia();
 }
-
-export function chaveDuplicidadeResponsavelNoArquivo(payload: ResponsavelImportDetecao): string {
-  const doc = chaveDocumentoResponsavel(payload.cpfCnpj);
-  if (doc) return `doc:${doc}`;
-  const ext = payload.identificadorExterno?.trim();
-  if (ext) return `ext:${ext.toLocaleLowerCase("pt-BR")}`;
-  const nome = chaveNomeNormalizado(payload.nome);
-  return `nome:${nome ?? payload.nome.trim()}`;
-}

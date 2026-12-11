@@ -60,7 +60,7 @@ function resolverContexto<TPayload, TContexto>(
 }
 
 /**
- * Processamento central: leitura → parse/normalização do adaptador → validação → duplicidades → conferência.
+ * Processamento central: leitura → parse/normalização do adaptador → validação → conferência.
  * Não persiste linhas importadas. A gravação ocorre só em `persistencia.ts` após aprovação.
  */
 export async function processarArquivoImportacao<TPayload, TContexto>(

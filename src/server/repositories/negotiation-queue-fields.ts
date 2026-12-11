@@ -14,26 +14,26 @@ export function negotiationQueueFields(
   item: NegotiationQueueSource,
   options?: { clearWhenEmpty?: boolean },
 ): {
-  negotiationQueueAt?: Date | null;
-  negotiationQueueByUserId?: number | null;
+  fila_negociacao_em?: Date | null;
+  fila_negociacao_por_usuario_id?: number | null;
 } {
   const result: {
-    negotiationQueueAt?: Date | null;
-    negotiationQueueByUserId?: number | null;
+    fila_negociacao_em?: Date | null;
+    fila_negociacao_por_usuario_id?: number | null;
   } = {};
 
   const em = item.filaNegociacaoEm?.trim() ?? "";
   if (em) {
     const parsed = dateFromIsoDateTime(em);
-    if (parsed) result.negotiationQueueAt = parsed;
+    if (parsed) result.fila_negociacao_em = parsed;
   } else if (options?.clearWhenEmpty) {
-    result.negotiationQueueAt = null;
+    result.fila_negociacao_em = null;
   }
 
   if (item.filaNegociacaoPorId != null) {
-    result.negotiationQueueByUserId = item.filaNegociacaoPorId;
+    result.fila_negociacao_por_usuario_id = item.filaNegociacaoPorId;
   } else if (options?.clearWhenEmpty) {
-    result.negotiationQueueByUserId = null;
+    result.fila_negociacao_por_usuario_id = null;
   }
 
   return result;

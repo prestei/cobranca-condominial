@@ -6,6 +6,10 @@ import {
   type PropostaNegociacao,
 } from "@/data/catalogo";
 import { emptyAgreementPipelineFields } from "@/shared/lib/agreement-pipeline";
+import {
+  mensagemBloqueioNovaProposta,
+  propostaBloqueandoNovaNaUnidade,
+} from "@/shared/lib/proposta-helpers";
 import { emitirNotificacaoEtapaAcordoPendente } from "@/lib/notificacoes/agreement-pipeline-alerts";
 import { emitirNotificacaoPropostaAtualizada } from "@/lib/notificacoes/negotiation-proposal-alerts";
 import { loadCadastrosForScope } from "@/lib/db/cadastros-scope";
@@ -44,10 +48,7 @@ import { encerrarCarteiraVigente } from "@/lib/atendimentos/wallet";
 import { restaurarCarteiraAposRecusaNegociacao } from "@/lib/atendimentos/wallet";
 import { formalizarFinanceiroNegociacao } from "@/lib/debitos/negotiation-financial-sync";
 import { reavaliarQuitacaoESituacaoUnidade } from "@/lib/debitos/settlement-sync";
-import {
-  registrarAtendimentoEspelhoProposta,
-  registrarAtendimentoEspelhoStatusProposta,
-} from "@/lib/negociacoes/atendimento-sync";
+export { parsePropostaNegociacaoId } from "@/lib/api/parse-proposta-id";
 
 export class PropostaNegociacaoServiceError extends Error {
   constructor(
@@ -234,16 +235,16 @@ async function validarDebitos(unidadeId: number, debitoIds: number[]) {
   if (!Array.isArray(debitoIds) || debitoIds.length === 0) {
     throw new PropostaNegociacaoServiceError("Selecione ao menos um débito vinculado à proposta.", 400);
   }
-  const idsUnicos = [...new Set(debitoIds.filter((id) => Number.isFinite(id) && id > 0))];
-  if (idsUnicos.length === 0) {
+  const idsInformados = [...new Set(debitoIds.filter((id) => Number.isFinite(id) && id > 0))];
+  if (idsInformados.length === 0) {
     throw new PropostaNegociacaoServiceError("Débitos inválidos.", 400);
   }
   const debitos = [];
-  for (const id of idsUnicos) {
+  const idsUnicos: number[] = [];
+  for (const id of idsInformados) {
     const debito = await findDebtById(id);
-    if (!debito) {
-      throw new PropostaNegociacaoServiceError(`Débito ${id} não encontrado.`, 400);
-    }
+    // Débito removido (import/limpeza): ignora e segue com os que ainda existem.
+    if (!debito) continue;
     if (debito.unidadeId !== unidadeId) {
       throw new PropostaNegociacaoServiceError("Todos os débitos devem pertencer à mesma unidade.", 400);
     }
@@ -254,6 +255,13 @@ async function validarDebitos(unidadeId: number, debitoIds: number[]) {
       );
     }
     debitos.push(debito);
+    idsUnicos.push(id);
+  }
+  if (debitos.length === 0) {
+    throw new PropostaNegociacaoServiceError(
+      "Nenhum dos débitos vinculados existe mais. Selecione débitos válidos da unidade.",
+      400,
+    );
   }
   return { idsUnicos, debitos };
 }
@@ -347,7 +355,7 @@ export async function listarPropostasNegociacao(
   return [...lista].sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
 }
 
-export async function obterPropostaNegociacao(userId: number, id: string): Promise<PropostaNegociacao> {
+export async function obterPropostaNegociacao(userId: number, id: number): Promise<PropostaNegociacao> {
   const proposta = await findNegotiationProposalById(id);
   if (!proposta) {
     throw new PropostaNegociacaoServiceError("Proposta não encontrada.", 404);
@@ -356,7 +364,7 @@ export async function obterPropostaNegociacao(userId: number, id: string): Promi
   return proposta;
 }
 
-export async function obterPropostaNegociacaoDetalhe(userId: number, id: string): Promise<PropostaNegociacaoDetalhe> {
+export async function obterPropostaNegociacaoDetalhe(userId: number, id: number): Promise<PropostaNegociacaoDetalhe> {
   const proposta = await obterPropostaNegociacao(userId, id);
   return montarDetalheProposta(proposta);
 }
@@ -371,11 +379,18 @@ export async function criarPropostaNegociacao(
   await assertUnidadeNoEscopo(userId, input.unidadeId, input.condominioId);
   await assertCarteiraParaRegistrar(userId, input.unidadeId);
 
+  const propostaAtiva = propostaBloqueandoNovaNaUnidade(
+    await listNegotiationProposals(),
+    input.unidadeId,
+  );
+  if (propostaAtiva) {
+    throw new PropostaNegociacaoServiceError(mensagemBloqueioNovaProposta(propostaAtiva), 409);
+  }
+
   const { advogadoId } = await carregarRegraAdvogadoResponsavel(input.condominioId);
 
   const criadoEm = agoraIso();
-  const registro: PropostaNegociacao = {
-    id: crypto.randomUUID(),
+  const registro: Omit<PropostaNegociacao, "id"> = {
     condominioId: input.condominioId,
     unidadeId: input.unidadeId,
     usuarioId: userId,
@@ -406,10 +421,9 @@ export async function criarPropostaNegociacao(
 
   const criada = await createNegotiationProposal(registro);
   invalidateServiceContextCache();
-  await registrarAtendimentoEspelhoProposta(userId, criada, "criada", meta);
   await writeAuditLog({
     entity: "negotiation_proposal",
-    recordId: criada.id,
+    recordId: String(criada.id),
     action: "INSERT",
     previousData: "",
     newData: JSON.stringify({
@@ -436,7 +450,7 @@ export async function criarPropostaNegociacao(
 
 export async function atualizarConteudoPropostaNegociacao(
   userId: number,
-  id: string,
+  id: number,
   input: PropostaNegociacaoConteudoInput,
   meta?: { ip?: string; userAgent?: string },
 ): Promise<PropostaNegociacao> {
@@ -492,7 +506,7 @@ export async function atualizarConteudoPropostaNegociacao(
   await limparCacheMinutaProposta(id);
   await writeAuditLog({
     entity: "negotiation_proposal",
-    recordId: id,
+    recordId: String(id),
     action: "UPDATE",
     previousData: JSON.stringify({
       valorProposto: anterior.valorProposto,
@@ -535,7 +549,7 @@ export async function atualizarConteudoPropostaNegociacao(
 
 export async function atualizarStatusPropostaNegociacao(
   userId: number,
-  id: string,
+  id: number,
   input: PropostaNegociacaoStatusInput,
   meta?: { ip?: string; userAgent?: string },
 ): Promise<PropostaNegociacao> {
@@ -590,10 +604,9 @@ export async function atualizarStatusPropostaNegociacao(
   };
 
   const salvo = await updateNegotiationProposal(atualizado);
-  await registrarAtendimentoEspelhoStatusProposta(userId, salvo, anterior.status, meta);
   await writeAuditLog({
     entity: "negotiation_proposal",
-    recordId: id,
+    recordId: String(id),
     action: "UPDATE",
     previousData: JSON.stringify({ status: anterior.status }),
     newData: JSON.stringify({

@@ -19,17 +19,17 @@ function texto(value: string | null | undefined): string | null {
 
 function notificacaoPersistFields(item: InternalNotificationCreateInput) {
   return {
-    idempotencyKey: item.chaveIdempotencia,
-    event: item.evento,
-    recipientId: item.destinatarioId,
-    title: item.titulo,
-    description: texto(item.descricao),
-    entityType: item.entidadeTipo,
-    recordId: item.registroId,
-    unitId: item.unidadeId || null,
-    condominiumId: item.condominioId,
-    createdAt: dateFromIsoDateTime(item.criadoEm) ?? new Date(),
-    readAt: item.lidaEm ? dateFromIsoDateTime(item.lidaEm) : null,
+    chave_idempotencia: item.chaveIdempotencia,
+    evento: item.evento,
+    destinatario_id: item.destinatarioId,
+    titulo: item.titulo,
+    descricao: texto(item.descricao),
+    entidade_tipo: item.entidadeTipo,
+    registro_id: item.registroId,
+    unidade_id: item.unidadeId || null,
+    condominio_id: item.condominioId,
+    criado_em: dateFromIsoDateTime(item.criadoEm) ?? new Date(),
+    lida_em: item.lidaEm ? dateFromIsoDateTime(item.lidaEm) : null,
   };
 }
 
@@ -40,48 +40,48 @@ function notificacaoToData(item: NotificacaoInterna) {
 function falhaToData(item: NotificacaoFalha) {
   return {
     id: item.id,
-    idempotencyKey: item.chaveIdempotencia,
-    event: item.evento,
-    recipientId: item.destinatarioId,
-    error: item.erro,
-    occurredAt: dateFromIsoDateTime(item.ocorridoEm) ?? new Date(),
+    chave_idempotencia: item.chaveIdempotencia,
+    evento: item.evento,
+    destinatario_id: item.destinatarioId,
+    erro: item.erro,
+    ocorrido_em: dateFromIsoDateTime(item.ocorridoEm) ?? new Date(),
   };
 }
 
 export async function listInternalNotifications(): Promise<NotificacaoInterna[]> {
-  const rows = await prisma.internalNotification.findMany({ orderBy: { id: "asc" } });
+  const rows = await prisma.notificacao_interna.findMany({ orderBy: { id: "asc" } });
   return rows.map(mapNotificationToNotificacao);
 }
 
 export async function listInternalNotificationsByRecipient(recipientId: number): Promise<NotificacaoInterna[]> {
-  const rows = await prisma.internalNotification.findMany({
-    where: { recipientId },
+  const rows = await prisma.notificacao_interna.findMany({
+    where: { destinatario_id: recipientId },
     orderBy: { id: "desc" },
   });
   return rows.map(mapNotificationToNotificacao);
 }
 
 export async function findInternalNotificationById(id: number): Promise<NotificacaoInterna | null> {
-  const row = await prisma.internalNotification.findUnique({ where: { id } });
+  const row = await prisma.notificacao_interna.findUnique({ where: { id } });
   return row ? mapNotificationToNotificacao(row) : null;
 }
 
 export async function findInternalNotificationByIdempotencyKey(
   key: string,
 ): Promise<NotificacaoInterna | null> {
-  const row = await prisma.internalNotification.findUnique({ where: { idempotencyKey: key } });
+  const row = await prisma.notificacao_interna.findUnique({ where: { chave_idempotencia: key } });
   return row ? mapNotificationToNotificacao(row) : null;
 }
 
 export async function createInternalNotification(item: InternalNotificationCreateInput): Promise<NotificacaoInterna> {
   const data = notificacaoPersistFields(item);
   try {
-    const row = await retryCreateAfterIdSequenceBump("internal_notification", () =>
-      prisma.internalNotification.create({ data }),
+    const row = await retryCreateAfterIdSequenceBump("notificacao_interna", () =>
+      prisma.notificacao_interna.create({ data }),
     );
     return mapNotificationToNotificacao(row);
   } catch (error) {
-    if (isPrismaUniqueOnField(error, "idempotencyKey") || isPrismaUniqueOnField(error, "chave_idempotencia")) {
+    if (isPrismaUniqueOnField(error, "chave_idempotencia")) {
       const existente = await findInternalNotificationByIdempotencyKey(item.chaveIdempotencia);
       if (existente) return existente;
     }
@@ -91,7 +91,7 @@ export async function createInternalNotification(item: InternalNotificationCreat
 
 export async function updateInternalNotification(item: NotificacaoInterna): Promise<NotificacaoInterna> {
   const data = notificacaoToData(item);
-  const row = await prisma.internalNotification.update({
+  const row = await prisma.notificacao_interna.update({
     where: { id: item.id },
     data: { ...data, id: undefined },
   });
@@ -99,15 +99,15 @@ export async function updateInternalNotification(item: NotificacaoInterna): Prom
 }
 
 export async function listNotificationFailures(): Promise<NotificacaoFalha[]> {
-  const rows = await prisma.notificationFailure.findMany({ orderBy: { id: "asc" } });
+  const rows = await prisma.falha_notificacao.findMany({ orderBy: { id: "asc" } });
   return rows.map(mapNotificationFailureToFalha);
 }
 
 export async function nextNotificationFailureId(): Promise<number> {
-  const agg = await prisma.notificationFailure.aggregate({ _max: { id: true } });
+  const agg = await prisma.falha_notificacao.aggregate({ _max: { id: true } });
   return (agg._max.id ?? 0) + 1;
 }
 
 export async function prependNotificationFailure(item: NotificacaoFalha): Promise<void> {
-  await prisma.notificationFailure.create({ data: falhaToData(item) });
+  await prisma.falha_notificacao.create({ data: falhaToData(item) });
 }

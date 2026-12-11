@@ -6,7 +6,6 @@ import {
   type Debito,
   type Unidade,
 } from "@/data/catalogo";
-import { chaveUnicaIndicador } from "@/lib/debitos/indicadores";
 import { debitoInadimplenciaAtiva, idsDebitosEmNegociacaoAtiva } from "@/lib/debitos/operational-situation";
 import {
   debitoEmNegociacaoPainel,
@@ -124,18 +123,6 @@ export function classificarDebitoSituacaoPainel(
   return "em_aberto";
 }
 
-function deduplicarDebitos(itens: Debito[]): Debito[] {
-  const vistos = new Set<string>();
-  const saida: Debito[] = [];
-  for (const item of itens) {
-    const chave = chaveUnicaIndicador(item);
-    if (vistos.has(chave)) continue;
-    vistos.add(chave);
-    saida.push(item);
-  }
-  return saida;
-}
-
 function contarPorSituacao(itens: Debito[], dataBase: string, cadastros: Cadastros): Record<SituacaoPainelId, number> {
   const contagem: Record<SituacaoPainelId, number> = {
     em_aberto: 0,
@@ -223,7 +210,7 @@ export function montarResumoPainelSituacao(
   cadastros: Cadastros,
   unidadesRecorte: Unidade[] = [],
 ): ResumoPainelSituacao {
-  const base = deduplicarDebitos(debitos);
+  const base = debitos;
   const contagemAtual = contarPorSituacao(base, dataBase, cadastros);
   const totalRegistros =
     contagemAtual.em_aberto +

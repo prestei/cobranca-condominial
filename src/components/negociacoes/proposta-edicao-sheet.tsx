@@ -4,7 +4,8 @@ import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
 import { Building2, DoorOpen, FileText, Handshake, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
-import { FormField, Input, Switch, Textarea } from "@/components/ui/input";
+import { DebitosSelecaoInadimplencia } from "@/components/debitos/debitos-selecao-inadimplencia";
+import { FormField, Input, Textarea } from "@/components/ui/input";
 import {
   Sheet,
   SheetBody,
@@ -28,10 +29,11 @@ import {
   type PropostaNegociacao,
 } from "@/data/catalogo";
 import { useCadastrosStatus } from "@/context/cadastros-context";
+import { useEdicaoInlineDebitos } from "@/hooks/use-edicao-inline-debitos";
 import { usePermissao } from "@/hooks/use-permissao";
 import { aplicarMascaraMoedaPtBr } from "@/lib/moeda-input";
 import { distribuirValorEmParcelas, valorLiquidoParaParcelamento } from "@/lib/negociacoes/parcelamento";
-import { podeDecidirStatusProposta } from "@/lib/negociacoes/helpers";
+import { montarTextoTermosAcordoResumo, podeDecidirStatusProposta } from "@/lib/negociacoes/helpers";
 import type { PropostaNegociacaoDetalhe } from "@/lib/negociacoes/detalhe";
 
 type SheetIntent = "edit" | "confirm";
@@ -93,6 +95,8 @@ export function PropostaEdicaoSheet({
     return daUnidade.filter(debitoEmAberto);
   }, [cadastros.debitos, proposta]);
 
+  const edicaoInlineDebitos = useEdicaoInlineDebitos(debitosSelecionaveis);
+
   useEffect(() => {
     if (!open || !proposta) return;
     setValorProposto(aplicarMascaraMoedaPtBr(String(Math.round(Number(proposta.valorProposto) * 100))));
@@ -104,14 +108,25 @@ export function PropostaEdicaoSheet({
     );
     setQuantidadeParcelas(proposta.quantidadeParcelas != null ? String(proposta.quantidadeParcelas) : "");
     setObservacoes(proposta.observacoes ?? "");
-    setTermos(proposta.termosAprovados ?? "");
+    const termosSalvos = proposta.termosAprovados?.trim() ?? "";
+    setTermos(
+      termosSalvos ||
+        (detalhe
+          ? montarTextoTermosAcordoResumo({
+              proposta,
+              cadastros,
+              condominioNome: detalhe.condominioNome,
+              unidadeIdentificacao: detalhe.unidadeIdentificacao,
+            })
+          : ""),
+    );
     setTermosErro("");
     setEntradaErro("");
     setPrimeiroVencimento("");
     const permitidos = new Set(debitosSelecionaveis.map((item) => item.id));
     const vinculados = (proposta.debitoIds ?? []).filter((id) => permitidos.has(id));
     setDebitoIds(vinculados.length > 0 ? vinculados : [...permitidos]);
-  }, [open, proposta, debitosSelecionaveis]);
+  }, [open, proposta, debitosSelecionaveis, detalhe, cadastros]);
 
   const parcelamentoIndicativo = useMemo(() => {
     const qtd = Number(quantidadeParcelas.replace(/\D/g, ""));
@@ -131,8 +146,15 @@ export function PropostaEdicaoSheet({
     }
   }, [quantidadeParcelas, valorEntrada, valorProposto]);
 
-  function toggleDebito(id: number) {
-    setDebitoIds((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]));
+  function alternarDebito(id: number, checked: boolean) {
+    setDebitoIds((current) => {
+      if (checked) return current.includes(id) ? current : [...current, id];
+      return current.filter((item) => item !== id);
+    });
+  }
+
+  function alternarTodosDebitos(checked: boolean) {
+    setDebitoIds(checked ? debitosSelecionaveis.map((item) => item.id) : []);
   }
 
   async function patchProposta(
@@ -267,7 +289,7 @@ export function PropostaEdicaoSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent aria-labelledby={`${formId}-edicao-title`}>
+      <SheetContent size={confirmando ? "default" : "xl"} aria-labelledby={`${formId}-edicao-title`}>
         <SheetHeader>
           <SheetHeaderLead>
             <SheetHeaderIcon>
@@ -310,7 +332,12 @@ export function PropostaEdicaoSheet({
                           onChange={(event) => setPrimeiroVencimento(event.target.value)}
                         />
                       </FormField>
-                      <FormField label="Termos do acordo (obrigatório ao aceitar)" error={termosErro} required>
+                      <FormField
+                        label="Termos do acordo (obrigatório ao aceitar)"
+                        description="Preenchido com o resumo da proposta. Ajuste se necessário."
+                        error={termosErro}
+                        required
+                      >
                         <Textarea
                           icon={FileText}
                           value={termos}
@@ -318,8 +345,7 @@ export function PropostaEdicaoSheet({
                             setTermos(event.target.value);
                             if (event.target.value.trim()) setTermosErro("");
                           }}
-                          rows={3}
-                          placeholder="Descreva o que foi aprovado."
+                          rows={12}
                           aria-invalid={termosErro ? true : undefined}
                         />
                       </FormField>
@@ -368,7 +394,7 @@ export function PropostaEdicaoSheet({
                   </FormField>
                   <FormField
                     label="Entrada (R$)"
-                    description="Padrão: honorários. Restante nas parcelas."
+                    description="Soma dos honorários dos débitos selecionados. O restante vai nas parcelas."
                     error={entradaErro}
                   >
                     <Input
@@ -383,29 +409,31 @@ export function PropostaEdicaoSheet({
                     />
                   </FormField>
                   <FormField label="Quantidade de parcelas">
-                    <Input
-                      value={quantidadeParcelas}
-                      onChange={(event) => setQuantidadeParcelas(event.target.value.replace(/\D/g, ""))}
-                      inputMode="numeric"
-                      placeholder="Ex.: 12"
-                    />
-                  </FormField>
-                  {parcelamentoIndicativo ? (
-                    <div className="flex flex-col gap-2xs text-body-sm text-on-surface-variant">
-                      <p>
-                        Saldo a parcelar (total − entrada):{" "}
-                        <span className="font-medium tabular-nums text-on-surface">
-                          {parcelamentoIndicativo.saldoParcelavel}
-                        </span>
-                      </p>
-                      <p>
-                        Valor indicativo por parcela:{" "}
-                        <span className="font-medium tabular-nums text-on-surface">
-                          {parcelamentoIndicativo.parcela}
-                        </span>
-                      </p>
+                    <div className="flex flex-col gap-2xs">
+                      <Input
+                        value={quantidadeParcelas}
+                        onChange={(event) => setQuantidadeParcelas(event.target.value.replace(/\D/g, ""))}
+                        inputMode="numeric"
+                        placeholder="Ex.: 12"
+                      />
+                      {parcelamentoIndicativo ? (
+                        <div className="flex flex-col gap-2xs text-body-sm text-on-surface-variant">
+                          <p>
+                            Saldo a parcelar (total − entrada):{" "}
+                            <span className="font-medium tabular-nums text-on-surface">
+                              {parcelamentoIndicativo.saldoParcelavel}
+                            </span>
+                          </p>
+                          <p>
+                            Valor indicativo por parcela:{" "}
+                            <span className="font-medium tabular-nums text-on-surface">
+                              {parcelamentoIndicativo.parcela}
+                            </span>
+                          </p>
+                        </div>
+                      ) : null}
                     </div>
-                  ) : null}
+                  </FormField>
                   <FormField label="Observações">
                     <Textarea
                       icon={FileText}
@@ -434,27 +462,17 @@ export function PropostaEdicaoSheet({
                       {debitosSelecionaveis.length === 0 ? (
                         <p className="text-body-sm text-on-surface-variant">Não há débitos vinculados nesta unidade.</p>
                       ) : (
-                        debitosSelecionaveis.map((debito) => {
-                          const debitoInputId = `${formId}-debito-${debito.id}`;
-                          return (
-                            <label
-                              key={debito.id}
-                              htmlFor={debitoInputId}
-                              className="flex cursor-pointer items-center justify-between gap-sm rounded-sm border border-border-subtle px-sm py-xs"
-                            >
-                              <span className="text-body-sm">
-                                {debito.referencia} · venc. {formatarData(debito.dataVencimento)} ·{" "}
-                                {formatarMoeda(debito.valorAtualizado)}
-                              </span>
-                              <Switch
-                                id={debitoInputId}
-                                className="shrink-0"
-                                checked={debitoIds.includes(debito.id)}
-                                onChange={() => toggleDebito(debito.id)}
-                              />
-                            </label>
-                          );
-                        })
+                        <DebitosSelecaoInadimplencia
+                          debitos={debitosSelecionaveis}
+                          selecionados={debitoIds}
+                          onAlternarDebito={alternarDebito}
+                          onAlternarTodos={alternarTodosDebitos}
+                          edicaoInline={edicaoInlineDebitos}
+                          podeMarcarDebito={(debito) =>
+                            proposta.status === "Aceita" ? true : debitoEmAberto(debito)
+                          }
+                          layout="responsivo"
+                        />
                       )}
                     </div>
                   </FormField>

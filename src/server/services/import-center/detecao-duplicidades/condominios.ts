@@ -77,10 +77,3 @@ export function detectarDuplicidadeCondominio(
 
   return semCorrespondencia();
 }
-
-export function chaveDuplicidadeCondominioNoArquivo(payload: CondominioImportPayload): string {
-  const ext = chaveIdentificadorExterno(payload.identificadorExterno);
-  if (ext) return `ext:${ext}`;
-  const nome = chaveNomeNormalizado(payload.nome);
-  return `nome:${nome ?? payload.nome.trim()}`;
-}

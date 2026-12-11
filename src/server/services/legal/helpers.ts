@@ -1,5 +1,5 @@
 import { debitoEmAberto, type Cadastros } from "@/data/catalogo";
-import { somarValorAtualizadoSemDuplicata } from "@/lib/debitos/indicadores";
+import { somarValorAtualizado } from "@/lib/debitos/indicadores";
 import type { EncaminhamentoJuridicoDetalhe } from "@/shared/types/juridico";
 
 /** Soma dos débitos vinculados ao encaminhamento; se vazio, usa débitos em aberto da unidade. */
@@ -14,7 +14,7 @@ export function valorDebitosEncaminhamento(
       : cadastros.debitos.filter(
           (debito) => debito.unidadeId === item.unidadeId && debitoEmAberto(debito),
         );
-  return somarValorAtualizadoSemDuplicata(debitos);
+  return somarValorAtualizado(debitos);
 }
 
 /** Limite por arquivo anexado ao encaminhamento jurídico (compartilhado com UI). */

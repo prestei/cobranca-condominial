@@ -202,10 +202,6 @@ export const adaptadorImportacaoContatosUnidades: AdaptadorImportacao<
     return null;
   },
 
-  chaveDuplicidadeNoArquivo(payload) {
-    return `${payload.unidadeId}:${normalizarNome(payload.responsavel.nome)}:${payload.tipoVinculo}:${payload.responsavel.telefone}:${payload.responsavel.email}`;
-  },
-
   classificarContraBase(payload, contexto) {
     return classificarContato(payload, contexto);
   },

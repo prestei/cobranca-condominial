@@ -161,8 +161,6 @@ export interface AdaptadorImportacao<TPayload, TContexto> {
 
   validarOrigem(origem: string): string | null;
 
-  chaveDuplicidadeNoArquivo(payload: TPayload): string;
-
   classificarContraBase(
     payload: TPayload,
     contexto: TContexto,
@@ -194,6 +192,10 @@ export interface AdaptadorImportacao<TPayload, TContexto> {
     quantidadeRegistros: number;
     importacaoParcial?: boolean;
     aprovacao?: DadosAprovacaoImportacao;
+    iniciadoEm?: string;
+    dataBase?: string;
+    resumoInconsistencias?: import("@/shared/types/import-status").ResumoInconsistenciasImportacao;
+    resultadoFinanceiro?: { valor: string; moeda: "BRL" };
     relatorio: {
       erros: Array<{ linha: number; mensagem: string }>;
       ignorados: Array<{ linha: number; mensagem: string }>;

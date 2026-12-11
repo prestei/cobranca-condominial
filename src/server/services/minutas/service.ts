@@ -1,7 +1,9 @@
-import type { AgreementMinutaTemplate } from "@prisma/client";
+import type { acordo_modelo_minuta } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { permissionsForUserId } from "@/lib/db/repositories/identity-repository";
 import { listDebtsByUnit } from "@/lib/db/repositories/debt-repository";
+import { listResponsiblePartiesByIds } from "@/lib/db/repositories/responsible-party-repository";
+import { listUnitLinksByUnit } from "@/lib/db/repositories/unit-repository";
 import {
   findNegotiationProposalById,
   listAgreementInstallmentsByProposal,
@@ -39,46 +41,43 @@ export type MinutaInput = {
 
 const metaSelect = {
   id: true,
-  title: true,
-  type: true,
-  googleDocumentId: true,
-  isDefault: true,
-  condominiumsJson: true,
-  createdAt: true,
-  updatedAt: true,
-  createdById: true,
+  titulo: true,
+  tipo: true,
+  id_documento_google: true,
+  padrao: true,
+  condominios_json: true,
+  criado_em: true,
+  atualizado_em: true,
+  criado_por_id: true,
 } as const;
 
 function isoDateTime(value: Date): string {
   return value.toISOString();
 }
 
-function mapRowMeta(
-  row: Pick<
-    AgreementMinutaTemplate,
-    | "id"
-    | "title"
-    | "type"
-    | "googleDocumentId"
-    | "isDefault"
-    | "condominiumsJson"
-    | "createdAt"
-    | "updatedAt"
-    | "createdById"
-  >,
-): MinutaTemplate {
-  const googleDocumentId = row.googleDocumentId?.trim() || null;
+function mapRowMeta(row: {
+  id: string;
+  titulo: string;
+  tipo: string;
+  id_documento_google: string | null;
+  padrao: boolean;
+  condominios_json: string | null;
+  criado_em: Date;
+  atualizado_em: Date;
+  criado_por_id: number | null;
+}): MinutaTemplate {
+  const googleDocumentId = row.id_documento_google?.trim() || null;
   return {
     id: row.id,
-    titulo: row.title,
-    tipo: row.type,
+    titulo: row.titulo,
+    tipo: row.tipo,
     googleDocumentId,
     urlGoogleDocs: googleDocumentId ? urlEditarGoogleDocumento(googleDocumentId) : null,
-    padrao: row.isDefault,
-    condominioIds: parseCondominioIdsJson(row.condominiumsJson),
-    criadoEm: isoDateTime(row.createdAt),
-    atualizadoEm: isoDateTime(row.updatedAt),
-    criadoPorId: row.createdById,
+    padrao: row.padrao,
+    condominioIds: parseCondominioIdsJson(row.condominios_json),
+    criadoEm: isoDateTime(row.criado_em),
+    atualizadoEm: isoDateTime(row.atualizado_em),
+    criadoPorId: row.criado_por_id,
   };
 }
 
@@ -110,51 +109,51 @@ async function aplicarRegrasPadraoECondominios(
   padrao: boolean,
   condominioIds: number[],
 ) {
-  const todas = await tx.agreementMinutaTemplate.findMany({
-    select: { id: true, isDefault: true, condominiumsJson: true },
+  const todas = await tx.acordo_modelo_minuta.findMany({
+    select: { id: true, padrao: true, condominios_json: true },
   });
   if (padrao) {
     for (const item of todas) {
       if (item.id === minutaId) {
-        await tx.agreementMinutaTemplate.update({
+        await tx.acordo_modelo_minuta.update({
           where: { id: item.id },
-          data: { isDefault: true, condominiumsJson: null },
+          data: { padrao: true, condominios_json: null },
         });
-      } else if (item.isDefault) {
-        await tx.agreementMinutaTemplate.update({
+      } else if (item.padrao) {
+        await tx.acordo_modelo_minuta.update({
           where: { id: item.id },
-          data: { isDefault: false, condominiumsJson: null },
+          data: { padrao: false, condominios_json: null },
         });
       }
     }
     return;
   }
-  const patches = removerCondominiosDeOutrasMinutas(todas as AgreementMinutaTemplate[], minutaId, condominioIds);
+  const patches = removerCondominiosDeOutrasMinutas(todas as acordo_modelo_minuta[], minutaId, condominioIds);
   for (const patch of patches) {
-    await tx.agreementMinutaTemplate.update({
+    await tx.acordo_modelo_minuta.update({
       where: { id: patch.id },
-      data: { condominiumsJson: patch.condominiumsJson },
+      data: { condominios_json: patch.condominios_json },
     });
   }
-  await tx.agreementMinutaTemplate.update({
+  await tx.acordo_modelo_minuta.update({
     where: { id: minutaId },
     data: {
-      isDefault: false,
-      condominiumsJson: serializarCondominioIds(condominioIds),
+      padrao: false,
+      condominios_json: serializarCondominioIds(condominioIds),
     },
   });
 }
 
 export async function obterMinuta(userId: number, id: string): Promise<MinutaTemplate> {
   await assertPermissao(userId, "ler");
-  const row = await prisma.agreementMinutaTemplate.findUnique({ where: { id }, select: metaSelect });
+  const row = await prisma.acordo_modelo_minuta.findUnique({ where: { id }, select: metaSelect });
   if (!row) throw new MinutaServiceError("Minuta não encontrada.", 404);
   return mapRowMeta(row);
 }
 
 export async function obterMinutaPadraoFabrica(userId: number): Promise<MinutaTemplate> {
   await assertPermissao(userId, "ler");
-  const row = await prisma.agreementMinutaTemplate.findFirst({ where: { isDefault: true }, select: metaSelect });
+  const row = await prisma.acordo_modelo_minuta.findFirst({ where: { padrao: true }, select: metaSelect });
   if (!row) {
     throw new MinutaServiceError("Minuta padrão não encontrada. Execute as migrations do banco.", 500);
   }
@@ -170,19 +169,19 @@ export async function criarMinuta(
   const dados = validarEntrada(input);
   const id = crypto.randomUUID();
   const row = await prisma.$transaction(async (tx) => {
-    await tx.agreementMinutaTemplate.create({
+    await tx.acordo_modelo_minuta.create({
       data: {
         id,
-        title: dados.titulo,
-        type: dados.tipo,
-        googleDocumentId: dados.googleDocumentId,
-        isDefault: false,
-        condominiumsJson: dados.padrao ? null : serializarCondominioIds(dados.condominioIds),
-        createdById: actorUserId,
+        titulo: dados.titulo,
+        tipo: dados.tipo,
+        id_documento_google: dados.googleDocumentId,
+        padrao: false,
+        condominios_json: dados.padrao ? null : serializarCondominioIds(dados.condominioIds),
+        criado_por_id: actorUserId,
       },
     });
     await aplicarRegrasPadraoECondominios(tx, id, dados.padrao, dados.condominioIds);
-    return tx.agreementMinutaTemplate.findUniqueOrThrow({ where: { id }, select: metaSelect });
+    return tx.acordo_modelo_minuta.findUniqueOrThrow({ where: { id }, select: metaSelect });
   });
   await writeAuditLog({
     entity: "agreement_minuta_template",
@@ -203,7 +202,7 @@ export async function atualizarMinutaPadraoFabrica(
   input: Omit<MinutaInput, "padrao" | "condominioIds">,
   meta?: { ip?: string; userAgent?: string },
 ): Promise<MinutaTemplate> {
-  const atual = await prisma.agreementMinutaTemplate.findFirst({ where: { isDefault: true }, select: { id: true } });
+  const atual = await prisma.acordo_modelo_minuta.findFirst({ where: { padrao: true }, select: { id: true } });
   if (!atual) {
     throw new MinutaServiceError("Minuta padrão não encontrada. Execute as migrations do banco.", 500);
   }
@@ -226,26 +225,26 @@ export async function atualizarMinuta(
   meta?: { ip?: string; userAgent?: string },
 ): Promise<MinutaTemplate> {
   await assertPermissao(actorUserId, "editar");
-  const anterior = await prisma.agreementMinutaTemplate.findUnique({ where: { id }, select: metaSelect });
+  const anterior = await prisma.acordo_modelo_minuta.findUnique({ where: { id }, select: metaSelect });
   if (!anterior) throw new MinutaServiceError("Minuta não encontrada.", 404);
   const dados = validarEntrada(input);
   const row = await prisma.$transaction(async (tx) => {
-    await tx.agreementMinutaTemplate.update({
+    await tx.acordo_modelo_minuta.update({
       where: { id },
       data: {
-        title: dados.titulo,
-        type: dados.tipo,
-        googleDocumentId: dados.googleDocumentId,
+        titulo: dados.titulo,
+        tipo: dados.tipo,
+        id_documento_google: dados.googleDocumentId,
       },
     });
     await aplicarRegrasPadraoECondominios(tx, id, dados.padrao, dados.condominioIds);
-    return tx.agreementMinutaTemplate.findUniqueOrThrow({ where: { id }, select: metaSelect });
+    return tx.acordo_modelo_minuta.findUniqueOrThrow({ where: { id }, select: metaSelect });
   });
   await writeAuditLog({
     entity: "agreement_minuta_template",
     recordId: id,
     action: "UPDATE",
-    previousData: JSON.stringify({ titulo: anterior.title, padrao: anterior.isDefault }),
+    previousData: JSON.stringify({ titulo: anterior.titulo, padrao: anterior.padrao }),
     newData: JSON.stringify({ titulo: dados.titulo, padrao: dados.padrao }),
     changedFields: "titulo, tipo, google_document_id, padrao, condominios_json",
     userId: actorUserId,
@@ -261,17 +260,17 @@ export async function excluirMinuta(
   meta?: { ip?: string; userAgent?: string },
 ): Promise<void> {
   await assertPermissao(actorUserId, "excluir");
-  const anterior = await prisma.agreementMinutaTemplate.findUnique({ where: { id }, select: metaSelect });
+  const anterior = await prisma.acordo_modelo_minuta.findUnique({ where: { id }, select: metaSelect });
   if (!anterior) throw new MinutaServiceError("Minuta não encontrada.", 404);
-  if (idMinutaEhPadraoFabrica(id) || anterior.isDefault) {
+  if (idMinutaEhPadraoFabrica(id) || anterior.padrao) {
     throw new MinutaServiceError("A minuta padrão do sistema não pode ser excluída.", 400);
   }
-  await prisma.agreementMinutaTemplate.delete({ where: { id } });
+  await prisma.acordo_modelo_minuta.delete({ where: { id } });
   await writeAuditLog({
     entity: "agreement_minuta_template",
     recordId: id,
     action: "DELETE",
-    previousData: JSON.stringify({ titulo: anterior.title }),
+    previousData: JSON.stringify({ titulo: anterior.titulo }),
     newData: "",
     changedFields: "id",
     userId: actorUserId,
@@ -303,7 +302,7 @@ export type MinutaPropostaMeta = {
   urlGoogleDocs: string | null;
 };
 
-export async function consultarMinutaProposta(userId: number, propostaId: string): Promise<MinutaPropostaMeta> {
+export async function consultarMinutaProposta(userId: number, propostaId: number): Promise<MinutaPropostaMeta> {
   const perm = await permissionsForUserId(userId);
   if (!temPermissao(perm, "negociacoes", "ler") && !temPermissao(perm, "atendimentos", "ler")) {
     throw new MinutaServiceError("Sem permissão para consultar a minuta.", 403);
@@ -314,17 +313,24 @@ export async function consultarMinutaProposta(userId: number, propostaId: string
   if (proposta.status === "Recusada" || proposta.status === "Cancelada") {
     throw new MinutaServiceError("Minuta indisponível para proposta encerrada.", 400);
   }
-  const templates = await prisma.agreementMinutaTemplate.findMany({
-    select: { id: true, title: true, type: true, googleDocumentId: true, condominiumsJson: true, isDefault: true },
+  const templates = await prisma.acordo_modelo_minuta.findMany({
+    select: {
+      id: true,
+      titulo: true,
+      tipo: true,
+      id_documento_google: true,
+      condominios_json: true,
+      padrao: true,
+    },
   });
-  const modelo = selecionarMinutaParaCondominio(templates as AgreementMinutaTemplate[], proposta.condominioId);
+  const modelo = selecionarMinutaParaCondominio(templates as acordo_modelo_minuta[], proposta.condominioId);
   if (!modelo) {
     throw new MinutaServiceError("Cadastre uma minuta padrão em Minutas.", 400);
   }
-  const docId = modelo.googleDocumentId?.trim() || null;
+  const docId = modelo.id_documento_google?.trim() || null;
   return {
     minutaId: modelo.id,
-    tituloModelo: modelo.title,
+    tituloModelo: modelo.titulo,
     urlGoogleDocs: docId ? urlEditarGoogleDocumento(docId) : null,
   };
 }
@@ -332,7 +338,7 @@ export async function consultarMinutaProposta(userId: number, propostaId: string
 export type { AnexoComposicaoDebitos } from "@/lib/minutas/composicao-anexo-debitos";
 
 export type MinutaPropostaVariaveis = {
-  propostaId: string;
+  propostaId: number;
   tituloModelo: string;
   googleDocumentId: string | null;
   variaveis: Record<string, string>;
@@ -397,13 +403,26 @@ async function cpfAdvogadoParaMinuta(
   const condominio = cadastros.condominios.find((item) => item.id === proposta.condominioId);
   const advogadoId = resolverAdvogadoResponsavelId(proposta, cadastros, condominio);
   if (!advogadoId) return "";
-  const row = await prisma.user.findUnique({ where: { id: advogadoId }, select: { cpf: true } });
+  const row = await prisma.usuario.findUnique({ where: { id: advogadoId }, select: { cpf: true } });
   if (!row?.cpf?.trim()) return "";
   return formatarCpfExibicao(row.cpf);
 }
 
+async function cadastrosParaMinutaProposta(
+  proposta: PropostaNegociacao,
+): Promise<Awaited<ReturnType<typeof loadCadastrosForScope>> & { debitos: Awaited<ReturnType<typeof listDebtsByUnit>> }> {
+  const cadastrosBase = await loadCadastrosForScope();
+  const [debitos, vinculos] = await Promise.all([
+    listDebtsByUnit(proposta.unidadeId),
+    listUnitLinksByUnit(proposta.unidadeId),
+  ]);
+  const responsavelIds = vinculos.map((item) => item.responsavelId);
+  const responsaveis = await listResponsiblePartiesByIds(responsavelIds);
+  return { ...cadastrosBase, debitos, vinculos, responsaveis };
+}
+
 async function carregarVariaveisParaProposta(
-  propostaId: string,
+  propostaId: number,
   options?: MinutaVariaveisOpcoes,
 ): Promise<MinutaPropostaVariaveis> {
   const proposta = await findNegotiationProposalById(propostaId);
@@ -411,16 +430,21 @@ async function carregarVariaveisParaProposta(
   if (proposta.status === "Recusada" || proposta.status === "Cancelada") {
     throw new MinutaServiceError("Minuta indisponível para proposta encerrada.", 400);
   }
-  const templates = await prisma.agreementMinutaTemplate.findMany({
-    select: { id: true, title: true, type: true, googleDocumentId: true, condominiumsJson: true, isDefault: true },
+  const templates = await prisma.acordo_modelo_minuta.findMany({
+    select: {
+      id: true,
+      titulo: true,
+      tipo: true,
+      id_documento_google: true,
+      condominios_json: true,
+      padrao: true,
+    },
   });
-  const modelo = selecionarMinutaParaCondominio(templates as AgreementMinutaTemplate[], proposta.condominioId);
+  const modelo = selecionarMinutaParaCondominio(templates as acordo_modelo_minuta[], proposta.condominioId);
   if (!modelo) {
     throw new MinutaServiceError("Cadastre uma minuta padrão em Minutas.", 400);
   }
-  const cadastrosBase = await loadCadastrosForScope();
-  const debitos = await listDebtsByUnit(proposta.unidadeId);
-  const cadastros = { ...cadastrosBase, debitos };
+  const cadastros = await cadastrosParaMinutaProposta(proposta);
   const advogadoCpf = await cpfAdvogadoParaMinuta(proposta, cadastros);
   const datasMinuta = await opcoesDatasMinutaEfetivas(proposta, options);
   const variaveis = montarMapaVariaveisMinuta({
@@ -435,10 +459,10 @@ async function carregarVariaveisParaProposta(
     cadastros,
     variaveis.UNIDADE_TITULO?.trim() || "—",
   );
-  const googleDocumentId = modelo.googleDocumentId?.trim() || null;
+  const googleDocumentId = modelo.id_documento_google?.trim() || null;
   return {
     propostaId,
-    tituloModelo: modelo.title,
+    tituloModelo: modelo.titulo,
     googleDocumentId,
     variaveis,
     anexoComposicaoDebitos,
@@ -453,20 +477,20 @@ import {
   type MinutaExportLinks,
 } from "@/lib/minutas/minuta-export-cache";
 
-export async function limparCacheMinutaProposta(propostaId: string): Promise<void> {
-  await prisma.negotiationProposal.update({
+export async function limparCacheMinutaProposta(propostaId: number): Promise<void> {
+  await prisma.proposta_negociacao.update({
     where: { id: propostaId },
-    data: { minutaGoogleDocumentId: null, minutaGoogleDocumentAt: null },
+    data: { minuta_id_documento_google: null, minuta_google_document_em: null },
   });
 }
 
-async function persistirCacheMinutaProposta(propostaId: string, documentId: string): Promise<void> {
+async function persistirCacheMinutaProposta(propostaId: number, documentId: string): Promise<void> {
   if (!documentId.trim()) return;
-  await prisma.negotiationProposal.update({
+  await prisma.proposta_negociacao.update({
     where: { id: propostaId },
     data: {
-      minutaGoogleDocumentId: documentId.trim(),
-      minutaGoogleDocumentAt: new Date(),
+      minuta_id_documento_google: documentId.trim(),
+      minuta_google_document_em: new Date(),
     },
   });
 }
@@ -491,7 +515,7 @@ function configWebAppMinuta(): { webAppUrl: string; token: string } {
   return { webAppUrl, token };
 }
 
-async function validarGeracaoMinutaProposta(userId: number, propostaId: string) {
+async function validarGeracaoMinutaProposta(userId: number, propostaId: number) {
   const perm = await permissionsForUserId(userId);
   if (!temPermissao(perm, "negociacoes", "ler") && !temPermissao(perm, "atendimentos", "ler")) {
     throw new MinutaServiceError("Sem permissão para gerar o termo.", 403);
@@ -525,9 +549,9 @@ function bytesFromBase64Minuta(base64: string): ArrayBuffer {
   return bytes.buffer;
 }
 
-function nomeArquivoMinuta(propostaId: string, formato: MinutaDownloadFormato, tituloBase?: string): string {
+function nomeArquivoMinuta(propostaId: number, formato: MinutaDownloadFormato, tituloBase?: string): string {
   const ext = formato === "pdf" ? ".pdf" : ".docx";
-  const nome = tituloBase?.trim() || `termo-acordo-${propostaId.slice(0, 8)}`;
+  const nome = tituloBase?.trim() || `termo-acordo-${propostaId}`;
   return nome.toLowerCase().endsWith(ext) ? nome : `${nome}${ext}`;
 }
 
@@ -539,7 +563,7 @@ type MinutaGeracaoArquivo = {
 };
 
 function corpoScriptMinuta(
-  propostaId: string,
+  propostaId: number,
   payload: Awaited<ReturnType<typeof carregarVariaveisParaProposta>>,
   extras?: { regenerar?: boolean; primeiroVencimento?: string; vencimentoBoletoHonorarios?: string },
 ): Record<string, unknown> {
@@ -560,7 +584,7 @@ function corpoScriptMinuta(
 
 function linksExportFromScriptJson(
   json: MinutaScriptRespostaJson,
-  propostaId: string,
+  propostaId: number,
   formato: MinutaDownloadFormato,
 ): MinutaExportLinks | null {
   const documentId = json.documentId?.trim();
@@ -582,7 +606,7 @@ function linksExportFromScriptJson(
 }
 
 async function completarMinutaArquivoDesdeScript(
-  propostaId: string,
+  propostaId: number,
   payload: Awaited<ReturnType<typeof carregarVariaveisParaProposta>>,
   formato: MinutaDownloadFormato,
   respostaExportar: MinutaScriptRespostaJson,
@@ -634,7 +658,7 @@ type MinutaDownloadProcessado =
 
 export async function processarDownloadMinutaProposta(
   userId: number,
-  propostaId: string,
+  propostaId: number,
   options?: MinutaVariaveisOpcoes & { formato?: MinutaDownloadFormato; regenerar?: boolean },
 ): Promise<MinutaDownloadProcessado> {
   const formato: MinutaDownloadFormato = options?.formato === "pdf" ? "pdf" : "docx";
@@ -643,10 +667,6 @@ export async function processarDownloadMinutaProposta(
 
   const proposta = await findNegotiationProposalById(propostaId);
   if (!proposta) throw new MinutaServiceError("Proposta não encontrada.", 404);
-
-  if (!regenerar && cacheMinutaAindaValida(proposta)) {
-    return { modo: "google", links: montarLinksExportMinuta(proposta.minutaGoogleDocumentId.trim(), propostaId, formato) };
-  }
 
   const datasMinuta = await opcoesDatasMinutaEfetivas(proposta, options);
   const payload = await carregarVariaveisParaProposta(propostaId, options);
@@ -705,20 +725,27 @@ async function postMinutaGoogleScript(corpo: Record<string, unknown>): Promise<M
   }
   if (!response.ok) {
     throw new MinutaServiceError(
-      json.error?.trim() || "Não foi possível gerar o termo.",
+      mensagemErroMinutaScript(json.error?.trim() || "Não foi possível gerar o termo."),
       response.status >= 400 && response.status < 600 ? response.status : 502,
     );
   }
   if (json.error?.trim()) {
-    throw new MinutaServiceError(json.error.trim(), 502);
+    throw new MinutaServiceError(mensagemErroMinutaScript(json.error.trim()), 502);
   }
   return json;
+}
+
+function mensagemErroMinutaScript(erro: string): string {
+  if (/quota exceeded/i.test(erro) || /rate limit/i.test(erro) || /docs\.documents\.batchUpdate/i.test(erro)) {
+    return "Cota da API do Google Docs esgotada. Aguarde cerca de 1 minuto e tente baixar a minuta de novo.";
+  }
+  return erro;
 }
 
 /** Preenche o termo no Google Docs (uma vez) e devolve URLs de exportação nativas do Google. */
 export async function obterExportMinutaProposta(
   userId: number,
-  propostaId: string,
+  propostaId: number,
   options?: MinutaVariaveisOpcoes & { formato?: MinutaDownloadFormato; regenerar?: boolean },
 ): Promise<MinutaExportLinks> {
   const resultado = await processarDownloadMinutaProposta(userId, propostaId, options);
@@ -738,7 +765,7 @@ export async function obterExportMinutaProposta(
 
 export async function obterVariaveisMinutaProposta(
   userId: number,
-  propostaId: string,
+  propostaId: number,
   options?: MinutaVariaveisOpcoes,
 ): Promise<MinutaPropostaVariaveis> {
   const perm = await permissionsForUserId(userId);
@@ -753,7 +780,7 @@ export async function obterVariaveisMinutaProposta(
 
 /** Chamada pelo Apps Script do Google Docs (token em `MINUTA_GOOGLE_SCRIPT_TOKEN`). */
 export async function obterVariaveisMinutaPropostaScript(
-  propostaId: string,
+  propostaId: number,
   options?: MinutaVariaveisOpcoes,
 ): Promise<MinutaPropostaVariaveis> {
   return carregarVariaveisParaProposta(propostaId, options);

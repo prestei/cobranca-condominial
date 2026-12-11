@@ -16,95 +16,106 @@ function texto(value: string | null | undefined): string | null {
   return t ? t : null;
 }
 
-function propostaToData(item: PropostaNegociacao, options?: { clearQueueWhenEmpty?: boolean }) {
+function propostaPersistFields(
+  item: Omit<PropostaNegociacao, "id">,
+  options?: { clearQueueWhenEmpty?: boolean },
+) {
   return {
-    id: item.id,
-    condominiumId: item.condominioId,
-    unitId: item.unidadeId,
-    userId: item.usuarioId,
-    createdAt: dateFromIsoDateTime(item.criadoEm) ?? new Date(),
-    status: item.status,
-    proposedAmount: decimalFromString(item.valorProposto) ?? 0,
-    downPaymentAmount: decimalFromString(item.valorEntrada ?? "0") ?? 0,
-    notes: texto(item.observacoes),
-    debtIdsJson: JSON.stringify(item.debitoIds ?? []),
-    agreementConfirmedAt: item.acordoConfirmadoEm ? dateFromIsoDateTime(item.acordoConfirmadoEm) : null,
-    agreementConfirmedById: item.acordoConfirmadoPorId,
-    approvedTerms: texto(item.termosAprovados),
-    responsibleLawyerUserId: item.advogadoResponsavelId,
-    originalDebtAmount: item.valorDividaOriginal ? decimalFromString(item.valorDividaOriginal) : null,
-    updatedDebtAmount: item.valorDividaAtualizada ? decimalFromString(item.valorDividaAtualizada) : null,
-    installmentCount: item.quantidadeParcelas,
-    valuesDefinedByUserId: item.valoresDefinidosPorId,
-    valuesApprovedByUserId: item.valoresAprovadosPorId,
+    condominio_id: item.condominioId,
+    unidade_id: item.unidadeId,
+    usuario_id: item.usuarioId,
+    criado_em: dateFromIsoDateTime(item.criadoEm) ?? new Date(),
+    situacao: item.status,
+    valor_proposto: decimalFromString(item.valorProposto) ?? 0,
+    valor_entrada: decimalFromString(item.valorEntrada ?? "0") ?? 0,
+    observacoes: texto(item.observacoes),
+    debito_ids_json: JSON.stringify(item.debitoIds ?? []),
+    acordo_confirmado_em: item.acordoConfirmadoEm ? dateFromIsoDateTime(item.acordoConfirmadoEm) : null,
+    acordo_confirmado_por_id: item.acordoConfirmadoPorId,
+    termos_aprovados: texto(item.termosAprovados),
+    advogado_responsavel_id: item.advogadoResponsavelId,
+    valor_divida_original: item.valorDividaOriginal ? decimalFromString(item.valorDividaOriginal) : null,
+    valor_divida_atualizada: item.valorDividaAtualizada ? decimalFromString(item.valorDividaAtualizada) : null,
+    quantidade_parcelas: item.quantidadeParcelas,
+    valores_definidos_por_id: item.valoresDefinidosPorId,
+    valores_aprovados_por_id: item.valoresAprovadosPorId,
     ...negotiationQueueFields(item, { clearWhenEmpty: options?.clearQueueWhenEmpty }),
-    legalAssumptionAt: item.assuncaoJuridicaEm?.trim()
+    assuncao_juridica_em: item.assuncaoJuridicaEm?.trim()
       ? dateFromIsoDateTime(item.assuncaoJuridicaEm)
       : null,
-    legalAssumptionByUserId: item.assuncaoJuridicaPorId,
-    legalAssumptionReferralId: item.encaminhamentoJuridicoAssuncaoId?.trim() || null,
-    documentsSentAt: item.documentsSentAt?.trim() ? dateFromIsoDateTime(item.documentsSentAt) : null,
-    documentsSentByUserId: item.documentsSentById,
-    confirmationAt: item.confirmationAt?.trim() ? dateFromIsoDateTime(item.confirmationAt) : null,
-    confirmationByUserId: item.confirmationById,
-    condoBoletosSentAt: item.condoBoletosSentAt?.trim()
+    assuncao_juridica_por_usuario_id: item.assuncaoJuridicaPorId,
+    assuncao_juridica_encaminhamento_id: item.encaminhamentoJuridicoAssuncaoId?.trim() || null,
+    documentos_enviados_em: item.documentsSentAt?.trim() ? dateFromIsoDateTime(item.documentsSentAt) : null,
+    documentos_enviados_por_id: item.documentsSentById,
+    confirmacao_em: item.confirmationAt?.trim() ? dateFromIsoDateTime(item.confirmationAt) : null,
+    confirmacao_por_id: item.confirmationById,
+    boletos_condominio_enviados_em: item.condoBoletosSentAt?.trim()
       ? dateFromIsoDateTime(item.condoBoletosSentAt)
       : null,
-    condoBoletosSentByUserId: item.condoBoletosSentById,
-    forwardedAt: item.forwardedAt?.trim() ? dateFromIsoDateTime(item.forwardedAt) : null,
-    forwardedByUserId: item.forwardedById,
-    homologatedAt: item.homologatedAt?.trim() ? dateFromIsoDateTime(item.homologatedAt) : null,
-    homologatedByUserId: item.homologatedById,
-    minutaGoogleDocumentId: item.minutaGoogleDocumentId?.trim() || null,
-    minutaGoogleDocumentAt: item.minutaGoogleDocumentEm?.trim()
+    boletos_condominio_enviados_por_id: item.condoBoletosSentById,
+    encaminhado_em: item.forwardedAt?.trim() ? dateFromIsoDateTime(item.forwardedAt) : null,
+    encaminhado_por_id: item.forwardedById,
+    homologado_em: item.homologatedAt?.trim() ? dateFromIsoDateTime(item.homologatedAt) : null,
+    homologado_por_id: item.homologatedById,
+    minuta_id_documento_google: item.minutaGoogleDocumentId?.trim() || null,
+    minuta_google_document_em: item.minutaGoogleDocumentEm?.trim()
       ? dateFromIsoDateTime(item.minutaGoogleDocumentEm)
       : null,
   };
 }
 
-async function syncProposalDebts(proposalId: string, debitoIds: number[]) {
-  const existentes = await prisma.negotiationProposalDebt.findMany({ where: { proposalId } });
+function propostaToData(item: PropostaNegociacao, options?: { clearQueueWhenEmpty?: boolean }) {
+  return {
+    id: item.id,
+    ...propostaPersistFields(item, options),
+  };
+}
+
+async function syncProposalDebts(proposalId: number, debitoIds: number[]) {
+  const existentes = await prisma.proposta_negociacao_debito.findMany({ where: { proposta_id: proposalId } });
   const idsNovos = new Set(debitoIds);
-  const remover = existentes.filter((item) => !idsNovos.has(item.debtId));
+  const remover = existentes.filter((item) => !idsNovos.has(item.debito_id));
   if (remover.length > 0) {
-    await prisma.negotiationProposalDebt.deleteMany({
+    await prisma.proposta_negociacao_debito.deleteMany({
       where: { id: { in: remover.map((item) => item.id) } },
     });
   }
-  const idsExistentes = new Set(existentes.map((item) => item.debtId));
+  const idsExistentes = new Set(existentes.map((item) => item.debito_id));
   for (const debtId of debitoIds) {
     if (idsExistentes.has(debtId)) continue;
-    await prisma.negotiationProposalDebt.create({
-      data: { proposalId, debtId },
+    await prisma.proposta_negociacao_debito.create({
+      data: { proposta_id: proposalId, debito_id: debtId },
     });
   }
 }
 
 export async function listNegotiationProposals(): Promise<PropostaNegociacao[]> {
-  const rows = await prisma.negotiationProposal.findMany({
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+  const rows = await prisma.proposta_negociacao.findMany({
+    orderBy: [{ criado_em: "asc" }, { id: "asc" }],
   });
   return rows.map(mapProposalToProposta);
 }
 
-export async function findNegotiationProposalById(id: string): Promise<PropostaNegociacao | null> {
-  const row = await prisma.negotiationProposal.findUnique({ where: { id } });
+export async function findNegotiationProposalById(id: number): Promise<PropostaNegociacao | null> {
+  const row = await prisma.proposta_negociacao.findUnique({ where: { id } });
   return row ? mapProposalToProposta(row) : null;
 }
 
-export async function listNegotiationProposalsByIds(ids: string[]): Promise<PropostaNegociacao[]> {
-  const unique = [...new Set(ids.map((id) => id.trim()).filter(Boolean))];
+export async function listNegotiationProposalsByIds(ids: number[]): Promise<PropostaNegociacao[]> {
+  const unique = [...new Set(ids.filter((id) => Number.isFinite(id) && id > 0))];
   if (unique.length === 0) return [];
-  const rows = await prisma.negotiationProposal.findMany({
+  const rows = await prisma.proposta_negociacao.findMany({
     where: { id: { in: unique } },
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    orderBy: [{ criado_em: "asc" }, { id: "asc" }],
   });
   return rows.map(mapProposalToProposta);
 }
 
-export async function createNegotiationProposal(item: PropostaNegociacao): Promise<PropostaNegociacao> {
-  const row = await prisma.negotiationProposal.create({ data: propostaToData(item) });
-  await syncProposalDebts(item.id, item.debitoIds ?? []);
+export async function createNegotiationProposal(
+  item: Omit<PropostaNegociacao, "id">,
+): Promise<PropostaNegociacao> {
+  const row = await prisma.proposta_negociacao.create({ data: propostaPersistFields(item) });
+  await syncProposalDebts(row.id, item.debitoIds ?? []);
   return mapProposalToProposta(row);
 }
 
@@ -112,17 +123,17 @@ function propostaToUpdateData(item: PropostaNegociacao, options?: { clearQueueWh
   const full = propostaToData(item, options);
   const {
     id: _id,
-    condominiumId: _condominiumId,
-    unitId: _unitId,
-    userId: _userId,
-    createdAt: _createdAt,
+    condominio_id: _condominioId,
+    unidade_id: _unidadeId,
+    usuario_id: _usuarioId,
+    criado_em: _criadoEm,
     ...updateData
   } = full;
   return updateData;
 }
 
 export async function updateNegotiationProposal(item: PropostaNegociacao): Promise<PropostaNegociacao> {
-  const row = await prisma.negotiationProposal.update({
+  const row = await prisma.proposta_negociacao.update({
     where: { id: item.id },
     data: propostaToUpdateData(item, { clearQueueWhenEmpty: true }),
   });
@@ -132,7 +143,7 @@ export async function updateNegotiationProposal(item: PropostaNegociacao): Promi
 
 /** Grava assunção jurídica sem reenviar FKs da proposta (evita conflito UpdateInput vs Unchecked no Prisma 6). */
 export async function registrarAssuncaoJuridicaProposta(
-  propostaId: string,
+  propostaId: number,
   payload: {
     assuncaoEm: string;
     advogadoUserId: number;
@@ -140,56 +151,56 @@ export async function registrarAssuncaoJuridicaProposta(
     definirAdvogadoResponsavelSeVazio?: boolean;
   },
 ): Promise<PropostaNegociacao> {
-  const data: Prisma.NegotiationProposalUpdateInput = {
-    legalAssumptionAt: dateFromIsoDateTime(payload.assuncaoEm) ?? new Date(),
-    legalAssumptionBy: { connect: { id: payload.advogadoUserId } },
-    legalAssumptionReferral: { connect: { id: payload.encaminhamentoId } },
+  const data: Prisma.proposta_negociacaoUpdateInput = {
+    assuncao_juridica_em: dateFromIsoDateTime(payload.assuncaoEm) ?? new Date(),
+    assuncao_juridica_por: { connect: { id: payload.advogadoUserId } },
+    assuncao_juridica_encaminhamento: { connect: { id: payload.encaminhamentoId } },
   };
   if (payload.definirAdvogadoResponsavelSeVazio) {
-    data.responsibleLawyer = { connect: { id: payload.advogadoUserId } };
+    data.advogado_responsavel = { connect: { id: payload.advogadoUserId } };
   }
-  const row = await prisma.negotiationProposal.update({ where: { id: propostaId }, data });
+  const row = await prisma.proposta_negociacao.update({ where: { id: propostaId }, data });
   return mapProposalToProposta(row);
 }
 
 function parcelaToData(item: ParcelaAcordo) {
   return {
     id: item.id,
-    proposalId: item.propostaId,
-    condominiumId: item.condominioId,
-    unitId: item.unidadeId,
-    number: item.numero,
-    plannedAmount: decimalFromString(item.valorPrevisto) ?? 0,
-    dueDate: dateFromIsoDate(item.vencimentoEm) ?? new Date(),
-    createdAt: dateFromIsoDateTime(item.criadoEm) ?? new Date(),
-    createdById: item.criadoPorId,
-    cancelledAt: item.canceladoEm ? dateFromIsoDateTime(item.canceladoEm) : null,
+    proposta_id: item.propostaId,
+    condominio_id: item.condominioId,
+    unidade_id: item.unidadeId,
+    numero: item.numero,
+    valor_previsto: decimalFromString(item.valorPrevisto) ?? 0,
+    vencimento_em: dateFromIsoDate(item.vencimentoEm) ?? new Date(),
+    criado_em: dateFromIsoDateTime(item.criadoEm) ?? new Date(),
+    criado_por_id: item.criadoPorId,
+    cancelado_em: item.canceladoEm ? dateFromIsoDateTime(item.canceladoEm) : null,
   };
 }
 
 export async function listAgreementInstallments(): Promise<ParcelaAcordo[]> {
-  const rows = await prisma.agreementInstallment.findMany({
-    orderBy: [{ proposalId: "asc" }, { number: "asc" }],
+  const rows = await prisma.acordo_parcela.findMany({
+    orderBy: [{ proposta_id: "asc" }, { numero: "asc" }],
   });
   return rows.map(mapInstallmentToParcela);
 }
 
-export async function listAgreementInstallmentsByProposal(proposalId: string): Promise<ParcelaAcordo[]> {
-  const rows = await prisma.agreementInstallment.findMany({
-    where: { proposalId },
-    orderBy: { number: "asc" },
+export async function listAgreementInstallmentsByProposal(proposalId: number): Promise<ParcelaAcordo[]> {
+  const rows = await prisma.acordo_parcela.findMany({
+    where: { proposta_id: proposalId },
+    orderBy: { numero: "asc" },
   });
   return rows.map(mapInstallmentToParcela);
 }
 
 export async function createAgreementInstallment(item: ParcelaAcordo): Promise<ParcelaAcordo> {
-  const row = await prisma.agreementInstallment.create({ data: parcelaToData(item) });
+  const row = await prisma.acordo_parcela.create({ data: parcelaToData(item) });
   return mapInstallmentToParcela(row);
 }
 
 export async function updateAgreementInstallment(item: ParcelaAcordo): Promise<ParcelaAcordo> {
   const data = parcelaToData(item);
-  const row = await prisma.agreementInstallment.update({
+  const row = await prisma.acordo_parcela.update({
     where: { id: item.id },
     data: { ...data, id: undefined },
   });
@@ -199,43 +210,43 @@ export async function updateAgreementInstallment(item: ParcelaAcordo): Promise<P
 function pagamentoToData(item: PagamentoAcordo) {
   return {
     id: item.id,
-    proposalId: item.propostaId,
-    installmentId: item.parcelaId,
-    unitId: item.unidadeId,
-    amount: decimalFromString(item.valor) ?? 0,
-    paidAt: dateFromIsoDateTime(item.dataPagamento) ?? new Date(),
-    proofReference: texto(item.referenciaComprovante),
-    confirmation: item.confirmacao,
-    createdAt: dateFromIsoDateTime(item.criadoEm) ?? new Date(),
-    registeredById: item.registradoPorId,
+    proposta_id: item.propostaId,
+    parcela_id: item.parcelaId,
+    unidade_id: item.unidadeId,
+    valor: decimalFromString(item.valor) ?? 0,
+    data_pagamento: dateFromIsoDateTime(item.dataPagamento) ?? new Date(),
+    referencia_comprovante: texto(item.referenciaComprovante),
+    confirmacao: item.confirmacao,
+    criado_em: dateFromIsoDateTime(item.criadoEm) ?? new Date(),
+    registrado_por_id: item.registradoPorId,
   };
 }
 
 export async function listAgreementPayments(): Promise<PagamentoAcordo[]> {
-  const rows = await prisma.agreementPayment.findMany({
-    orderBy: [{ paidAt: "asc" }, { id: "asc" }],
+  const rows = await prisma.acordo_pagamento.findMany({
+    orderBy: [{ data_pagamento: "asc" }, { id: "asc" }],
   });
   return rows.map(mapPaymentToPagamento);
 }
 
 export async function createAgreementPayment(item: PagamentoAcordo): Promise<PagamentoAcordo> {
-  const row = await prisma.agreementPayment.create({ data: pagamentoToData(item) });
+  const row = await prisma.acordo_pagamento.create({ data: pagamentoToData(item) });
   return mapPaymentToPagamento(row);
 }
 
 export async function findAgreementInstallmentById(id: string): Promise<ParcelaAcordo | null> {
-  const row = await prisma.agreementInstallment.findUnique({ where: { id } });
+  const row = await prisma.acordo_parcela.findUnique({ where: { id } });
   return row ? mapInstallmentToParcela(row) : null;
 }
 
 export async function findAgreementPaymentById(id: string): Promise<PagamentoAcordo | null> {
-  const row = await prisma.agreementPayment.findUnique({ where: { id } });
+  const row = await prisma.acordo_pagamento.findUnique({ where: { id } });
   return row ? mapPaymentToPagamento(row) : null;
 }
 
 export async function updateAgreementPayment(item: PagamentoAcordo): Promise<PagamentoAcordo> {
   const data = pagamentoToData(item);
-  const row = await prisma.agreementPayment.update({
+  const row = await prisma.acordo_pagamento.update({
     where: { id: item.id },
     data: { ...data, id: undefined },
   });

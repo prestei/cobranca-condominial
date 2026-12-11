@@ -117,7 +117,7 @@ export const CATALOGO_INDICADORES_OFICIAIS: IndicadorOficial[] = [
     rotulo: "Inadimplência total",
     oficial: true,
     fonte: "`debitos` em aberto na data-base",
-    formula: "Soma de `valor_atualizado` deduplicada por `identificador_externo`.",
+    formula: "Soma do saldo persistido (`valor_atualizado` / `valor` / `valor_original`) de cada débito em aberto na data-base.",
     periodo: "Data-base do dashboard/indicadores",
     atribuicao: "re_carteira_vigente",
     tratamentoEventos: "Escopo por permissão; valores persistidos sem recálculo de juros.",

@@ -69,7 +69,7 @@ export const ETAPAS_FLUXO_PRINCIPAL: readonly EtapaFluxoPrincipal[] = [
     titulo: "Débitos persistidos",
     resumo: "Valores e situação financeira",
     detalhe:
-      "Indicadores deduplicam pelo identificador externo. O sistema não inventa juros: usa o que veio da origem ou o que foi corrigido manualmente (com auditoria).",
+      "Indicadores somam cada registro de débito do recorte. O sistema não inventa juros: usa o que veio da origem ou o que foi corrigido manualmente (com auditoria).",
     icone: "wallet",
     href: "/debitos",
     modulo: "debitos",

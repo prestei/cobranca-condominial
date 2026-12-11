@@ -18,8 +18,10 @@ import type { ResumoInconsistenciasImportacao, SituacaoImportacao } from "@/shar
 export {
   badgeVariantSituacaoImportacao,
   importacaoConcluidaOuParcial,
+  importacaoExibeNoHistorico,
   normalizarSituacaoImportacao,
   rotuloSituacaoImportacao,
+  SITUACOES_IMPORTACAO_FILTRO,
 } from "@/shared/lib/importacao";
 import { normalizarSituacaoImportacao } from "@/shared/lib/importacao";
 

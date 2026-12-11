@@ -9,9 +9,6 @@ import { processarArquivoImportacao } from "@/lib/importacao-centro/processament
 import type { ModuloPipelineImportacao } from "@/lib/db/cadastros-scope";
 import { obterAdaptadorImportacao } from "@/lib/importacao-centro/registro-adaptadores";
 import { validarEntradaLeitura } from "@/lib/importacao-centro/validacao";
-import { anexarProvisionamentoPreviaImportacao, registrarPreviaImportacao } from "@/lib/importacao-centro/historico-auditoria";
-import { consumirProvisionamentoPendenteObservacao } from "@/lib/importacoes/inadimplencia/provisionar-cadastros-debitos";
-import { upsertImport } from "@/lib/db/repositories/import-repository";
 import { removerProcessoArquivoTemporario } from "@/lib/importacoes/armazenamento-temporario";
 import { assertPermissaoAcaoImportacao } from "@/lib/importacoes/permissoes";
 import { resolverEntradaImportacao } from "@/lib/importacoes/entrada-arquivo";
@@ -32,7 +29,7 @@ function arquivoPadrao(nome: string, fallback: string): string {
 
 /**
  * Serviço central de importação: leitura → normalização/parse (adaptador) → validação →
- * duplicidade no arquivo → conferência com a base → pré-visualização (sem persistência de linhas).
+ * conferência com a base → pré-visualização (sem persistência de linhas nem registro em `import`).
  */
 export async function previewImportacaoCentral<TPayload, TContexto>(
   adapter: AdaptadorImportacao<TPayload, TContexto>,
@@ -76,25 +73,6 @@ export async function previewImportacaoCentral<TPayload, TContexto>(
 
   const sessaoPreviaId = entrada.processoId?.trim() || undefined;
   if (sessaoPreviaId) {
-    let registroPrevia = await registrarPreviaImportacao({
-      processoId: sessaoPreviaId,
-      userId,
-      modulo: adapter.modulo,
-      origem,
-      arquivo,
-      hashArquivo,
-      quantidadeRegistros: processado.preview.quantidadeRegistros,
-      contadores: processado.preview.contadores,
-      resumoAprovacao: processado.preview.resumoAprovacao,
-      dataBase: processado.preview.dataBase,
-    });
-    if (adapter.modulo === "debitos") {
-      const provisionamento = consumirProvisionamentoPendenteObservacao();
-      if (provisionamento?.persistidoNoBanco) {
-        registroPrevia = anexarProvisionamentoPreviaImportacao(registroPrevia, provisionamento.resultado);
-      }
-    }
-    await upsertImport(registroPrevia);
     criarSessaoPreviaAposPreview({
       sessaoPreviaId,
       userId,

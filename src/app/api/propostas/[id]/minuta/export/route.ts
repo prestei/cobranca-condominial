@@ -1,16 +1,21 @@
+import { parsePropostaNegociacaoId } from "@/lib/api/parse-proposta-id";
 import { isErrorResponse, requireSession } from "@/lib/api/require-auth";
 import { MinutaServiceError, obterExportMinutaProposta, type MinutaDownloadFormato } from "@/lib/minutas/service";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
 /** Apps Script: cópia + preenchimento; retorna link `…/export?format=` do Google Docs. */
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 export async function GET(request: Request, context: RouteContext) {
   const session = await requireSession();
   if (isErrorResponse(session)) return session;
 
-  const { id } = await context.params;
+  const { id: rawId } = await context.params;
+  const id = parsePropostaNegociacaoId(rawId ?? "");
+  if (id === null) {
+    return Response.json({ error: "Identificador inválido." }, { status: 400 });
+  }
   const { searchParams } = new URL(request.url);
   const primeiroVencimento = searchParams.get("primeiroVencimento") ?? undefined;
   const vencimentoBoletoHonorarios = searchParams.get("vencimentoBoletoHonorarios") ?? undefined;

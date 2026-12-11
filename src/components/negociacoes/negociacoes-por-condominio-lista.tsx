@@ -58,8 +58,8 @@ function GradePropostas({
 }: {
   itens: PropostaNegociacao[];
   cadastros: Cadastros;
-  resumoPorProposta: Map<string, ResumoAcordo>;
-  onSelecionar: (id: string) => void;
+  resumoPorProposta: Map<number, ResumoAcordo>;
+  onSelecionar: (id: number) => void;
   onEncaminharJuridico?: (proposta: PropostaNegociacao) => void;
 }) {
   return (
@@ -91,8 +91,8 @@ function PainelCondominio({
   aberto: boolean;
   onToggle: () => void;
   cadastros: Cadastros;
-  resumoPorProposta: Map<string, ResumoAcordo>;
-  onSelecionar: (id: string) => void;
+  resumoPorProposta: Map<number, ResumoAcordo>;
+  onSelecionar: (id: number) => void;
   onEncaminharJuridico?: (proposta: PropostaNegociacao) => void;
 }) {
   const painelId = useId();
@@ -183,11 +183,11 @@ function PainelCondominio({
 type Props = {
   grupos: GrupoPropostasCondominio[];
   cadastros: Cadastros;
-  resumoPorProposta: Map<string, ResumoAcordo>;
+  resumoPorProposta: Map<number, ResumoAcordo>;
   emptyState: ReactNode;
   /** Na visão Pendentes, todos os blocos de condomínio começam expandidos. */
   expandirTodos?: boolean;
-  onSelecionar: (id: string) => void;
+  onSelecionar: (id: number) => void;
   onEncaminharJuridico?: (proposta: PropostaNegociacao) => void;
 };
 

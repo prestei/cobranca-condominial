@@ -16,29 +16,29 @@ export class MinutaServiceError extends Error {
 
 type MinutaListRow = {
   id: string;
-  title: string;
-  type: string;
-  googleDocumentId: string | null;
-  isDefault: boolean;
-  condominiumsJson: string | null;
-  createdAt: Date;
-  updatedAt: Date;
-  createdById: number | null;
+  titulo: string;
+  tipo: string;
+  id_documento_google: string | null;
+  padrao: boolean;
+  condominios_json: string | null;
+  criado_em: Date;
+  atualizado_em: Date;
+  criado_por_id: number | null;
 };
 
 function mapRowListagem(row: MinutaListRow): MinutaTemplate {
-  const googleDocumentId = row.googleDocumentId?.trim() || null;
+  const googleDocumentId = row.id_documento_google?.trim() || null;
   return {
     id: row.id,
-    titulo: row.title,
-    tipo: row.type,
+    titulo: row.titulo,
+    tipo: row.tipo,
     googleDocumentId,
     urlGoogleDocs: googleDocumentId ? urlEditarGoogleDocumento(googleDocumentId) : null,
-    padrao: row.isDefault,
-    condominioIds: parseCondominioIdsJson(row.condominiumsJson),
-    criadoEm: row.createdAt.toISOString(),
-    atualizadoEm: row.updatedAt.toISOString(),
-    criadoPorId: row.createdById,
+    padrao: row.padrao,
+    condominioIds: parseCondominioIdsJson(row.condominios_json),
+    criadoEm: row.criado_em.toISOString(),
+    atualizadoEm: row.atualizado_em.toISOString(),
+    criadoPorId: row.criado_por_id,
   };
 }
 
@@ -51,18 +51,18 @@ async function assertPermissao(userId: number, acao: "ler" | "criar" | "editar" 
 
 export async function listarMinutas(userId: number): Promise<MinutaTemplate[]> {
   await assertPermissao(userId, "ler");
-  const rows = await prisma.agreementMinutaTemplate.findMany({
-    orderBy: { title: "asc" },
+  const rows = await prisma.acordo_modelo_minuta.findMany({
+    orderBy: { titulo: "asc" },
     select: {
       id: true,
-      title: true,
-      type: true,
-      googleDocumentId: true,
-      isDefault: true,
-      condominiumsJson: true,
-      createdAt: true,
-      updatedAt: true,
-      createdById: true,
+      titulo: true,
+      tipo: true,
+      id_documento_google: true,
+      padrao: true,
+      condominios_json: true,
+      criado_em: true,
+      atualizado_em: true,
+      criado_por_id: true,
     },
   });
   return rows.map((row) => mapRowListagem(row));

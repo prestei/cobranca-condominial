@@ -12,7 +12,7 @@ export type ParcelaAcordoEnriquecida = ParcelaAcordo & {
 };
 
 export type ResumoAcordo = {
-  propostaId: string;
+  propostaId: number;
   unidadeId: number;
   valorAcordado: string;
   /** Soma alvo das parcelas ativas: valor negociado − entrada. */

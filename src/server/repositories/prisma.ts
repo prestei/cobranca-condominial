@@ -17,9 +17,9 @@ function criarPrismaClient() {
 /** Em dev o hot-reload mantém o singleton; após `prisma migrate`/`generate` o client antigo pode não ter delegates novos. */
 function resolverPrismaClient(): PrismaClient {
   const emCache = globalForPrisma.__cobrancaPrisma;
-  if (emCache && "agreementMinutaTemplate" in emCache) return emCache;
+  if (emCache && "acordo_modelo_minuta" in (emCache as object)) return emCache;
 
-  if (emCache) void emCache.$disconnect();
+  if (emCache) void (emCache as PrismaClient).$disconnect();
   const cliente = criarPrismaClient();
   if (process.env.NODE_ENV !== "production") {
     globalForPrisma.__cobrancaPrisma = cliente;

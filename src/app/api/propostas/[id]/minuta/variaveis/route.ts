@@ -1,3 +1,4 @@
+import { parsePropostaNegociacaoId } from "@/lib/api/parse-proposta-id";
 import { isErrorResponse, requireSession } from "@/lib/api/require-auth";
 import { tokenMinutaScriptValido } from "@/lib/auth/minuta-script-token";
 import {
@@ -9,7 +10,11 @@ import {
 type RouteContext = { params: Promise<{ id: string }> };
 
 export async function GET(request: Request, context: RouteContext) {
-  const { id } = await context.params;
+  const { id: rawId } = await context.params;
+  const id = parsePropostaNegociacaoId(rawId ?? "");
+  if (id === null) {
+    return Response.json({ error: "Identificador inválido." }, { status: 400 });
+  }
   const url = new URL(request.url);
   const primeiroVencimento = url.searchParams.get("primeiroVencimento") ?? undefined;
   const vencimentoBoletoHonorarios = url.searchParams.get("vencimentoBoletoHonorarios") ?? undefined;
