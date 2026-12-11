@@ -154,16 +154,22 @@ function compararLinhasAnexo(a: Debito, b: Debito): number {
   return a.id - b.id;
 }
 
-/** Monta o Anexo I com a inadimplência em aberto da unidade, no formato do relatório. */
+/** Monta o Anexo I com os débitos vinculados à proposta (selecionados), no formato do relatório. */
 export function montarAnexoComposicaoDebitos(
   proposta: PropostaNegociacao,
   cadastros: Cadastros,
   tituloUnidade: string,
   _dataBase = hojeIso(),
 ): AnexoComposicaoDebitos {
-  const debitos = cadastros.debitos
-    .filter((item) => item.unidadeId === proposta.unidadeId && debitoEmAbertoOperacional(item))
-    .sort(compararLinhasAnexo);
+  const idsSelecionados = new Set(
+    (proposta.debitoIds ?? []).filter((id) => Number.isFinite(id) && id > 0),
+  );
+  const daUnidade = cadastros.debitos.filter((item) => item.unidadeId === proposta.unidadeId);
+  const debitos = (
+    idsSelecionados.size > 0
+      ? daUnidade.filter((item) => idsSelecionados.has(item.id))
+      : daUnidade.filter((item) => debitoEmAbertoOperacional(item))
+  ).sort(compararLinhasAnexo);
 
   const linhas = debitos.map((debito) => montarLinha(debito));
   const totais = debitos.length > 0 ? somarTotaisDeDebitos(debitos) : TOTAIS_VAZIOS;

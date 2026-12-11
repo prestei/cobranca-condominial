@@ -71,7 +71,7 @@ describe("montarAnexoComposicaoDebitos", () => {
         primeiro,
       ],
     } as Cadastros;
-    const proposta = { unidadeId: 1, debitoIds: [1] } as PropostaNegociacao;
+    const proposta = { unidadeId: 1, debitoIds: [1, 2] } as PropostaNegociacao;
 
     const anexo = montarAnexoComposicaoDebitos(proposta, cadastros, "132 - Fulano");
 
@@ -93,7 +93,43 @@ describe("montarAnexoComposicaoDebitos", () => {
     assert.equal(anexo.totais.total, "598,60");
   });
 
-  test("ignora débito quitado da unidade", () => {
+  test("usa só os débitos selecionados na proposta", () => {
+    const anexo = montarAnexoComposicaoDebitos(
+      { unidadeId: 1, debitoIds: [1] } as PropostaNegociacao,
+      {
+        debitos: [
+          debitoBase({ id: 1 }),
+          debitoBase({
+            id: 2,
+            dataVencimento: "2026-11-09",
+            referencia: "11/2026",
+            valorOriginal: "100.00",
+            juros: "0.00",
+            multa: "0.00",
+            correcao: "0.00",
+            honorarios: "0.00",
+          }),
+        ],
+      } as Cadastros,
+      "Unidade",
+    );
+    assert.equal(anexo.linhas.length, 1);
+    assert.equal(anexo.linhas[0]?.comp, "07/2025");
+    assert.equal(anexo.totais.total, "325,78");
+  });
+
+  test("inclui débito selecionado mesmo em negociação", () => {
+    const anexo = montarAnexoComposicaoDebitos(
+      { unidadeId: 1, debitoIds: [9] } as PropostaNegociacao,
+      {
+        debitos: [debitoBase({ id: 9, situacaoOperacional: "Em negociação" })],
+      } as Cadastros,
+      "Unidade",
+    );
+    assert.equal(anexo.linhas.length, 1);
+  });
+
+  test("sem seleção, usa débitos em aberto da unidade e ignora quitado", () => {
     const anexo = montarAnexoComposicaoDebitos(
       { unidadeId: 1, debitoIds: [] } as unknown as PropostaNegociacao,
       {

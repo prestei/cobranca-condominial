@@ -17,15 +17,6 @@ import { usePermissao } from "@/hooks/use-permissao";
 
 type FormatoTermo = "docx" | "pdf";
 
-type MinutaExportResposta = {
-  exportUrl?: string;
-  documentId?: string;
-  fileName?: string;
-  usarDownloadArquivo?: boolean;
-  avisoScriptDesatualizado?: string;
-  error?: string;
-};
-
 type Props = {
   propostaId: number;
   minutaGoogleDocumentId?: string | null;
@@ -152,24 +143,21 @@ export function MinutaGerarBaixarButton({
     }
   }
 
-  async function baixarArquivoJaGerado(formatoEscolhido: FormatoTermo, documentId?: string) {
-    const params = new URLSearchParams({
-      formato: formatoEscolhido,
-      somenteArquivo: "1",
-    });
-    if (documentId?.trim()) params.set("documentId", documentId.trim());
-
+  /** Gera no Google Docs e baixa o arquivo na mesma guia (uma chamada; retries no servidor). */
+  async function solicitarDownload(formatoEscolhido: FormatoTermo) {
+    const params = new URLSearchParams({ formato: formatoEscolhido, regenerar: "1" });
     const res = await fetch(`/api/propostas/${propostaId}/minuta/download?${params}`, {
       credentials: "same-origin",
     });
     if (!res.ok) {
       const data = (await res.json().catch(() => ({}))) as { error?: string };
-      throw new Error(data.error ?? "Não foi possível baixar o termo.");
+      throw new Error(data.error ?? "Não foi possível gerar o termo.");
     }
+
     const blob = await res.blob();
     if (blob.type.includes("json") || blob.size < 100) {
       const texto = await blob.text().catch(() => "");
-      let erro = "Não foi possível baixar o termo.";
+      let erro = "Não foi possível gerar o termo.";
       try {
         erro = (JSON.parse(texto) as { error?: string }).error?.trim() || erro;
       } catch {
@@ -177,58 +165,19 @@ export function MinutaGerarBaixarButton({
       }
       throw new Error(erro);
     }
+
     const ext = formatoEscolhido === "pdf" ? ".pdf" : ".docx";
     const nome =
       nomeArquivoResposta(res.headers.get("Content-Disposition")) ?? `termo-acordo-${propostaId}${ext}`;
     dispararDownloadBlob(blob, nome);
-  }
+    await atualizarDocumentIdDaProposta();
 
-  /** Gera no Google Docs e baixa o arquivo na mesma guia (blob), sem abrir outra aba. */
-  async function solicitarDownload(formatoEscolhido: FormatoTermo) {
-    // regenerar=1 evita reaproveitar cópia antiga do Drive sem o nome na assinatura
-    const params = new URLSearchParams({ formato: formatoEscolhido, regenerar: "1" });
-
-    const res = await fetch(`/api/propostas/${propostaId}/minuta/export?${params}`, {
-      credentials: "same-origin",
-    });
-    const data = (await res.json().catch(() => ({}))) as MinutaExportResposta;
-    if (!res.ok) {
-      throw new Error(data.error ?? "Não foi possível gerar o termo.");
-    }
-
-    const docId = data.documentId?.trim() || "";
-    if (docId) {
-      setDocumentId(docId);
-      onMinutaDocumentIdChange?.(docId);
-    } else {
-      await atualizarDocumentIdDaProposta();
-    }
-
-    if (data.usarDownloadArquivo) {
-      const downloadParams = new URLSearchParams({ formato: formatoEscolhido });
-      const downloadRes = await fetch(`/api/propostas/${propostaId}/minuta/download?${downloadParams}`, {
-        credentials: "same-origin",
-      });
-      if (!downloadRes.ok) {
-        const erro = (await downloadRes.json().catch(() => ({}))) as { error?: string };
-        throw new Error(erro.error ?? "Não foi possível baixar o termo.");
-      }
-      const blob = await downloadRes.blob();
-      const ext = formatoEscolhido === "pdf" ? ".pdf" : ".docx";
-      const nome =
-        nomeArquivoResposta(downloadRes.headers.get("Content-Disposition")) ??
-        data.fileName?.trim() ??
-        `termo-acordo-${propostaId}${ext}`;
-      dispararDownloadBlob(blob, nome);
-    } else {
-      await baixarArquivoJaGerado(formatoEscolhido, docId || undefined);
-    }
-
-    const aviso = data.avisoScriptDesatualizado?.trim();
+    const avisoHeader = res.headers.get("X-Minuta-Aviso");
+    const aviso = avisoHeader ? decodeURIComponent(avisoHeader) : "";
     toast({
       variant: aviso ? "info" : "success",
       title: "Termo pronto",
-      description: aviso ?? `Download do ${rotuloFormato(formatoEscolhido)} iniciado.`,
+      description: aviso || `Download do ${rotuloFormato(formatoEscolhido)} iniciado.`,
     });
   }
 

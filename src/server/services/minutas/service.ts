@@ -471,11 +471,40 @@ async function carregarVariaveisParaProposta(
 
 export type { MinutaDownloadFormato, MinutaExportLinks } from "@/lib/minutas/minuta-export-cache";
 import {
-  cacheMinutaAindaValida,
   montarLinksExportMinuta,
   type MinutaDownloadFormato,
   type MinutaExportLinks,
 } from "@/lib/minutas/minuta-export-cache";
+
+const MINUTA_RETRY_TENTATIVAS = 3;
+
+function aguardarMs(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function erroMinutaRetentavel(error: unknown): boolean {
+  if (!(error instanceof MinutaServiceError)) return true;
+  if (error.status === 502 || error.status === 503) return true;
+  return /cota|quota|rate limit|tente de novo|não respondeu|inesperada|baixar o arquivo|login|vazio|esgotada/i.test(
+    error.message,
+  );
+}
+
+async function comRetryMinuta<T>(fn: () => Promise<T>, tentativas = MINUTA_RETRY_TENTATIVAS): Promise<T> {
+  let ultimoErro: unknown;
+  for (let i = 0; i < tentativas; i += 1) {
+    try {
+      return await fn();
+    } catch (error) {
+      ultimoErro = error;
+      if (i >= tentativas - 1 || !erroMinutaRetentavel(error)) throw error;
+      const msg = error instanceof Error ? error.message : "";
+      const esperaCota = /cota|quota|rate limit|esgotada/i.test(msg);
+      await aguardarMs(esperaCota ? 15_000 * (i + 1) : 1000 * 2 ** i);
+    }
+  }
+  throw ultimoErro;
+}
 
 export async function limparCacheMinutaProposta(propostaId: number): Promise<void> {
   await prisma.proposta_negociacao.update({
@@ -695,6 +724,40 @@ export async function processarDownloadMinutaProposta(
   return { modo: "arquivo", arquivo };
 }
 
+/** Gera o termo e devolve o arquivo; se o export do Google falhar, pede o binário ao Apps Script. */
+export async function gerarArquivoMinutaProposta(
+  userId: number,
+  propostaId: number,
+  options?: MinutaVariaveisOpcoes & { formato?: MinutaDownloadFormato; regenerar?: boolean },
+): Promise<MinutaGeracaoArquivo> {
+  const formato: MinutaDownloadFormato = options?.formato === "pdf" ? "pdf" : "docx";
+  const resultado = await processarDownloadMinutaProposta(userId, propostaId, options);
+  if (resultado.modo === "arquivo") {
+    return resultado.arquivo;
+  }
+
+  try {
+    const arquivo = await baixarArquivoMinutaJaGerada(userId, propostaId, {
+      formato,
+      documentId: resultado.links.documentId || undefined,
+    });
+    return {
+      ...arquivo,
+      nomeArquivo: resultado.links.fileName || arquivo.nomeArquivo,
+    };
+  } catch (error) {
+    if (!erroMinutaRetentavel(error)) throw error;
+    const payload = await carregarVariaveisParaProposta(propostaId, options);
+    return completarMinutaArquivoDesdeScript(propostaId, payload, formato, {
+      documentId: resultado.links.documentId,
+      fileName: resultado.links.fileName,
+      exportUrlDocx: resultado.links.exportUrl,
+      exportUrlPdf: resultado.links.exportUrl,
+      editUrl: resultado.links.editUrl,
+    });
+  }
+}
+
 /**
  * Baixa o PDF/DOCX já gerado no Drive, via servidor (sem abrir outra guia no navegador).
  * Só aceita o documentId cacheado da própria proposta.
@@ -721,50 +784,60 @@ export async function baixarArquivoMinutaJaGerada(
   }
 
   const exportUrl = urlExportarGoogleDocumento(documentId, formato);
-  let response: Response;
-  try {
-    response = await fetch(exportUrl, {
-      method: "GET",
-      redirect: "follow",
-      signal: AbortSignal.timeout(120_000),
-    });
-  } catch {
-    throw new MinutaServiceError("Não foi possível baixar o arquivo no Google Docs. Tente de novo.", 502);
-  }
-  if (!response.ok) {
-    throw new MinutaServiceError(
-      "Não foi possível baixar o arquivo no Google Docs. Confira o compartilhamento do documento e tente de novo.",
-      502,
-    );
-  }
-  const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
-  if (contentType.includes("text/html")) {
-    throw new MinutaServiceError(
-      "O Google Docs pediu login para exportar. Confira se a cópia da minuta está compartilhada com link e tente de novo.",
-      502,
-    );
-  }
-  const bytes = await response.arrayBuffer();
-  if (bytes.byteLength < 100) {
-    throw new MinutaServiceError("Arquivo da minuta veio vazio do Google Docs.", 502);
-  }
-  return {
-    bytes,
-    nomeArquivo: nomeArquivoMinuta(propostaId, formato),
-    contentType: MIME_MINUTA[formato],
-  };
+  return comRetryMinuta(async () => {
+    let response: Response;
+    try {
+      response = await fetch(exportUrl, {
+        method: "GET",
+        redirect: "follow",
+        signal: AbortSignal.timeout(120_000),
+      });
+    } catch {
+      throw new MinutaServiceError("Não foi possível baixar o arquivo no Google Docs. Tente de novo.", 502);
+    }
+    if (!response.ok) {
+      throw new MinutaServiceError(
+        "Não foi possível baixar o arquivo no Google Docs. Confira o compartilhamento do documento e tente de novo.",
+        502,
+      );
+    }
+    const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
+    if (contentType.includes("text/html")) {
+      throw new MinutaServiceError(
+        "O Google Docs pediu login para exportar. Confira se a cópia da minuta está compartilhada com link e tente de novo.",
+        502,
+      );
+    }
+    const bytes = await response.arrayBuffer();
+    if (bytes.byteLength < 100) {
+      throw new MinutaServiceError("Arquivo da minuta veio vazio do Google Docs.", 502);
+    }
+    return {
+      bytes,
+      nomeArquivo: nomeArquivoMinuta(propostaId, formato),
+      contentType: MIME_MINUTA[formato],
+    };
+  });
 }
 
-async function postMinutaGoogleScript(corpo: Record<string, unknown>): Promise<MinutaScriptRespostaJson> {
+async function postMinutaGoogleScriptUmaVez(corpo: Record<string, unknown>): Promise<MinutaScriptRespostaJson> {
   const { webAppUrl, token } = configWebAppMinuta();
   const timeoutMs = Number(process.env.MINUTA_GOOGLE_SCRIPT_TIMEOUT_MS?.trim() || 10 * 60 * 1000);
-  const response = await fetch(webAppUrl, {
-    method: "POST",
-    redirect: "follow",
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({ token, ...corpo }),
-    signal: AbortSignal.timeout(timeoutMs),
-  });
+  let response: Response;
+  try {
+    response = await fetch(webAppUrl, {
+      method: "POST",
+      redirect: "follow",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ token, ...corpo }),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  } catch {
+    throw new MinutaServiceError(
+      "O aplicativo da Web do Google Docs não respondeu. Confira a implantação e tente de novo.",
+      502,
+    );
+  }
   const tipo = response.headers.get("content-type") ?? "";
   const corpoTexto = Buffer.from(await response.arrayBuffer()).toString("utf8");
   let json: MinutaScriptRespostaJson;
@@ -793,6 +866,10 @@ async function postMinutaGoogleScript(corpo: Record<string, unknown>): Promise<M
     throw new MinutaServiceError(mensagemErroMinutaScript(json.error.trim()), 502);
   }
   return json;
+}
+
+async function postMinutaGoogleScript(corpo: Record<string, unknown>): Promise<MinutaScriptRespostaJson> {
+  return comRetryMinuta(() => postMinutaGoogleScriptUmaVez(corpo));
 }
 
 function mensagemErroMinutaScript(erro: string): string {

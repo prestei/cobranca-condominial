@@ -28,8 +28,8 @@ export async function POST(request: Request) {
 
   try {
     const resultado = await confirmarImportacaoContatosUnidades(session.userId, input, requestMeta(request));
-    const { responsaveis, vinculos } = await loadFullOperationalCadastros();
-    return Response.json({ resultado, responsaveis, vinculos });
+    const { unidades, responsaveis, vinculos } = await loadFullOperationalCadastros();
+    return Response.json({ resultado, unidades, responsaveis, vinculos });
   } catch (error) {
     if (error instanceof ImportacaoContatosUnidadesError) {
       return Response.json({ error: error.message }, { status: error.status });

@@ -27,7 +27,7 @@ Cadastro e consulta de unidades por condomínio, com condôminos/responsáveis f
 | Editar unidade e vínculos | `unidades.editar` |
 | Excluir (sem histórico) | `unidades.excluir` |
 
-Escopo por condomínio: advogado vê apenas unidades dos condomínios em que está vinculado; atendente vê unidades de condomínios **Ativos**; administradora vê todos.
+Escopo por condomínio (listagens `/unidades` e contagem em `/condominios`): advogado vê apenas unidades dos condomínios em que está vinculado; atendente vê **todas** as unidades dos condomínios **Ativos** da carteira (não só as atribuídas ao RE); administradora vê todos. A carteira vigente (`escopoUnidades`) continua restrita à atribuição RE na fila, distribuição e indicadores operacionais.
 
 Dados pessoais de responsáveis (CPF/CNPJ, telefone, e-mail, endereço) só são retornados completos para quem pode editar unidades, criar atendimentos ou gerir usuários. Demais perfis recebem campos mascarados na API.
 

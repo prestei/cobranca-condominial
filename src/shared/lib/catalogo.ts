@@ -781,6 +781,16 @@ export function escopoUnidades(cadastros: Cadastros, usuarioId?: number): Unidad
   return cadastros.unidades.filter((item) => ids.has(item.condominioId));
 }
 
+/**
+ * Unidades de todos os condomínios no escopo (cadastro / listagens).
+ * Diferente de `escopoUnidades`: o atendente vê o condomínio inteiro da carteira,
+ * não só as unidades com atribuição RE vigente.
+ */
+export function unidadesDosCondominiosNoEscopo(cadastros: Cadastros, usuarioId?: number): Unidade[] {
+  const ids = new Set(escopoCondominios(cadastros, usuarioId).map((item) => item.id));
+  return cadastros.unidades.filter((item) => ids.has(item.condominioId));
+}
+
 export function escopoCondominios(cadastros: Cadastros, usuarioId?: number): Condominio[] {
   const id = idUsuarioEscopo(usuarioId);
   const usuario = cadastros.usuarios.find((item) => item.id === id);

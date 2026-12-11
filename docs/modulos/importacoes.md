@@ -39,7 +39,7 @@ Mapeamento oficial (Ticket 12) em `src/lib/importacoes/permissoes.ts`. Toda aç�
 | Atendente | Sim | Sim | Sim | Não |
 | Advogado | Não | Não | Não | Não |
 
-**Escopo de condomínio:** após o provisionamento, o parse/resolução de débitos usa o **catálogo completo** de condomínios e unidades (senão o atendente não enxerga o cadastro auxiliar recém-criado e a linha cai em “Condomínio inválido ou fora do escopo”). Débitos **já existentes** só entram no contexto de atualização se estiverem no escopo operacional (`idsCondominioEscopo`). Na aprovação, gravação é permitida no escopo da carteira **ou** em condomínio provisionado na importação (`IMPORT-…` / observação de criação automática); demais fora do escopo retornam `403`.
+**Escopo de condomínio:** após o provisionamento, o parse/resolução de **débitos** e de **contatos das unidades** usa o **catálogo completo** de condomínios e unidades (senão o atendente não enxerga o cadastro auxiliar recém-criado e a linha cai em “Condomínio inválido ou fora do escopo” / “Unidade não encontrada”). Débitos **já existentes** só entram no contexto de atualização se estiverem no escopo operacional (`idsCondominioEscopo`). Na aprovação, gravação de débitos é permitida no escopo da carteira **ou** em condomínio provisionado na importação (`IMPORT-…` / observação de criação automática); demais fora do escopo retornam `403`.
 
 Quem executa fica registrado em `import.usuario_id` (colaborador logado).
 
@@ -59,6 +59,7 @@ Quem executa fica registrado em `import.usuario_id` (colaborador logado).
 | POST | `/api/importacoes/arquivo` | `importacoes.criar` | `multipart/form-data`: `modulo`, `arquivo` → `{ recebimento }` com `processoId` (UUID) |
 | POST | `/api/importacoes/debitos/preview` | `importacoes.criar` | Body: `{ origem, processoId, hashArquivo? }` ou legado `{ origem, arquivo, conteudo }` → `{ preview }` (inclui `sessaoPreviaId` = `processoId`) |
 | POST | `/api/importacoes/debitos/preview/corrigir` | `importacoes.editar` | Body: `{ sessaoPreviaId, hashArquivo, linha, campos }` → `{ preview, linha, historicoCorrecoes, correcaoAceita }` (Ticket 08) |
+| POST | `/api/importacoes/contatos-unidades/preview/corrigir` | `importacoes.editar` | Mesmo contrato da correção de débitos; campos: nome, telefone, e-mail, CPF/CNPJ, tipo, condomínio, unidade |
 | POST | `/api/importacoes/debitos/confirmar` | `importacoes.editar` | Mesmo contrato da prévia + `hashArquivo` → `{ resultado, debitos }` |
 
 Códigos comuns: `400` (validação), `401`, `403`, `409` (hash não confere com a prévia).

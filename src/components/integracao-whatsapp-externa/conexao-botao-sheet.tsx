@@ -349,16 +349,13 @@ type RodapeProps = {
 };
 
 export function ConexaoWhatsappExternaRodape({ onFechar, podeEditar }: RodapeProps) {
-  const { carregando, conectando, conectarAtivo, recarregar, conectar } = useConexaoWhatsappExterna();
+  const { conectando, conectarAtivo, conectar } = useConexaoWhatsappExterna();
 
   return (
     <SheetFooter>
       <Button type="button" variant="outline" className="gap-sm" onClick={onFechar}>
         <X className="size-4 shrink-0" strokeWidth={2.5} aria-hidden="true" />
         Fechar
-      </Button>
-      <Button type="button" variant="ghost" onClick={() => void recarregar()} disabled={carregando}>
-        Atualizar
       </Button>
       <Button
         type="button"

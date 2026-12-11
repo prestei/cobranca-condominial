@@ -111,15 +111,16 @@ function responsavelGrupoUnidadeNasLinhas(
 const stickyCellBg =
   "bg-surface-card group-even/row:bg-surface-container-low group-hover/row:bg-primary-subtle";
 const stickyStatusClass = `sticky left-0 z-[3] w-10 min-w-10! max-w-10! ${stickyCellBg}`;
-const stickyLinhaClass = `sticky left-10 z-[3] w-14 min-w-14! max-w-14! tabular-nums font-medium ${stickyCellBg} shadow-[4px_0_8px_-4px_rgba(18,33,58,0.18)]`;
+/** w-24: cabeçalho “Linha” completo — w-14 + truncate do fitContainer virava “Li…”. */
+const stickyLinhaClass = `sticky left-10 z-[3] w-24 min-w-24! max-w-24! tabular-nums font-medium ${stickyCellBg} shadow-[4px_0_8px_-4px_rgba(18,33,58,0.18)]`;
 const stickyHeadStatusClass = "sticky left-0 z-[4] w-10 min-w-10! max-w-10! bg-surface-card";
 const stickyHeadLinhaClass =
-  "sticky left-10 z-[4] w-14 min-w-14! max-w-14! bg-surface-card shadow-[4px_0_8px_-4px_rgba(18,33,58,0.18)]";
+  "sticky left-10 z-[4] w-24 min-w-24! max-w-24! overflow-visible! text-clip! whitespace-nowrap bg-surface-card shadow-[4px_0_8px_-4px_rgba(18,33,58,0.18)]";
 /** Mesmo cabeçalho verde do relatório Em aberto (`/debitos`) — colunas fixas com `z` acima do corpo. */
 const stickyHeadStatusClassInadimplencia =
   "sticky left-0 z-[11] w-10 min-w-10! max-w-10! !bg-primary-container";
 const stickyHeadLinhaClassInadimplencia =
-  "sticky left-10 z-[11] w-14 min-w-14! max-w-14! !bg-primary-container tabular-nums shadow-[4px_0_8px_-4px_rgba(18,33,58,0.18)]";
+  "sticky left-10 z-[11] w-24 min-w-24! max-w-24! overflow-visible! text-clip! whitespace-nowrap !bg-primary-container tabular-nums shadow-[4px_0_8px_-4px_rgba(18,33,58,0.18)]";
 
 /** Mesmo padrão de `TableActionsCell` (design-system). */
 const acoesLinhaCellEmbutidaClassName = "w-14 shrink-0 whitespace-nowrap bg-inherit px-sm";
@@ -430,7 +431,8 @@ export function ImportacaoPreVisualizacao({
     }
     setSalvandoCorrecao(true);
     try {
-      const response = await fetch("/api/importacoes/debitos/preview/corrigir", {
+      const moduloDestino = cabecalho.moduloDestino?.trim() || "debitos";
+      const response = await fetch(`/api/importacoes/${moduloDestino}/preview/corrigir`, {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
@@ -441,7 +443,10 @@ export function ImportacaoPreVisualizacao({
           campos: valores,
         }),
       });
-      const body = (await response.json()) as ResultadoCorrecaoPreviewDebitos & { error?: string };
+      const body = (await response.json()) as ResultadoCorrecaoPreviewDebitos & {
+        error?: string;
+        correcaoAceita?: boolean;
+      };
       if (!response.ok || !body.preview) {
         toast({
           variant: "error",
@@ -498,7 +503,7 @@ export function ImportacaoPreVisualizacao({
           {agruparPorUnidade ? (
             <colgroup>
               <col className="w-10" />
-              <col className="w-14" />
+              <col className="w-24" />
               {colunasVisiveis.map((coluna) => (
                 <col key={coluna.id} />
               ))}

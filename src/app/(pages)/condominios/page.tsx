@@ -90,7 +90,7 @@ import { WorkspaceShell } from "@/components/layout/workspace-shell";
 import {
   condominioAtendeAdvogado,
   escopoCondominios,
-  escopoUnidades,
+  unidadesDosCondominiosNoEscopo,
   opcoesAdvogadosResponsaveis,
   rotuloAdvogadosCondominio,
   statusCondominio,
@@ -199,7 +199,7 @@ export default function CondominiosPage() {
     [cadastros, userIdEscopo],
   );
   const unidadesEscopo = useMemo(
-    () => (userIdEscopo == null ? [] : escopoUnidades(cadastros, userIdEscopo)),
+    () => (userIdEscopo == null ? [] : unidadesDosCondominiosNoEscopo(cadastros, userIdEscopo)),
     [cadastros, userIdEscopo],
   );
   const unidadesPorCondominio = new Map<number, number>();

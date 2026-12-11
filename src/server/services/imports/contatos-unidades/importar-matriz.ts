@@ -42,7 +42,7 @@ const mapaCabecalho: Record<string, string> = {
   principal: "principal",
 };
 
-function resolverCondominioId(
+export function resolverCondominioIdContato(
   condominioNomeRaw: string | undefined,
   condominios: Array<{ id: number; nome: string }>,
 ): number | null {
@@ -55,7 +55,7 @@ function resolverCondominioId(
   return parcial?.id ?? null;
 }
 
-function partesUnidade(identificacao: string): Array<{ bloco: string; apto: string }> {
+export function partesUnidadeContato(identificacao: string): Array<{ bloco: string; apto: string }> {
   const t = identificacao.trim();
   const espaco = t.match(/^(\d{2,6})\s+(\d{1,4})$/);
   if (espaco) return [{ bloco: espaco[1]!, apto: espaco[2]! }];
@@ -64,19 +64,41 @@ function partesUnidade(identificacao: string): Array<{ bloco: string; apto: stri
   return [{ bloco: "", apto: t }];
 }
 
-function resolverUnidadeIdContato(
+/**
+ * Formato de cadastro para unidade nova a partir do relatório de contatos.
+ * Usa `bloco-apto` quando há bloco numérico, para não colidir com o mesmo apto em outro bloco.
+ */
+export function camposNovaUnidadeContato(
+  identificacaoRaw: string,
+  blocoInformado: string,
+): { identificacao: string; bloco: string } {
+  const partes = partesUnidadeContato(identificacaoRaw);
+  const parte = partes[0]!;
+  const bloco = blocoInformado.trim() || parte.bloco;
+  const apto = parte.apto.trim();
+  if (!apto) {
+    return { identificacao: identificacaoRaw.trim(), bloco };
+  }
+  if (bloco && /^\d{2,6}$/.test(bloco) && /^\d{1,4}$/.test(apto)) {
+    return { identificacao: `${bloco}-${apto}`, bloco };
+  }
+  return { identificacao: apto, bloco };
+}
+
+export function resolverUnidadeIdContato(
   condominioId: number,
   identificacao: string,
   blocoInformado: string,
   unidades: Array<{ id: number; condominioId: number; identificacao: string; bloco: string }>,
 ): number | null {
   const candidatos: Array<{ bloco: string; identificacao: string }> = [];
-  const partes = partesUnidade(identificacao);
+  const partes = partesUnidadeContato(identificacao);
   for (const parte of partes) {
     const bloco = blocoInformado.trim() || parte.bloco;
     const apto = parte.apto;
     candidatos.push({ bloco, identificacao: apto });
     candidatos.push({ bloco, identificacao: `${parte.bloco}-${apto}` });
+    candidatos.push({ bloco: "", identificacao: `${parte.bloco}-${apto}` });
     candidatos.push({ bloco, identificacao: `${parte.bloco} ${apto}` });
     candidatos.push({ bloco: "", identificacao: `${parte.bloco} ${apto}` });
   }
@@ -108,7 +130,7 @@ function parseTipoPessoa(doc: string): Responsavel["tipoPessoa"] {
   return digitos.length > 11 ? "Juridica" : "Fisica";
 }
 
-function montarPayload(
+export function montarPayloadContato(
   valores: Record<string, string | undefined>,
   condominios: Array<{ id: number; nome: string }>,
   unidades: Array<{ id: number; condominioId: number; identificacao: string; bloco: string }>,
@@ -129,7 +151,7 @@ function montarPayload(
     tipoRelatorio: { tipo: "categoria", raw: valores.tipoRelatorio },
   });
 
-  const condominioId = resolverCondominioId(valores.condominioNome, condominios);
+  const condominioId = resolverCondominioIdContato(valores.condominioNome, condominios);
   if (!condominioId) {
     return { erro: "Condomínio inválido ou fora do escopo.", camposNormalizados };
   }
@@ -229,7 +251,7 @@ export function interpretarMatrizContatosUnidades(
       valores[campo] = linhaBruta[indice]?.trim();
     }
 
-    const { payload, erro, camposNormalizados } = montarPayload(valores, condominios, unidades);
+    const { payload, erro, camposNormalizados } = montarPayloadContato(valores, condominios, unidades);
     const registro: ResultadoLinhaImportacaoResponsavel = { linha: i + 1, camposNormalizados };
     if (erro) {
       registro.erro = erro;

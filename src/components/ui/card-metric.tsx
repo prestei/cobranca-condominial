@@ -125,8 +125,14 @@ export function CardMetric({
           {modoIndicador ? (
             <div className="flex min-w-0 flex-1 flex-col gap-xs">
               <p className="text-metric tabular-nums text-on-surface">{valor}</p>
-              <p className="text-body-md leading-snug text-on-surface break-words">{rotulo}</p>
-              {detalhe ? <p className="text-body-sm leading-snug text-on-surface-variant">{detalhe}</p> : null}
+              <p className="text-body-md leading-snug text-pretty text-on-surface [overflow-wrap:normal] [word-break:normal]">
+                {rotulo}
+              </p>
+              {detalhe ? (
+                <p className="text-body-sm leading-snug text-pretty text-on-surface-variant [overflow-wrap:normal] [word-break:normal]">
+                  {detalhe}
+                </p>
+              ) : null}
             </div>
           ) : (
             <div className="min-w-0 flex-1">{children}</div>

@@ -276,6 +276,11 @@ DEFAULT_APP_DIR = "/opt/cobranca-condominial"
 DEFAULT_DB_NAME = "cobranca_condominial"
 DEFAULT_DB_USER = "cobranca"
 DEFAULT_REMOTE_HTTPS = "https://github.com/prestei/cobranca-condominial.git"
+# Apps Script (Aplicativo da Web) do termo — mesmo valor do seed / produção.
+DEFAULT_MINUTA_GOOGLE_SCRIPT_WEB_APP_URL = (
+    "https://script.google.com/macros/s/"
+    "AKfycbypkehhOVFftIufx7J0zKxms9ddZDGbTXmfAvS4QvUg20Lf3JzwtXgdqBVIXZaEUNzXDg/exec"
+)
 
 
 def die(msg: str, code: int = 1) -> None:
@@ -486,10 +491,14 @@ def write_env_file(
     ssh_password: str,
     user: str,
     app_dir: str,
+    minuta_script_token: str | None = None,
+    minuta_web_app_url: str | None = None,
 ) -> None:
     database_url = (
         f"postgresql://{DEFAULT_DB_USER}:{db_password}@127.0.0.1:5432/{DEFAULT_DB_NAME}"
     )
+    minuta_token = (minuta_script_token or "").strip() or secrets_mod.token_hex(32)
+    minuta_url = (minuta_web_app_url or "").strip() or DEFAULT_MINUTA_GOOGLE_SCRIPT_WEB_APP_URL
     ENV_FILE.write_text(
         "\n".join(
             [
@@ -506,6 +515,9 @@ def write_env_file(
                 f"POSTGRES_DB={DEFAULT_DB_NAME}",
                 f"POSTGRES_USER={DEFAULT_DB_USER}",
                 f"POSTGRES_PASSWORD={db_password}",
+                f"MINUTA_GOOGLE_SCRIPT_WEB_APP_URL={minuta_url}",
+                f"MINUTA_GOOGLE_SCRIPT_TOKEN={minuta_token}",
+                "MINUTA_GOOGLE_SCRIPT_TIMEOUT_MS=600000",
                 "",
             ]
         ),
@@ -574,6 +586,7 @@ def cmd_subir(argv: list[str]) -> int:
     )
     domain = normalize_domain(args.domain)
     app_dir = DEFAULT_APP_DIR
+    existing_env = load_local_env()
 
     write_env_file(
         domain,
@@ -583,6 +596,9 @@ def cmd_subir(argv: list[str]) -> int:
         ssh_password=password,
         user=DEFAULT_USER,
         app_dir=app_dir,
+        minuta_script_token=existing_env.get("MINUTA_GOOGLE_SCRIPT_TOKEN"),
+        minuta_web_app_url=existing_env.get("MINUTA_GOOGLE_SCRIPT_WEB_APP_URL")
+        or DEFAULT_MINUTA_GOOGLE_SCRIPT_WEB_APP_URL,
     )
     trust_host(host)
 

@@ -36,8 +36,18 @@ import {
   TableMobileList,
   TableMobileTitle,
   TableRow,
+  type TableSortDirection,
 } from "@/components/ui/table";
 import { nomeCondominio, type Cadastros, type Unidade } from "@/data/catalogo";
+
+export type UnidadeListagemSortKey =
+  | "identificacao"
+  | "responsavel"
+  | "email"
+  | "status"
+  | "diasAtraso"
+  | "situacao"
+  | "debito";
 
 export type GrupoUnidadesCondominio = {
   condominioId: number;
@@ -74,6 +84,7 @@ type TabelaProps = {
   emptyState: ReactNode;
   badgeStatus: Record<string, "success" | "error">;
   renderResponsavel: (item: Unidade) => ReactNode;
+  renderEmail: (item: Unidade) => ReactNode;
   renderDiasAtraso: (item: Unidade) => ReactNode;
   renderSituacao: (item: Unidade) => ReactNode;
   renderDebito: (item: Unidade) => ReactNode;
@@ -81,6 +92,8 @@ type TabelaProps = {
   embutida?: boolean;
   pageOffset?: number;
   totalItens?: number;
+  directionFor?: (key: UnidadeListagemSortKey) => TableSortDirection;
+  onSort?: (key: UnidadeListagemSortKey) => void;
 };
 
 function TabelaDesktop({
@@ -88,12 +101,16 @@ function TabelaDesktop({
   emptyState,
   badgeStatus,
   renderResponsavel,
+  renderEmail,
   renderDiasAtraso,
   renderSituacao,
   renderDebito,
   acoes,
   embutida = false,
+  directionFor,
+  onSort,
 }: TabelaProps) {
+  const ordenavel = Boolean(directionFor && onSort);
   return (
     <Table
       aria-label="Unidades do condomínio"
@@ -102,30 +119,73 @@ function TabelaDesktop({
       containerClassName={embutida ? listGroupEmbeddedTableContainerClassName : undefined}
     >
       <colgroup>
-        <col className="w-[13%]" />
-        <col className="w-[21%]" />
+        <col className="w-[12%]" />
+        <col className="w-[18%]" />
+        <col className="w-[16%]" />
+        <col className="w-[9%]" />
+        <col className="w-[11%]" />
+        <col className="w-[15%]" />
         <col className="w-[10%]" />
-        <col className="w-[12%]" />
-        <col className="w-[19%]" />
-        <col className="w-[12%]" />
-        <col className="w-[13%]" />
+        <col className="w-[9%]" />
       </colgroup>
       <TableHeader className={embutida ? listGroupEmbeddedTableHeaderClassName : undefined}>
         <TableRow className="border-border-subtle/50 hover:bg-transparent">
-          <TableHead>Unidade</TableHead>
-          <TableHead>Responsável</TableHead>
-          <TableHead>Cadastro</TableHead>
-          <TableHead className="min-w-[7rem] whitespace-nowrap">
+          <TableHead
+            sortable={ordenavel}
+            sortDirection={directionFor?.("identificacao") ?? "none"}
+            onSort={() => onSort?.("identificacao")}
+          >
+            Unidade
+          </TableHead>
+          <TableHead
+            sortable={ordenavel}
+            sortDirection={directionFor?.("responsavel") ?? "none"}
+            onSort={() => onSort?.("responsavel")}
+          >
+            Responsável
+          </TableHead>
+          <TableHead
+            sortable={ordenavel}
+            sortDirection={directionFor?.("email") ?? "none"}
+            onSort={() => onSort?.("email")}
+          >
+            E-mail
+          </TableHead>
+          <TableHead
+            sortable={ordenavel}
+            sortDirection={directionFor?.("status") ?? "none"}
+            onSort={() => onSort?.("status")}
+          >
+            Cadastro
+          </TableHead>
+          <TableHead
+            className="min-w-[7rem] whitespace-nowrap"
+            sortable={ordenavel}
+            sortDirection={directionFor?.("diasAtraso") ?? "none"}
+            onSort={() => onSort?.("diasAtraso")}
+          >
             Dias em atraso
           </TableHead>
-          <TableHead>Situações</TableHead>
-          <TableHead>Débito</TableHead>
+          <TableHead
+            sortable={ordenavel}
+            sortDirection={directionFor?.("situacao") ?? "none"}
+            onSort={() => onSort?.("situacao")}
+          >
+            Situações
+          </TableHead>
+          <TableHead
+            sortable={ordenavel}
+            sortDirection={directionFor?.("debito") ?? "none"}
+            onSort={() => onSort?.("debito")}
+          >
+            Débito
+          </TableHead>
           <TableHead actions />
         </TableRow>
       </TableHeader>
       <TableBody>
         {itens.length === 0 ? (
-          <TableEmpty colSpan={7}>{emptyState}</TableEmpty>
+          <TableEmpty colSpan={8}>{emptyState}</TableEmpty>
         ) : (
           itens.map((item) => (
             <TableRow key={item.id} className={inadimplenciaDebitoRowClassName}>
@@ -142,6 +202,9 @@ function TabelaDesktop({
               </TableCell>
               <TableCell className="max-w-0 align-middle">
                 {renderResponsavel(item)}
+              </TableCell>
+              <TableCell className="max-w-0 align-middle">
+                {renderEmail(item)}
               </TableCell>
               <TableCell className="align-middle">
                 <Badge variant={badgeStatus[item.status] ?? "secondary"}>{item.status}</Badge>
@@ -172,6 +235,7 @@ function TabelaMobile({
   emptyState,
   badgeStatus,
   renderResponsavel,
+  renderEmail,
   renderDiasAtraso,
   renderSituacao,
   renderDebito,
@@ -211,6 +275,10 @@ function TabelaMobile({
               {renderResponsavel(item)}
             </div>
             <div className="min-w-0 border-t border-border-subtle/30 pt-sm">
+              <p className="text-label-sm uppercase text-on-surface-variant">E-mail</p>
+              <div className="mt-xs">{renderEmail(item)}</div>
+            </div>
+            <div className="min-w-0 border-t border-border-subtle/30 pt-sm">
               <p className="text-label-sm uppercase text-on-surface-variant">Dias em atraso</p>
               <div className="mt-xs">{renderDiasAtraso(item)}</div>
             </div>
@@ -242,11 +310,14 @@ function PainelCondominio({
   emptyState,
   badgeStatus,
   renderResponsavel,
+  renderEmail,
   renderDiasAtraso,
   renderSituacao,
   renderDebito,
   acoes,
   descricaoPrazoCondominio,
+  directionFor,
+  onSort,
 }: {
   grupo: GrupoUnidadesCondominio;
   aberto: boolean;
@@ -255,11 +326,14 @@ function PainelCondominio({
   emptyState: ReactNode;
   badgeStatus: Record<string, "success" | "error">;
   renderResponsavel: (item: Unidade) => ReactNode;
+  renderEmail: (item: Unidade) => ReactNode;
   renderDiasAtraso: (item: Unidade) => ReactNode;
   renderSituacao: (item: Unidade) => ReactNode;
   renderDebito: (item: Unidade) => ReactNode;
   acoes: (item: Unidade) => UnidadeLinhaAcao[];
   descricaoPrazoCondominio?: (condominioId: number) => string | undefined;
+  directionFor?: (key: UnidadeListagemSortKey) => TableSortDirection;
+  onSort?: (key: UnidadeListagemSortKey) => void;
 }) {
   const painelId = useId();
   const [page, setPage] = useState(1);
@@ -352,11 +426,14 @@ function PainelCondominio({
                 emptyState={null}
                 badgeStatus={badgeStatus}
                 renderResponsavel={renderResponsavel}
+                renderEmail={renderEmail}
                 renderDiasAtraso={renderDiasAtraso}
                 renderSituacao={renderSituacao}
                 renderDebito={renderDebito}
                 acoes={acoes}
                 embutida
+                directionFor={directionFor}
+                onSort={onSort}
               />
             </div>
           ) : (
@@ -365,6 +442,7 @@ function PainelCondominio({
               emptyState={null}
               badgeStatus={badgeStatus}
               renderResponsavel={renderResponsavel}
+              renderEmail={renderEmail}
               renderDiasAtraso={renderDiasAtraso}
               renderSituacao={renderSituacao}
               renderDebito={renderDebito}
@@ -390,11 +468,14 @@ type ListaProps = {
   variante: "desktop" | "mobile";
   badgeStatus: Record<string, "success" | "error">;
   renderResponsavel: (item: Unidade) => ReactNode;
+  renderEmail: (item: Unidade) => ReactNode;
   renderDiasAtraso: (item: Unidade) => ReactNode;
   renderSituacao: (item: Unidade) => ReactNode;
   renderDebito: (item: Unidade) => ReactNode;
   acoes: (item: Unidade) => UnidadeLinhaAcao[];
   descricaoPrazoCondominio?: (condominioId: number) => string | undefined;
+  directionFor?: (key: UnidadeListagemSortKey) => TableSortDirection;
+  onSort?: (key: UnidadeListagemSortKey) => void;
 };
 
 export function UnidadesPorCondominioLista({
@@ -403,11 +484,14 @@ export function UnidadesPorCondominioLista({
   variante,
   badgeStatus,
   renderResponsavel,
+  renderEmail,
   renderDiasAtraso,
   renderSituacao,
   renderDebito,
   acoes,
   descricaoPrazoCondominio,
+  directionFor,
+  onSort,
 }: ListaProps) {
   const [abertos, setAbertos] = useState<Set<number>>(() => new Set());
 
@@ -444,11 +528,14 @@ export function UnidadesPorCondominioLista({
           emptyState={emptyState}
           badgeStatus={badgeStatus}
           renderResponsavel={renderResponsavel}
+          renderEmail={renderEmail}
           renderDiasAtraso={renderDiasAtraso}
           renderSituacao={renderSituacao}
           renderDebito={renderDebito}
           acoes={acoes}
           descricaoPrazoCondominio={descricaoPrazoCondominio}
+          directionFor={directionFor}
+          onSort={onSort}
         />
       ))}
     </div>

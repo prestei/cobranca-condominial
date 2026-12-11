@@ -1,11 +1,15 @@
 import "server-only";
 
+import { adaptadorImportacaoContatosUnidades } from "@/lib/importacao-centro/adaptadores/contatos-unidades";
 import { ImportacaoCentroError } from "@/lib/importacao-centro";
+import { corrigirLinhaPreviaContatosUnidades } from "@/lib/importacao-centro/correcao-previa/servico";
 import {
   criarServicoImportacaoModulo,
+  mapearPreviewImportacaoModulo,
   type PreviewImportacaoModulo,
   type ResultadoConfirmacaoModulo,
 } from "@/lib/importacoes/preview-importacao-modulo";
+import type { RegistroHistoricoCorrecaoPrevia } from "@/shared/types/import-preview-correction";
 
 export { isoDataBaseValida } from "@/lib/importacoes/hash-arquivo";
 
@@ -23,6 +27,44 @@ export type {
 };
 export const previewImportacaoContatosUnidades = servicoContatosUnidades.preview;
 export const confirmarImportacaoContatosUnidades = servicoContatosUnidades.confirmar;
+
+export type ResultadoCorrecaoPreviewContatosUnidades = {
+  preview: PreviewImportacaoModulo;
+  linha: PreviewImportacaoModulo["linhas"][number];
+  historicoCorrecoes: RegistroHistoricoCorrecaoPrevia[];
+  correcaoAceita: boolean;
+};
+
+export async function corrigirLinhaPreviewImportacaoContatosUnidades(
+  userId: number,
+  input: {
+    sessaoPreviaId: string;
+    hashArquivo: string;
+    linha: number;
+    campos: Record<string, string>;
+  },
+): Promise<ResultadoCorrecaoPreviewContatosUnidades> {
+  const resultado = await corrigirLinhaPreviaContatosUnidades(
+    userId,
+    input,
+    adaptadorImportacaoContatosUnidades,
+  );
+  const preview = mapearPreviewImportacaoModulo(resultado.preview, "contatos-unidades", {
+    sessaoPreviaId: input.sessaoPreviaId,
+    userId,
+    hashArquivo: input.hashArquivo,
+  });
+  const linhaSerializada = preview.linhas.find((item) => item.linha === input.linha);
+  if (!linhaSerializada) {
+    throw new ImportacaoCentroError("Linha não encontrada após correção.", 500);
+  }
+  return {
+    preview,
+    linha: linhaSerializada,
+    historicoCorrecoes: resultado.historicoCorrecoes,
+    correcaoAceita: resultado.correcaoAceita,
+  };
+}
 
 const servicoResponsaveis = criarServicoImportacaoModulo("responsaveis");
 export { ImportacaoCentroError as ImportacaoResponsaveisError };

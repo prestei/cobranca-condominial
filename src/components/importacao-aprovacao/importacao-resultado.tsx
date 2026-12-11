@@ -71,10 +71,7 @@ export function ImportacaoResultado({ resultado, moduloDestino, exibirManualProt
         </dl>
       </section>
 
-      <CardMetricRow
-        aria-label="Resultado da gravação"
-        desktopCols={exibirManualProtegido ? 3 : 4}
-      >
+      <CardMetricRow aria-label="Resultado da gravação" desktopCols={2}>
         <CardMetric
           accent="primary"
           rotulo="Novos"

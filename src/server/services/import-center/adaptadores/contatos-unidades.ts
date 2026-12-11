@@ -1,4 +1,4 @@
-import { agoraIso, escopoCondominios, escopoUnidades, nomeCondominio, type Importacao, type Responsavel, type Vinculo } from "@/data/catalogo";
+import { agoraIso, nomeCondominio, type Responsavel, type Vinculo } from "@/data/catalogo";
 import {
   alocarIdResponsavel,
   alocarIdVinculo,
@@ -8,6 +8,7 @@ import {
 import { serializarObservacaoImportacao } from "@/lib/importacoes/hash-arquivo";
 import { telefoneSomenteDigitosParaGravacao } from "@/lib/importacao-centro/normalizacao-campos";
 import { interpretarMatrizContatosUnidades } from "@/lib/importacoes/contatos-unidades/importar-matriz";
+import { provisionarUnidadesImportacaoContatos } from "@/lib/importacoes/contatos-unidades/provisionar-unidades-contatos";
 import type { ResponsavelVinculoImportPayload } from "@/shared/types/spreadsheet-import";
 import type {
   AdaptadorImportacao,
@@ -22,6 +23,7 @@ import {
   documentoExibicaoPreviaContato,
   enriquecerLinhasConferenciaContatosUnidades,
 } from "@/lib/importacao-centro/adaptadores/contatos-unidades-resumo";
+import { resolverSituacaoFinalImportacao } from "@/lib/importacao-centro/situacao-importacao";
 
 export { FORMATO_IMPORTACAO_CONTATOS_UNIDADES_V1, type ContextoImportacaoContatosUnidades } from "@/lib/importacao-centro/adaptadores/contatos-unidades-types";
 
@@ -162,13 +164,16 @@ export const adaptadorImportacaoContatosUnidades: AdaptadorImportacao<
   formato: FORMATO_IMPORTACAO_CONTATOS_UNIDADES_V1,
   politicaAprovacao: { permitirImportacaoParcial: true, suportaTotalFinanceiro: false },
 
-  prepararContexto(userId, leitura) {
+  prepararContexto(_userId, leitura) {
     const cadastros = leitura.cadastros;
-    const condominios = escopoCondominios(cadastros, userId).map((item) => ({
+    // Resolução após provisionamento: catálogo completo. A carteira do atendente não inclui
+    // unidades criadas nesta importação — filtrar só pelo escopo gerava
+    // "Unidade não encontrada no condomínio informado." mesmo com cadastro auxiliar já gravado.
+    const condominios = cadastros.condominios.map((item) => ({
       id: item.id,
       nome: item.nome,
     }));
-    const unidades = escopoUnidades(cadastros, userId).map((item) => ({
+    const unidades = cadastros.unidades.map((item) => ({
       id: item.id,
       condominioId: item.condominioId,
       identificacao: item.identificacao,
@@ -188,6 +193,13 @@ export const adaptadorImportacaoContatosUnidades: AdaptadorImportacao<
       responsavelIdsAlterados: new Set<number>(),
       vinculoIdsNovos: new Set<number>(),
     };
+  },
+
+  async antesDeInterpretar(matriz, meta) {
+    await provisionarUnidadesImportacaoContatos(matriz, meta.userId, meta.execucao, {
+      leitura: meta.leitura,
+      persistirNoBanco: meta.modo === "confirmacao",
+    });
   },
 
   interpretarMatriz(matriz, contexto): LinhaParseada<ResponsavelVinculoImportPayload>[] {
@@ -210,8 +222,12 @@ export const adaptadorImportacaoContatosUnidades: AdaptadorImportacao<
     return enriquecerLinhasConferenciaContatosUnidades(linhas);
   },
 
-  arquivoJaImportado() {
+  arquivoJaImportado(_hash, _leitura) {
     return false;
+  },
+
+  buscarImportacaoIdempotente(_hash, _leitura) {
+    return undefined;
   },
 
   persistirLinha(payload, situacao, contexto) {
@@ -323,10 +339,10 @@ export const adaptadorImportacaoContatosUnidades: AdaptadorImportacao<
       relatorio: input.relatorio,
     });
 
-    const status: Importacao["status"] =
-      input.contadores.erros > 0 && input.contadores.novos === 0 && input.contadores.atualizacoes === 0
-        ? "Erro"
-        : "Concluida";
+    const status = resolverSituacaoFinalImportacao({
+      contadores: input.contadores,
+      importacaoParcial: input.importacaoParcial ?? false,
+    });
 
     return {
       id: importacaoId,

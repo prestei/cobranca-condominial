@@ -13,7 +13,7 @@
 
 var MENU_TITULO_ = "Termo de acordo e confissão da dívida";
 /** Identificador da lógica do anexo (mesclagem DocumentApp, sem batchUpdate de borda). */
-var SCRIPT_BUILD_MINUTA_ = "assinatura-nome-paragrafos-v24-2026-12-11";
+var SCRIPT_BUILD_MINUTA_ = "anexo-negrito-total-v26-2026-12-11";
 var DOC_MODELO_MINUTA_ID_ = "1gG6O_Z1FVy4hoC50hVZneqGBCpBSJ5OLZ11LOI1vMWo";
 
 function onOpen() {
@@ -1179,8 +1179,6 @@ var LARGURA_BORDA_TABELA_ANEXO_PT_ = 0;
 /** Lançamento mais largo; números e dias mais estreitos. */
 var LARGURAS_COLUNAS_ANEXO_ = [44, 42, 36, 72, 48, 44, 44, 48, 48, 52];
 var INDICE_COLUNAS_MOEDA_ANEXO_ = 4;
-/** Coluna Total em negrito, como no relatório. */
-var INDICE_COLUNA_DESTAQUE_ANEXO_ = 9;
 
 function inserirAnexoComposicaoDebitos_(anexo, docOuId) {
   if (!anexo) return false;
@@ -1209,8 +1207,12 @@ function inserirAnexoComposicaoDebitosNoDoc_(anexo, doc) {
     if (ponto.marcador) {
       removerMarcadorAnexoDoDocumento_(ponto.marcador);
     }
-    preencherTabelaAnexoModelo_(tabelaModelo, anexo);
-    return { doc: doc, inserido: true };
+    var preenchido = preencherTabelaAnexoModelo_(tabelaModelo, anexo);
+    if (preenchido === "ok") {
+      aplicarNegritoSomenteLinhaTotalAnexo_(tabelaModelo);
+      return { doc: doc, inserido: true };
+    }
+    // Falhou ao expandir linhas do modelo (célula mesclada): recria a tabela completa.
   }
 
   if (ponto.marcador) {
@@ -1338,7 +1340,10 @@ function copiarEstiloLinhaTabelaAnexo_(tabela, indiceOrigem, indiceDestino) {
   }
 }
 
-/** Só troca textos e ajusta linhas; cores, bordas e mesclas do modelo permanecem. */
+/**
+ * Só troca textos e ajusta linhas; cores, bordas e mesclas do modelo permanecem.
+ * @return {"ok"|"recriar"} ok se todas as linhas couberam; recriar se precisar montar tabela nova.
+ */
 function preencherTabelaAnexoModelo_(tabela, anexo) {
   var matriz = montarMatrizAnexoComposicao_(anexo);
   var comTitulo = comTituloAnexoNaMatriz_(matriz);
@@ -1358,20 +1363,31 @@ function preencherTabelaAnexoModelo_(tabela, anexo) {
   var idxTotal = tabela.getNumRows() - 1;
   var modeloLinhaDados = idxFirstData < idxTotal ? idxFirstData : idxCab;
 
-  while (idxTotal - idxFirstData < linhasDados.length) {
-    tabela.insertTableRow(idxTotal);
-    copiarEstiloLinhaTabelaAnexo_(tabela, modeloLinhaDados, idxTotal);
-    idxTotal++;
-  }
-  while (idxTotal - idxFirstData > linhasDados.length && tabela.getNumRows() > idxCab + 2) {
-    tabela.removeRow(idxTotal - 1);
-    idxTotal--;
-  }
+  try {
+    while (idxTotal - idxFirstData < linhasDados.length) {
+      tabela.insertTableRow(idxTotal);
+      copiarEstiloLinhaTabelaAnexo_(tabela, modeloLinhaDados, idxTotal);
+      idxTotal = tabela.getNumRows() - 1;
+    }
+    while (idxTotal - idxFirstData > linhasDados.length && tabela.getNumRows() > idxCab + 2) {
+      tabela.removeRow(idxTotal - 1);
+      idxTotal = tabela.getNumRows() - 1;
+    }
 
-  for (var i = 0; i < linhasDados.length; i++) {
-    preencherLinhaTabelaAnexo_(tabela.getRow(idxFirstData + i), linhasDados[i]);
+    var slots = tabela.getNumRows() - idxFirstData - 1;
+    if (slots !== linhasDados.length) {
+      return "recriar";
+    }
+
+    for (var i = 0; i < linhasDados.length; i++) {
+      preencherLinhaTabelaAnexo_(tabela.getRow(idxFirstData + i), linhasDados[i]);
+    }
+    preencherLinhaTotalAnexo_(tabela.getRow(tabela.getNumRows() - 1), linhaTotal);
+    return "ok";
+  } catch (err) {
+    Logger.log("preencherTabelaAnexoModelo_: " + (err && err.message ? err.message : err));
+    return "recriar";
   }
-  preencherLinhaTotalAnexo_(tabela.getRow(tabela.getNumRows() - 1), linhaTotal);
 }
 
 function textoCampoAnexo_(obj, chaves) {
@@ -1612,7 +1628,7 @@ function formatarTabelaAnexoComposicao_(tabela) {
     for (var ct = 0; ct < numColunas; ct++) {
       var cellTitulo = linhaTitulo.getCell(ct);
       cellTitulo.setBackgroundColor(COR_CABECALHO_TABELA_);
-      negritoCelula_(cellTitulo, true);
+      negritoCelula_(cellTitulo, false);
       estiloFonteCelula_(cellTitulo);
       alinharParagrafoCelula_(cellTitulo, DocumentApp.HorizontalAlignment.CENTER);
     }
@@ -1622,7 +1638,7 @@ function formatarTabelaAnexoComposicao_(tabela) {
   for (var c = 0; c < numColunas; c++) {
     var cab = linhaCabecalho.getCell(c);
     cab.setBackgroundColor(COR_CABECALHO_TABELA_);
-    negritoCelula_(cab, true);
+    negritoCelula_(cab, false);
     estiloFonteCelula_(cab);
     var alinhCab =
       c >= INDICE_COLUNAS_MOEDA_ANEXO_
@@ -1637,7 +1653,7 @@ function formatarTabelaAnexoComposicao_(tabela) {
     for (var c2 = 0; c2 < numColunas; c2++) {
       var celulaDados = linha.getCell(c2);
       celulaDados.setBackgroundColor(zebra ? COR_LINHA_ZEBRA_ANEXO_ : "#ffffff");
-      negritoCelula_(celulaDados, c2 === INDICE_COLUNA_DESTAQUE_ANEXO_);
+      negritoCelula_(celulaDados, false);
       estiloFonteCelula_(celulaDados);
       var alinhLinha =
         c2 >= INDICE_COLUNAS_MOEDA_ANEXO_
@@ -1657,6 +1673,19 @@ function formatarTabelaAnexoComposicao_(tabela) {
     var alinhTotal =
       c3 === 0 ? DocumentApp.HorizontalAlignment.LEFT : DocumentApp.HorizontalAlignment.RIGHT;
     alinharParagrafoCelula_(cel, alinhTotal);
+  }
+}
+
+/** Na tabela do Anexo I, só a linha Total fica em negrito. */
+function aplicarNegritoSomenteLinhaTotalAnexo_(tabela) {
+  var numLinhas = tabela.getNumRows();
+  if (numLinhas < 2) return;
+  for (var r = 0; r < numLinhas; r++) {
+    var row = tabela.getRow(r);
+    var negrito = r === numLinhas - 1;
+    for (var c = 0; c < row.getNumCells(); c++) {
+      negritoCelula_(row.getCell(c), negrito);
+    }
   }
 }
 
@@ -1783,12 +1812,11 @@ function aplicarEstiloVisualAnexoViaApi_(docId) {
           updateTextStyle: {
             range: { startIndex: bloco.startIndex, endIndex: bloco.endIndex - 1 },
             textStyle: {
-              bold: titulo || cabecalho || total || c === INDICE_COLUNA_DESTAQUE_ANEXO_,
+              bold: total,
               fontSize: { magnitude: TAMANHO_FONTE_TABELA_ANEXO_PT_, unit: "PT" },
               weightedFontFamily: {
                 fontFamily: FONTE_TABELA_ANEXO_,
-                weight:
-                  titulo || cabecalho || total || c === INDICE_COLUNA_DESTAQUE_ANEXO_ ? 700 : 400,
+                weight: total ? 700 : 400,
               },
             },
             fields: "bold,fontSize,weightedFontFamily",

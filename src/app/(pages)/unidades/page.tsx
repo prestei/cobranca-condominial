@@ -102,7 +102,7 @@ import {
   debitoPrescrito,
   diasDeAtraso,
   escopoCondominios,
-  escopoUnidades,
+  unidadesDosCondominiosNoEscopo,
   formatarMoeda,
   nomeCondominio,
   persistedDebtBalanceAmount,
@@ -126,7 +126,16 @@ import { useCadastros, useCadastrosStatus } from "@/context/cadastros-context";
 import { usePermissao } from "@/hooks/use-permissao";
 import { exportarCsv, exportarExcel, exportarPdf } from "@/lib/exportar";
 
-type SortKey = "identificacao" | "condominio" | "tipo" | "status" | "debito";
+type SortKey =
+  | "identificacao"
+  | "condominio"
+  | "responsavel"
+  | "email"
+  | "tipo"
+  | "status"
+  | "diasAtraso"
+  | "situacao"
+  | "debito";
 type VisaoListagem = "geral" | "condominio";
 const etapasCadastroUnidade = ["Unidade", "Responsável"] as const;
 
@@ -185,7 +194,7 @@ function UnidadesPage() {
     [cadastros, userIdEscopo],
   );
   const unidades = useMemo(
-    () => (userIdEscopo == null ? [] : escopoUnidades(cadastros, userIdEscopo)),
+    () => (userIdEscopo == null ? [] : unidadesDosCondominiosNoEscopo(cadastros, userIdEscopo)),
     [cadastros, userIdEscopo],
   );
   const [detalheId, setDetalheId] = useState<number | null>(null);
@@ -323,6 +332,71 @@ function UnidadesPage() {
     return unidadeComDebitoOperacional(item, debitosOperacionaisAbertos.has(item.id));
   }
 
+  function textoOrdenacaoResponsavel(item: Unidade) {
+    const vinculosDaUnidade = cadastros.vinculos.filter((vinculo) => vinculo.unidadeId === item.id);
+    const vinculo = vinculosDaUnidade.find((entrada) => entrada.principal) ?? vinculosDaUnidade[0];
+    const responsavel = vinculo && cadastros.responsaveis.find((entrada) => entrada.id === vinculo.responsavelId);
+    return responsavel?.nome.trim() ?? "";
+  }
+
+  function textoOrdenacaoEmail(item: Unidade) {
+    const vinculosDaUnidade = cadastros.vinculos.filter((vinculo) => vinculo.unidadeId === item.id);
+    const vinculo = vinculosDaUnidade.find((entrada) => entrada.principal) ?? vinculosDaUnidade[0];
+    const responsavel = vinculo && cadastros.responsaveis.find((entrada) => entrada.id === vinculo.responsavelId);
+    return responsavel?.email.trim() ?? "";
+  }
+
+  function compararUnidadesListagem(a: Unidade, b: Unidade) {
+    const factor = sortDirection === "asc" ? 1 : -1;
+    if (sortKey === "debito") {
+      const valorA = emDebitoOperacional(a) ? (debitosAbertos.get(a.id) ?? 0) : 0;
+      const valorB = emDebitoOperacional(b) ? (debitosAbertos.get(b.id) ?? 0) : 0;
+      return (valorA - valorB) * factor;
+    }
+    if (sortKey === "diasAtraso") {
+      const diasA = emDebitoOperacional(a) ? (diasAtrasoMax.get(a.id) ?? 0) : 0;
+      const diasB = emDebitoOperacional(b) ? (diasAtrasoMax.get(b.id) ?? 0) : 0;
+      return (diasA - diasB) * factor;
+    }
+    const left =
+      sortKey === "condominio"
+        ? nomeCondominio(a.condominioId, cadastros)
+        : sortKey === "responsavel"
+          ? textoOrdenacaoResponsavel(a)
+          : sortKey === "email"
+            ? textoOrdenacaoEmail(a)
+            : sortKey === "tipo"
+              ? a.tipo
+              : sortKey === "status"
+                ? a.status
+                : sortKey === "situacao"
+                  ? rotuloSituacaoListagemUnidade(
+                      a,
+                      debitosOperacionaisAbertos.has(a.id),
+                      unidadesComDebitoPrescrito.has(a.id),
+                    )
+                  : a.identificacao;
+    const right =
+      sortKey === "condominio"
+        ? nomeCondominio(b.condominioId, cadastros)
+        : sortKey === "responsavel"
+          ? textoOrdenacaoResponsavel(b)
+          : sortKey === "email"
+            ? textoOrdenacaoEmail(b)
+            : sortKey === "tipo"
+              ? b.tipo
+              : sortKey === "status"
+                ? b.status
+                : sortKey === "situacao"
+                  ? rotuloSituacaoListagemUnidade(
+                      b,
+                      debitosOperacionaisAbertos.has(b.id),
+                      unidadesComDebitoPrescrito.has(b.id),
+                    )
+                  : b.identificacao;
+    return left.localeCompare(right, "pt-BR") * factor;
+  }
+
   const visible = unidades
     .filter((item) => {
       const emDebito = emDebitoOperacional(item);
@@ -347,36 +421,19 @@ function UnidadesPage() {
     })
     .sort((a, b) => {
       if (visao === "condominio") {
-        const condo = nomeCondominio(a.condominioId, cadastros).localeCompare(nomeCondominio(b.condominioId, cadastros), "pt-BR");
+        const condo = nomeCondominio(a.condominioId, cadastros).localeCompare(
+          nomeCondominio(b.condominioId, cadastros),
+          "pt-BR",
+        );
         if (condo !== 0) return condo;
-        return a.identificacao.localeCompare(b.identificacao, "pt-BR");
       }
-      const factor = sortDirection === "asc" ? 1 : -1;
-      if (sortKey === "debito") {
-        const valorA = emDebitoOperacional(a) ? (debitosAbertos.get(a.id) ?? 0) : 0;
-        const valorB = emDebitoOperacional(b) ? (debitosAbertos.get(b.id) ?? 0) : 0;
-        return (valorA - valorB) * factor;
-      }
-      const left =
-        sortKey === "condominio"
-          ? nomeCondominio(a.condominioId, cadastros)
-          : sortKey === "tipo"
-            ? a.tipo
-            : sortKey === "status"
-              ? a.status
-              : a.identificacao;
-      const right =
-        sortKey === "condominio"
-          ? nomeCondominio(b.condominioId, cadastros)
-          : sortKey === "tipo"
-            ? b.tipo
-            : sortKey === "status"
-              ? b.status
-              : b.identificacao;
-      return left.localeCompare(right, "pt-BR") * factor;
+      return compararUnidadesListagem(a, b);
     });
 
-  const gruposCondominio = useMemo(() => agruparUnidadesPorCondominio(visible, cadastros), [visible, cadastros]);
+  const gruposCondominio = agruparUnidadesPorCondominio(visible, cadastros).map((grupo) => ({
+    ...grupo,
+    itens: [...grupo.itens].sort((a, b) => compararUnidadesListagem(a, b)),
+  }));
   const descricaoPrazoCondominio = (condominioId: number) =>
     delinquencyTrackingDaysCaptionForCondominiumId(condominioId, cadastros);
   const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
@@ -620,7 +677,29 @@ function UnidadesPage() {
   function celulaResponsavel(item: Unidade) {
     const contato = contatoResponsavel(item.id);
     if (!contato) return <span className="text-on-surface-variant">—</span>;
-    return <span className="block truncate text-left text-on-surface">{contato.nome}</span>;
+    return (
+      <div className="min-w-0 text-left">
+        <span className="block truncate text-on-surface">{contato.nome}</span>
+        {contato.telefone ? (
+          <span className="mt-0.5 block truncate text-body-sm text-on-surface-variant" title={contato.telefone}>
+            {contato.telefone}
+          </span>
+        ) : (
+          <span className="mt-0.5 block text-body-sm text-on-surface-variant">—</span>
+        )}
+      </div>
+    );
+  }
+
+  function celulaEmail(item: Unidade) {
+    const contato = contatoResponsavel(item.id);
+    const email = contato?.email?.trim() ?? "";
+    if (!email) return <span className="text-on-surface-variant">—</span>;
+    return (
+      <span className="block truncate text-left text-on-surface" title={email}>
+        {email}
+      </span>
+    );
   }
 
   function celulaSituacao(item: Unidade) {
@@ -665,6 +744,9 @@ function UnidadesPage() {
   const colunasExportacao = [
     "Unidade",
     "Condomínio",
+    "Responsável",
+    "Telefone",
+    "E-mail",
     "Cadastro",
     "Dias em atraso",
     "Situações",
@@ -686,14 +768,20 @@ function UnidadesPage() {
   }
 
   function linhasExportacao() {
-    return visible.map((item) => [
-      item.identificacao,
-      nomeCondominio(item.condominioId, cadastros),
-      item.status,
-      textoDiasAtrasoExport(item),
-      textoSituacaoExport(item),
-      valorDebitoExport(item),
-    ]);
+    return visible.map((item) => {
+      const contato = contatoResponsavel(item.id);
+      return [
+        item.identificacao,
+        nomeCondominio(item.condominioId, cadastros),
+        contato?.nome ?? "",
+        contato?.telefone ?? "",
+        contato?.email ?? "",
+        item.status,
+        textoDiasAtrasoExport(item),
+        textoSituacaoExport(item),
+        valorDebitoExport(item),
+      ];
+    });
   }
 
   function abrirImportacao() {
@@ -960,14 +1048,15 @@ function UnidadesPage() {
   const desktopTable = (
     <Table aria-label="Unidades" showExport={false} fitContainer>
       <colgroup>
-        <col className="w-[11%]" />
-        <col className="w-[14%]" />
-        <col className="w-[16%]" />
         <col className="w-[10%]" />
         <col className="w-[12%]" />
-        <col className="w-[17%]" />
-        <col className="w-[11%]" />
+        <col className="w-[15%]" />
+        <col className="w-[14%]" />
         <col className="w-[9%]" />
+        <col className="w-[10%]" />
+        <col className="w-[14%]" />
+        <col className="w-[9%]" />
+        <col className="w-[7%]" />
       </colgroup>
       <TableHeader>
         <TableRow className="border-border-subtle/50 hover:bg-transparent">
@@ -977,14 +1066,26 @@ function UnidadesPage() {
           <TableHead sortable sortDirection={directionFor("condominio")} onSort={() => handleSort("condominio")}>
             Condomínio
           </TableHead>
-          <TableHead>Responsável</TableHead>
+          <TableHead sortable sortDirection={directionFor("responsavel")} onSort={() => handleSort("responsavel")}>
+            Responsável
+          </TableHead>
+          <TableHead sortable sortDirection={directionFor("email")} onSort={() => handleSort("email")}>
+            E-mail
+          </TableHead>
           <TableHead sortable sortDirection={directionFor("status")} onSort={() => handleSort("status")}>
             Cadastro
           </TableHead>
-          <TableHead className="min-w-[7rem] whitespace-nowrap">
+          <TableHead
+            className="min-w-[7rem] whitespace-nowrap"
+            sortable
+            sortDirection={directionFor("diasAtraso")}
+            onSort={() => handleSort("diasAtraso")}
+          >
             Dias em atraso
           </TableHead>
-          <TableHead>Situações</TableHead>
+          <TableHead sortable sortDirection={directionFor("situacao")} onSort={() => handleSort("situacao")}>
+            Situações
+          </TableHead>
           <TableHead sortable sortDirection={directionFor("debito")} onSort={() => handleSort("debito")}>
             Débito
           </TableHead>
@@ -993,7 +1094,7 @@ function UnidadesPage() {
       </TableHeader>
       <TableBody>
         {visible.length === 0 ? (
-          <TableEmpty colSpan={8}>{emptyState}</TableEmpty>
+          <TableEmpty colSpan={9}>{emptyState}</TableEmpty>
         ) : (
           pageRows.map((item) => (
             <TableRow key={item.id} className={inadimplenciaDebitoRowClassName}>
@@ -1016,6 +1117,9 @@ function UnidadesPage() {
               </TableCell>
               <TableCell className="max-w-0 align-middle">
                 {celulaResponsavel(item)}
+              </TableCell>
+              <TableCell className="max-w-0 align-middle">
+                {celulaEmail(item)}
               </TableCell>
               <TableCell className="align-middle">
                 <Badge variant={badgeStatus[item.status] ?? "secondary"}>{item.status}</Badge>
@@ -1073,6 +1177,10 @@ function UnidadesPage() {
                   {celulaResponsavel(item)}
                 </div>
                 <div className="min-w-0 border-t border-border-subtle/30 pt-sm">
+                  <p className="text-label-sm uppercase text-on-surface-variant">E-mail</p>
+                  <div className="mt-xs">{celulaEmail(item)}</div>
+                </div>
+                <div className="min-w-0 border-t border-border-subtle/30 pt-sm">
                   <p className="text-label-sm uppercase text-on-surface-variant">Dias em atraso</p>
                   <div className="mt-xs">{celulaDiasAtraso(item)}</div>
                 </div>
@@ -1114,7 +1222,7 @@ function UnidadesPage() {
       />
       <PageContent className="max-md:gap-md max-md:py-md">
         {authLoading ? (
-          <SkeletonListPage metrics={4} rows={8} cols={8} label="Carregando unidades" />
+          <SkeletonListPage metrics={4} rows={8} cols={9} label="Carregando unidades" />
         ) : (
         <>
         <section aria-label="Resumo de unidades">
@@ -1254,11 +1362,14 @@ function UnidadesPage() {
                   variante="desktop"
                   badgeStatus={badgeStatus}
                   renderResponsavel={celulaResponsavel}
+                  renderEmail={celulaEmail}
                   renderDiasAtraso={celulaDiasAtraso}
                   renderSituacao={celulaSituacao}
                   renderDebito={celulaDebito}
                   acoes={acoes}
                   descricaoPrazoCondominio={descricaoPrazoCondominio}
+                  directionFor={directionFor}
+                  onSort={handleSort}
                 />
               }
               mobile={
@@ -1268,11 +1379,14 @@ function UnidadesPage() {
                   variante="mobile"
                   badgeStatus={badgeStatus}
                   renderResponsavel={celulaResponsavel}
+                  renderEmail={celulaEmail}
                   renderDiasAtraso={celulaDiasAtraso}
                   renderSituacao={celulaSituacao}
                   renderDebito={celulaDebito}
                   acoes={acoes}
                   descricaoPrazoCondominio={descricaoPrazoCondominio}
+                  directionFor={directionFor}
+                  onSort={handleSort}
                 />
               }
               onExport={aoExportar}

@@ -174,13 +174,55 @@ const COLUNAS_PRE_VISUALIZACAO_RESPONSAVEIS: ColunaPreVisualizacaoImportacao[] =
 ];
 
 const COLUNAS_PRE_VISUALIZACAO_CONTATOS: ColunaPreVisualizacaoImportacao[] = [
-  { id: "condominio", rotulo: "Condomínio", valor: (l) => textoContatos(l, "condominio") },
-  { id: "unidade", rotulo: "Unidade", valor: (l) => textoContatos(l, "unidade") },
-  { id: "responsavel", rotulo: "Nome", valor: (l) => textoContatos(l, "responsavel") },
-  { id: "telefone", rotulo: "Telefone", valor: (l) => textoContatos(l, "telefone") },
-  { id: "email", rotulo: "E-mail", valor: (l) => textoContatos(l, "email") },
-  { id: "tipo", rotulo: "Tipo", valor: (l) => textoContatos(l, "tipo") },
-  { id: "documento", rotulo: "CPF/CNPJ", valor: (l) => textoContatos(l, "documento") },
+  {
+    id: "condominio",
+    rotulo: "Condomínio",
+    valor: (l) => l.valoresEditados?.condominioNome?.trim() || textoContatos(l, "condominio"),
+    editavel: true,
+    campoNormalizado: "condominioNome",
+  },
+  {
+    id: "unidade",
+    rotulo: "Unidade",
+    valor: (l) => l.valoresEditados?.identificacao?.trim() || textoContatos(l, "unidade"),
+    editavel: true,
+    campoNormalizado: "identificacao",
+  },
+  {
+    id: "responsavel",
+    rotulo: "Nome",
+    valor: (l) => l.valoresEditados?.nome?.trim() || textoContatos(l, "responsavel"),
+    editavel: true,
+    campoNormalizado: "nome",
+  },
+  {
+    id: "telefone",
+    rotulo: "Telefone",
+    valor: (l) => l.valoresEditados?.telefone?.trim() || textoContatos(l, "telefone"),
+    editavel: true,
+    campoNormalizado: "telefone",
+  },
+  {
+    id: "email",
+    rotulo: "E-mail",
+    valor: (l) => l.valoresEditados?.email?.trim() || textoContatos(l, "email"),
+    editavel: true,
+    campoNormalizado: "email",
+  },
+  {
+    id: "tipo",
+    rotulo: "Tipo",
+    valor: (l) => l.valoresEditados?.tipoRelatorio?.trim() || textoContatos(l, "tipo"),
+    editavel: true,
+    campoNormalizado: "tipoRelatorio",
+  },
+  {
+    id: "documento",
+    rotulo: "CPF/CNPJ",
+    valor: (l) => l.valoresEditados?.cpfCnpj?.trim() || textoContatos(l, "documento"),
+    editavel: true,
+    campoNormalizado: "cpfCnpj",
+  },
 ];
 
 export function colunasPreVisualizacaoPorModulo(

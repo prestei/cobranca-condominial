@@ -1,5 +1,7 @@
 import { montarResumoLinhaDebitoImportacao } from "@/lib/importacao-centro/adaptadores/debitos";
+import type { ContextoImportacaoContatosUnidades } from "@/lib/importacao-centro/adaptadores/contatos-unidades-types";
 import { aplicarCorrecoesPayloadDebitos } from "@/lib/importacao-centro/correcao-previa/modulos/debitos";
+import { aplicarCorrecoesPayloadContatosUnidades } from "@/lib/importacao-centro/correcao-previa/modulos/contatos-unidades";
 import type { RegistroHistoricoCorrecaoPrevia } from "@/lib/importacao-centro/correcao-previa/types";
 import {
   atualizarSessaoPreviaImportacao,
@@ -10,13 +12,13 @@ import {
 } from "@/lib/importacao-centro/correcao-previa/sessao";
 import { montarPreview, pipelineConferencia } from "@/lib/importacao-centro/conferencia";
 import { revalidarLinhaMotorImportacao } from "@/lib/importacao-centro/motor-validacao/revalidar-linha";
-import { aplicarMotorValidacaoImportacao } from "@/lib/importacao-centro/motor-validacao";
 import { agoraIso } from "@/data/catalogo";
 import type { AdaptadorImportacao, LinhaConferencia, LinhaParseada, PreviewImportacaoCentral } from "@/lib/importacao-centro/types";
 import { ImportacaoCentroError } from "@/lib/importacao-centro/types";
 import { assertPermissaoAcaoImportacao } from "@/lib/importacoes/permissoes";
 import type { DebitoImportRow } from "@/lib/importacoes/importar-debitos-planilha";
 import type { ContextoLeituraImportacao } from "@/lib/importacao-centro/contexto-leitura-importacao";
+import type { ResponsavelVinculoImportPayload } from "@/shared/types/spreadsheet-import";
 
 function leituraDoContextoImportacao<TContexto>(contexto: TContexto): ContextoLeituraImportacao {
   return (contexto as { leitura: ContextoLeituraImportacao }).leitura;
@@ -79,9 +81,9 @@ export function obterPreviewDaSessao<TPayload, TContexto>(
   });
 }
 
-export type ResultadoCorrecaoLinhaPrevia = {
+export type ResultadoCorrecaoLinhaPrevia<TPayload = DebitoImportRow> = {
   preview: PreviewImportacaoCentral;
-  linha: LinhaConferencia<DebitoImportRow>;
+  linha: LinhaConferencia<TPayload>;
   historicoCorrecoes: RegistroHistoricoCorrecaoPrevia[];
   correcaoAceita: boolean;
   mensagens?: string[];
@@ -96,7 +98,7 @@ export async function corrigirLinhaPreviaDebitos(
     campos: Record<string, string>;
   },
   adapter: AdaptadorImportacao<DebitoImportRow, import("@/lib/importacao-centro/adaptadores/debitos").ContextoImportacaoDebitos>,
-): Promise<ResultadoCorrecaoLinhaPrevia> {
+): Promise<ResultadoCorrecaoLinhaPrevia<DebitoImportRow>> {
   await assertPermissaoAcaoImportacao(userId, "corrigirRegistros");
   const sessao = obterSessaoPreviaImportacao<DebitoImportRow, import("@/lib/importacao-centro/adaptadores/debitos").ContextoImportacaoDebitos>(
     userId,
@@ -162,6 +164,144 @@ export async function corrigirLinhaPreviaDebitos(
       resumo: montarResumoLinhaDebitoImportacao(item.payload),
     };
   });
+
+  const agora = agoraIso();
+  const novosHistoricos: RegistroHistoricoCorrecaoPrevia[] = aplicadas.map((item) => ({
+    linha: input.linha,
+    campo: item.campo,
+    valorOriginal: item.valorOriginal,
+    valorCorrigido: item.valorCorrigido,
+    aplicadoEm: agora,
+    usuarioId: userId,
+    revalidacao: linhaRevalidada.validacao?.resultado ?? "erro",
+  }));
+
+  const historicoCorrecoes = [...sessao.historicoCorrecoes, ...novosHistoricos];
+  const correcoesPorLinha = new Map(sessao.correcoesPorLinha);
+  const linhaCorrecoes = { ...(correcoesPorLinha.get(input.linha) ?? {}) };
+  for (const item of aplicadas) {
+    const existente = linhaCorrecoes[item.campo];
+    linhaCorrecoes[item.campo] = {
+      original: existente?.original ?? item.valorOriginal,
+      corrigido: item.valorCorrigido,
+    };
+  }
+  correcoesPorLinha.set(input.linha, linhaCorrecoes);
+
+  atualizarSessaoPreviaImportacao(userId, input.sessaoPreviaId, {
+    parseadas,
+    linhasInternas,
+    historicoCorrecoes,
+    correcoesPorLinha,
+  });
+
+  const preview = montarPreview({
+    hashArquivo: sessao.hashArquivo,
+    origem: sessao.origem,
+    arquivo: sessao.arquivo,
+    adapter,
+    contexto: sessao.contexto,
+    leitura: leituraDoContextoImportacao(sessao.contexto),
+    linhas: linhasInternas,
+    inconsistenciasArquivo: sessao.inconsistenciasArquivo,
+  });
+
+  const linhaAtualizada = linhasInternas.find((item) => item.linha === input.linha);
+  if (!linhaAtualizada) {
+    throw new ImportacaoCentroError("Não foi possível atualizar a linha após a correção.", 500);
+  }
+
+  const correcaoAceita = linhaRevalidada.validacao?.resultado !== "erro";
+
+  return {
+    preview,
+    linha: linhaAtualizada,
+    historicoCorrecoes: novosHistoricos,
+    correcaoAceita,
+    mensagens: linhaRevalidada.validacao?.inconsistencias.map((item) => item.mensagem),
+  };
+}
+
+export async function corrigirLinhaPreviaContatosUnidades(
+  userId: number,
+  input: {
+    sessaoPreviaId: string;
+    hashArquivo: string;
+    linha: number;
+    campos: Record<string, string>;
+  },
+  adapter: AdaptadorImportacao<ResponsavelVinculoImportPayload, ContextoImportacaoContatosUnidades>,
+): Promise<ResultadoCorrecaoLinhaPrevia<ResponsavelVinculoImportPayload>> {
+  await assertPermissaoAcaoImportacao(userId, "corrigirRegistros");
+  const sessao = obterSessaoPreviaImportacao<ResponsavelVinculoImportPayload, ContextoImportacaoContatosUnidades>(
+    userId,
+    input.sessaoPreviaId,
+    input.hashArquivo,
+  );
+  if (!sessao) {
+    throw new ImportacaoCentroError("Sessão de pré-visualização expirada ou inválida. Valide o arquivo novamente.", 404);
+  }
+
+  if (adapter.modulo !== "contatos-unidades") {
+    throw new ImportacaoCentroError("Correção na prévia não suportada para este módulo.", 400);
+  }
+
+  const indice = sessao.parseadas.findIndex((item) => item.linha === input.linha);
+  if (indice < 0) {
+    throw new ImportacaoCentroError(`Linha ${input.linha} não encontrada na pré-visualização.`, 404);
+  }
+
+  const atual = sessao.parseadas[indice]!;
+  const payloadBase =
+    atual.payload ??
+    (atual.validacao?.dadosNormalizados && typeof atual.validacao.dadosNormalizados === "object"
+      ? (atual.validacao.dadosNormalizados as ResponsavelVinculoImportPayload)
+      : undefined);
+  const dadosOriginais = atual.validacao?.dadosOriginais;
+
+  if (!payloadBase && (!dadosOriginais || Object.keys(dadosOriginais).length === 0)) {
+    throw new ImportacaoCentroError("Esta linha não possui dados corrigíveis.", 400);
+  }
+
+  const { payload: payloadCorrigido, erroParse, aplicadas, erros } = aplicarCorrecoesPayloadContatosUnidades(
+    payloadBase,
+    dadosOriginais,
+    input.campos,
+    {
+      condominios: sessao.contexto.condominios,
+      unidades: sessao.contexto.unidades,
+    },
+  );
+  if (aplicadas.length === 0 && erros.length === 0) {
+    throw new ImportacaoCentroError("Nenhuma alteração válida foi informada.", 400);
+  }
+  if (erros.length > 0) {
+    throw new ImportacaoCentroError(erros.join(" "), 400);
+  }
+
+  const dadosOriginaisPreservados = atual.validacao?.dadosOriginais ?? {};
+  const linhaRevalidada = revalidarLinhaMotorImportacao(
+    {
+      ...atual,
+      payload: payloadCorrigido,
+      erro: erroParse,
+    },
+    {
+      modulo: adapter.modulo,
+      matriz: sessao.matriz,
+      contexto: sessao.contexto,
+      inconsistenciasArquivo: sessao.inconsistenciasArquivo,
+      dadosOriginaisPreservados,
+    },
+  );
+
+  const parseadas = [...sessao.parseadas];
+  parseadas[indice] = linhaRevalidada;
+
+  let linhasInternas = pipelineConferencia(parseadas, adapter, sessao.contexto);
+  if (adapter.aposConferencia) {
+    linhasInternas = adapter.aposConferencia(linhasInternas, sessao.contexto);
+  }
 
   const agora = agoraIso();
   const novosHistoricos: RegistroHistoricoCorrecaoPrevia[] = aplicadas.map((item) => ({

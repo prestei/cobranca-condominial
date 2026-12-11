@@ -2,8 +2,8 @@ import { parsePropostaNegociacaoId } from "@/lib/api/parse-proposta-id";
 import { isErrorResponse, requireSession } from "@/lib/api/require-auth";
 import {
   baixarArquivoMinutaJaGerada,
+  gerarArquivoMinutaProposta,
   MinutaServiceError,
-  processarDownloadMinutaProposta,
   type MinutaDownloadFormato,
 } from "@/lib/minutas/service";
 
@@ -45,29 +45,12 @@ export async function GET(request: Request, context: RouteContext) {
       });
     }
 
-    const resultado = await processarDownloadMinutaProposta(session.userId, id, {
+    const arquivo = await gerarArquivoMinutaProposta(session.userId, id, {
       primeiroVencimento,
       vencimentoBoletoHonorarios,
       formato,
       regenerar,
     });
-    if (resultado.modo === "google") {
-      const arquivo = await baixarArquivoMinutaJaGerada(session.userId, id, {
-        formato,
-        documentId: resultado.links.documentId || undefined,
-      });
-      return new Response(arquivo.bytes, {
-        status: 200,
-        headers: {
-          "Content-Type": arquivo.contentType,
-          "Content-Disposition": `attachment; filename="${(
-            resultado.links.fileName || arquivo.nomeArquivo
-          ).replace(/"/g, "")}"`,
-          "Cache-Control": "no-store",
-        },
-      });
-    }
-    const arquivo = resultado.arquivo;
     return new Response(arquivo.bytes, {
       status: 200,
       headers: {

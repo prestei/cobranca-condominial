@@ -101,9 +101,19 @@ const USERS = [
 const MINUTA_PADRAO_LINK_GOOGLE_DOCS =
   "https://docs.google.com/document/d/1gG6O_Z1FVy4hoC50hVZneqGBCpBSJ5OLZ11LOI1vMWo/edit?tab=t.0#heading=h.29x31zblnvd1";
 
+/**
+ * URL do Aplicativo da Web (Apps Script `doPost`).
+ * Deve ser a mesma de `MINUTA_GOOGLE_SCRIPT_WEB_APP_URL` no `.env` / VPS / secrets do deploy.
+ */
+const MINUTA_GOOGLE_SCRIPT_WEB_APP_URL =
+  "https://script.google.com/macros/s/AKfycbypkehhOVFftIufx7J0zKxms9ddZDGbTXmfAvS4QvUg20Lf3JzwtXgdqBVIXZaEUNzXDg/exec";
+
 const MINUTA_PADRAO_GOOGLE_DOCUMENT_ID = extrairIdGoogleDocumento(MINUTA_PADRAO_LINK_GOOGLE_DOCS);
 if (!MINUTA_PADRAO_GOOGLE_DOCUMENT_ID) {
   throw new Error("Link da minuta padrão inválido no seed.");
+}
+if (!MINUTA_GOOGLE_SCRIPT_WEB_APP_URL.includes("/macros/s/") || !MINUTA_GOOGLE_SCRIPT_WEB_APP_URL.endsWith("/exec")) {
+  throw new Error("MINUTA_GOOGLE_SCRIPT_WEB_APP_URL inválida no seed.");
 }
 
 async function alinharSequences() {
@@ -173,6 +183,7 @@ async function main() {
   console.log(
     `Seed OK: ${ROLES.length} cargos, ${USERS.length} colaboradores, minuta padrão (Google Docs).`,
   );
+  console.log(`Minuta Apps Script (env): MINUTA_GOOGLE_SCRIPT_WEB_APP_URL=${MINUTA_GOOGLE_SCRIPT_WEB_APP_URL}`);
 }
 
 main()

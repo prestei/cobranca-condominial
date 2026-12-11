@@ -43,7 +43,7 @@ const CONFIG: Record<ModuloWizardImportacao, ConfigWizardImportacao> = {
     origens: [ORIGEM_CARTEIRA, "Outra administradora"],
     origemPadraoCarteira: ORIGEM_CARTEIRA,
     apiBase: "/api/importacoes/contatos-unidades",
-    suportaCorrecaoPrevia: false,
+    suportaCorrecaoPrevia: true,
   },
   debitos: {
     tituloSheet: "Importar inadimplência",
