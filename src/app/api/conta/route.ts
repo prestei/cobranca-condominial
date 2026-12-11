@@ -16,24 +16,20 @@ function parseMinhaContaBody(body: unknown): MinhaContaInput | null {
   const nome = str("nome");
   const email = str("email");
   const telefone = str("telefone");
-  if (!nome && !email && telefone === "" && !("avatar" in record)) return null;
-
-  let avatar: string | null | undefined;
-  if ("avatar" in record) {
-    if (record.avatar === null) {
-      avatar = null;
-    } else if (typeof record.avatar === "string") {
-      avatar = record.avatar;
-    } else {
-      return null;
-    }
+  const senhaAtual = str("senhaAtual");
+  const senhaNova = str("senhaNova");
+  const confirmarSenha = str("confirmarSenha");
+  if (!nome && !email && telefone === "" && !senhaAtual && !senhaNova && !confirmarSenha) {
+    return null;
   }
 
   return {
     nome,
     telefone,
     email,
-    ...(avatar !== undefined ? { avatar } : {}),
+    ...(senhaAtual ? { senhaAtual } : {}),
+    ...(senhaNova ? { senhaNova } : {}),
+    ...(confirmarSenha ? { confirmarSenha } : {}),
   };
 }
 

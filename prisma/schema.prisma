@@ -1,5 +1,3 @@
-// Schema 100% português — nomes de modelos e campos = tabelas/colunas PostgreSQL (sem @map).
-
 generator client {
   provider = "prisma-client-js"
 }

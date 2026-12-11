@@ -1,10 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { Camera, IdCard, Loader2, Mail, Phone, UserRound } from "lucide-react";
+import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
+import { IdCard, Loader2, Lock, Mail, Phone, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
-import { FormField, Input } from "@/components/ui/input";
+import { FormField, Input, PasswordInput } from "@/components/ui/input";
 import {
   Sheet,
   SheetBody,
@@ -19,14 +19,12 @@ import {
   SheetHeaderLead,
   SheetHeaderText,
   SheetHelpText,
-  SheetPanel,
   SheetTitle,
 } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
 import { useAuth } from "@/context/auth-context";
 import { iniciaisNome } from "@/data/catalogo";
 import { useCadastrosStatus } from "@/context/cadastros-context";
-import { CompressAvatarError, compressAvatarImage } from "@/lib/avatar";
 import { digitosTelefone, formatarTelefone } from "@/lib/telefone";
 import type { PerfilMinhaConta } from "@/lib/usuarios/service";
 
@@ -34,7 +32,12 @@ type FormConta = {
   nome: string;
   email: string;
   telefone: string;
+  senhaAtual: string;
+  senhaNova: string;
+  confirmarSenha: string;
 };
+
+type FieldKey = keyof FormConta;
 
 type ContaProfileSheetProps = {
   open: boolean;
@@ -46,17 +49,20 @@ export function ContaProfileSheet({ open, onOpenChange }: ContaProfileSheetProps
   const { refresh: refreshSessao } = useAuth();
   const { refetch: refetchCadastros } = useCadastrosStatus();
   const { toast } = useToast();
-  const inputFotoRef = useRef<HTMLInputElement>(null);
 
   const [carregando, setCarregando] = useState(false);
   const [salvando, setSalvando] = useState(false);
-  const [processandoFoto, setProcessandoFoto] = useState(false);
   const [erroCarregar, setErroCarregar] = useState<string | null>(null);
   const [perfil, setPerfil] = useState<PerfilMinhaConta | null>(null);
-  const [form, setForm] = useState<FormConta>({ nome: "", email: "", telefone: "" });
-  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
-  const [avatarPatch, setAvatarPatch] = useState<string | null | undefined>(undefined);
-  const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof FormConta, string>>>({});
+  const [form, setForm] = useState<FormConta>({
+    nome: "",
+    email: "",
+    telefone: "",
+    senhaAtual: "",
+    senhaNova: "",
+    confirmarSenha: "",
+  });
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<FieldKey, string>>>({});
 
   const aplicarPerfil = useCallback((next: PerfilMinhaConta) => {
     setPerfil(next);
@@ -64,9 +70,10 @@ export function ContaProfileSheet({ open, onOpenChange }: ContaProfileSheetProps
       nome: next.nome,
       email: next.email,
       telefone: formatarTelefone(next.telefone),
+      senhaAtual: "",
+      senhaNova: "",
+      confirmarSenha: "",
     });
-    setAvatarPreview(next.avatar?.trim() ? next.avatar : null);
-    setAvatarPatch(undefined);
     setFieldErrors({});
     setErroCarregar(null);
   }, []);
@@ -99,44 +106,28 @@ export function ContaProfileSheet({ open, onOpenChange }: ContaProfileSheetProps
     void carregarPerfil();
   }, [open, carregarPerfil]);
 
-  async function handleFotoChange(file: File | undefined) {
-    if (!file) return;
-    setProcessandoFoto(true);
-    try {
-      const dataUrl = await compressAvatarImage(file);
-      setAvatarPreview(dataUrl);
-      setAvatarPatch(dataUrl);
-      toast({
-        variant: "success",
-        title: "Foto pronta",
-        description: "Salve para aplicar o novo avatar.",
-      });
-    } catch (error) {
-      const description =
-        error instanceof CompressAvatarError
-          ? error.message
-          : "Não foi possível processar a imagem.";
-      toast({ variant: "error", title: "Foto não aceita", description });
-    } finally {
-      setProcessandoFoto(false);
-      if (inputFotoRef.current) inputFotoRef.current.value = "";
-    }
-  }
-
-  function removerFoto() {
-    setAvatarPreview(null);
-    setAvatarPatch(null);
-  }
-
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const nome = form.nome.trim();
     const email = form.email.trim();
-    const nextErrors: Partial<Record<keyof FormConta, string>> = {};
+    const senhaAtual = form.senhaAtual.trim();
+    const senhaNova = form.senhaNova.trim();
+    const confirmarSenha = form.confirmarSenha.trim();
+    const querTrocarSenha = Boolean(senhaAtual || senhaNova || confirmarSenha);
+
+    const nextErrors: Partial<Record<FieldKey, string>> = {};
     if (!nome) nextErrors.nome = "Informe o nome.";
     if (!email) nextErrors.email = "Informe o e-mail.";
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       nextErrors.email = "Informe um e-mail válido.";
+    }
+    if (querTrocarSenha) {
+      if (!senhaAtual) nextErrors.senhaAtual = "Informe a senha atual.";
+      if (!senhaNova) nextErrors.senhaNova = "Informe a nova senha.";
+      if (!confirmarSenha) nextErrors.confirmarSenha = "Confirme a nova senha.";
+      else if (senhaNova && senhaNova !== confirmarSenha) {
+        nextErrors.confirmarSenha = "As senhas não coincidem.";
+      }
     }
     setFieldErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
@@ -151,7 +142,7 @@ export function ContaProfileSheet({ open, onOpenChange }: ContaProfileSheetProps
           nome,
           email,
           telefone: digitosTelefone(form.telefone),
-          ...(avatarPatch !== undefined ? { avatar: avatarPatch } : {}),
+          ...(querTrocarSenha ? { senhaAtual, senhaNova, confirmarSenha } : {}),
         }),
       });
       const body = (await response.json()) as { perfil?: PerfilMinhaConta; error?: string };
@@ -162,16 +153,22 @@ export function ContaProfileSheet({ open, onOpenChange }: ContaProfileSheetProps
           description: body.error ?? "Tente novamente em instantes.",
         });
         const msg = body.error ?? "";
-        if (msg.toLocaleLowerCase("pt-BR").includes("e-mail")) {
-          setFieldErrors({ email: msg });
-        } else if (msg.toLocaleLowerCase("pt-BR").includes("nome")) {
-          setFieldErrors({ nome: msg });
+        const msgLower = msg.toLocaleLowerCase("pt-BR");
+        if (msgLower.includes("e-mail")) setFieldErrors({ email: msg });
+        else if (msgLower.includes("nome")) setFieldErrors({ nome: msg });
+        else if (msgLower.includes("senha atual")) setFieldErrors({ senhaAtual: msg });
+        else if (msgLower.includes("coincid")) setFieldErrors({ confirmarSenha: msg });
+        else if (msgLower.includes("nova senha") || msgLower.includes("senha")) {
+          setFieldErrors({ senhaNova: msg });
         }
         return;
       }
       aplicarPerfil(body.perfil);
       await Promise.all([refreshSessao(), refetchCadastros()]);
-      toast({ variant: "success", title: "Conta atualizada" });
+      toast({
+        variant: "success",
+        title: querTrocarSenha ? "Conta e senha atualizadas" : "Conta atualizada",
+      });
       onOpenChange(false);
     } catch {
       toast({
@@ -250,73 +247,19 @@ export function ContaProfileSheet({ open, onOpenChange }: ContaProfileSheetProps
               <SheetClose />
             </SheetHeader>
             <SheetBody>
-              <SheetPanel>
-                <div className="flex flex-col gap-md min-[480px]:flex-row min-[480px]:items-center">
-                  <div className="relative inline-flex size-16 shrink-0">
-                    {avatarPreview ? (
-                      // eslint-disable-next-line @next/next/no-img-element -- data URL local
-                      <img
-                        src={avatarPreview}
-                        alt=""
-                        className="size-16 rounded-full border border-border-subtle object-cover"
-                      />
-                    ) : (
-                      <span className="inline-flex size-16 items-center justify-center rounded-full bg-primary-container text-label-lg font-bold text-on-primary">
-                        {initials}
-                      </span>
-                    )}
-                    {processandoFoto ? (
-                      <span className="absolute inset-0 flex items-center justify-center rounded-full bg-on-surface/40">
-                        <Loader2 className="size-5 animate-spin text-surface-card" aria-hidden />
-                      </span>
-                    ) : null}
+              <div className="flex items-center gap-md">
+                <span className="inline-flex size-16 shrink-0 items-center justify-center rounded-full bg-primary-container text-label-lg font-bold text-on-primary">
+                  {initials}
+                </span>
+                {perfil.codigoRe ? (
+                  <div className="flex min-w-0 items-center gap-xs text-body-sm text-on-surface-variant">
+                    <Icon icon={IdCard} size="sm" className="shrink-0" />
+                    <span>
+                      Login <span className="font-semibold text-on-surface">{perfil.codigoRe}</span>
+                    </span>
                   </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap gap-sm">
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        disabled={processandoFoto || salvando}
-                        onClick={() => inputFotoRef.current?.click()}
-                      >
-                        <Icon icon={Camera} size="sm" />
-                        {avatarPreview ? "Trocar foto" : "Enviar foto"}
-                      </Button>
-                      {avatarPreview ? (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          disabled={processandoFoto || salvando}
-                          onClick={removerFoto}
-                        >
-                          Remover
-                        </Button>
-                      ) : null}
-                    </div>
-                    <SheetHelpText className="mt-sm">
-                      Imagens pesadas são compactadas automaticamente antes do envio.
-                    </SheetHelpText>
-                    <input
-                      ref={inputFotoRef}
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      className="sr-only"
-                      onChange={(event) => void handleFotoChange(event.target.files?.[0])}
-                    />
-                  </div>
-                </div>
-              </SheetPanel>
-
-              {perfil.codigoRe ? (
-                <div className="flex items-center gap-xs text-body-sm text-on-surface-variant">
-                  <Icon icon={IdCard} size="sm" className="shrink-0" />
-                  <span>
-                    Login <span className="font-semibold text-on-surface">{perfil.codigoRe}</span>
-                  </span>
-                </div>
-              ) : null}
+                ) : null}
+              </div>
 
               <FormField label="Nome" htmlFor={`${formId}-nome`} required error={fieldErrors.nome}>
                 <Input
@@ -358,10 +301,70 @@ export function ContaProfileSheet({ open, onOpenChange }: ContaProfileSheetProps
                   />
                 </FormField>
               </div>
+
+              <div className="grid grid-cols-1 gap-md min-[480px]:grid-cols-2">
+                <FormField
+                  label="Senha atual"
+                  htmlFor={`${formId}-senha-atual`}
+                  error={fieldErrors.senhaAtual}
+                >
+                  <PasswordInput
+                    id={`${formId}-senha-atual`}
+                    icon={Lock}
+                    autoComplete="current-password"
+                    placeholder="Deixe em branco para manter."
+                    value={form.senhaAtual}
+                    invalid={Boolean(fieldErrors.senhaAtual)}
+                    disabled={salvando}
+                    onChange={(event) =>
+                      setForm((prev) => ({ ...prev, senhaAtual: event.target.value }))
+                    }
+                  />
+                </FormField>
+                <FormField
+                  label="Nova senha"
+                  htmlFor={`${formId}-senha-nova`}
+                  error={fieldErrors.senhaNova}
+                >
+                  <PasswordInput
+                    id={`${formId}-senha-nova`}
+                    icon={Lock}
+                    autoComplete="new-password"
+                    placeholder="Deixe em branco para manter."
+                    value={form.senhaNova}
+                    invalid={Boolean(fieldErrors.senhaNova)}
+                    disabled={salvando}
+                    onChange={(event) =>
+                      setForm((prev) => ({ ...prev, senhaNova: event.target.value }))
+                    }
+                  />
+                </FormField>
+              </div>
+              <FormField
+                label="Confirmar nova senha"
+                htmlFor={`${formId}-confirmar-senha`}
+                error={fieldErrors.confirmarSenha}
+              >
+                <PasswordInput
+                  id={`${formId}-confirmar-senha`}
+                  icon={Lock}
+                  autoComplete="new-password"
+                  placeholder="Repita a nova senha."
+                  value={form.confirmarSenha}
+                  invalid={Boolean(fieldErrors.confirmarSenha)}
+                  disabled={salvando}
+                  onChange={(event) =>
+                    setForm((prev) => ({ ...prev, confirmarSenha: event.target.value }))
+                  }
+                />
+              </FormField>
+              <SheetHelpText>
+                Preencha a senha atual e a nova senha somente se quiser alterá-la.
+              </SheetHelpText>
             </SheetBody>
             <SheetFooterForm
               onClose={() => onOpenChange(false)}
-              saveDisabled={salvando || processandoFoto}
+              saveDisabled={salvando}
               saveLabel={salvando ? "Salvando…" : "Salvar"}
             />
           </SheetForm>

@@ -2,7 +2,7 @@
  * Seed inicial do banco — única fonte de cargos de fábrica e colaboradores iniciais.
  * Executar: `npx prisma db seed`
  *
- * Senhas iniciais: colaboradores `12345`; PRESTEI `prestei2026*` (trocar após o primeiro acesso).
+ * Senha inicial de todos os usuários: `danieljorge*2026*` (trocar após o primeiro acesso).
  */
 import { PrismaClient } from "@prisma/client";
 import {
@@ -15,15 +15,8 @@ import { MINUTA_PADRAO_FABRICA_ID } from "../src/server/services/minutas/ids";
 
 const prisma = new PrismaClient();
 
-/** bcrypt de `12345` — alinhado a `SENHA_DEMONSTRACAO` em desenvolvimento. */
-const SENHA_INICIAL_HASH = "$2b$12$i28E0e.k2Ld.FSrys.myW.0bPQ/a9quiTz07iVchW67QFbPQN1gie";
-
-/** bcrypt de `prestei2026*` — conta administrativa Prestei. */
-const SENHA_PRESTEI_HASH = "$2b$12$xQjN8IDIGP.9koICKnuNGuhUKPhLfANDS31Oaw7eSO.VpTah5POry";
-
-function hashSenhaInicialUsuario(codigo: string) {
-  return codigo === "PRESTEI" ? SENHA_PRESTEI_HASH : SENHA_INICIAL_HASH;
-}
+/** bcrypt de `danieljorge*2026*` — senha inicial de todos os colaboradores do seed. */
+const SENHA_INICIAL_HASH = "$2b$12$02HlcpDKR2.ju3uvsNaXsuVkUen70wIYX2CKMDelmtPEXPe33KrKm";
 
 const ROLES = [
   {
@@ -56,8 +49,8 @@ const USERS = [
     codigo_re: "RE-10001",
     cargo_id: 1,
     nome: "Milena Oliveira Silva",
-    telefone: "75999651216 / 71983837171",
-    email: "dcjorgeadv@gmail.com",
+    telefone: null,
+    email: null,
   },
   {
     id: 2,
@@ -65,8 +58,8 @@ const USERS = [
     codigo_re: "RE-10002",
     cargo_id: 2,
     nome: "Raquel Elaine de Jesus Santos",
-    telefone: "75999651216 / 71983837171",
-    email: "dcjorgeadv@gmail.com",
+    telefone: null,
+    email: null,
   },
   {
     id: 3,
@@ -74,8 +67,8 @@ const USERS = [
     codigo_re: "RE-10003",
     cargo_id: 2,
     nome: "Tatiane Trindade Silva",
-    telefone: "75999651216 / 71983837171",
-    email: "dcjorgeadv@gmail.com",
+    telefone: null,
+    email: null,
   },
   {
     id: 4,
@@ -83,8 +76,8 @@ const USERS = [
     codigo_re: "RE-10004",
     cargo_id: 2,
     nome: "Tifane Mikelly da Silva Brandão",
-    telefone: "75999651216 / 71983837171",
-    email: "dcjorgeadv@gmail.com",
+    telefone: null,
+    email: null,
   },
   {
     id: 5,
@@ -140,12 +133,11 @@ async function main() {
   }
 
   for (const user of USERS) {
-    const senha = hashSenhaInicialUsuario(user.codigo);
     await prisma.usuario.upsert({
       where: { id: user.id },
       create: {
         ...user,
-        senha,
+        senha: SENHA_INICIAL_HASH,
         ativo: true,
       },
       update: {
@@ -155,7 +147,7 @@ async function main() {
         nome: user.nome,
         telefone: user.telefone,
         email: user.email,
-        senha,
+        senha: SENHA_INICIAL_HASH,
         ativo: true,
       },
     });

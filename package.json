@@ -13,6 +13,7 @@
     "test:integracao": "env -u DATABASE_URL node --import tsx --import ./src/test/shim-server-only.mts --test src/test/fluxos-permissoes.integracao.test.ts src/test/conferencia-indicadores.integracao.test.ts",
     "vps:subir": "python3 deploy/vps.py subir",
     "vps:push": "python3 deploy/vps.py push",
+    "vps:env": "python3 deploy/vps.py env",
     "vps:zerar-banco": "python3 deploy/vps.py push --zerar-banco"
   },
   "devDependencies": {

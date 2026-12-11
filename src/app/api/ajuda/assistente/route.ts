@@ -38,7 +38,7 @@ export async function POST(request: Request) {
     return Response.json(
       {
         error:
-          "O assistente ainda não está disponível neste ambiente. Peça à administradora do escritório para habilitar esse recurso.",
+          "O assistente ainda não está disponível neste ambiente.",
       },
       { status: 503 },
     );
@@ -94,7 +94,7 @@ export async function POST(request: Request) {
       return Response.json(
         {
           error:
-            "O assistente ainda não está disponível neste ambiente. Peça à administradora do escritório para habilitar esse recurso.",
+            "O assistente ainda não está disponível neste ambiente.",
         },
         { status: 503 },
       );

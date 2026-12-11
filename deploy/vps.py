@@ -13,6 +13,7 @@ ROOT = _DEPLOY.parent
 ENV_FILE = ROOT / ".env"
 
 import argparse
+import base64
 import getpass
 import os
 import re
@@ -67,18 +68,24 @@ def load_local_env() -> dict[str, str]:
     return env
 
 
-def env_bytes_for_vps(path: Path | None = None) -> bytes:
+def env_pairs_for_vps(path: Path | None = None) -> list[tuple[str, str]]:
+    """KEY=VALUE limpos para a VPS: sem comentários, sem chaves só locais."""
     source = path or ENV_FILE
-    lines_out: list[str] = []
-    for line in source.read_text(encoding="utf-8").splitlines():
-        stripped = line.strip()
-        if stripped and not stripped.startswith("#") and "=" in line:
-            key = line.split("=", 1)[0].strip()
-            if key in LOCAL_ONLY_KEYS:
-                continue
-        lines_out.append(line)
-    body = "\n".join(lines_out).rstrip()
-    return (body + "\n").encode("utf-8") if body else b""
+    if not source.is_file():
+        die(f"Arquivo env ausente: {source}")
+    pairs: list[tuple[str, str]] = []
+    for key, value in parse_env_text(source.read_text(encoding="utf-8")).items():
+        if key in LOCAL_ONLY_KEYS:
+            continue
+        pairs.append((key, value))
+    if not pairs:
+        die(f"Nenhuma variável para enviar em {source}")
+    return pairs
+
+
+def env_bytes_for_vps(path: Path | None = None) -> bytes:
+    lines = [f"{key}={value}" for key, value in env_pairs_for_vps(path)]
+    return ("\n".join(lines) + "\n").encode("utf-8")
 
 
 def _import_paramiko():
@@ -550,15 +557,17 @@ def git_sync_on_host(app_dir: str, remote_url: str, branch: str, github_token: s
         die(f"git sync falhou (exit {code})")
 
 
-def upload_env_to_host(app_dir: str) -> None:
-    payload = base64.b64encode(env_bytes_for_vps()).decode()
+def upload_env_to_host(app_dir: str, path: Path | None = None) -> list[str]:
+    pairs = env_pairs_for_vps(path)
+    payload = base64.b64encode(env_bytes_for_vps(path)).decode()
     cmd = (
-        f"echo {payload} | base64 -d > {app_dir}/.env && "
-        f"chmod 600 {app_dir}/.env"
+        f"echo {payload} | base64 -d > {shlex.quote(app_dir)}/.env && "
+        f"chmod 600 {shlex.quote(app_dir)}/.env"
     )
     code = run_ssh(cmd)
     if code != 0:
         die(f"env upload falhou (exit {code})")
+    return [key for key, _ in pairs]
 
 
 def cmd_subir(argv: list[str]) -> int:
@@ -714,6 +723,51 @@ def cmd_push(argv: list[str]) -> int:
     return 0
 
 
+def cmd_env(argv: list[str]) -> int:
+    """Sobe só o .env de produção (limpo) e reinicia o serviço."""
+    parser = argparse.ArgumentParser(
+        description="Atualiza o .env na VPS (só KEY=valor, sem comentários)"
+    )
+    parser.add_argument(
+        "--file",
+        "-f",
+        type=Path,
+        default=None,
+        help="Arquivo fonte (padrão: .env na raiz do projeto)",
+    )
+    parser.add_argument(
+        "--no-restart",
+        action="store_true",
+        help="Não reinicia cobranca-app após enviar o .env",
+    )
+    args = parser.parse_args(argv)
+
+    secrets = load_local_env()
+    if not secrets.get("VPS_HOST") or not secrets.get("VPS_PASSWORD"):
+        die("Defina VPS_HOST e VPS_PASSWORD no .env na raiz")
+
+    app_dir = secrets.get("VPS_APP_DIR", DEFAULT_APP_DIR)
+    source = args.file.resolve() if args.file else ENV_FILE
+
+    print(f"==> Enviando .env limpo para {app_dir} (fonte: {source})")
+    keys = upload_env_to_host(app_dir, path=source)
+    print(f"==> {len(keys)} variáveis: {', '.join(keys)}")
+
+    if args.no_restart:
+        print("==> Reinício omitido (--no-restart)")
+        return 0
+
+    print("==> Reiniciando cobranca-app")
+    code = run_ssh(
+        "systemctl restart cobranca-app.service && "
+        "systemctl --no-pager --full status cobranca-app.service | head -n 15"
+    )
+    if code != 0:
+        die(f"restart falhou (exit {code})")
+    print("Env de produção atualizado")
+    return 0
+
+
 def cmd_sync(argv: list[str]) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--allow-dirty", action="store_true")
@@ -750,7 +804,10 @@ def cmd_status(_argv: list[str]) -> int:
 
 def main() -> int:
     if len(sys.argv) < 2:
-        print("Uso: py deploy/vps.py {subir|push|sync|preflight|status|remote …}", file=sys.stderr)
+        print(
+            "Uso: py deploy/vps.py {subir|push|env|sync|preflight|status|remote …}",
+            file=sys.stderr,
+        )
         return 2
     cmd = sys.argv[1]
     rest = sys.argv[2:]
@@ -758,6 +815,8 @@ def main() -> int:
         return cmd_subir(rest)
     if cmd == "push":
         return cmd_push(rest)
+    if cmd in ("env", "atualizar-env"):
+        return cmd_env(rest)
     if cmd == "sync":
         return cmd_sync(rest)
     if cmd == "preflight":

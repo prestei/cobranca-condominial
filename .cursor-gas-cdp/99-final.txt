@@ -1,1 +1,0 @@
-(function(){var code=decodeURIComponent(escape(atob(window.__GAS_B64__)));var m=monaco.editor.getModels().find(function(x){return x.getValue().indexOf('function onOpen')>=0;})||monaco.editor.getModels()[0];if(!m)return 'no-model';m.setValue(code);var b=(m.getValue().match(/SCRIPT_BUILD_MINUTA_\s*=\s*"([^"]+)"/)||[])[1];return 'synced:'+(b||'?');})()

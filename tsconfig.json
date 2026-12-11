@@ -359,15 +359,6 @@
       "@/lib/charts/*": [
         "./src/shared/lib/axis-scale"
       ],
-      "@/lib/avatar/constants": [
-        "./src/shared/constants/avatar"
-      ],
-      "@/lib/avatar": [
-        "./src/shared/lib/avatar"
-      ],
-      "@/lib/avatar/*": [
-        "./src/shared/lib/avatar"
-      ],
       "@/lib/download-blob": [
         "./src/shared/lib/download-blob"
       ],

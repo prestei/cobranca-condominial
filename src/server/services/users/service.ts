@@ -6,7 +6,7 @@ import {
   reservarCodigoRe,
 } from "@/lib/colaboradores/re-sequencia";
 import { codigoUsuarioValido, normalizarCodigoUsuario } from "@/lib/auth/codigo";
-import { hashPassword, isPasswordHash } from "@/lib/auth/password";
+import { hashPassword, isPasswordHash, verifyPassword } from "@/lib/auth/password";
 import { writeAuditLog } from "@/lib/db/repositories/audit-repository";
 import {
   deleteUser,
@@ -17,7 +17,6 @@ import {
   upsertUser,
   userIsReferenced,
 } from "@/lib/db/repositories/identity-repository";
-import { normalizarAvatarDataUrl } from "@/lib/avatar";
 import { sincronizarCondominiosAdvogado } from "@/lib/usuarios/advogado-condominios";
 import { usuarioParaResposta, type UsuarioPublico } from "@/lib/usuarios/users-helpers";
 
@@ -189,15 +188,16 @@ export type PerfilMinhaConta = {
   telefone: string;
   codigoRe?: string;
   cargoNome: string;
-  avatar?: string | null;
 };
 
 export type MinhaContaInput = {
   nome: string;
   telefone: string;
   email: string;
-  /** Omitido = não altera; `null` = remove o avatar. */
-  avatar?: string | null;
+  /** Quando informado, exige `senhaAtual` válida e grava o hash da nova senha. */
+  senhaNova?: string;
+  senhaAtual?: string;
+  confirmarSenha?: string;
 };
 
 function perfilMinhaContaDeUsuario(usuario: Usuario, cargoNome: string): PerfilMinhaConta {
@@ -208,7 +208,6 @@ function perfilMinhaContaDeUsuario(usuario: Usuario, cargoNome: string): PerfilM
     telefone: publico.telefone,
     ...(publico.codigoRe ? { codigoRe: publico.codigoRe } : {}),
     cargoNome,
-    avatar: publico.avatar?.trim() ? publico.avatar : null,
   };
 }
 
@@ -221,7 +220,7 @@ export async function obterPerfilMinhaConta(usuarioId: number): Promise<PerfilMi
   return perfilMinhaContaDeUsuario(usuario, cargo?.nome ?? "—");
 }
 
-/** Atualiza nome, contato e avatar do próprio colaborador (sem alterar cargo, RE ou permissões). */
+/** Atualiza nome, contato e senha do próprio colaborador (sem alterar cargo, RE ou permissões). */
 export async function atualizarPerfilMinhaConta(
   usuarioId: number,
   input: MinhaContaInput,
@@ -254,14 +253,27 @@ export async function atualizarPerfilMinhaConta(
     }
   }
 
-  let avatar = atual.avatar?.trim() || null;
-  if (input.avatar !== undefined) {
-    try {
-      avatar = normalizarAvatarDataUrl(input.avatar);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Imagem inválida.";
-      throw new UsuarioServiceError(message, 400);
+  const senhaAtual = input.senhaAtual?.trim() ?? "";
+  const senhaNova = input.senhaNova?.trim() ?? "";
+  const confirmarSenha = input.confirmarSenha?.trim() ?? "";
+  const querTrocarSenha = Boolean(senhaAtual || senhaNova || confirmarSenha);
+
+  let senha = atual.senha;
+  if (querTrocarSenha) {
+    if (!senhaAtual) {
+      throw new UsuarioServiceError("Informe a senha atual.", 400);
     }
+    if (!senhaNova) {
+      throw new UsuarioServiceError("Informe a nova senha.", 400);
+    }
+    if (senhaNova !== confirmarSenha) {
+      throw new UsuarioServiceError("As senhas não coincidem.", 400);
+    }
+    const atualOk = await verifyPassword(senhaAtual, atual.senha);
+    if (!atualOk) {
+      throw new UsuarioServiceError("Senha atual incorreta.", 400);
+    }
+    senha = await hashPassword(senhaNova);
   }
 
   const atualizado: Usuario = {
@@ -269,14 +281,14 @@ export async function atualizarPerfilMinhaConta(
     nome,
     email,
     telefone: input.telefone.trim(),
-    avatar,
+    senha,
   };
   const gravado = await upsertUser(atualizado);
 
   const cargos = await listRoles();
   const cargo = cargos.find((item) => item.id === gravado.cargoId);
 
-  const changedFields = ["nome", "email", "telefone", ...(input.avatar !== undefined ? ["avatar"] : [])].join(", ");
+  const changedFields = ["nome", "email", "telefone", ...(querTrocarSenha ? ["senha"] : [])].join(", ");
 
   await writeAuditLog({
     entity: "user",
