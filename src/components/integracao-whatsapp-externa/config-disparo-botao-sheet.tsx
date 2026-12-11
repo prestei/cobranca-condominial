@@ -184,11 +184,12 @@ function AbaCondominiosDisparo({
   return (
     <>
       <p className="text-label-lg text-primary-container">
-        Ative os condomínios e escolha qual WhatsApp envia a cobrança de cada um.
+        Ative os condomínios e, se quiser, escolha qual WhatsApp envia a cobrança de cada um.
       </p>
       {contas.length === 0 ? (
         <Alert variant="warning">
-          Conecte ao menos uma conta na aba Conexão antes de ativar condomínios.
+          Nenhuma conta conectada ainda. Você pode ativar os condomínios e salvar; associe o WhatsApp
+          na aba Conexão antes do envio.
         </Alert>
       ) : null}
       {condominiosListagem.length === 0 ? (
@@ -215,10 +216,9 @@ function AbaCondominiosDisparo({
                     id={selectId}
                     value={connectionId}
                     disabled={!podeEditar || contas.length === 0}
-                    required
                     onChange={(event) => onConexaoChange(condominio.id, event.target.value)}
                   >
-                    <option value="">Selecione a conexão WhatsApp</option>
+                    <option value="">Sem conexão WhatsApp (opcional)</option>
                     {contas.map((conta) => (
                       <option key={conta.id} value={conta.id}>
                         {rotuloContaWhatsapp(conta)}

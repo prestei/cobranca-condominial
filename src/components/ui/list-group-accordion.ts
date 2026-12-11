@@ -36,6 +36,16 @@ export const listGroupAccordionPanelFooterClassName = "w-full px-md pt-md";
 export const listGroupEmbeddedTableContainerClassName =
   "w-full min-w-0 max-w-full !overflow-x-auto rounded-none border-0 bg-transparent shadow-none [&_thead_th:last-child]:!static [&_thead_th:last-child]:!right-auto [&_thead_th:last-child]:!z-auto [&_thead_th:last-child]:!border-l-0 [&_thead_th:last-child]:!w-auto [&_thead_th:last-child]:!min-w-0 [&_thead_th:last-child]:!pr-md [&_thead_th:last-child]:!text-end [&_tbody_td:last-child:not([colspan])]:!static [&_tbody_td:last-child:not([colspan])]:!right-auto [&_tbody_td:last-child:not([colspan])]:!z-auto [&_tbody_td:last-child:not([colspan])]:!border-l-0 [&_tbody_td:last-child:not([colspan])]:!w-auto [&_tbody_td:last-child:not([colspan])]:!min-w-0 [&_tbody_td:last-child:not([colspan])]:!pr-md [&_tbody_td:last-child:not([colspan])>div]:!justify-end";
 
+/**
+ * Variante cuja última coluna é conteúdo (ex.: Status), não ações —
+ * alinha o título à esquerda, na mesma posição dos badges/células.
+ */
+export const listGroupEmbeddedTableContainerContentLastClassName =
+  listGroupEmbeddedTableContainerClassName.replaceAll(
+    "[&_thead_th:last-child]:!text-end",
+    "[&_thead_th:last-child]:!text-start",
+  );
+
 /** Container do relatório financeiro embutido — scroll + cabeçalho sticky. */
 export const inadimplenciaRelatorioEmbeddedTableContainerClassName = [
   "w-full min-w-0 max-w-full !rounded-none !border-0 bg-transparent !shadow-none",

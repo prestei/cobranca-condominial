@@ -1,7 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { Info, MessageCircle, RefreshCw, Send } from "lucide-react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  Building2,
+  ChevronDown,
+  DoorOpen,
+  Info,
+  ListChecks,
+  ListX,
+  Loader2,
+  MessageCircle,
+  RefreshCw,
+  Save,
+  Send,
+  X,
+} from "lucide-react";
 import { WorkspaceShell } from "@/components/layout/workspace-shell";
 import { PageContent, PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
@@ -14,11 +27,24 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableEmpty,
   TableHead,
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  listGroupAccordionChevronClassName,
+  listGroupAccordionChevronDesktopClassName,
+  listGroupAccordionCondominiumIconClassName,
+  listGroupAccordionDesktopHeaderGridClassName,
+  listGroupAccordionDesktopToggleSubgridClassName,
+  listGroupAccordionActionColumn12,
+  listGroupAccordionPanelClassName,
+  listGroupAccordionToggleClassName,
+  listGroupEmbeddedTableContainerContentLastClassName,
+  listGroupEmbeddedTableHeaderClassName,
+  inadimplenciaDebitoRowClassName,
+  inadimplenciaRelatorioUnitIconClassName,
+} from "@/components/ui/list-group-accordion";
 import { useToast } from "@/components/ui/toast";
 import { usePermissao } from "@/hooks/use-permissao";
 import { digitosTelefone, formatarTelefone } from "@/lib/telefone";
@@ -34,12 +60,43 @@ import {
   type MensagemStatusDisparoWhatsapp,
 } from "@/shared/constants/disparo-whatsapp-mensagem";
 
+const fabFlutuanteBaseClassName = [
+  "pointer-events-auto group flex h-12 cursor-pointer items-center gap-sm rounded-full border-2",
+  "shadow-popover transition-all duration-300 ease-out",
+  "hover:-translate-y-0.5 hover:shadow-button-hover",
+  "focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass",
+  "active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0",
+].join(" ");
+
+const fabFlutuantePrimarioClassName = [
+  fabFlutuanteBaseClassName,
+  "border-on-primary/20 bg-gradient-to-br from-primary-container to-tertiary-container pl-3 pr-4 text-on-primary",
+].join(" ");
+
+const fabFlutuanteNeutroClassName = [
+  fabFlutuanteBaseClassName,
+  "border-border-subtle bg-surface-card pl-3 pr-4 text-on-surface",
+].join(" ");
+
+type VinculoDisparo = {
+  responsavelId: number;
+  tipo: string;
+  nome: string;
+  principal: boolean;
+  telefone: string;
+  whatsapp: string;
+  email: string;
+};
+
 type ItemDisparo = {
   id: number;
   unidadeId: number;
   incluido: boolean;
   status: string;
   telefone: string;
+  email: string;
+  responsavelId: number | null;
+  vinculos: VinculoDisparo[];
   nomeTitular: string;
   nomeCondominio: string;
   rotuloUnidade: string;
@@ -47,6 +104,283 @@ type ItemDisparo = {
   referenciaDebito: string;
   erro: string | null;
 };
+
+function rotuloTipoVinculoDisparo(tipo: string) {
+  switch (tipo) {
+    case "Proprietario":
+      return "Proprietário";
+    case "Inquilino":
+      return "Inquilino";
+    case "Administrador":
+      return "Administrador";
+    case "Sindico":
+      return "Síndico";
+    default:
+      return tipo.trim() || "—";
+  }
+}
+
+function variantBadgeTipoVinculoDisparo(
+  tipo: string,
+): "primary" | "secondary" | "neutral" | "success" | "error" {
+  switch (tipo) {
+    case "Proprietario":
+      return "primary";
+    case "Inquilino":
+      return "secondary";
+    case "Administrador":
+    case "Sindico":
+      return "neutral";
+    default:
+      return "neutral";
+  }
+}
+
+function digitosContatoVinculoDisparo(vinculo: Pick<VinculoDisparo, "telefone" | "whatsapp">) {
+  return digitosTelefone(vinculo.whatsapp || vinculo.telefone);
+}
+
+function faltasContatoVinculoDisparo(vinculo: Pick<VinculoDisparo, "telefone" | "whatsapp" | "email">) {
+  const faltas: string[] = [];
+  if (digitosContatoVinculoDisparo(vinculo).length < 10) faltas.push("sem número");
+  if (!(vinculo.email ?? "").includes("@")) faltas.push("sem e-mail");
+  return faltas;
+}
+
+/** Vínculos da unidade já deduplicados no backend; proprietário vem primeiro. */
+function candidatosContatoDisparo(item: ItemDisparo) {
+  return item.vinculos ?? [];
+}
+
+function rotuloOpcaoInquilinoDisparo(vinculo: VinculoDisparo, selecionado: boolean) {
+  if (selecionado) return vinculo.nome;
+  const faltas = faltasContatoVinculoDisparo(vinculo);
+  if (faltas.length === 0) return vinculo.nome;
+  return `${vinculo.nome} (${faltas.join(", ")})`;
+}
+
+function vinculoSelecionadoDisparo(item: ItemDisparo, responsavelId: number | null | undefined) {
+  if (responsavelId == null) return null;
+  return candidatosContatoDisparo(item).find((vinculo) => vinculo.responsavelId === responsavelId) ?? null;
+}
+
+function CelulaTextoEditavelDisparo({
+  valor,
+  placeholder,
+  ariaLabel,
+  disabled,
+  ativa,
+  comRascunho,
+  type = "text",
+  inputMode,
+  autoComplete,
+  onAtivar,
+  onDesativar,
+  onChange,
+}: {
+  valor: string;
+  placeholder: string;
+  ariaLabel: string;
+  disabled?: boolean;
+  ativa: boolean;
+  comRascunho?: boolean;
+  type?: "text" | "email" | "tel";
+  inputMode?: "tel" | "email" | "text";
+  autoComplete?: string;
+  onAtivar: () => void;
+  onDesativar: () => void;
+  onChange: (valor: string) => void;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!ativa) return;
+    const frame = requestAnimationFrame(() => {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [ativa]);
+
+  if (disabled) {
+    return <span className="block truncate">{valor || "—"}</span>;
+  }
+
+  if (ativa) {
+    return (
+      <Input
+        ref={inputRef}
+        type={type}
+        inputMode={inputMode}
+        autoComplete={autoComplete}
+        placeholder={placeholder}
+        value={valor}
+        className="h-8 min-w-[8rem] max-w-full px-xs py-0 text-body-sm"
+        onChange={(event) => onChange(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" || event.key === "Escape") {
+            event.preventDefault();
+            onDesativar();
+          }
+        }}
+        onBlur={() => onDesativar()}
+        aria-label={ariaLabel}
+      />
+    );
+  }
+
+  const texto = valor.trim() || "—";
+  const vazio = !valor.trim();
+
+  return (
+    <button
+      type="button"
+      className={[
+        "block w-full min-h-8 max-w-full truncate rounded-sm border border-transparent px-xs py-1 text-left transition-colors",
+        "hover:border-border-subtle hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-brass",
+        "cursor-text",
+        vazio ? "text-on-surface-variant" : undefined,
+        comRascunho ? "border-brass/40 bg-gold-subtle/40" : undefined,
+      ]
+        .filter(Boolean)
+        .join(" ")}
+      title={`Editar: ${valor.trim() || placeholder}`}
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={() => onAtivar()}
+      aria-label={ariaLabel}
+    >
+      {texto}
+    </button>
+  );
+}
+
+function SeletorInquilinoDisparo({
+  inquilinos,
+  valor,
+  disabled,
+  ariaLabel,
+  onChange,
+}: {
+  inquilinos: VinculoDisparo[];
+  valor: number | null;
+  disabled?: boolean;
+  ariaLabel: string;
+  onChange: (responsavelId: string) => void;
+}) {
+  const raizRef = useRef<HTMLDivElement>(null);
+  const listaId = useId();
+  const [aberto, setAberto] = useState(false);
+  const selecionado =
+    inquilinos.find((vinculo) => vinculo.responsavelId === valor) ?? inquilinos[0] ?? null;
+
+  useEffect(() => {
+    if (!aberto) return;
+    function fecharSeFora(event: MouseEvent) {
+      if (raizRef.current?.contains(event.target as Node)) return;
+      setAberto(false);
+    }
+    function fecharComEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      setAberto(false);
+    }
+    document.addEventListener("mousedown", fecharSeFora);
+    document.addEventListener("keydown", fecharComEscape);
+    return () => {
+      document.removeEventListener("mousedown", fecharSeFora);
+      document.removeEventListener("keydown", fecharComEscape);
+    };
+  }, [aberto]);
+
+  if (!selecionado) {
+    return <span className="text-on-surface-variant">—</span>;
+  }
+
+  if (disabled || inquilinos.length <= 1) {
+    return <span>{selecionado.nome}</span>;
+  }
+
+  return (
+    <div ref={raizRef} className="relative inline-flex max-w-full min-w-0">
+      <button
+        type="button"
+        className="inline-flex max-w-full min-w-0 items-center gap-xs rounded-sm text-left text-body-md text-on-surface hover:text-primary focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
+        aria-haspopup="listbox"
+        aria-expanded={aberto}
+        aria-controls={aberto ? listaId : undefined}
+        aria-label={ariaLabel}
+        onClick={() => setAberto((atual) => !atual)}
+      >
+        <span className="truncate">{selecionado.nome}</span>
+        <Icon
+          icon={ChevronDown}
+          size="sm"
+          className={`shrink-0 text-on-surface-variant transition-transform ${aberto ? "rotate-180" : ""}`}
+          aria-hidden
+        />
+      </button>
+      {aberto ? (
+        <div
+          id={listaId}
+          role="listbox"
+          aria-label={ariaLabel}
+          className="absolute top-full left-0 z-50 mt-xs min-w-[12rem] max-w-[min(20rem,70vw)] overflow-hidden rounded-lg border border-border-subtle bg-surface-card py-xs shadow-popover"
+        >
+          {inquilinos.map((vinculo) => {
+            const ativo = vinculo.responsavelId === selecionado.responsavelId;
+            return (
+              <button
+                key={vinculo.responsavelId}
+                type="button"
+                role="option"
+                aria-selected={ativo}
+                className={`block w-full px-md py-sm text-left text-body-md text-on-surface hover:bg-surface-subtle ${ativo ? "bg-surface-subtle font-semibold" : ""}`}
+                onClick={() => {
+                  onChange(String(vinculo.responsavelId));
+                  setAberto(false);
+                }}
+              >
+                {rotuloOpcaoInquilinoDisparo(vinculo, ativo)}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+type GrupoDisparoCondominio = {
+  chave: string;
+  nome: string;
+  itens: ItemDisparo[];
+};
+
+function identificacaoUnidadeDisparo(item: ItemDisparo) {
+  if (item.rotuloUnidade.includes(" · ")) {
+    return item.rotuloUnidade.slice(item.rotuloUnidade.indexOf(" · ") + 3);
+  }
+  return item.rotuloUnidade.trim() || "—";
+}
+
+function agruparItensDisparoPorCondominio(itens: ItemDisparo[]): GrupoDisparoCondominio[] {
+  const mapa = new Map<string, ItemDisparo[]>();
+  for (const item of itens) {
+    const nome = item.nomeCondominio.trim() || "Sem condomínio";
+    const lista = mapa.get(nome) ?? [];
+    lista.push(item);
+    mapa.set(nome, lista);
+  }
+
+  return [...mapa.entries()]
+    .map(([nome, lista]) => ({
+      chave: nome,
+      nome,
+      itens: [...lista].sort((a, b) =>
+        identificacaoUnidadeDisparo(a).localeCompare(identificacaoUnidadeDisparo(b), "pt-BR"),
+      ),
+    }))
+    .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+}
 
 function rotuloStatusItemDisparoWhatsapp(status: string): string {
   switch (status) {
@@ -173,11 +507,92 @@ export default function DisparosWhatsappPage() {
   const [painel, setPainel] = useState<PainelDisparo | null>(null);
   const [confirmarEnvio, setConfirmarEnvio] = useState(false);
   const [acao, setAcao] = useState<string | null>(null);
+  const [rascunhosTelefone, setRascunhosTelefone] = useState<Record<number, string>>({});
+  const [rascunhosEmail, setRascunhosEmail] = useState<Record<number, string>>({});
+  const [rascunhosResponsavelId, setRascunhosResponsavelId] = useState<Record<number, number>>({});
+  const [celulaAtiva, setCelulaAtiva] = useState<string | null>(null);
+  const [salvandoAlteracoes, setSalvandoAlteracoes] = useState(false);
+  const [condominiosAbertos, setCondominiosAbertos] = useState<Set<string>>(() => new Set());
 
   const envioEmAndamento = painel?.lote?.status === "enviando";
-  const itens = painel?.lote?.itens.filter((item) => item.status === "pendente_revisao") ?? [];
+  const itens = useMemo(
+    () => painel?.lote?.itens.filter((item) => item.status === "pendente_revisao") ?? [],
+    [painel?.lote?.itens],
+  );
+  const gruposCondominio = useMemo(() => agruparItensDisparoPorCondominio(itens), [itens]);
+  const chavesCondominios = useMemo(
+    () => gruposCondominio.map((grupo) => grupo.chave).join("\u0000"),
+    [gruposCondominio],
+  );
   const selecionados = itens.filter((item) => item.incluido).length;
   const primeiroPacote = Math.min(selecionados, 25);
+
+  useEffect(() => {
+    if (!chavesCondominios) {
+      setCondominiosAbertos((atual) => (atual.size === 0 ? atual : new Set()));
+      return;
+    }
+    const chaves = chavesCondominios.split("\u0000");
+    setCondominiosAbertos((atual) => {
+      if (atual.size === chaves.length && chaves.every((chave) => atual.has(chave))) {
+        return atual;
+      }
+      return new Set(chaves);
+    });
+  }, [chavesCondominios]);
+
+  function alternarCondominio(chave: string) {
+    setCondominiosAbertos((atual) => {
+      const proximo = new Set(atual);
+      if (proximo.has(chave)) proximo.delete(chave);
+      else proximo.add(chave);
+      return proximo;
+    });
+  }
+
+  const alteracoesPendentes = useMemo(() => {
+    const updates: Array<{
+      id: number;
+      telefone?: string;
+      email?: string;
+      responsavelId?: number;
+    }> = [];
+    for (const item of itens) {
+      const patch: {
+        id: number;
+        telefone?: string;
+        email?: string;
+        responsavelId?: number;
+      } = { id: item.id };
+      if (item.id in rascunhosResponsavelId) {
+        const responsavelId = rascunhosResponsavelId[item.id];
+        if (responsavelId != null && responsavelId !== item.responsavelId) {
+          patch.responsavelId = responsavelId;
+        }
+      }
+      if (item.id in rascunhosTelefone) {
+        const telefone = rascunhosTelefone[item.id] ?? "";
+        if (digitosTelefone(telefone) !== digitosTelefone(item.telefone)) {
+          patch.telefone = telefone;
+        }
+      }
+      if (item.id in rascunhosEmail) {
+        const email = (rascunhosEmail[item.id] ?? "").trim();
+        const atual = (item.email ?? "").trim();
+        if (email.toLocaleLowerCase("pt-BR") !== atual.toLocaleLowerCase("pt-BR")) {
+          patch.email = email;
+        }
+      }
+      if (
+        patch.telefone !== undefined ||
+        patch.email !== undefined ||
+        patch.responsavelId !== undefined
+      ) {
+        updates.push(patch);
+      }
+    }
+    return updates;
+  }, [itens, rascunhosTelefone, rascunhosEmail, rascunhosResponsavelId]);
 
   const carregar = useCallback(async () => {
     setCarregando(true);
@@ -188,6 +603,9 @@ export default function DisparosWhatsappPage() {
         throw new Error(data.error ?? "Não foi possível carregar os disparos.");
       }
       setPainel(data);
+      setRascunhosTelefone({});
+      setRascunhosEmail({});
+      setRascunhosResponsavelId({});
     } catch (error) {
       toast({
         variant: "error",
@@ -275,7 +693,15 @@ export default function DisparosWhatsappPage() {
     }
   }
 
-  async function patchItens(updates: Array<{ id: number; incluido?: boolean; telefone?: string }>) {
+  async function patchItens(
+    updates: Array<{
+      id: number;
+      incluido?: boolean;
+      telefone?: string;
+      email?: string;
+      responsavelId?: number;
+    }>,
+  ) {
     const response = await fetch("/api/integracao-whatsapp/disparos/itens", {
       method: "PATCH",
       credentials: "same-origin",
@@ -288,6 +714,195 @@ export default function DisparosWhatsappPage() {
     }
     const data = (await response.json()) as PainelDisparo;
     setPainel(data);
+  }
+
+  async function alternarInclusaoTodos() {
+    if (!podeEditar || envioEmAndamento || itens.length === 0) return;
+
+    if (selecionados > 0) {
+      const updates = itens
+        .filter((item) => item.incluido)
+        .map((item) => ({ id: item.id, incluido: false }));
+      if (updates.length === 0) return;
+      setAcao("incluir-massa");
+      try {
+        await patchItens(updates);
+      } catch (error) {
+        toast({
+          variant: "error",
+          title: "Seleção",
+          description:
+            error instanceof Error ? error.message : "Não foi possível desmarcar os destinos.",
+        });
+      } finally {
+        setAcao(null);
+      }
+      return;
+    }
+
+    const updates: Array<{ id: number; incluido: boolean; telefone?: string }> = [];
+    let ignoradosSemWhatsapp = 0;
+    const idsTelefoneAplicado = new Set<number>();
+
+    for (const item of itens) {
+      if (item.incluido) continue;
+      if (digitosTelefoneEfetivos(item).length < 10) {
+        ignoradosSemWhatsapp += 1;
+        continue;
+      }
+      const patch: { id: number; incluido: boolean; telefone?: string } = {
+        id: item.id,
+        incluido: true,
+      };
+      if (item.id in rascunhosTelefone) {
+        patch.telefone = rascunhosTelefone[item.id];
+        idsTelefoneAplicado.add(item.id);
+      }
+      updates.push(patch);
+    }
+
+    if (updates.length === 0) {
+      toast({
+        variant: "error",
+        title: "WhatsApp",
+        description:
+          ignoradosSemWhatsapp > 0
+            ? "Nenhum destino tem WhatsApp válido para incluir."
+            : "Não há destinos para incluir.",
+      });
+      return;
+    }
+
+    setAcao("incluir-massa");
+    try {
+      await patchItens(updates);
+      if (idsTelefoneAplicado.size > 0) {
+        setRascunhosTelefone((atual) => {
+          let mudou = false;
+          const proximo = { ...atual };
+          for (const id of idsTelefoneAplicado) {
+            if (!(id in proximo)) continue;
+            delete proximo[id];
+            mudou = true;
+          }
+          return mudou ? proximo : atual;
+        });
+      }
+      if (ignoradosSemWhatsapp > 0) {
+        toast({
+          variant: "error",
+          title: "Seleção parcial",
+          description: `${ignoradosSemWhatsapp} destino(s) sem WhatsApp válido foram ignorados.`,
+        });
+      }
+    } catch (error) {
+      toast({
+        variant: "error",
+        title: "Seleção",
+        description:
+          error instanceof Error ? error.message : "Não foi possível selecionar os destinos.",
+      });
+    } finally {
+      setAcao(null);
+    }
+  }
+
+  function responsavelIdExibido(item: ItemDisparo) {
+    const candidatos = candidatosContatoDisparo(item);
+    if (item.id in rascunhosResponsavelId) {
+      const rascunho = rascunhosResponsavelId[item.id];
+      if (rascunho != null && candidatos.some((vinculo) => vinculo.responsavelId === rascunho)) {
+        return rascunho;
+      }
+    }
+    if (item.responsavelId != null && candidatos.some((vinculo) => vinculo.responsavelId === item.responsavelId)) {
+      return item.responsavelId;
+    }
+    return candidatos[0]?.responsavelId ?? null;
+  }
+
+  function telefoneExibido(item: ItemDisparo) {
+    if (item.id in rascunhosTelefone) return rascunhosTelefone[item.id] ?? "";
+    return formatarTelefone(item.telefone);
+  }
+
+  function emailExibido(item: ItemDisparo) {
+    if (item.id in rascunhosEmail) return rascunhosEmail[item.id] ?? "";
+    return item.email ?? "";
+  }
+
+  function digitosTelefoneEfetivos(item: ItemDisparo) {
+    return digitosTelefone(telefoneExibido(item));
+  }
+
+  function selecionarInquilinoDisparo(item: ItemDisparo, responsavelIdRaw: string) {
+    const responsavelId = Number(responsavelIdRaw);
+    const vinculo = vinculoSelecionadoDisparo(item, responsavelId);
+    if (!vinculo) return;
+    setRascunhosResponsavelId((atual) => ({ ...atual, [item.id]: responsavelId }));
+    setRascunhosTelefone((atual) => ({
+      ...atual,
+      [item.id]: formatarTelefone(vinculo.whatsapp || vinculo.telefone),
+    }));
+    setRascunhosEmail((atual) => ({ ...atual, [item.id]: vinculo.email ?? "" }));
+  }
+
+  function descartarAlteracoesPendentes() {
+    setRascunhosTelefone({});
+    setRascunhosEmail({});
+    setRascunhosResponsavelId({});
+    setCelulaAtiva(null);
+  }
+
+  async function salvarAlteracoesPendentes() {
+    if (alteracoesPendentes.length === 0) return;
+
+    for (const update of alteracoesPendentes) {
+      if (
+        update.telefone !== undefined &&
+        update.telefone.trim() !== "" &&
+        digitosTelefone(update.telefone).length < 10
+      ) {
+        toast({
+          variant: "error",
+          title: "Telefone",
+          description: "Informe um WhatsApp válido (DDD + número) antes de salvar.",
+        });
+        return;
+      }
+      if (update.email !== undefined && update.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(update.email)) {
+        toast({
+          variant: "error",
+          title: "E-mail",
+          description: "Informe um e-mail válido antes de salvar.",
+        });
+        return;
+      }
+    }
+
+    setSalvandoAlteracoes(true);
+    try {
+      await patchItens(alteracoesPendentes);
+      setRascunhosTelefone({});
+      setRascunhosEmail({});
+      setRascunhosResponsavelId({});
+      toast({
+        variant: "success",
+        title: "Alterações salvas",
+        description:
+          alteracoesPendentes.length === 1
+            ? "1 contato atualizado."
+            : `${alteracoesPendentes.length} contatos atualizados.`,
+      });
+    } catch (error) {
+      toast({
+        variant: "error",
+        title: "Contato",
+        description: error instanceof Error ? error.message : "Erro ao atualizar.",
+      });
+    } finally {
+      setSalvandoAlteracoes(false);
+    }
   }
 
   async function enviarSelecionados() {
@@ -399,7 +1014,27 @@ export default function DisparosWhatsappPage() {
       <PageContent className="flex flex-col gap-lg">
         <div className="flex flex-wrap items-center justify-between gap-md rounded-xl border border-border-subtle bg-surface-subtle px-md py-sm">
           <div className="flex flex-wrap items-center gap-sm">
-            <Badge variant="secondary">{selecionados} selecionado(s)</Badge>
+            {podeEditar && itens.length > 0 ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => void alternarInclusaoTodos()}
+                disabled={envioEmAndamento || acao === "incluir-massa"}
+              >
+                {selecionados > 0 ? (
+                  <>
+                    <ListX className="size-4" aria-hidden />
+                    Desmarcar tudo
+                  </>
+                ) : (
+                  <>
+                    <ListChecks className="size-4" aria-hidden />
+                    Selecionar tudo
+                  </>
+                )}
+              </Button>
+            ) : null}
             {painel?.lote ? (
               <Badge
                 variant={variantBadgeStatusLoteDisparoWhatsapp(painel.lote.status)}
@@ -422,93 +1057,273 @@ export default function DisparosWhatsappPage() {
           ) : null}
         </div>
 
-        <Table aria-label="Fila de disparos WhatsApp">
-          <TableHeader>
-            <TableRow>
-              <TableHead align="center">Incluir</TableHead>
-              <TableHead>Condomínio</TableHead>
-              <TableHead>Titular</TableHead>
-              <TableHead>WhatsApp</TableHead>
-              <TableHead>Atraso</TableHead>
-              <TableHead>Débito</TableHead>
-              <TableHead>Status</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {itens.length === 0 ? (
-              <TableEmpty colSpan={7}>{emptyState}</TableEmpty>
-            ) : (
-              itens.map((item) => (
-                <TableRow key={item.id}>
-                  <TableCell align="center">
-                    <div className="flex justify-center">
-                      <Switch
-                        id={`incluir-disparo-${item.id}`}
-                        checked={item.incluido}
-                        disabled={!podeEditar || envioEmAndamento}
-                        onChange={(event) => {
-                          const incluir = event.target.checked;
-                          if (incluir && digitosTelefone(item.telefone).length < 10) {
-                            toast({
-                              variant: "error",
-                              title: "WhatsApp",
-                              description: "Informe o número do WhatsApp antes de incluir este condômino.",
-                            });
-                            return;
-                          }
-                          void patchItens([{ id: item.id, incluido: incluir }]).catch((error) => {
-                            toast({
-                              variant: "error",
-                              title: "Item",
-                              description: error instanceof Error ? error.message : "Erro ao atualizar.",
-                            });
-                          });
-                        }}
-                        aria-label={`Incluir ${item.rotuloUnidade}`}
-                      />
+        {itens.length === 0 ? (
+          emptyState
+        ) : (
+          <div className="flex flex-col gap-lg" aria-label="Fila de disparos por condomínio">
+            {gruposCondominio.map((grupo) => {
+              const aberto = condominiosAbertos.has(grupo.chave);
+              const painelId = `disparo-condo-${grupo.chave.replace(/\s+/g, "-").toLowerCase()}`;
+              const qtdUnidades = grupo.itens.length;
+              const qtdIncluidos = grupo.itens.filter((item) => item.incluido).length;
+
+              return (
+                <section
+                  key={grupo.chave}
+                  className="overflow-hidden rounded-lg border border-border-subtle bg-surface-card shadow-card"
+                >
+                  <h3 className="text-label-lg text-on-surface">
+                    <div className="hidden md:block">
+                      <div
+                        className={listGroupAccordionDesktopHeaderGridClassName(
+                          listGroupAccordionActionColumn12,
+                        )}
+                      >
+                        <button
+                          type="button"
+                          className={listGroupAccordionDesktopToggleSubgridClassName}
+                          aria-expanded={aberto}
+                          aria-controls={painelId}
+                          onClick={() => alternarCondominio(grupo.chave)}
+                        >
+                          <span className="flex min-w-0 items-center gap-sm">
+                            <span className={listGroupAccordionCondominiumIconClassName} aria-hidden>
+                              <Icon icon={Building2} size="sm" />
+                            </span>
+                            <span className="min-w-0">
+                              <span className="block truncate font-semibold text-on-surface">
+                                {grupo.nome}
+                              </span>
+                              <span className="mt-xs block text-body-sm font-normal text-on-surface-variant">
+                                {qtdUnidades} unidade{qtdUnidades === 1 ? "" : "s"}
+                                {qtdIncluidos > 0
+                                  ? ` · ${qtdIncluidos} selecionada${qtdIncluidos === 1 ? "" : "s"}`
+                                  : ""}
+                              </span>
+                            </span>
+                          </span>
+                          <span
+                            className={`${listGroupAccordionChevronClassName} ${listGroupAccordionChevronDesktopClassName}`}
+                            aria-hidden
+                          >
+                            <Icon
+                              icon={ChevronDown}
+                              size="sm"
+                              className={`transition-transform duration-200 ${aberto ? "rotate-180" : ""}`}
+                            />
+                          </span>
+                        </button>
+                      </div>
                     </div>
-                  </TableCell>
-                  <TableCell>
-                    <span className="flex flex-col gap-xs">
-                      <span className="font-medium text-on-surface">{item.nomeCondominio}</span>
-                      <span className="text-body-sm text-on-surface-variant">
-                        {item.rotuloUnidade.includes(" · ")
-                          ? item.rotuloUnidade.slice(item.rotuloUnidade.indexOf(" · ") + 3)
-                          : item.rotuloUnidade}
+                    <button
+                      type="button"
+                      className={`${listGroupAccordionToggleClassName} md:hidden`}
+                      aria-expanded={aberto}
+                      aria-controls={painelId}
+                      onClick={() => alternarCondominio(grupo.chave)}
+                    >
+                      <span className="flex min-w-0 items-center gap-sm">
+                        <span className={listGroupAccordionCondominiumIconClassName} aria-hidden>
+                          <Icon icon={Building2} size="sm" />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block truncate font-semibold text-on-surface">{grupo.nome}</span>
+                          <span className="mt-xs block text-body-sm font-normal text-on-surface-variant">
+                            {qtdUnidades} unidade{qtdUnidades === 1 ? "" : "s"}
+                          </span>
+                        </span>
                       </span>
-                    </span>
-                  </TableCell>
-                  <TableCell>{item.nomeTitular || "—"}</TableCell>
-                  <TableCell>
-                    <Input
-                      key={`tel-${item.id}-${item.telefone}`}
-                      className="min-w-[10rem]"
-                      defaultValue={formatarTelefone(item.telefone)}
-                      disabled={!podeEditar || envioEmAndamento}
-                      onBlur={(event) => {
-                        const valor = event.target.value;
-                        void patchItens([{ id: item.id, telefone: valor }]).catch((error) => {
-                          toast({
-                            variant: "error",
-                            title: "Telefone",
-                            description: error instanceof Error ? error.message : "Erro ao atualizar.",
-                          });
-                        });
-                      }}
-                    />
-                  </TableCell>
-                  <TableCell>{item.diasAtraso}d</TableCell>
-                  <TableCell>{item.referenciaDebito || "—"}</TableCell>
-                  <TableCell>
-                    <Badge variant={variantBadgeStatusItemDisparoWhatsapp(item.status)}>
-                      {rotuloStatusItemDisparoWhatsapp(item.status)}
-                    </Badge>
-                  </TableCell>
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
+                      <span className={listGroupAccordionChevronClassName} aria-hidden>
+                        <Icon
+                          icon={ChevronDown}
+                          size="sm"
+                          className={`transition-transform duration-200 ${aberto ? "rotate-180" : ""}`}
+                        />
+                      </span>
+                    </button>
+                  </h3>
+
+                  {aberto ? (
+                    <div
+                      id={painelId}
+                      role="region"
+                      aria-label={`Destinos de ${grupo.nome}`}
+                      className={listGroupAccordionPanelClassName}
+                    >
+                      <Table
+                        aria-label={`Unidades de ${grupo.nome}`}
+                        showExport={false}
+                        containerClassName={listGroupEmbeddedTableContainerContentLastClassName}
+                      >
+                        <TableHeader className={listGroupEmbeddedTableHeaderClassName}>
+                          <TableRow className="border-border-subtle/50 hover:bg-transparent">
+                            <TableHead align="center">Incluir</TableHead>
+                            <TableHead>Unidade</TableHead>
+                            <TableHead>Proprietário</TableHead>
+                            <TableHead>Vínculo</TableHead>
+                            <TableHead>WhatsApp</TableHead>
+                            <TableHead>E-mail</TableHead>
+                            <TableHead>Atraso</TableHead>
+                            <TableHead>Débito</TableHead>
+                            <TableHead>Status</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {grupo.itens.map((item) => {
+                            const unidade = identificacaoUnidadeDisparo(item);
+                            const inquilinos = candidatosContatoDisparo(item);
+                            const responsavelIdAtual = responsavelIdExibido(item);
+                            const vinculoAtual =
+                              inquilinos.find((vinculo) => vinculo.responsavelId === responsavelIdAtual) ??
+                              inquilinos[0] ??
+                              null;
+                            return (
+                              <TableRow key={item.id} className={inadimplenciaDebitoRowClassName}>
+                                <TableCell align="center">
+                                  <div className="flex justify-center">
+                                    <Switch
+                                      id={`incluir-disparo-${item.id}`}
+                                      checked={item.incluido}
+                                      disabled={!podeEditar || envioEmAndamento}
+                                      onChange={(event) => {
+                                        const incluir = event.target.checked;
+                                        if (incluir && digitosTelefoneEfetivos(item).length < 10) {
+                                          toast({
+                                            variant: "error",
+                                            title: "WhatsApp",
+                                            description:
+                                              "Informe o número do WhatsApp antes de incluir este condômino.",
+                                          });
+                                          return;
+                                        }
+                                        const patch: {
+                                          id: number;
+                                          incluido: boolean;
+                                          telefone?: string;
+                                        } = {
+                                          id: item.id,
+                                          incluido: incluir,
+                                        };
+                                        if (incluir && item.id in rascunhosTelefone) {
+                                          patch.telefone = rascunhosTelefone[item.id];
+                                        }
+                                        void patchItens([patch])
+                                          .then(() => {
+                                            if (patch.telefone === undefined) return;
+                                            setRascunhosTelefone((atual) => {
+                                              if (!(item.id in atual)) return atual;
+                                              const proximo = { ...atual };
+                                              delete proximo[item.id];
+                                              return proximo;
+                                            });
+                                          })
+                                          .catch((error) => {
+                                            toast({
+                                              variant: "error",
+                                              title: "Item",
+                                              description:
+                                                error instanceof Error
+                                                  ? error.message
+                                                  : "Erro ao atualizar.",
+                                            });
+                                          });
+                                      }}
+                                      aria-label={`Incluir unidade ${unidade}`}
+                                    />
+                                  </div>
+                                </TableCell>
+                                <TableCell className="align-middle font-medium whitespace-nowrap">
+                                  <div className="flex items-center gap-sm">
+                                    <span
+                                      className={inadimplenciaRelatorioUnitIconClassName}
+                                      aria-hidden
+                                    >
+                                      <Icon icon={DoorOpen} size="sm" />
+                                    </span>
+                                    <span>{unidade}</span>
+                                  </div>
+                                </TableCell>
+                                <TableCell>
+                                  <SeletorInquilinoDisparo
+                                    inquilinos={inquilinos}
+                                    valor={responsavelIdAtual}
+                                    disabled={!podeEditar || envioEmAndamento}
+                                    ariaLabel={`Proprietário da unidade ${unidade}`}
+                                    onChange={(responsavelId) => {
+                                      selecionarInquilinoDisparo(item, responsavelId);
+                                    }}
+                                  />
+                                </TableCell>
+                                <TableCell>
+                                  {!vinculoAtual ? (
+                                    <span className="text-on-surface-variant">—</span>
+                                  ) : (
+                                    <Badge variant={variantBadgeTipoVinculoDisparo(vinculoAtual.tipo)}>
+                                      {rotuloTipoVinculoDisparo(vinculoAtual.tipo)}
+                                    </Badge>
+                                  )}
+                                </TableCell>
+                                <TableCell>
+                                  <CelulaTextoEditavelDisparo
+                                    valor={telefoneExibido(item)}
+                                    placeholder="(00) 00000-0000"
+                                    ariaLabel={`WhatsApp da unidade ${unidade}`}
+                                    disabled={!podeEditar || envioEmAndamento}
+                                    ativa={celulaAtiva === `${item.id}:telefone`}
+                                    comRascunho={item.id in rascunhosTelefone}
+                                    type="tel"
+                                    inputMode="tel"
+                                    autoComplete="tel"
+                                    onAtivar={() => setCelulaAtiva(`${item.id}:telefone`)}
+                                    onDesativar={() => setCelulaAtiva(null)}
+                                    onChange={(valor) => {
+                                      setRascunhosTelefone((atual) => ({
+                                        ...atual,
+                                        [item.id]: formatarTelefone(valor),
+                                      }));
+                                    }}
+                                  />
+                                </TableCell>
+                                <TableCell>
+                                  <CelulaTextoEditavelDisparo
+                                    valor={emailExibido(item)}
+                                    placeholder="nome@email.com"
+                                    ariaLabel={`E-mail da unidade ${unidade}`}
+                                    disabled={!podeEditar || envioEmAndamento}
+                                    ativa={celulaAtiva === `${item.id}:email`}
+                                    comRascunho={item.id in rascunhosEmail}
+                                    type="email"
+                                    inputMode="email"
+                                    autoComplete="email"
+                                    onAtivar={() => setCelulaAtiva(`${item.id}:email`)}
+                                    onDesativar={() => setCelulaAtiva(null)}
+                                    onChange={(valor) => {
+                                      setRascunhosEmail((atual) => ({
+                                        ...atual,
+                                        [item.id]: valor,
+                                      }));
+                                    }}
+                                  />
+                                </TableCell>
+                                <TableCell>{item.diasAtraso}d</TableCell>
+                                <TableCell>{item.referenciaDebito || "—"}</TableCell>
+                                <TableCell>
+                                  <Badge variant={variantBadgeStatusItemDisparoWhatsapp(item.status)}>
+                                    {rotuloStatusItemDisparoWhatsapp(item.status)}
+                                  </Badge>
+                                </TableCell>
+                              </TableRow>
+                            );
+                          })}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  ) : null}
+                </section>
+              );
+            })}
+          </div>
+        )}
 
         <ConfirmDialog
           open={confirmarEnvio}
@@ -523,6 +1338,50 @@ export default function DisparosWhatsappPage() {
           onConfirm={() => void enviarSelecionados()}
         />
       </PageContent>
+
+      {podeEditar && alteracoesPendentes.length > 0 ? (
+        <div
+          className="pointer-events-none fixed bottom-[4.25rem] left-1/2 z-[70] w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 min-[480px]:bottom-[3.25rem]"
+          role="region"
+          aria-label="Salvar alterações de contato"
+        >
+          <div className="pointer-events-auto flex flex-col items-center gap-sm rounded-xl border border-border-subtle bg-surface-card/95 px-md py-sm shadow-card backdrop-blur-sm min-[640px]:flex-row min-[640px]:gap-md">
+            <p className="text-center text-body-sm font-medium text-on-surface-variant">
+              {alteracoesPendentes.length === 1
+                ? "1 contato alterado"
+                : `${alteracoesPendentes.length} contatos alterados`}
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-sm">
+              <button
+                type="button"
+                disabled={salvandoAlteracoes}
+                className={fabFlutuanteNeutroClassName}
+                onClick={() => descartarAlteracoesPendentes()}
+              >
+                <span className="flex size-9 items-center justify-center rounded-full bg-surface-subtle">
+                  <Icon icon={X} size="lg" className="text-on-surface-variant" aria-hidden />
+                </span>
+                <span className="text-label-md font-semibold">Descartar</span>
+              </button>
+              <button
+                type="button"
+                disabled={salvandoAlteracoes || envioEmAndamento}
+                className={fabFlutuantePrimarioClassName}
+                onClick={() => void salvarAlteracoesPendentes()}
+              >
+                <span className="flex size-9 items-center justify-center rounded-full bg-on-primary/15">
+                  {salvandoAlteracoes ? (
+                    <Icon icon={Loader2} size="lg" className="animate-spin text-brass" aria-hidden />
+                  ) : (
+                    <Icon icon={Save} size="lg" className="text-brass" aria-hidden />
+                  )}
+                </span>
+                <span className="text-label-md font-semibold">Salvar alterações</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </WorkspaceShell>
   );
 }

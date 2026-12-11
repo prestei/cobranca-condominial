@@ -942,17 +942,19 @@ export function SkeletonAtendimentosOperacao({
 
 /** Fila de disparo de cobrança por WhatsApp (`/disparos-whatsapp`). */
 export function SkeletonDisparoWhatsapp({
-  rows = 10,
+  rows = 4,
+  grupos = 2,
   className = "",
   label = "Carregando disparos",
 }: {
   rows?: number;
+  grupos?: number;
   className?: string;
   label?: string;
 }) {
   const colunasGrid = {
     gridTemplateColumns:
-      "3.25rem minmax(7.5rem,1.3fr) minmax(5.5rem,1fr) minmax(10rem,1.15fr) 3.5rem 4.5rem 7.25rem",
+      "3.25rem minmax(6rem,0.8fr) minmax(5.5rem,1fr) minmax(8rem,1fr) minmax(10rem,1.15fr) minmax(12rem,1.2fr) 3.5rem 4.5rem 7.25rem",
   } as const;
 
   return (
@@ -965,40 +967,62 @@ export function SkeletonDisparoWhatsapp({
         <Skeleton className="h-10 w-44 max-w-full rounded-md" />
       </div>
 
-      <div className="min-w-0 w-full overflow-x-auto rounded-lg border border-border-subtle bg-surface-card shadow-card">
-        <div
-          className="grid w-full min-w-max gap-x-md gap-y-0 border-b border-border-subtle/40 bg-surface-subtle px-md py-md"
-          style={colunasGrid}
-        >
-          {Array.from({ length: 7 }, (_, index) => (
-            <Skeleton
-              key={index}
-              className={`h-3 min-w-0 ${index === 0 ? "mx-auto w-12" : "w-full max-w-[5.5rem]"}`}
-            />
-          ))}
-        </div>
-        <div className="flex min-w-max flex-col">
-          {Array.from({ length: rows }, (_, row) => (
-            <div
-              key={row}
-              className="grid w-full items-center gap-x-md border-b border-border-subtle/30 px-md py-sm last:border-b-0"
-              style={colunasGrid}
-            >
-              <div className="flex justify-center">
-                <Skeleton className="h-6 w-11 rounded-full" />
+      <div className="flex flex-col gap-lg">
+        {Array.from({ length: grupos }, (_, grupo) => (
+          <div
+            key={grupo}
+            className="overflow-hidden rounded-lg border border-border-subtle bg-surface-card shadow-card"
+          >
+            <div className="flex items-center gap-sm border-b border-border-subtle px-md py-md">
+              <Skeleton className="size-10 shrink-0 rounded-full" />
+              <div className="min-w-0 flex-1 space-y-xs">
+                <Skeleton className="h-4 w-56 max-w-full" />
+                <Skeleton className="h-3 w-28 max-w-full" />
               </div>
-              <div className="flex min-w-0 flex-col gap-xs">
-                <Skeleton className="h-3.5 w-36 max-w-full" />
-                <Skeleton className="h-3 w-20 max-w-full" />
-              </div>
-              <Skeleton className="h-3.5 w-32 max-w-full" />
-              <Skeleton className="h-input min-w-[10rem] w-full max-w-[12rem] rounded-md" />
-              <Skeleton className="h-3.5 w-10" />
-              <Skeleton className="h-3.5 w-14" />
-              <Skeleton className="h-6 w-28 rounded-full" />
+              <Skeleton className="size-8 shrink-0 rounded-md" />
             </div>
-          ))}
-        </div>
+            <div className="min-w-0 w-full overflow-x-auto">
+              <div
+                className="grid w-full min-w-max gap-x-md border-b border-border-subtle/40 bg-surface-subtle px-md py-md"
+                style={colunasGrid}
+              >
+                {Array.from({ length: 9 }, (_, index) => (
+                  <Skeleton
+                    key={index}
+                    className={`h-3 min-w-0 ${index === 0 ? "mx-auto w-12" : "w-full max-w-[5.5rem]"}`}
+                  />
+                ))}
+              </div>
+              <div className="flex min-w-max flex-col">
+                {Array.from({ length: rows }, (_, row) => (
+                  <div
+                    key={row}
+                    className="grid w-full items-center gap-x-md border-b border-border-subtle/30 px-md py-sm last:border-b-0"
+                    style={colunasGrid}
+                  >
+                    <div className="flex justify-center">
+                      <Skeleton className="h-6 w-11 rounded-full" />
+                    </div>
+                    <div className="flex min-w-0 items-center gap-sm">
+                      <Skeleton className="size-8 shrink-0 rounded-md" />
+                      <Skeleton className="h-3.5 w-16 max-w-full" />
+                    </div>
+                    <Skeleton className="h-3.5 w-32 max-w-full" />
+                    <div className="flex flex-col gap-xs">
+                      <Skeleton className="h-5 w-24 rounded-full" />
+                      <Skeleton className="h-5 w-20 rounded-full" />
+                    </div>
+                    <Skeleton className="h-input min-w-[10rem] w-full max-w-[12rem] rounded-md" />
+                    <Skeleton className="h-input min-w-[12rem] w-full max-w-[14rem] rounded-md" />
+                    <Skeleton className="h-3.5 w-10" />
+                    <Skeleton className="h-3.5 w-14" />
+                    <Skeleton className="h-6 w-28 rounded-full" />
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        ))}
       </div>
     </SkeletonStatus>
   );

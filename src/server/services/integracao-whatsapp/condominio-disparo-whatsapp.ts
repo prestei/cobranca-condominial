@@ -40,8 +40,8 @@ function normalizarConnectionId(raw: unknown): string | null {
 }
 
 /**
- * Ativa condomínios para disparo e associa cada um a uma conexão WhatsApp do assistente.
- * `conexoesPorCondominio` usa chave string do id do condomínio.
+ * Ativa condomínios para disparo e associa (quando houver) a conexão WhatsApp do assistente.
+ * `conexoesPorCondominio` usa chave string do id do condomínio; conexão é opcional no salvamento.
  */
 export async function aplicarCondominiosDisparoWhatsappAtivos(
   condominioIds: number[],
@@ -50,15 +50,6 @@ export async function aplicarCondominiosDisparoWhatsappAtivos(
   const ids = [...new Set(condominioIds.filter((id) => Number.isInteger(id) && id > 0))].sort(
     (a, b) => a - b,
   );
-
-  for (const id of ids) {
-    const connectionId = normalizarConnectionId(conexoesPorCondominio[String(id)]);
-    if (!connectionId) {
-      throw new Error(
-        `Selecione a conexão WhatsApp do condomínio ${id} antes de ativar o disparo.`,
-      );
-    }
-  }
 
   await prisma.$transaction(async (tx) => {
     await tx.condominio.updateMany({

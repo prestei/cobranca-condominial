@@ -11,23 +11,53 @@ export type ContatoResponsavelUnidade = {
 
 export type CanalAtalhoContato = "WhatsApp" | "E-mail" | "Telefone";
 
-/** Responsável principal da unidade (ou o primeiro vínculo). */
+function contatoTemTelefone(telefone: string, whatsapp: string) {
+  return digitosTelefone(whatsapp || telefone).length >= 10;
+}
+
+function contatoTemEmail(email: string) {
+  return email.includes("@");
+}
+
+/**
+ * Responsável da unidade para contato.
+ * Prefere quem tem WhatsApp/telefone (ou e-mail); entre iguais, o vínculo principal.
+ */
 export function contatoResponsavelDaUnidade(
   cadastros: Pick<Cadastros, "vinculos" | "responsaveis">,
   unidadeId: number,
 ): ContatoResponsavelUnidade {
   const vinculos = cadastros.vinculos.filter((item) => item.unidadeId === unidadeId);
-  const principal = vinculos.find((item) => item.principal) ?? vinculos[0];
-  if (!principal) {
+  const candidatos = vinculos
+    .map((vinculo) => {
+      const responsavel = cadastros.responsaveis.find((item) => item.id === vinculo.responsavelId);
+      if (!responsavel) return null;
+      return {
+        vinculo,
+        responsavelId: vinculo.responsavelId,
+        nome: responsavel.nome?.trim() ?? "",
+        telefone: responsavel.telefone?.trim() ?? "",
+        whatsapp: responsavel.whatsapp?.trim() ?? "",
+        email: responsavel.email?.trim() ?? "",
+      };
+    })
+    .filter((item): item is NonNullable<typeof item> => item != null);
+
+  if (candidatos.length === 0) {
     return { responsavelId: null, nome: "", telefone: "", whatsapp: "", email: "" };
   }
-  const responsavel = cadastros.responsaveis.find((item) => item.id === principal.responsavelId);
+
+  const comTelefone = candidatos.filter((item) => contatoTemTelefone(item.telefone, item.whatsapp));
+  const comEmail = candidatos.filter((item) => contatoTemEmail(item.email));
+  const pool = comTelefone.length > 0 ? comTelefone : comEmail.length > 0 ? comEmail : candidatos;
+  const escolhido = pool.find((item) => item.vinculo.principal) ?? pool[0];
+
   return {
-    responsavelId: principal.responsavelId,
-    nome: responsavel?.nome?.trim() ?? "",
-    telefone: responsavel?.telefone?.trim() ?? "",
-    whatsapp: responsavel?.whatsapp?.trim() ?? "",
-    email: responsavel?.email?.trim() ?? "",
+    responsavelId: escolhido.responsavelId,
+    nome: escolhido.nome,
+    telefone: escolhido.telefone,
+    whatsapp: escolhido.whatsapp,
+    email: escolhido.email,
   };
 }
 

@@ -60,42 +60,238 @@ export class IntegracaoWhatsappServiceError extends Error {
   }
 }
 
-function mapItem(row: {
-  id: number;
-  lote_id: number;
-  unidade_id: number;
-  debito_id: number;
+function normalizarEmailDisparo(valor: string) {
+  return valor.trim().toLocaleLowerCase("pt-BR");
+}
+
+function emailDisparoValido(email: string) {
+  if (!email) return true;
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+type VinculoDisparoItem = {
+  responsavelId: number;
+  tipo: string;
+  nome: string;
+  principal: boolean;
   telefone: string;
-  incluido: boolean;
-  situacao: string;
-  chave_idempotencia: string;
-  erro: string | null;
-  enviado_em: Date | null;
-  nome_titular: string | null;
-  nome_condominio: string | null;
-  rotulo_unidade: string | null;
-  dias_atraso: number | null;
-  referencia_debito: string | null;
-  variaveis_template: unknown;
-}) {
+  whatsapp: string;
+  email: string;
+};
+
+type ContatoResponsavelDisparo = {
+  responsavelId: number;
+  nome: string;
+  email: string;
+  telefone: string;
+  whatsapp: string;
+};
+
+type DadosResponsaveisUnidadeDisparo = {
+  contato: ContatoResponsavelDisparo | null;
+  vinculos: VinculoDisparoItem[];
+};
+
+function mapItem(
+  row: {
+    id: number;
+    lote_id: number;
+    unidade_id: number;
+    debito_id: number;
+    telefone: string;
+    incluido: boolean;
+    situacao: string;
+    chave_idempotencia: string;
+    erro: string | null;
+    enviado_em: Date | null;
+    nome_titular: string | null;
+    nome_condominio: string | null;
+    rotulo_unidade: string | null;
+    dias_atraso: number | null;
+    referencia_debito: string | null;
+    variaveis_template: unknown;
+  },
+  extras?: {
+    email?: string;
+    telefone?: string;
+    responsavelId?: number | null;
+    nomeTitular?: string;
+    vinculos?: VinculoDisparoItem[];
+  },
+) {
+  const telefoneItem = digitosTelefone(row.telefone);
+  const telefoneContato = digitosTelefone(extras?.telefone ?? "");
+  const telefone = telefoneItem.length >= 10 ? telefoneItem : telefoneContato;
   return {
     id: row.id,
     lote_id: row.lote_id,
     unidadeId: row.unidade_id,
     debitoId: row.debito_id,
-    telefone: row.telefone,
+    telefone,
+    email: extras?.email ?? "",
+    responsavelId: extras?.responsavelId ?? null,
+    vinculos: extras?.vinculos ?? [],
     incluido: row.incluido,
     status: row.situacao,
     chaveIdempotencia: row.chave_idempotencia,
     erro: row.erro,
     enviadoEm: row.enviado_em?.toISOString() ?? null,
-    nomeTitular: row.nome_titular ?? "",
+    nomeTitular: extras?.nomeTitular ?? row.nome_titular ?? "",
     nomeCondominio: row.nome_condominio ?? "",
     rotuloUnidade: row.rotulo_unidade ?? "",
     diasAtraso: row.dias_atraso ?? 0,
     referenciaDebito: row.referencia_debito ?? "",
     variaveisTemplate: row.variaveis_template ?? {},
   };
+}
+
+function pontuarContatoResponsavelDisparo(item: {
+  principal: boolean | null;
+  email: string;
+  telefone: string;
+  whatsapp: string;
+}) {
+  let score = 0;
+  if (digitosTelefone(item.whatsapp || item.telefone).length >= 10) score += 100;
+  if (item.email.includes("@")) score += 40;
+  if (item.principal) score += 10;
+  return score;
+}
+
+const ORDEM_TIPO_VINCULO_DISPARO = ["Proprietario", "Inquilino", "Administrador", "Sindico"] as const;
+
+function ordenarVinculosDisparo(a: VinculoDisparoItem, b: VinculoDisparoItem) {
+  const ia = ORDEM_TIPO_VINCULO_DISPARO.indexOf(a.tipo as (typeof ORDEM_TIPO_VINCULO_DISPARO)[number]);
+  const ib = ORDEM_TIPO_VINCULO_DISPARO.indexOf(b.tipo as (typeof ORDEM_TIPO_VINCULO_DISPARO)[number]);
+  const ordemA = ia === -1 ? ORDEM_TIPO_VINCULO_DISPARO.length : ia;
+  const ordemB = ib === -1 ? ORDEM_TIPO_VINCULO_DISPARO.length : ib;
+  if (ordemA !== ordemB) return ordemA - ordemB;
+  if (a.principal !== b.principal) return a.principal ? -1 : 1;
+  return a.nome.localeCompare(b.nome, "pt-BR");
+}
+
+function chaveDeduplicacaoVinculoDisparo(vinculo: Pick<VinculoDisparoItem, "tipo" | "nome">) {
+  return `${vinculo.tipo}|${vinculo.nome.trim().toLocaleLowerCase("pt-BR")}`;
+}
+
+/** Remove cadastros duplicados (mesmo nome/tipo), preferindo quem tem contato. */
+function deduplicarVinculosDisparo(vinculos: VinculoDisparoItem[]) {
+  const porChave = new Map<string, VinculoDisparoItem>();
+  for (const vinculo of vinculos) {
+    const chave = chaveDeduplicacaoVinculoDisparo(vinculo);
+    const atual = porChave.get(chave);
+    if (!atual) {
+      porChave.set(chave, vinculo);
+      continue;
+    }
+    const scoreAtual = pontuarContatoResponsavelDisparo(atual);
+    const scoreNovo = pontuarContatoResponsavelDisparo(vinculo);
+    if (scoreNovo > scoreAtual || (scoreNovo === scoreAtual && vinculo.principal && !atual.principal)) {
+      porChave.set(chave, vinculo);
+    }
+  }
+  return [...porChave.values()].sort(ordenarVinculosDisparo);
+}
+
+/** Todos os vínculos da unidade, sem duplicata; ordem com proprietário primeiro. */
+function candidatosContatoDisparo(vinculos: VinculoDisparoItem[]) {
+  return deduplicarVinculosDisparo(vinculos);
+}
+
+function escolherVinculoDisparo(vinculos: VinculoDisparoItem[], nomeTitular: string | null | undefined) {
+  const candidatos = candidatosContatoDisparo(vinculos);
+  if (candidatos.length === 0) return null;
+  const titularSalvo = (nomeTitular ?? "").trim().toLocaleLowerCase("pt-BR");
+  if (titularSalvo) {
+    const porNome = candidatos.find(
+      (vinculo) => vinculo.nome.trim().toLocaleLowerCase("pt-BR") === titularSalvo,
+    );
+    if (porNome) return porNome;
+  }
+  return (
+    candidatos.find((vinculo) => vinculo.tipo === "Proprietario") ?? candidatos[0] ?? null
+  );
+}
+
+/** Contato e vínculos da unidade — prioriza quem tem WhatsApp/telefone ou e-mail. */
+async function dadosResponsaveisPorUnidades(unidadeIds: number[]) {
+  const ids = [...new Set(unidadeIds)].filter((id) => id > 0);
+  const mapa = new Map<number, DadosResponsaveisUnidadeDisparo>();
+  if (ids.length === 0) return mapa;
+
+  const vinculos = await prisma.unidade_responsavel.findMany({
+    where: { unidade_id: { in: ids } },
+    select: {
+      unidade_id: true,
+      principal: true,
+      tipo_vinculo: true,
+      responsavel_id: true,
+      responsavel: {
+        select: { id: true, nome: true, email: true, telefone: true, telefone_whatsapp: true },
+      },
+    },
+  });
+
+  const porUnidade = new Map<number, typeof vinculos>();
+  for (const vinculo of vinculos) {
+    const lista = porUnidade.get(vinculo.unidade_id) ?? [];
+    lista.push(vinculo);
+    porUnidade.set(vinculo.unidade_id, lista);
+  }
+
+  for (const [unidadeId, lista] of porUnidade) {
+    let melhor: ContatoResponsavelDisparo | null = null;
+    let melhorScore = -1;
+    const vinculosUnidade: VinculoDisparoItem[] = [];
+
+    for (const vinculo of lista) {
+      const email = vinculo.responsavel.email?.trim() ?? "";
+      const telefone = vinculo.responsavel.telefone?.trim() ?? "";
+      const whatsapp = vinculo.responsavel.telefone_whatsapp?.trim() ?? "";
+      const nome = vinculo.responsavel.nome?.trim() || "—";
+      const score = pontuarContatoResponsavelDisparo({
+        principal: vinculo.principal,
+        email,
+        telefone,
+        whatsapp,
+      });
+      if (score > melhorScore) {
+        melhorScore = score;
+        melhor = {
+          responsavelId: vinculo.responsavel.id,
+          nome,
+          email,
+          telefone,
+          whatsapp,
+        };
+      }
+
+      vinculosUnidade.push({
+        responsavelId: vinculo.responsavel.id,
+        tipo: vinculo.tipo_vinculo?.trim() || "—",
+        nome,
+        principal: Boolean(vinculo.principal),
+        telefone,
+        whatsapp,
+        email,
+      });
+    }
+
+    mapa.set(unidadeId, {
+      contato: melhor,
+      vinculos: deduplicarVinculosDisparo(vinculosUnidade),
+    });
+  }
+  return mapa;
+}
+
+async function contatoResponsavelPorUnidades(unidadeIds: number[]) {
+  const dados = await dadosResponsaveisPorUnidades(unidadeIds);
+  const mapa = new Map<number, ContatoResponsavelDisparo>();
+  for (const [unidadeId, item] of dados) {
+    if (item.contato) mapa.set(unidadeId, item.contato);
+  }
+  return mapa;
 }
 
 function statusTemplateAprovado(status: string) {
@@ -234,6 +430,10 @@ export async function obterPainelDisparoWhatsapp() {
     include: { itens: { orderBy: { dias_atraso: "desc" } } },
   });
 
+  const dadosPorUnidade: Map<number, DadosResponsaveisUnidadeDisparo> = lote
+    ? await dadosResponsaveisPorUnidades(lote.itens.map((item) => item.unidade_id))
+    : new Map();
+
   return {
     config,
     integracaoConfigurada: integracaoWhatsappConfigurada(),
@@ -242,7 +442,36 @@ export async function obterPainelDisparoWhatsapp() {
           id: lote.id,
           status: lote.situacao,
           geradoEm: lote.gerado_em.toISOString(),
-          itens: lote.itens.map(mapItem),
+          itens: lote.itens.map((item) => {
+            const dados = dadosPorUnidade.get(item.unidade_id);
+            const vinculos = dados?.vinculos ?? [];
+            const candidatos = candidatosContatoDisparo(vinculos);
+            const vinculoTitular = escolherVinculoDisparo(vinculos, item.nome_titular);
+            const escolhido = vinculoTitular
+              ? {
+                  responsavelId: vinculoTitular.responsavelId,
+                  nome: vinculoTitular.nome,
+                  email: vinculoTitular.email,
+                  telefone: vinculoTitular.telefone,
+                  whatsapp: vinculoTitular.whatsapp,
+                }
+              : dados?.contato
+                ? {
+                    responsavelId: dados.contato.responsavelId,
+                    nome: dados.contato.nome,
+                    email: dados.contato.email,
+                    telefone: dados.contato.telefone,
+                    whatsapp: dados.contato.whatsapp,
+                  }
+                : null;
+            return mapItem(item, {
+              email: escolhido?.email ?? "",
+              telefone: escolhido?.whatsapp || escolhido?.telefone || "",
+              responsavelId: escolhido?.responsavelId ?? null,
+              nomeTitular: escolhido?.nome || item.nome_titular || "",
+              vinculos: candidatos,
+            });
+          }),
         }
       : null,
   };
@@ -340,14 +569,23 @@ export async function sincronizarCandidatosDisparoWhatsapp() {
     if (existente) {
       if (existente.situacao === "enviado") continue;
       const reentrada = existente.situacao === "excluido" || existente.situacao === "falha";
-      const incluido = telefoneIncluivel && (reentrada ? true : existente.incluido);
+      // Em revisão, preserva WhatsApp já editado na fila; só completa se estiver vazio.
+      const telefoneItem = digitosTelefone(existente.telefone);
+      const telefone =
+        reentrada || telefoneItem.length < 10 ? candidato.telefone : telefoneItem;
+      const temTelefone = telefone.length >= 10;
+      // Por padrão inclui quem tem WhatsApp. Se o telefone acabou de ficar disponível,
+      // marca como incluído (não preserva o false legado de quando ainda não havia número).
+      const telefoneRecemDisponivel = telefoneItem.length < 10 && temTelefone;
+      const incluido =
+        temTelefone && (reentrada || telefoneRecemDisponivel || existente.incluido);
       await prisma.whatsapp_disparo_item.update({
         where: { id: existente.id },
         data: {
           lote_id: lote.id,
           unidade_id: candidato.unidadeId,
           debito_id: candidato.debitoId,
-          telefone: candidato.telefone,
+          telefone,
           incluido: incluido,
           situacao: "pendente_revisao",
           nome_titular: candidato.titularName,
@@ -517,7 +755,13 @@ export async function atualizarConfigDisparoWhatsapp(patch: AtualizarConfigDispa
 }
 
 export async function atualizarItensDisparoWhatsapp(
-  updates: Array<{ id: number; incluido?: boolean; telefone?: string }>,
+  updates: Array<{
+    id: number;
+    incluido?: boolean;
+    telefone?: string;
+    email?: string;
+    responsavelId?: number;
+  }>,
 ) {
   const lote = await prisma.whatsapp_disparo_lote.findFirst({
     where: { situacao: "em_revisao" },
@@ -526,20 +770,66 @@ export async function atualizarItensDisparoWhatsapp(
   if (!lote) throw new IntegracaoWhatsappServiceError("Não há lote em revisão.", 404);
 
   for (const patch of updates) {
+    const atual = await prisma.whatsapp_disparo_item.findFirst({
+      where: { id: patch.id, lote_id: lote.id, situacao: "pendente_revisao" },
+      select: { telefone: true, unidade_id: true, nome_titular: true },
+    });
+    if (!atual) continue;
+
+    const dadosUnidade = await dadosResponsaveisPorUnidades([atual.unidade_id]);
+    const dados = dadosUnidade.get(atual.unidade_id);
+    let responsavelIdAlvo: number | undefined;
+    let nomeTitular: string | undefined;
+
+    if (patch.responsavelId !== undefined) {
+      const candidatos = candidatosContatoDisparo(dados?.vinculos ?? []);
+      const vinculo = candidatos.find((item) => item.responsavelId === patch.responsavelId);
+      if (!vinculo) {
+        throw new IntegracaoWhatsappServiceError(
+          "Selecione um responsável vinculado a esta unidade.",
+          400,
+        );
+      }
+      responsavelIdAlvo = vinculo.responsavelId;
+      nomeTitular = vinculo.nome;
+    }
+
     let telefone: string | undefined;
     if (patch.telefone !== undefined) {
       telefone = digitosTelefone(patch.telefone);
-      if (telefone.length < 10) {
+      if (telefone.length > 0 && telefone.length < 10) {
         throw new IntegracaoWhatsappServiceError("Telefone inválido.", 400);
       }
     }
-    if (patch.incluido === true) {
-      const atual = await prisma.whatsapp_disparo_item.findFirst({
-        where: { id: patch.id, lote_id: lote.id, situacao: "pendente_revisao" },
-        select: { telefone: true },
+
+    if (patch.email !== undefined) {
+      const email = normalizarEmailDisparo(patch.email);
+      if (!emailDisparoValido(email)) {
+        throw new IntegracaoWhatsappServiceError("E-mail inválido.", 400);
+      }
+      const responsavelIdEmail =
+        responsavelIdAlvo ??
+        dados?.vinculos.find(
+          (item) =>
+            item.nome.trim().toLocaleLowerCase("pt-BR") ===
+            (atual.nome_titular ?? "").trim().toLocaleLowerCase("pt-BR"),
+        )?.responsavelId ??
+        dados?.contato?.responsavelId;
+      if (!responsavelIdEmail) {
+        throw new IntegracaoWhatsappServiceError(
+          "Unidade sem responsável para atualizar o e-mail.",
+          400,
+        );
+      }
+      await prisma.responsavel.update({
+        where: { id: responsavelIdEmail },
+        data: { email: email || null },
       });
+    }
+
+    if (patch.incluido === true) {
       const digitos =
-        telefone !== undefined ? telefone : digitosTelefone(atual?.telefone ?? "");
+        telefone !== undefined ? telefone : digitosTelefone(atual.telefone ?? "");
       if (digitos.length < 10) {
         throw new IntegracaoWhatsappServiceError(
           "Informe um WhatsApp válido antes de incluir este condômino.",
@@ -547,13 +837,17 @@ export async function atualizarItensDisparoWhatsapp(
         );
       }
     }
-    await prisma.whatsapp_disparo_item.updateMany({
-      where: { id: patch.id, lote_id: lote.id, situacao: "pendente_revisao" },
-      data: {
-        ...(patch.incluido !== undefined ? { incluido: patch.incluido } : {}),
-        ...(telefone !== undefined ? { telefone: telefone } : {}),
-      },
-    });
+
+    if (patch.incluido !== undefined || telefone !== undefined || nomeTitular !== undefined) {
+      await prisma.whatsapp_disparo_item.updateMany({
+        where: { id: patch.id, lote_id: lote.id, situacao: "pendente_revisao" },
+        data: {
+          ...(patch.incluido !== undefined ? { incluido: patch.incluido } : {}),
+          ...(telefone !== undefined ? { telefone } : {}),
+          ...(nomeTitular !== undefined ? { nome_titular: nomeTitular } : {}),
+        },
+      });
+    }
   }
 
   return obterPainelDisparoWhatsapp();

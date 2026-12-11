@@ -10,7 +10,15 @@ export async function PATCH(request: Request) {
   const denied = await requirePermissao(session, "disparos_whatsapp", "editar");
   if (denied) return denied;
 
-  let body: { itens?: Array<{ id: number; incluido?: boolean; telefone?: string }> };
+  let body: {
+    itens?: Array<{
+      id: number;
+      incluido?: boolean;
+      telefone?: string;
+      email?: string;
+      responsavelId?: number;
+    }>;
+  };
   try {
     body = (await request.json()) as typeof body;
   } catch {
