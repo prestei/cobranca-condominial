@@ -7,12 +7,24 @@ import { listUnitLinksByUnit } from "@/lib/db/repositories/unit-repository";
 import {
   findNegotiationProposalById,
   listAgreementInstallmentsByProposal,
+  listAgreementPayments,
 } from "@/lib/db/repositories/negotiation-repository";
+import { calcularResumoAcordo } from "@/lib/acordos/resumo";
+import {
+  exibirAvisoMinutaSemParcelasCronograma,
+  MENSAGEM_AVISO_MINUTA_SEM_PARCELAS,
+} from "@/lib/negociacoes/helpers";
 import { primeiroVencimentoPadraoAcordo } from "@/lib/negociacoes/gerar-cronograma";
 import type { PropostaNegociacao } from "@/data/catalogo";
 import { hojeIsoOperacional } from "@/lib/datetime/fuso-operacional";
 import { loadCadastrosForScope } from "@/lib/db/cadastros-scope";
-import { montarAnexoComposicaoDebitos } from "@/lib/minutas/composicao-anexo-debitos";
+import {
+  montarAnexoComposicaoDebitos,
+  resolverDebitoIdsVinculadosProposta,
+  type AnexoComposicaoDebitos,
+} from "@/lib/minutas/composicao-anexo-debitos";
+import { aplicarAnexoComposicaoNoDocx } from "@/lib/minutas/docx-anexo-injetar";
+import { listProposalDebtLinksByProposal } from "@/lib/db/repositories/negotiation-proposal-debt-repository";
 import { formatarCpfExibicao } from "@/lib/minutas/formatar-documento";
 import { montarMapaVariaveisMinuta, resolverAdvogadoResponsavelId } from "@/lib/minutas/preencher-variaveis";
 import { writeAuditLog } from "@/lib/db/repositories/audit-repository";
@@ -454,11 +466,27 @@ async function carregarVariaveisParaProposta(
     vencimentoBoletoHonorarios: datasMinuta.vencimentoBoletoHonorarios,
     advogadoCpf,
   });
+  const vinculosDebito = await listProposalDebtLinksByProposal(propostaId);
+  const debitoIdsAnexo = resolverDebitoIdsVinculadosProposta(
+    proposta,
+    vinculosDebito.map((item) => item.debtId),
+  );
   const anexoComposicaoDebitos = montarAnexoComposicaoDebitos(
     proposta,
     cadastros,
     variaveis.UNIDADE_TITULO?.trim() || "—",
+    hojeIsoOperacional(),
+    debitoIdsAnexo,
   );
+  if (
+    debitoIdsAnexo.length > 0 &&
+    anexoComposicaoDebitos.linhas.length !== debitoIdsAnexo.length
+  ) {
+    throw new MinutaServiceError(
+      `Nem todos os débitos vinculados entraram no Anexo I (${anexoComposicaoDebitos.linhas.length} de ${debitoIdsAnexo.length}). Confira os débitos da unidade e salve a proposta de novo.`,
+      400,
+    );
+  }
   const googleDocumentId = modelo.id_documento_google?.trim() || null;
   return {
     propostaId,
@@ -526,6 +554,7 @@ async function persistirCacheMinutaProposta(propostaId: number, documentId: stri
 
 type MinutaScriptRespostaJson = {
   error?: string;
+  build?: string;
   documentId?: string;
   fileName?: string;
   editUrl?: string;
@@ -533,7 +562,31 @@ type MinutaScriptRespostaJson = {
   exportUrlPdf?: string;
   contentBase64?: string;
   pdfBase64?: string;
+  linhasAnexoPayload?: number;
+  linhasAnexoInseridas?: number;
+  anexoInserido?: boolean;
 };
+
+function avisoScriptMinutaAnexoDesatualizado(
+  json: MinutaScriptRespostaJson,
+  linhasEsperadas: number,
+): string | undefined {
+  const build = json.build?.trim() ?? "";
+  if (build && !/anexo-tabela-completa-v29/i.test(build)) {
+    return "O Apps Script do termo está desatualizado (reimplante o Code.gs do repositório no Google). O Anexo I pode não listar todos os débitos.";
+  }
+  const payload = json.linhasAnexoPayload;
+  const inseridas = json.linhasAnexoInseridas;
+  if (
+    linhasEsperadas > 0 &&
+    typeof payload === "number" &&
+    typeof inseridas === "number" &&
+    (payload !== linhasEsperadas || inseridas !== linhasEsperadas)
+  ) {
+    return `O Google Docs inseriu ${inseridas} de ${linhasEsperadas} linhas no Anexo I. Reimplante o Apps Script e gere o termo de novo.`;
+  }
+  return undefined;
+}
 
 function configWebAppMinuta(): { webAppUrl: string; token: string } {
   const webAppUrl = process.env.MINUTA_GOOGLE_SCRIPT_WEB_APP_URL?.trim();
@@ -578,6 +631,97 @@ function bytesFromBase64Minuta(base64: string): ArrayBuffer {
   return bytes.buffer;
 }
 
+async function baixarExportGoogleDocumento(documentId: string, formato: MinutaDownloadFormato): Promise<ArrayBuffer> {
+  const exportUrl = urlExportarGoogleDocumento(documentId, formato);
+  const response = await fetch(exportUrl, {
+    method: "GET",
+    redirect: "follow",
+    signal: AbortSignal.timeout(120_000),
+  });
+  if (!response.ok) {
+    throw new MinutaServiceError(
+      "Não foi possível baixar o arquivo no Google Docs. Confira o compartilhamento do documento e tente de novo.",
+      502,
+    );
+  }
+  const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
+  if (contentType.includes("text/html")) {
+    throw new MinutaServiceError(
+      "O Google Docs pediu login para exportar. Confira se a cópia da minuta está compartilhada com link e tente de novo.",
+      502,
+    );
+  }
+  const bytes = await response.arrayBuffer();
+  if (bytes.byteLength < 100) {
+    throw new MinutaServiceError("Arquivo da minuta veio vazio do Google Docs.", 502);
+  }
+  return bytes;
+}
+
+/**
+ * Corrige o Anexo I no DOCX com todos os débitos vinculados (no servidor, sem depender do layout do Apps Script).
+ */
+async function docxMinutaComAnexoCorrigido(
+  documentId: string,
+  anexo: AnexoComposicaoDebitos,
+): Promise<ArrayBuffer> {
+  const docx = await baixarExportGoogleDocumento(documentId, "docx");
+  return aplicarAnexoComposicaoNoDocx(docx, anexo);
+}
+
+async function entregarMinutaComAnexoCorrigido(
+  propostaId: number,
+  documentId: string,
+  formato: MinutaDownloadFormato,
+  anexo: AnexoComposicaoDebitos,
+  nomeBase?: string,
+): Promise<MinutaGeracaoArquivo> {
+  const nomeDocx = nomeArquivoMinuta(propostaId, "docx", nomeBase);
+  const docxCorrigido = await docxMinutaComAnexoCorrigido(documentId, anexo);
+  if (formato === "docx") {
+    return {
+      bytes: docxCorrigido,
+      nomeArquivo: nomeDocx,
+      contentType: MIME_MINUTA.docx,
+    };
+  }
+
+  try {
+    const json = await postMinutaGoogleScript({
+      modo: "importarDocx",
+      propostaId,
+      contentBase64: Buffer.from(docxCorrigido).toString("base64"),
+      linhasAnexoEsperadas: anexo.linhas.length,
+    });
+    const exportUrl = json.exportUrlPdf?.trim();
+    if (!exportUrl) {
+      throw new Error("Sem URL de PDF.");
+    }
+    const pdfResponse = await fetch(exportUrl, {
+      method: "GET",
+      redirect: "follow",
+      signal: AbortSignal.timeout(120_000),
+    });
+    if (!pdfResponse.ok) {
+      throw new Error("Falha ao exportar PDF.");
+    }
+    const pdf = await pdfResponse.arrayBuffer();
+    return {
+      bytes: pdf,
+      nomeArquivo: nomeArquivoMinuta(propostaId, "pdf", json.fileName ?? nomeBase),
+      contentType: MIME_MINUTA.pdf,
+    };
+  } catch {
+    return {
+      bytes: docxCorrigido,
+      nomeArquivo: nomeDocx,
+      contentType: MIME_MINUTA.docx,
+      avisoScriptDesatualizado:
+        "Não foi possível gerar o PDF com o Anexo corrigido. Baixamos o DOCX com todos os débitos; reimplante o Apps Script (Drive API) para voltar ao PDF.",
+    };
+  }
+}
+
 function nomeArquivoMinuta(propostaId: number, formato: MinutaDownloadFormato, tituloBase?: string): string {
   const ext = formato === "pdf" ? ".pdf" : ".docx";
   const nome = tituloBase?.trim() || `termo-acordo-${propostaId}`;
@@ -591,6 +735,20 @@ type MinutaGeracaoArquivo = {
   avisoScriptDesatualizado?: string;
 };
 
+function combinarAvisosMinuta(...partes: Array<string | undefined>): string | undefined {
+  const texto = partes.map((item) => item?.trim()).filter(Boolean).join(" ");
+  return texto || undefined;
+}
+
+async function avisoMinutaCronogramaSemParcelas(proposta: PropostaNegociacao): Promise<string | undefined> {
+  const parcelas = await listAgreementInstallmentsByProposal(proposta.id);
+  const pagamentos = (await listAgreementPayments()).filter((item) => item.propostaId === proposta.id);
+  const resumo = calcularResumoAcordo(proposta, parcelas, pagamentos);
+  return exibirAvisoMinutaSemParcelasCronograma(proposta, resumo)
+    ? MENSAGEM_AVISO_MINUTA_SEM_PARCELAS
+    : undefined;
+}
+
 function corpoScriptMinuta(
   propostaId: number,
   payload: Awaited<ReturnType<typeof carregarVariaveisParaProposta>>,
@@ -602,8 +760,10 @@ function corpoScriptMinuta(
     variaveis: payload.variaveis,
     anexoComposicaoDebitos: payload.anexoComposicaoDebitos,
     tituloModelo: payload.tituloModelo,
+    // Sempre nova cópia ao gerar/baixar: evita termo no Drive sem recomposição completa do Anexo I.
+    regenerar: true,
   };
-  if (extras?.regenerar) corpo.regenerar = true;
+  if (extras?.regenerar === false) corpo.regenerar = false;
   if (extras?.primeiroVencimento?.trim()) corpo.primeiroVencimento = extras.primeiroVencimento.trim();
   if (extras?.vencimentoBoletoHonorarios?.trim()) {
     corpo.vencimentoBoletoHonorarios = extras.vencimentoBoletoHonorarios.trim();
@@ -671,8 +831,12 @@ async function completarMinutaArquivoDesdeScript(
       respostaExportar.exportUrlPdf?.trim(),
   );
 
+  let bytes = bytesFromBase64Minuta(base64);
+  if (formato === "docx") {
+    bytes = await aplicarAnexoComposicaoNoDocx(bytes, payload.anexoComposicaoDebitos);
+  }
   return {
-    bytes: bytesFromBase64Minuta(base64),
+    bytes,
     nomeArquivo: nomeArquivoMinuta(propostaId, formato, json.fileName),
     contentType: MIME_MINUTA[formato],
     avisoScriptDesatualizado: scriptNovo
@@ -682,7 +846,7 @@ async function completarMinutaArquivoDesdeScript(
 }
 
 type MinutaDownloadProcessado =
-  | { modo: "google"; links: MinutaExportLinks }
+  | { modo: "google"; links: MinutaExportLinks; avisoScriptDesatualizado?: string }
   | { modo: "arquivo"; arquivo: MinutaGeracaoArquivo };
 
 export async function processarDownloadMinutaProposta(
@@ -711,17 +875,27 @@ export async function processarDownloadMinutaProposta(
     }),
     modo: "exportar",
   });
+  const avisoAnexoScript = avisoScriptMinutaAnexoDesatualizado(
+    json,
+    payload.anexoComposicaoDebitos.linhas.length,
+  );
   const links = linksExportFromScriptJson(json, propostaId, formato);
   if (links?.documentId) {
     await persistirCacheMinutaProposta(propostaId, links.documentId);
-    return { modo: "google", links };
+    return { modo: "google", links, avisoScriptDesatualizado: avisoAnexoScript };
   }
   if (links) {
-    return { modo: "google", links };
+    return { modo: "google", links, avisoScriptDesatualizado: avisoAnexoScript };
   }
 
   const arquivo = await completarMinutaArquivoDesdeScript(propostaId, payload, formato, json);
-  return { modo: "arquivo", arquivo };
+  return {
+    modo: "arquivo",
+    arquivo: {
+      ...arquivo,
+      avisoScriptDesatualizado: combinarAvisosMinuta(avisoAnexoScript, arquivo.avisoScriptDesatualizado),
+    },
+  };
 }
 
 /** Gera o termo e devolve o arquivo; se o export do Google falhar, pede o binário ao Apps Script. */
@@ -731,30 +905,54 @@ export async function gerarArquivoMinutaProposta(
   options?: MinutaVariaveisOpcoes & { formato?: MinutaDownloadFormato; regenerar?: boolean },
 ): Promise<MinutaGeracaoArquivo> {
   const formato: MinutaDownloadFormato = options?.formato === "pdf" ? "pdf" : "docx";
+  const proposta = await findNegotiationProposalById(propostaId);
+  const avisoSemParcelas = proposta ? await avisoMinutaCronogramaSemParcelas(proposta) : undefined;
   const resultado = await processarDownloadMinutaProposta(userId, propostaId, options);
   if (resultado.modo === "arquivo") {
-    return resultado.arquivo;
+    return {
+      ...resultado.arquivo,
+      avisoScriptDesatualizado: combinarAvisosMinuta(
+        avisoSemParcelas,
+        resultado.arquivo.avisoScriptDesatualizado,
+      ),
+    };
   }
 
   try {
-    const arquivo = await baixarArquivoMinutaJaGerada(userId, propostaId, {
+    const documentId = resultado.links.documentId?.trim();
+    if (!documentId) {
+      throw new MinutaServiceError("Documento da minuta não retornou ID do Google Docs.", 502);
+    }
+    const payload = await carregarVariaveisParaProposta(propostaId, options);
+    const arquivo = await entregarMinutaComAnexoCorrigido(
+      propostaId,
+      documentId,
       formato,
-      documentId: resultado.links.documentId || undefined,
-    });
+      payload.anexoComposicaoDebitos,
+      resultado.links.fileName,
+    );
     return {
       ...arquivo,
-      nomeArquivo: resultado.links.fileName || arquivo.nomeArquivo,
+      avisoScriptDesatualizado: combinarAvisosMinuta(
+        avisoSemParcelas,
+        resultado.avisoScriptDesatualizado,
+        arquivo.avisoScriptDesatualizado,
+      ),
     };
   } catch (error) {
     if (!erroMinutaRetentavel(error)) throw error;
     const payload = await carregarVariaveisParaProposta(propostaId, options);
-    return completarMinutaArquivoDesdeScript(propostaId, payload, formato, {
+    const fallback = await completarMinutaArquivoDesdeScript(propostaId, payload, formato, {
       documentId: resultado.links.documentId,
       fileName: resultado.links.fileName,
       exportUrlDocx: resultado.links.exportUrl,
       exportUrlPdf: resultado.links.exportUrl,
       editUrl: resultado.links.editUrl,
     });
+    return {
+      ...fallback,
+      avisoScriptDesatualizado: combinarAvisosMinuta(avisoSemParcelas, fallback.avisoScriptDesatualizado),
+    };
   }
 }
 

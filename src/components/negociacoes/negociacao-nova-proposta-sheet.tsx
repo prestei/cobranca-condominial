@@ -57,7 +57,7 @@ export function NegociacaoNovaPropostaSheet({ open, onOpenChange, onSalvo }: Pro
   useGarantirDadosOperacionais("negociacoes");
   const formId = useId();
   const cadastros = useCadastros();
-  const { refetch } = useCadastrosStatus();
+  const { mesclarPropostaNegociacaoLocal, sincronizarAposNegociacao } = useCadastrosStatus();
   const { toast } = useToast();
 
   const [condominioId, setCondominioId] = useState("");
@@ -246,7 +246,8 @@ export function NegociacaoNovaPropostaSheet({ open, onOpenChange, onSalvo }: Pro
         title: "Proposta registrada",
         description: "A unidade permanece em Atendimentos até a confirmação. Também aparece em Negociações.",
       });
-      void refetch();
+      mesclarPropostaNegociacaoLocal(payload.proposta);
+      void sincronizarAposNegociacao();
       onSalvo?.();
       closeSheet();
     } finally {

@@ -96,12 +96,40 @@ function erroConcluirRetentavel(message: string): boolean {
   );
 }
 
-async function fetchConexao() {
+type StatusConexaoWhatsapp = {
+  conexao: {
+    connected: boolean;
+    waba_id: string | null;
+    conexoes?: Array<{ id: string; connected?: boolean }>;
+  } | null;
+};
+
+async function fetchConexao(): Promise<StatusConexaoWhatsapp> {
   const response = await fetch(API_CONEXAO, { credentials: "same-origin" });
   if (!response.ok) throw new Error("Não foi possível ler o status da conexão.");
-  return response.json() as Promise<{
-    conexao: { connected: boolean; waba_id: string | null } | null;
-  }>;
+  return response.json() as Promise<StatusConexaoWhatsapp>;
+}
+
+function idsContasConectadas(status: StatusConexaoWhatsapp): Set<string> {
+  const lista = status.conexao?.conexoes;
+  if (Array.isArray(lista) && lista.length > 0) {
+    return new Set(
+      lista
+        .filter((conta) => conta.connected !== false && Boolean(conta.id?.trim()))
+        .map((conta) => conta.id.trim()),
+    );
+  }
+  if (status.conexao?.connected) return new Set(["legacy"]);
+  return new Set();
+}
+
+function incluiuNovaContaConectada(status: StatusConexaoWhatsapp, baseline: Set<string>): boolean {
+  const atuais = idsContasConectadas(status);
+  if (baseline.size === 0 && atuais.size > 0) return true;
+  for (const id of atuais) {
+    if (!baseline.has(id)) return true;
+  }
+  return false;
 }
 
 function waitForFbSdk(timeoutMs = 15000): Promise<NonNullable<Window["FB"]>> {
@@ -232,6 +260,13 @@ export function useMetaWhatsappEmbeddedSignup({ meta, onComplete }: Options) {
     pendingCodeRef.current = null;
     completingRef.current = false;
 
+    let contasAntes = new Set<string>();
+    try {
+      contasAntes = idsContasConectadas(await fetchConexao());
+    } catch {
+      contasAntes = new Set();
+    }
+
     const start = await fetch(`${API_CONEXAO}/iniciar`, {
       method: "POST",
       credentials: "same-origin",
@@ -259,7 +294,7 @@ export function useMetaWhatsappEmbeddedSignup({ meta, onComplete }: Options) {
 
           const waitForCompletion = async () => {
             for (let attempt = 0; attempt < 300; attempt += 1) {
-              if (!sessionRef.current.wabaId?.trim()) {
+              if (!sessionRef.current.wabaId?.trim() && contasAntes.size === 0) {
                 try {
                   const status = await fetchConexao();
                   const pendingWaba = status.conexao?.waba_id?.trim();
@@ -281,7 +316,13 @@ export function useMetaWhatsappEmbeddedSignup({ meta, onComplete }: Options) {
 
               try {
                 const status = await fetchConexao();
-                if (status.conexao?.connected) {
+                if (incluiuNovaContaConectada(status, contasAntes)) {
+                  pendingCodeRef.current = null;
+                  sessionRef.current = {};
+                  onCompleteRef.current?.();
+                  return true;
+                }
+                if (contasAntes.size === 0 && status.conexao?.connected) {
                   pendingCodeRef.current = null;
                   sessionRef.current = {};
                   onCompleteRef.current?.();

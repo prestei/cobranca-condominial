@@ -2,8 +2,8 @@ import { isErrorResponse, requirePermissao, requireSession } from "@/lib/api/req
 import {
   DistribuicaoServiceError,
   atualizarConfigDistribuicaoAutomatica,
+  carregarConfigDistribuicaoAutomatica,
   contarUnidadesAguardandoAtribuicao,
-  obterConfigDistribuicaoAutomatica,
   type DistribuicaoAutomaticaEstrategia,
 } from "@/lib/distribuicao/service";
 
@@ -15,8 +15,10 @@ export async function GET() {
   const denied = await requirePermissao(session, "usuarios", "criar");
   if (denied) return denied;
 
+  const config = await carregarConfigDistribuicaoAutomatica();
+
   return Response.json({
-    config: obterConfigDistribuicaoAutomatica(),
+    config,
     aguardandoAtribuicao: await contarUnidadesAguardandoAtribuicao(session.userId),
   });
 }

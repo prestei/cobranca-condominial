@@ -102,9 +102,16 @@ async function usuarioAdministradora(userId: number) {
 }
 
 async function idsUnidadeNoEscopoListagem(userId: number): Promise<Set<number>> {
-  const cadastros = await loadCadastrosForScope();
-  const perm = await permissoesUsuario(userId);
-  return unidadeIdsEscopoListagemNegociacoes(cadastros, userId, perm);
+  const [cadastros, perm, propostasNegociacao] = await Promise.all([
+    loadCadastrosForScope(),
+    permissoesUsuario(userId),
+    listNegotiationProposals(),
+  ]);
+  return unidadeIdsEscopoListagemNegociacoes(
+    { ...cadastros, propostasNegociacao },
+    userId,
+    perm,
+  );
 }
 
 async function assertUnidadeNoEscopo(userId: number, unidadeId: number, condominioId: number) {
@@ -604,6 +611,7 @@ export async function atualizarStatusPropostaNegociacao(
   };
 
   const salvo = await updateNegotiationProposal(atualizado);
+  invalidateServiceContextCache();
   await writeAuditLog({
     entity: "negotiation_proposal",
     recordId: String(id),

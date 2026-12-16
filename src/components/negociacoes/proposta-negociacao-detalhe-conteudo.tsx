@@ -11,15 +11,13 @@ import { PropostaDetalheResumo } from "@/components/negociacoes/proposta-detalhe
 import { PropostaEdicaoSheet } from "@/components/negociacoes/proposta-edicao-sheet";
 import { useCadastros, useCadastrosStatus } from "@/context/cadastros-context";
 import { usePermissao } from "@/hooks/use-permissao";
-import { podeDecidirStatusProposta } from "@/lib/negociacoes/helpers";
+import {
+  podeDecidirStatusProposta,
+  resumoAcordoPropostaEmCadastros,
+  rotuloStatusExibicaoPropostaNegociacao,
+  variantBadgeStatusPropostaNegociacao,
+} from "@/lib/negociacoes/helpers";
 import type { PropostaNegociacaoDetalhe } from "@/lib/negociacoes/detalhe";
-
-const badgeStatus: Record<string, "success" | "secondary" | "error" | "neutral"> = {
-  "Em análise": "secondary",
-  Aceita: "success",
-  Recusada: "error",
-  Cancelada: "neutral",
-};
 
 type Props = {
   propostaId: number | null;
@@ -37,7 +35,7 @@ export function PropostaNegociacaoDetalheConteudo({
 }: Props) {
   const { toast } = useToast();
   const cadastros = useCadastros();
-  const { refetch } = useCadastrosStatus();
+  const { sincronizarAposNegociacao } = useCadastrosStatus();
   const { pode, permissoes } = usePermissao();
   const podeEditar = pode("atendimentos", "editar") || pode("negociacoes", "editar");
   const podeConfirmarAcordo = podeDecidirStatusProposta(permissoes, "Aceita");
@@ -101,12 +99,15 @@ export function PropostaNegociacaoDetalheConteudo({
   }
 
   const podeRegistrarEtapa = pode("atendimentos", "criar") || pode("negociacoes", "criar") || podeEditar;
+  const resumoAcordo = resumoAcordoPropostaEmCadastros(proposta, cadastros);
 
   return (
     <div className={className}>
       <div className="flex flex-col gap-lg">
         <div className="flex flex-wrap items-center justify-between gap-sm">
-          <Badge variant={badgeStatus[proposta.status] ?? "secondary"}>{proposta.status}</Badge>
+          <Badge variant={variantBadgeStatusPropostaNegociacao(proposta, resumoAcordo)}>
+            {rotuloStatusExibicaoPropostaNegociacao(proposta, resumoAcordo, { rotuloAceita: "Ativa" })}
+          </Badge>
           <time className="text-body-sm tabular-nums text-on-surface-variant" dateTime={proposta.criadoEm}>
             Criada em {formatarData(proposta.criadoEm)}
           </time>
@@ -117,7 +118,7 @@ export function PropostaNegociacaoDetalheConteudo({
           podeRegistrarEtapa={podeRegistrarEtapa}
           onConfirmarProposta={() => setSheetAberto(true)}
           onEtapaConcluida={() => {
-            void refetch();
+            void sincronizarAposNegociacao();
             void carregar();
             onChanged?.();
           }}
@@ -144,9 +145,10 @@ export function PropostaNegociacaoDetalheConteudo({
         ) : null}
         <AcordoEtapasBlock
           proposta={proposta}
+          resumoAcordo={resumoAcordo}
           podeRegistrar={podeRegistrarEtapa}
           onChanged={() => {
-            void refetch();
+            void sincronizarAposNegociacao();
             void carregar();
             onChanged?.();
           }}
@@ -158,7 +160,7 @@ export function PropostaNegociacaoDetalheConteudo({
             podeRegistrar={pode("atendimentos", "criar") || pode("negociacoes", "criar")}
             podeCorrigir={podeEditar}
             onChanged={() => {
-              void refetch();
+              void sincronizarAposNegociacao();
               onChanged?.();
             }}
           />
@@ -171,7 +173,7 @@ export function PropostaNegociacaoDetalheConteudo({
         cadastros={cadastros}
         intent="confirm"
         onSalvo={() => {
-          void refetch();
+          void sincronizarAposNegociacao();
           onChanged?.();
           void carregar();
         }}

@@ -8,8 +8,10 @@ import { agoraIso } from "@/data/catalogo";
 import { getCadastros, resetCadastrosParaTestes, setAtribuicoesCobranca } from "@/data/catalogo-store";
 import {
   atualizarConfigDistribuicaoAutomatica,
+  dispararDistribuicaoAutomaticaSeAtivada,
   executarDistribuicaoAutomatica,
 } from "@/lib/distribuicao/service";
+import { executarCicloDistribuicaoAutomatica } from "@/lib/distribuicao/job-periodico";
 
 const ADMIN_ID = 1;
 const RAQUEL_ID = 2;
@@ -31,36 +33,57 @@ function atendenteIdDaUnidade(unidadeId: number) {
   return vigente?.atendenteId ?? null;
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   resetCadastrosParaTestes();
-  atualizarConfigDistribuicaoAutomatica(ADMIN_ID, { ativada: true, estrategia: "carga" });
+  await atualizarConfigDistribuicaoAutomatica(ADMIN_ID, { ativada: true, estrategia: "carga" });
+});
+
+describe("distribuição automática — disparo pós-importação", () => {
+  test("não atribui unidades quando a opção está desativada", async () => {
+    encerrarAtribuicaoVigente(3);
+    await atualizarConfigDistribuicaoAutomatica(ADMIN_ID, { ativada: false });
+
+    const resultado = await dispararDistribuicaoAutomaticaSeAtivada(ADMIN_ID, undefined, { unidadeIds: [3] });
+    assert.equal(resultado, null);
+    assert.equal(atendenteIdDaUnidade(3), null);
+  });
+
+  test("job de 5 minutos não distribui com opção desativada", async () => {
+    encerrarAtribuicaoVigente(3);
+    await atualizarConfigDistribuicaoAutomatica(ADMIN_ID, { ativada: false });
+
+    const ciclo = await executarCicloDistribuicaoAutomatica();
+    assert.equal(ciclo.executou, false);
+    assert.equal(ciclo.motivo, "desativada");
+    assert.equal(atendenteIdDaUnidade(3), null);
+  });
 });
 
 describe("distribuição automática — estratégias", () => {
-  test("carga equilibrada prioriza RE com menos unidades", () => {
+  test("carga equilibrada prioriza RE com menos unidades", async () => {
     encerrarAtribuicaoVigente(3);
-    atualizarConfigDistribuicaoAutomatica(ADMIN_ID, { estrategia: "carga" });
+    await atualizarConfigDistribuicaoAutomatica(ADMIN_ID, { estrategia: "carga" });
 
-    const resultado = executarDistribuicaoAutomatica(ADMIN_ID);
+    const resultado = await executarDistribuicaoAutomatica(ADMIN_ID);
     assert.equal(resultado.atribuidas, 1);
     assert.equal(atendenteIdDaUnidade(3), TASSIA_ID);
   });
 
-  test("por condomínio mantém RE que já atende o condomínio", () => {
+  test("por condomínio mantém RE que já atende o condomínio", async () => {
     encerrarAtribuicaoVigente(2);
-    atualizarConfigDistribuicaoAutomatica(ADMIN_ID, { estrategia: "condominio" });
+    await atualizarConfigDistribuicaoAutomatica(ADMIN_ID, { estrategia: "condominio" });
 
-    const resultado = executarDistribuicaoAutomatica(ADMIN_ID);
+    const resultado = await executarDistribuicaoAutomatica(ADMIN_ID);
     assert.equal(resultado.atribuidas, 1);
     assert.equal(atendenteIdDaUnidade(2), RAQUEL_ID);
   });
 
-  test("rodízio alterna REs entre unidades pendentes", () => {
+  test("rodízio alterna REs entre unidades pendentes", async () => {
     encerrarAtribuicaoVigente(2);
     encerrarAtribuicaoVigente(3);
-    atualizarConfigDistribuicaoAutomatica(ADMIN_ID, { estrategia: "rodizio" });
+    await atualizarConfigDistribuicaoAutomatica(ADMIN_ID, { estrategia: "rodizio" });
 
-    const resultado = executarDistribuicaoAutomatica(ADMIN_ID);
+    const resultado = await executarDistribuicaoAutomatica(ADMIN_ID);
     assert.equal(resultado.atribuidas, 2);
     const re102 = atendenteIdDaUnidade(2);
     const re103 = atendenteIdDaUnidade(3);
@@ -69,11 +92,11 @@ describe("distribuição automática — estratégias", () => {
     assert.ok(re103 === RAQUEL_ID || re103 === TASSIA_ID);
   });
 
-  test("por volume equilibra valor em aberto entre carteiras", () => {
+  test("por volume equilibra valor em aberto entre carteiras", async () => {
     encerrarAtribuicaoVigente(2);
-    atualizarConfigDistribuicaoAutomatica(ADMIN_ID, { estrategia: "volume" });
+    await atualizarConfigDistribuicaoAutomatica(ADMIN_ID, { estrategia: "volume" });
 
-    const resultado = executarDistribuicaoAutomatica(ADMIN_ID);
+    const resultado = await executarDistribuicaoAutomatica(ADMIN_ID);
     assert.equal(resultado.atribuidas, 1);
     assert.equal(atendenteIdDaUnidade(2), RAQUEL_ID);
   });

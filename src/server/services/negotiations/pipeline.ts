@@ -68,7 +68,7 @@ export async function completarEtapaAcordo(
 
   await writeAuditLog({
     entity: "negotiation_proposal",
-    recordId: salvo.id,
+    recordId: String(salvo.id),
     action: "UPDATE",
     previousData: JSON.stringify({ etapa: step, concluida: false }),
     newData: JSON.stringify({ etapa: step, concluidaEm: agora, concluidaPorId: userId }),

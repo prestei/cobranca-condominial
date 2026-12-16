@@ -81,28 +81,55 @@ export function useDistribuicaoAutomaticaConfig({ refreshKey, onSalvo, enabled =
     void recarregar();
   }, [recarregar, refreshKey, enabled]);
 
+  async function persistirConfig(ativadaAlvo: boolean, estrategiaAlvo: DistribuicaoAutomaticaEstrategia) {
+    const response = await fetch("/api/distribuicao/automatica", {
+      method: "PATCH",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ativada: ativadaAlvo, estrategia: estrategiaAlvo }),
+    });
+    const payload = (await response.json()) as {
+      error?: string;
+      config?: { ativada: boolean; estrategia: DistribuicaoAutomaticaEstrategia };
+    };
+    if (!response.ok) throw new Error(payload.error ?? "Não foi possível salvar.");
+    const config = payload.config ?? { ativada: ativadaAlvo, estrategia: estrategiaAlvo };
+    setAtivada(config.ativada);
+    setEstrategia(config.estrategia);
+    setSalvoAtivada(config.ativada);
+    setSalvoEstrategia(config.estrategia);
+    return config;
+  }
+
+  async function desativarAutomaticamente() {
+    if (salvando) return;
+    setSalvando(true);
+    try {
+      await persistirConfig(false, estrategia);
+      toast({
+        variant: "success",
+        title: "Distribuição automática desativada",
+        description:
+          "Nenhuma cobrança será atribuída automaticamente (importação ou verificação a cada 5 min). Use atribuição manual na fila.",
+      });
+      onSalvo?.();
+    } catch (error) {
+      setAtivada(salvoAtivada);
+      toast({
+        variant: "error",
+        title: "Não foi possível desativar",
+        description: error instanceof Error ? error.message : undefined,
+      });
+    } finally {
+      setSalvando(false);
+    }
+  }
+
   async function salvar() {
     if (salvando || !temAlteracao) return;
     setSalvando(true);
     try {
-      const response = await fetch("/api/distribuicao/automatica", {
-        method: "PATCH",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ativada, estrategia }),
-      });
-      const payload = (await response.json()) as {
-        error?: string;
-        config?: { ativada: boolean; estrategia: DistribuicaoAutomaticaEstrategia };
-      };
-      if (!response.ok) throw new Error(payload.error ?? "Não foi possível salvar.");
-
-      const config = payload.config ?? { ativada, estrategia };
-      setAtivada(config.ativada);
-      setEstrategia(config.estrategia);
-      setSalvoAtivada(config.ativada);
-      setSalvoEstrategia(config.estrategia);
-
+      const config = await persistirConfig(ativada, estrategia);
       let atribuidas = 0;
       if (config.ativada) {
         const execResponse = await fetch("/api/distribuicao/automatica/executar", {
@@ -151,6 +178,7 @@ export function useDistribuicaoAutomaticaConfig({ refreshKey, onSalvo, enabled =
     setAtivada,
     setEstrategia,
     salvar,
+    desativarAutomaticamente,
   };
 }
 
@@ -168,6 +196,7 @@ export function DistribuicaoAutomaticaConfigForm({
   setAtivada,
   setEstrategia,
   salvar,
+  desativarAutomaticamente,
   idsPrefix = "distribuicao-auto",
   showInlineSaveButton = false,
 }: FormProps) {
@@ -185,7 +214,12 @@ export function DistribuicaoAutomaticaConfigForm({
         <Switch
           id={`${idsPrefix}-ativada`}
           checked={ativada}
-          onChange={(event) => setAtivada(event.target.checked)}
+          disabled={salvando}
+          onChange={(event) => {
+            const ligada = event.target.checked;
+            setAtivada(ligada);
+            if (!ligada) void desativarAutomaticamente();
+          }}
         />
       </SheetToggleRow>
 

@@ -154,16 +154,31 @@ function compararLinhasAnexo(a: Debito, b: Debito): number {
   return a.id - b.id;
 }
 
+/** IDs vinculados na proposta (JSON ou linha em `proposta_negociacao_debito`), na ordem de preferência. */
+export function resolverDebitoIdsVinculadosProposta(
+  proposta: Pick<PropostaNegociacao, "debitoIds">,
+  debitoIdsTabela?: number[],
+): number[] {
+  const fromJson = (proposta.debitoIds ?? []).filter((id) => Number.isFinite(id) && id > 0);
+  if (fromJson.length > 0) return [...new Set(fromJson)];
+  const fromTable = (debitoIdsTabela ?? []).filter((id) => Number.isFinite(id) && id > 0);
+  if (fromTable.length > 0) return [...new Set(fromTable)];
+  return [];
+}
+
 /** Monta o Anexo I com os débitos vinculados à proposta (selecionados), no formato do relatório. */
 export function montarAnexoComposicaoDebitos(
   proposta: PropostaNegociacao,
   cadastros: Cadastros,
   tituloUnidade: string,
   _dataBase = hojeIso(),
+  debitoIdsEfetivos?: number[],
 ): AnexoComposicaoDebitos {
-  const idsSelecionados = new Set(
-    (proposta.debitoIds ?? []).filter((id) => Number.isFinite(id) && id > 0),
-  );
+  const candidatos =
+    debitoIdsEfetivos !== undefined
+      ? debitoIdsEfetivos
+      : resolverDebitoIdsVinculadosProposta(proposta);
+  const idsSelecionados = new Set(candidatos.filter((id) => Number.isFinite(id) && id > 0));
   const daUnidade = cadastros.debitos.filter((item) => item.unidadeId === proposta.unidadeId);
   const debitos = (
     idsSelecionados.size > 0

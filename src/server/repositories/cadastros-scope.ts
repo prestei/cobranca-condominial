@@ -74,11 +74,13 @@ export async function loadCadastrosParaPipelineImportacao(
   return { ...base, ...vazioEscopo, importacoes };
 }
 
-let cacheCadastrosCompletos: { at: number; data: Cadastros } | null = null;
+let cacheCadastrosCompletos: { at: number; geracao: number; data: Cadastros } | null = null;
 let cadastrosCompletosEmCarga: Promise<Cadastros> | null = null;
+let geracaoCacheCadastrosCompletos = 0;
 const TTL_CADASTROS_COMPLETOS_MS = 25_000;
 
 export function invalidateFullOperationalCadastrosCache(): void {
+  geracaoCacheCadastrosCompletos += 1;
   cacheCadastrosCompletos = null;
   cadastrosCompletosEmCarga = null;
 }
@@ -146,21 +148,33 @@ async function montarCadastrosOperacionaisCompletos(): Promise<Cadastros> {
   };
 }
 
+async function carregarCadastrosCompletosParaGeracao(geracao: number): Promise<Cadastros> {
+  const data = await montarCadastrosOperacionaisCompletos();
+  if (geracao !== geracaoCacheCadastrosCompletos) {
+    return loadFullOperationalCadastros();
+  }
+  cacheCadastrosCompletos = { at: Date.now(), geracao, data };
+  return data;
+}
+
 export async function loadFullOperationalCadastros(): Promise<Cadastros> {
   const agora = Date.now();
-  if (cacheCadastrosCompletos && agora - cacheCadastrosCompletos.at < TTL_CADASTROS_COMPLETOS_MS) {
+  const geracao = geracaoCacheCadastrosCompletos;
+  if (
+    cacheCadastrosCompletos &&
+    cacheCadastrosCompletos.geracao === geracao &&
+    agora - cacheCadastrosCompletos.at < TTL_CADASTROS_COMPLETOS_MS
+  ) {
     return cacheCadastrosCompletos.data;
   }
   if (cadastrosCompletosEmCarga) {
     return cadastrosCompletosEmCarga;
   }
-  cadastrosCompletosEmCarga = montarCadastrosOperacionaisCompletos()
-    .then((data) => {
-      cacheCadastrosCompletos = { at: Date.now(), data };
-      return data;
-    })
-    .finally(() => {
+  const promessa = carregarCadastrosCompletosParaGeracao(geracao).finally(() => {
+    if (cadastrosCompletosEmCarga === promessa) {
       cadastrosCompletosEmCarga = null;
-    });
-  return cadastrosCompletosEmCarga;
+    }
+  });
+  cadastrosCompletosEmCarga = promessa;
+  return promessa;
 }

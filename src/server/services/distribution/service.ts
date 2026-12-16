@@ -48,13 +48,16 @@ export {
   type DistribuicaoAutomaticaEstrategia,
 } from "@/lib/distribuicao/automatic-strategy-labels";
 import type { DistribuicaoAutomaticaEstrategia } from "@/lib/distribuicao/automatic-strategy-labels";
+import {
+  CHAVE_APP_SETTING_DISTRIBUICAO_AUTOMATICA,
+  CONFIG_DISTRIBUICAO_AUTOMATICA_PADRAO,
+  interpretarConfigDistribuicaoAutomatica,
+  type DistribuicaoAutomaticaConfig,
+} from "@/lib/distribuicao/automatic-config";
+
+export type { DistribuicaoAutomaticaConfig };
 
 type AtendenteComRe = { id: number; codigoRe: string };
-
-export type DistribuicaoAutomaticaConfig = {
-  ativada: boolean;
-  estrategia: DistribuicaoAutomaticaEstrategia;
-};
 
 export type DistribuicaoAutomaticaOpcoes = {
   estrategia?: DistribuicaoAutomaticaEstrategia;
@@ -65,8 +68,7 @@ export type ExecutarDistribuicaoAutomaticaResultado = DistribuirResultado & {
 };
 
 let configDistribuicaoAutomatica: DistribuicaoAutomaticaConfig = {
-  ativada: true,
-  estrategia: "carga",
+  ...CONFIG_DISTRIBUICAO_AUTOMATICA_PADRAO,
 };
 
 let cadastrosMemoria: Cadastros | null = null;
@@ -119,25 +121,44 @@ export async function atualizarConfigDistribuicaoAutomatica(
     estrategia: patch.estrategia ?? configDistribuicaoAutomatica.estrategia,
     ativada: patch.ativada ?? configDistribuicaoAutomatica.ativada,
   };
-  const snapshot = obterConfigDistribuicaoAutomatica();
-  await setAppSetting("distribuicao_automatica", snapshot);
-  return snapshot;
+  const snapshot: DistribuicaoAutomaticaConfig = {
+    ativada: Boolean(configDistribuicaoAutomatica.ativada),
+    estrategia: configDistribuicaoAutomatica.estrategia,
+  };
+  configDistribuicaoAutomatica = snapshot;
+  if (process.env.DATABASE_URL?.trim()) {
+    await setAppSetting(CHAVE_APP_SETTING_DISTRIBUICAO_AUTOMATICA, snapshot);
+  }
+  return obterConfigDistribuicaoAutomatica();
 }
 
-const ESTRATEGIAS_VALIDAS: DistribuicaoAutomaticaEstrategia[] = ["carga", "rodizio", "condominio", "volume"];
+/**
+ * Lê a config no Postgres e atualiza o cache do processo.
+ * Sem banco, usa só o cache local (testes).
+ */
+export async function carregarConfigDistribuicaoAutomatica(): Promise<DistribuicaoAutomaticaConfig> {
+  if (!process.env.DATABASE_URL?.trim()) {
+    return obterConfigDistribuicaoAutomatica();
+  }
+  try {
+    const valor = await getAppSetting<unknown>(CHAVE_APP_SETTING_DISTRIBUICAO_AUTOMATICA);
+    if (valor == null) {
+      const padrao: DistribuicaoAutomaticaConfig = { ...CONFIG_DISTRIBUICAO_AUTOMATICA_PADRAO };
+      configDistribuicaoAutomatica = padrao;
+      await setAppSetting(CHAVE_APP_SETTING_DISTRIBUICAO_AUTOMATICA, padrao);
+      return { ...padrao };
+    }
+    const parsed = interpretarConfigDistribuicaoAutomatica(valor);
+    configDistribuicaoAutomatica = parsed;
+    return { ...parsed };
+  } catch (error) {
+    console.error("[distribuicao] falha ao ler configuracao_automatica:", error);
+    return { ...CONFIG_DISTRIBUICAO_AUTOMATICA_PADRAO, ativada: false };
+  }
+}
 
 export async function hidratarConfigDistribuicaoDoPostgres(): Promise<void> {
-  const valor = await getAppSetting("distribuicao_automatica");
-  if (!valor || typeof valor !== "object") return;
-  const raw = valor as Record<string, unknown>;
-  const estrategia = raw.estrategia;
-  configDistribuicaoAutomatica = {
-    ativada: raw.ativada !== false,
-    estrategia:
-      typeof estrategia === "string" && ESTRATEGIAS_VALIDAS.includes(estrategia as DistribuicaoAutomaticaEstrategia)
-        ? (estrategia as DistribuicaoAutomaticaEstrategia)
-        : configDistribuicaoAutomatica.estrategia,
-  };
+  await carregarConfigDistribuicaoAutomatica();
 }
 
 export async function contarUnidadesAguardandoAtribuicao(userId: number): Promise<number> {
@@ -343,8 +364,14 @@ async function executarDistribuicaoAutomaticaCore(
     unidadeIds?: number[];
     escopoGlobal?: boolean;
     preferirAtendenteId?: number;
+    estrategia: DistribuicaoAutomaticaEstrategia;
   },
 ): Promise<ExecutarDistribuicaoAutomaticaResultado> {
+  const configVigente = await carregarConfigDistribuicaoAutomatica();
+  if (!configVigente.ativada) {
+    return { atribuidas: 0, ignoradasMesmoResponsavel: 0, atribuicoes: [], pendentesAntes: 0 };
+  }
+
   const pendentes = opcoes.escopoGlobal
     ? listarUnidadesPendentesSemRe(opcoes.unidadeIds)
     : (await listarFilaCobranca(opcoes.escopoUserId ?? atribuidoPorId))
@@ -363,7 +390,7 @@ async function executarDistribuicaoAutomaticaCore(
   const contagemVolume = opcoes.escopoGlobal
     ? montarVolumeInadimplenciaGlobalPorRe()
     : montarVolumeInadimplenciaPorRe(opcoes.escopoUserId ?? atribuidoPorId);
-  const estrategia = configDistribuicaoAutomatica.estrategia;
+  const estrategia = opcoes.estrategia ?? configVigente.estrategia;
   const usuarioDistribuicao = opcoes.escopoGlobal
     ? resolverUsuarioGestaoDistribuicao()
     : (opcoes.escopoUserId ?? atribuidoPorId);
@@ -442,12 +469,16 @@ export async function executarDistribuicaoAutomatica(
   userId: number,
   meta?: { ip?: string; userAgent?: string },
 ): Promise<ExecutarDistribuicaoAutomaticaResultado> {
+  const config = await carregarConfigDistribuicaoAutomatica();
+  if (!config.ativada) {
+    throw new DistribuicaoServiceError("Ative a distribuição automática antes de distribuir.", 400);
+  }
   return withDistribuicaoCatalog(async () => {
     await assertGerenciaDistribuicao(userId);
-    if (!configDistribuicaoAutomatica.ativada) {
-      throw new DistribuicaoServiceError("Ative a distribuição automática antes de distribuir.", 400);
-    }
-    return executarDistribuicaoAutomaticaCore(userId, meta, { escopoUserId: userId });
+    return executarDistribuicaoAutomaticaCore(userId, meta, {
+      escopoUserId: userId,
+      estrategia: config.estrategia,
+    });
   });
 }
 
@@ -460,7 +491,8 @@ export async function dispararDistribuicaoAutomaticaSeAtivada(
   meta?: { ip?: string; userAgent?: string },
   opcoes?: { unidadeIds?: number[] },
 ): Promise<ExecutarDistribuicaoAutomaticaResultado | null> {
-  if (!configDistribuicaoAutomatica.ativada) return null;
+  const config = await carregarConfigDistribuicaoAutomatica();
+  if (!config.ativada) return null;
   return withDistribuicaoCatalog(async () => {
     const autor = autorUserId > 0 ? autorUserId : resolverUsuarioGestaoDistribuicao();
     const preferirAtendenteId = listarAtendentesComRe(cadastrosAtual()).some((item) => item.id === autor) ? autor : undefined;
@@ -468,6 +500,7 @@ export async function dispararDistribuicaoAutomaticaSeAtivada(
       escopoGlobal: true,
       unidadeIds: opcoes?.unidadeIds,
       preferirAtendenteId,
+      estrategia: config.estrategia,
     });
   });
 }

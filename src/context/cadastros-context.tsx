@@ -10,7 +10,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import type { Cadastros } from "@/data/catalogo";
+import type { Cadastros, PropostaNegociacao } from "@/data/catalogo";
 import { useAuth } from "@/context/auth-context";
 import {
   fetchModuloDadosOperacionais,
@@ -53,6 +53,10 @@ type CadastrosContextValue = {
   refetchReferencias: () => Promise<void>;
   /** Recarrega apenas os módulos informados (evita baixar o catálogo inteiro de novo). */
   refetchModulos: (modulos: ModuloDadosOperacionais[]) => Promise<void>;
+  /** Atualiza a proposta em memória enquanto o servidor sincroniza (resposta imediata na UI). */
+  mesclarPropostaNegociacaoLocal: (proposta: PropostaNegociacao) => void;
+  /** Após mutação de negociação: só débitos, negociações e atribuições — sem recarregar o catálogo inteiro. */
+  sincronizarAposNegociacao: () => Promise<void>;
   ensureModulo: (modulo: ModuloDadosOperacionais) => Promise<void>;
   ensureModulos: (modulos: ModuloDadosOperacionais[]) => Promise<void>;
 };
@@ -181,6 +185,22 @@ export function CadastrosProvider({ children }: { children: ReactNode }) {
     [ensureModulo, user?.userId],
   );
 
+  const mesclarPropostaNegociacaoLocal = useCallback((proposta: PropostaNegociacao) => {
+    setCadastros((atual) => {
+      const indice = atual.propostasNegociacao.findIndex((item) => item.id === proposta.id);
+      const propostasNegociacao =
+        indice >= 0
+          ? atual.propostasNegociacao.map((item, i) => (i === indice ? proposta : item))
+          : [...atual.propostasNegociacao, proposta];
+      return { ...atual, propostasNegociacao };
+    });
+  }, []);
+
+  const sincronizarAposNegociacao = useCallback(async () => {
+    if (!user?.userId) return;
+    await Promise.all([refetchModulos(["negociacoes", "debitos"]), refetchReferencias()]);
+  }, [refetchModulos, refetchReferencias, user?.userId]);
+
   const refetch = useCallback(async () => {
     if (!user?.userId) return;
     const modulos = [...modulosCarregadosRef.current];
@@ -236,6 +256,8 @@ export function CadastrosProvider({ children }: { children: ReactNode }) {
       refetch,
       refetchReferencias,
       refetchModulos,
+      mesclarPropostaNegociacaoLocal,
+      sincronizarAposNegociacao,
       ensureModulo,
       ensureModulos,
     }),
@@ -248,6 +270,8 @@ export function CadastrosProvider({ children }: { children: ReactNode }) {
       refetch,
       refetchReferencias,
       refetchModulos,
+      mesclarPropostaNegociacaoLocal,
+      sincronizarAposNegociacao,
       ensureModulo,
       ensureModulos,
     ],
