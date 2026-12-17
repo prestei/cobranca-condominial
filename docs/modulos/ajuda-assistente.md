@@ -34,7 +34,7 @@ Corpo: `{ pergunta, pathname, contextoTela?, historico? }`. Resposta: `{ respost
 | Variável | Obrigatória | Descrição |
 | --- | --- | --- |
 | `OPENROUTER_API_KEY` | Para usar IA | Chave da API OpenRouter (somente servidor) |
-| `OPENROUTER_MODEL` | Não | Modelo (padrão `google/gemini-2.5-flash`) |
+| `OPENROUTER_MODEL` | Não | Modelo (padrão `google/gemini-2.5-flash-lite`) |
 | `OPENROUTER_SITE_URL` | Não | Referer opcional para ranking OpenRouter |
 
 Sem `OPENROUTER_API_KEY`, o painel responde HTTP 503 e o toast orienta a administradora.

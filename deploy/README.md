@@ -7,11 +7,13 @@ Um único arquivo Python: **`deploy/vps.py`**.
 ```bash
 npm run vps:subir    # VPS nova
 npm run vps:push     # atualizar
-npm run vps:env      # só atualiza .env na VPS (sem comentários) e reinicia
+npm run vps:env      # cola o .env de produção (não lê o .env local) e reinicia
 py deploy/vps.py sync | status | preflight
 ```
 
-Config em **`.env`** na raiz do projeto. `vps:env` sobe só `KEY=valor` (sem comentários; omitindo `VPS_*` / standby).
+Config de deploy local em **`.env`** na raiz (`vps:push` / `vps:subir`).
+
+`vps:env` **não** usa o `.env` local: você cola (ou passa `-f`) o env de produção; sobe só `KEY=valor` sem comentários; `VPS_*` no colar/`--host`/`--password` servem só para o SSH e não vão para o arquivo remoto.
 
 No auto-deploy pelo GitHub Actions, cadastre também os secrets **`MINUTA_GOOGLE_SCRIPT_TOKEN`** e **`MINUTA_GOOGLE_SCRIPT_WEB_APP_URL`** (mesmos valores do `.env` local / Apps Script), além de `VPS_*` e WhatsApp.
 

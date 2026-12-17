@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "scripts": {
     "postinstall": "prisma generate",
-    "dev": "TZ=America/Bahia UNDICI_HEADERS_TIMEOUT=600000 UNDICI_BODY_TIMEOUT=600000 prisma generate && TZ=America/Bahia UNDICI_HEADERS_TIMEOUT=600000 UNDICI_BODY_TIMEOUT=600000 next dev",
+    "dev": "TZ=America/Bahia UNDICI_HEADERS_TIMEOUT=600000 UNDICI_BODY_TIMEOUT=600000 prisma generate && env -u OPENROUTER_API_KEY TZ=America/Bahia UNDICI_HEADERS_TIMEOUT=600000 UNDICI_BODY_TIMEOUT=600000 next dev",
     "build": "next build",
     "start": "TZ=America/Bahia UNDICI_HEADERS_TIMEOUT=600000 UNDICI_BODY_TIMEOUT=600000 next start",
     "clean": "node --input-type=module -e \"import fs from 'fs'; fs.rmSync('.next',{recursive:true,force:true}); try{fs.unlinkSync('tsconfig.tsbuildinfo')}catch{}\"",
