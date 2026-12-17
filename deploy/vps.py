@@ -68,24 +68,44 @@ def load_local_env() -> dict[str, str]:
     return env
 
 
-def env_pairs_for_vps(path: Path | None = None) -> list[tuple[str, str]]:
-    """KEY=VALUE limpos para a VPS: sem comentários, sem chaves só locais."""
-    source = path or ENV_FILE
-    if not source.is_file():
-        die(f"Arquivo env ausente: {source}")
+def env_pairs_from_text(text: str, *, label: str = "entrada") -> list[tuple[str, str]]:
+    """KEY=VALUE limpos: sem comentários, sem chaves só locais (VPS_*/standby)."""
     pairs: list[tuple[str, str]] = []
-    for key, value in parse_env_text(source.read_text(encoding="utf-8")).items():
+    for key, value in parse_env_text(text).items():
         if key in LOCAL_ONLY_KEYS:
             continue
         pairs.append((key, value))
     if not pairs:
-        die(f"Nenhuma variável para enviar em {source}")
+        die(f"Nenhuma variável para enviar ({label})")
     return pairs
 
 
+def env_pairs_for_vps(path: Path | None = None) -> list[tuple[str, str]]:
+    source = path or ENV_FILE
+    if not source.is_file():
+        die(f"Arquivo env ausente: {source}")
+    return env_pairs_from_text(source.read_text(encoding="utf-8"), label=str(source))
+
+
+def env_bytes_from_pairs(pairs: list[tuple[str, str]]) -> bytes:
+    return ("\n".join(f"{key}={value}" for key, value in pairs) + "\n").encode("utf-8")
+
+
 def env_bytes_for_vps(path: Path | None = None) -> bytes:
-    lines = [f"{key}={value}" for key, value in env_pairs_for_vps(path)]
-    return ("\n".join(lines) + "\n").encode("utf-8")
+    return env_bytes_from_pairs(env_pairs_for_vps(path))
+
+
+def read_pasted_env() -> str:
+    if sys.stdin.isatty():
+        print(
+            "Cole o .env de produção (só KEY=valor).\n"
+            "Finalize com Ctrl-D (Linux/macOS) ou Ctrl-Z Enter (Windows):\n",
+            flush=True,
+        )
+    text = sys.stdin.read()
+    if not text.strip():
+        die("Nada colado — abortando")
+    return text
 
 
 def _import_paramiko():
@@ -557,17 +577,25 @@ def git_sync_on_host(app_dir: str, remote_url: str, branch: str, github_token: s
         die(f"git sync falhou (exit {code})")
 
 
-def upload_env_to_host(app_dir: str, path: Path | None = None) -> list[str]:
-    pairs = env_pairs_for_vps(path)
-    payload = base64.b64encode(env_bytes_for_vps(path)).decode()
+def upload_env_to_host(
+    app_dir: str,
+    path: Path | None = None,
+    *,
+    pairs: list[tuple[str, str]] | None = None,
+    host: str | None = None,
+    user: str | None = None,
+    password: str | None = None,
+) -> list[str]:
+    resolved = pairs if pairs is not None else env_pairs_for_vps(path)
+    payload = base64.b64encode(env_bytes_from_pairs(resolved)).decode()
     cmd = (
         f"echo {payload} | base64 -d > {shlex.quote(app_dir)}/.env && "
         f"chmod 600 {shlex.quote(app_dir)}/.env"
     )
-    code = run_ssh(cmd)
+    code = run_ssh(cmd, host=host, user=user, password=password)
     if code != 0:
         die(f"env upload falhou (exit {code})")
-    return [key for key, _ in pairs]
+    return [key for key, _ in resolved]
 
 
 def cmd_subir(argv: list[str]) -> int:
@@ -724,16 +752,27 @@ def cmd_push(argv: list[str]) -> int:
 
 
 def cmd_env(argv: list[str]) -> int:
-    """Sobe só o .env de produção (limpo) e reinicia o serviço."""
+    """Sobe .env de produção colado (não lê o .env local) e reinicia o serviço."""
     parser = argparse.ArgumentParser(
-        description="Atualiza o .env na VPS (só KEY=valor, sem comentários)"
+        description=(
+            "Atualiza o .env na VPS a partir do que você colar "
+            "(não usa o .env local). SSH via flags, VPS_* no colar, ou prompt."
+        )
+    )
+    parser.add_argument("--host", "--ip", dest="host", help="Host/IP da VPS")
+    parser.add_argument("--user", default=None, help=f"Usuário SSH (padrão: {DEFAULT_USER})")
+    parser.add_argument("--password", "--senha", dest="password", help="Senha SSH")
+    parser.add_argument(
+        "--app-dir",
+        default=None,
+        help=f"Diretório do app na VPS (padrão: {DEFAULT_APP_DIR})",
     )
     parser.add_argument(
         "--file",
         "-f",
         type=Path,
         default=None,
-        help="Arquivo fonte (padrão: .env na raiz do projeto)",
+        help="Arquivo com o env de produção (em vez de colar no terminal)",
     )
     parser.add_argument(
         "--no-restart",
@@ -742,15 +781,36 @@ def cmd_env(argv: list[str]) -> int:
     )
     args = parser.parse_args(argv)
 
-    secrets = load_local_env()
-    if not secrets.get("VPS_HOST") or not secrets.get("VPS_PASSWORD"):
-        die("Defina VPS_HOST e VPS_PASSWORD no .env na raiz")
+    if args.file is not None:
+        source = args.file.expanduser().resolve()
+        if not source.is_file():
+            die(f"Arquivo ausente: {source}")
+        text = source.read_text(encoding="utf-8")
+        label = str(source)
+    else:
+        text = read_pasted_env()
+        label = "colar"
 
-    app_dir = secrets.get("VPS_APP_DIR", DEFAULT_APP_DIR)
-    source = args.file.resolve() if args.file else ENV_FILE
+    raw = parse_env_text(text)
+    pairs = env_pairs_from_text(text, label=label)
 
-    print(f"==> Enviando .env limpo para {app_dir} (fonte: {source})")
-    keys = upload_env_to_host(app_dir, path=source)
+    host = (args.host or raw.get("VPS_HOST") or "").strip() or ask("IP/host da VPS")
+    user = (args.user or raw.get("VPS_USER") or DEFAULT_USER).strip() or DEFAULT_USER
+    password = (args.password or raw.get("VPS_PASSWORD") or "").strip() or ask(
+        "Senha SSH", secret=True
+    )
+    app_dir = (
+        args.app_dir or raw.get("VPS_APP_DIR") or DEFAULT_APP_DIR
+    ).strip() or DEFAULT_APP_DIR
+
+    print(f"==> Enviando .env limpo para {user}@{host}:{app_dir} (fonte: {label})")
+    keys = upload_env_to_host(
+        app_dir,
+        pairs=pairs,
+        host=host,
+        user=user,
+        password=password,
+    )
     print(f"==> {len(keys)} variáveis: {', '.join(keys)}")
 
     if args.no_restart:
@@ -760,7 +820,10 @@ def cmd_env(argv: list[str]) -> int:
     print("==> Reiniciando cobranca-app")
     code = run_ssh(
         "systemctl restart cobranca-app.service && "
-        "systemctl --no-pager --full status cobranca-app.service | head -n 15"
+        "systemctl --no-pager --full status cobranca-app.service | head -n 15",
+        host=host,
+        user=user,
+        password=password,
     )
     if code != 0:
         die(f"restart falhou (exit {code})")

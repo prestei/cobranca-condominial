@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 type ChatMessage = {
   role: "system" | "user" | "assistant";
   content: string;
@@ -13,7 +16,59 @@ type OpenRouterResponse = {
 };
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
-const DEFAULT_MODEL = "google/gemini-2.5-flash";
+const DEFAULT_MODEL = "google/gemini-2.5-flash-lite";
+
+let dotEnvHydrated = false;
+
+/**
+ * Next.js não sobrescreve `process.env` já definido — inclusive string vazia.
+ * Se a chave veio vazia no ambiente do processo (ex.: reload do `.env` após editar),
+ * lemos o `.env` uma vez e hidratamos só as vars OpenRouter ainda vazias.
+ */
+function hydrateOpenRouterEnvFromDotEnv(): void {
+  if (dotEnvHydrated) return;
+  dotEnvHydrated = true;
+
+  const current = process.env.OPENROUTER_API_KEY?.trim();
+  if (current && current.length > 8) return;
+
+  try {
+    const raw = readFileSync(join(process.cwd(), ".env"), "utf8");
+    for (const line of raw.split(/\r?\n/)) {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith("#")) continue;
+      const eq = trimmed.indexOf("=");
+      if (eq <= 0) continue;
+      const key = trimmed.slice(0, eq).trim();
+      if (
+        key !== "OPENROUTER_API_KEY" &&
+        key !== "OPENROUTER_MODEL" &&
+        key !== "OPENROUTER_SITE_URL"
+      ) {
+        continue;
+      }
+      let value = trimmed.slice(eq + 1).trim();
+      if (
+        (value.startsWith('"') && value.endsWith('"')) ||
+        (value.startsWith("'") && value.endsWith("'"))
+      ) {
+        value = value.slice(1, -1);
+      }
+      const existing = process.env[key]?.trim();
+      if (!existing) {
+        process.env[key] = value;
+      }
+    }
+  } catch {
+    // Sem .env legível — segue só com process.env.
+  }
+}
+
+function resolveOpenRouterApiKey(): string | undefined {
+  hydrateOpenRouterEnvFromDotEnv();
+  const key = process.env.OPENROUTER_API_KEY?.trim();
+  return key && key.length > 8 ? key : undefined;
+}
 
 /** Modelos com sufixo de busca na web (:online etc.) não são permitidos no assistente interno. */
 export function resolveAssistenteModel(raw: string | undefined): string {
@@ -23,12 +78,11 @@ export function resolveAssistenteModel(raw: string | undefined): string {
 }
 
 export function openRouterConfigured(): boolean {
-  const key = process.env.OPENROUTER_API_KEY?.trim();
-  return Boolean(key && key.length > 8);
+  return Boolean(resolveOpenRouterApiKey());
 }
 
 export async function chatCompletion(messages: ChatMessage[]): Promise<string> {
-  const apiKey = process.env.OPENROUTER_API_KEY?.trim();
+  const apiKey = resolveOpenRouterApiKey();
   if (!apiKey) {
     throw new Error("OPENROUTER_NOT_CONFIGURED");
   }
