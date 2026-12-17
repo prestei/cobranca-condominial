@@ -96,7 +96,7 @@ export function AcordoAcompanhamentoBlock({
   onFechar,
 }: Props) {
   const cadastros = useCadastros();
-  const { refetch } = useCadastrosStatus();
+  const { sincronizarAposNegociacao } = useCadastrosStatus();
   const formId = useId();
   const { toast } = useToast();
   const [resumo, setResumo] = useState<ResumoAcordo | null>(null);
@@ -230,7 +230,7 @@ export function AcordoAcompanhamentoBlock({
         toast({ variant: "error", title: "Parcela", description: payload.error });
         return;
       }
-      if (payload.parcelas) void refetch()
+      if (payload.parcelas) void sincronizarAposNegociacao()
       setResumo(payload.resumo);
       const proximoNumero = payload.resumo.parcelas.reduce((max, item) => Math.max(max, item.numero), 0) + 1;
       setNovaNumero(String(proximoNumero));
@@ -301,7 +301,7 @@ export function AcordoAcompanhamentoBlock({
         toast({ variant: "error", title: "Pagamento", description: payload.error });
         return;
       }
-      if (payload.pagamento) void refetch()
+      if (payload.pagamento) void sincronizarAposNegociacao()
       setResumo(payload.resumo);
       setValorPagamento("");
       setReferenciaPagamento("");

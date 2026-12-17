@@ -6,6 +6,9 @@ import type { PermissoesCargo } from "@/lib/permissions/modulos";
 /**
  * Unidades que entram na listagem de negociações para atendente:
  * carteira vigente + unidades de propostas que ele registrou (acompanhamento após Aceita).
+ *
+ * `cadastros.propostasNegociacao` precisa vir do banco (`listNegotiationProposals`);
+ * `loadCadastrosForScope` não carrega propostas.
  */
 export function unidadeIdsEscopoListagemNegociacoes(
   cadastros: Cadastros,
@@ -17,7 +20,7 @@ export function unidadeIdsEscopoListagemNegociacoes(
     return ids;
   }
   const atendenteOperacional =
-    temPermissao(perm, "atendimentos", "ler") && !temPermissao(perm, "condominios", "ler");
+    temPermissao(perm, "atendimentos", "ler") && !temPermissao(perm, "juridico", "ler");
   if (!atendenteOperacional) {
     return ids;
   }

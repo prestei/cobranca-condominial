@@ -180,7 +180,7 @@ export interface AdaptadorImportacao<TPayload, TContexto> {
   finalizarPersistencia(
     contexto: TContexto,
     meta?: { userId: number; origem?: string; arquivo?: string } & MetaExecucaoImportacao,
-  ): void;
+  ): void | Promise<void>;
 
   montarRegistroImportacao(input: {
     userId: number;

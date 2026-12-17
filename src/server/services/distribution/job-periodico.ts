@@ -1,8 +1,8 @@
 import "server-only";
 
 import {
+  carregarConfigDistribuicaoAutomatica,
   dispararDistribuicaoAutomaticaSeAtivada,
-  obterConfigDistribuicaoAutomatica,
   type ExecutarDistribuicaoAutomaticaResultado,
 } from "@/lib/distribuicao/service";
 
@@ -32,7 +32,8 @@ export async function executarCicloDistribuicaoAutomatica(): Promise<ResultadoCi
   if (emExecucao) {
     return { executou: false, motivo: "em_andamento" };
   }
-  if (!obterConfigDistribuicaoAutomatica().ativada) {
+  const config = await carregarConfigDistribuicaoAutomatica();
+  if (!config.ativada) {
     return { executou: false, motivo: "desativada" };
   }
 
@@ -46,7 +47,7 @@ export async function executarCicloDistribuicaoAutomatica(): Promise<ResultadoCi
     }
     if (resultado.atribuidas > 0) {
       console.info(
-        `[distribuicao] ciclo automático: ${resultado.atribuidas} cobrança(s) atribuída(s) de ${resultado.pendentesAntes} pendente(s).`,
+        `[distribuicao] ciclo automático (ativada=${config.ativada}): ${resultado.atribuidas} cobrança(s) atribuída(s) de ${resultado.pendentesAntes} pendente(s).`,
       );
     }
     return { executou: true, resultado };

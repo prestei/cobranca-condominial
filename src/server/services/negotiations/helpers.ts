@@ -5,7 +5,7 @@ import {
   type DestinoAnaliseNegociacao,
   type PropostaNegociacao,
 } from "@/data/catalogo";
-import type { ResumoAcordo } from "@/lib/acordos/resumo";
+import { calcularResumoAcordo, type ResumoAcordo } from "@/lib/acordos/resumo";
 import {
   centavosMonetarios,
   distribuirValorEmParcelas,
@@ -32,6 +32,75 @@ export function propostaAcordoQuitado(
   if (proposta.status !== "Aceita") return false;
   if (!resumo) return false;
   return saldoEmCentavos(resumo.saldoRestante) === 0;
+}
+
+export function resumoAcordoPropostaEmCadastros(
+  proposta: PropostaNegociacao,
+  cadastros: Pick<Cadastros, "parcelasAcordo" | "pagamentosAcordo">,
+): ResumoAcordo | undefined {
+  if (proposta.status !== "Aceita") return undefined;
+  const parcelas = cadastros.parcelasAcordo.filter((item) => item.propostaId === proposta.id);
+  const pagamentos = cadastros.pagamentosAcordo.filter((item) => item.propostaId === proposta.id);
+  return calcularResumoAcordo(proposta, parcelas, pagamentos);
+}
+
+export const MENSAGEM_AVISO_MINUTA_SEM_PARCELAS =
+  "Não há parcelas no cronograma. A minuta pode sair sem os valores de parcelamento — cadastre as parcelas antes de gerar ou edite o termo depois. Você pode continuar o fluxo normalmente.";
+
+/** Indica se o termo provavelmente ficará sem dados de parcelas (cronograma vazio, saldo a parcelar). */
+export function exibirAvisoMinutaSemParcelasCronograma(
+  proposta: PropostaNegociacao,
+  resumo?: ResumoAcordo | null,
+): boolean {
+  if (proposta.status !== "Aceita") return false;
+  if ((proposta.quantidadeParcelas ?? 0) > 0) return false;
+
+  let valorParcelavelCent = 0;
+  let parcelasTotal = 0;
+
+  if (resumo) {
+    parcelasTotal = resumo.parcelasTotal;
+    valorParcelavelCent = centavosMonetarios(resumo.valorParcelavel);
+  } else {
+    try {
+      valorParcelavelCent = centavosMonetarios(
+        valorLiquidoParaParcelamento(proposta.valorProposto, proposta.valorEntrada),
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  if (parcelasTotal > 0) return false;
+  return valorParcelavelCent > 0;
+}
+
+export type VariantBadgeStatusPropostaNegociacao = "success" | "secondary" | "error" | "neutral";
+
+const VARIANT_BADGE_STATUS_PROPOSTA: Record<string, VariantBadgeStatusPropostaNegociacao> = {
+  Aceita: "success",
+  "Em análise": "secondary",
+  Recusada: "error",
+  Cancelada: "neutral",
+};
+
+/** Selo exibido na UI; acordo quitado não altera o status gravado (continua Aceita). */
+export function rotuloStatusExibicaoPropostaNegociacao(
+  proposta: PropostaNegociacao,
+  resumo?: ResumoAcordo | null,
+  opcoes?: { rotuloAceita?: string },
+): string {
+  if (propostaAcordoQuitado(proposta, resumo ?? undefined)) return "Quitada";
+  if (proposta.status === "Aceita" && opcoes?.rotuloAceita) return opcoes.rotuloAceita;
+  return proposta.status;
+}
+
+export function variantBadgeStatusPropostaNegociacao(
+  proposta: PropostaNegociacao,
+  resumo?: ResumoAcordo | null,
+): VariantBadgeStatusPropostaNegociacao {
+  if (propostaAcordoQuitado(proposta, resumo ?? undefined)) return "success";
+  return VARIANT_BADGE_STATUS_PROPOSTA[proposta.status] ?? "secondary";
 }
 
 /** Indica se a negociação exige intervenção do advogado para análise jurídica. */

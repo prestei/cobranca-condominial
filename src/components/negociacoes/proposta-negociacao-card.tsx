@@ -13,14 +13,11 @@ import {
   type Cadastros,
 } from "@/data/catalogo";
 import type { ResumoAcordo } from "@/lib/acordos/resumo";
+import {
+  rotuloStatusExibicaoPropostaNegociacao,
+  variantBadgeStatusPropostaNegociacao,
+} from "@/lib/negociacoes/helpers";
 import { pendingAgreementPipelineStep, agreementPipelineStepByKey } from "@/shared/lib/agreement-pipeline";
-
-const badgeStatus: Record<string, "success" | "secondary" | "error" | "neutral"> = {
-  Aceita: "success",
-  "Em análise": "secondary",
-  Recusada: "error",
-  Cancelada: "neutral",
-};
 
 const mensagemStatus: Record<string, string> = {
   "Em análise": "Aguardando análise da proposta",
@@ -82,7 +79,8 @@ export function PropostaNegociacaoCard({
 }: Props) {
   const condominio = nomeCondominio(proposta.condominioId, cadastros);
   const unidade = identificacaoUnidade(proposta.unidadeId, cadastros);
-  const variantStatus = badgeStatus[proposta.status] ?? "secondary";
+  const variantStatus = variantBadgeStatusPropostaNegociacao(proposta, resumo);
+  const rotuloStatus = rotuloStatusExibicaoPropostaNegociacao(proposta, resumo);
 
   const aceita = proposta.status === "Aceita";
   const emAtraso = aceita && (resumo?.parcelasVencidas ?? 0) > 0;
@@ -128,7 +126,7 @@ export function PropostaNegociacaoCard({
         className="flex min-h-0 flex-1 cursor-pointer flex-col gap-md text-left"
       >
       <div className="flex items-center justify-between gap-sm">
-        <Badge variant={variantStatus}>{proposta.status}</Badge>
+        <Badge variant={variantStatus}>{rotuloStatus}</Badge>
         {rotuloEtapaPendente ? (
           <Badge variant="secondary" className="max-w-[55%] truncate">
             Pendente: {rotuloEtapaPendente}

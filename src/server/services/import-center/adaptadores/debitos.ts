@@ -363,7 +363,7 @@ export const adaptadorImportacaoDebitos: AdaptadorImportacao<DebitoImportRow, Co
 
   montarCadastrosGravacaoConfirmacao: montarGravacaoConfirmacaoDebitos,
 
-  finalizarPersistencia(contexto, meta) {
+  async finalizarPersistencia(contexto, meta) {
     const idsPromover = contexto.unidadeIdsComDebitoImportado;
     if (idsPromover.size > 0) {
       contexto.leitura.cadastros.unidades = contexto.leitura.cadastros.unidades.map((item) => {
@@ -378,7 +378,7 @@ export const adaptadorImportacaoDebitos: AdaptadorImportacao<DebitoImportRow, Co
     // às unidades da importação que entraram/permanecem sem responsável.
     if (!meta?.userId) return;
     try {
-      dispararDistribuicaoAutomaticaSeAtivada(
+      await dispararDistribuicaoAutomaticaSeAtivada(
         meta.userId,
         { ip: meta.ip, userAgent: meta.userAgent },
         { unidadeIds: [...idsPromover] },

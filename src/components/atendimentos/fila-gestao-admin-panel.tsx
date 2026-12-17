@@ -92,6 +92,7 @@ import {
 } from "@/data/catalogo";
 import { useAuth } from "@/context/auth-context";
 import { useCadastros, useCadastrosStatus } from "@/context/cadastros-context";
+import { useGarantirDadosOperacionais } from "@/hooks/use-garantir-dados-operacionais";
 import { usePermissao } from "@/hooks/use-permissao";
 import { listarAtendentesComRe, snapshotAtendentesComRe } from "@/lib/colaboradores/re";
 import { SITUACOES_FILA_OPERACIONAL } from "@/shared/lib/fila-helpers";
@@ -148,9 +149,10 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
   const { toast } = useToast();
   const { user } = useAuth();
   const cadastros = useCadastros();
-  const { refetch } = useCadastrosStatus();
+  const { refetch, moduloCarregando, modulosCarregados } = useCadastrosStatus();
   const { pode } = usePermissao();
   const visaoGeral = pode("usuarios", "criar");
+  useGarantirDadosOperacionais("cargos", "usuarios");
   const podeImportar = pode("importacoes", "criar");
   const importacaoWizardRef = useRef<ImportacaoWizardHandle>(null);
   const atribuicoesKey = cadastros.atribuicoesCobranca
@@ -208,6 +210,12 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
 
   const atendentesKey = snapshotAtendentesComRe(cadastros);
   const atendentes = useMemo(() => listarAtendentesComRe(cadastros), [atendentesKey, cadastros]);
+  const carregandoAtendentes =
+    visaoGeral &&
+    (!modulosCarregados.has("usuarios") ||
+      !modulosCarregados.has("cargos") ||
+      moduloCarregando("usuarios") ||
+      moduloCarregando("cargos"));
 
   const condominiosEscopo = useMemo(
     () => escopoCondominios(cadastros, user?.userId).filter((item) => item.status === "Ativo"),
@@ -1252,8 +1260,15 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
             </SheetHeader>
             <SheetBody>
               <FormField label="RE do atendente" htmlFor="fila-atribuir-re" required>
-                <Select id="fila-atribuir-re" value={codigoReAtribuir} onChange={(event) => setCodigoReAtribuir(event.target.value)}>
-                  <option value="">Selecione</option>
+                <Select
+                  id="fila-atribuir-re"
+                  value={codigoReAtribuir}
+                  disabled={carregandoAtendentes}
+                  onChange={(event) => setCodigoReAtribuir(event.target.value)}
+                >
+                  <option value="">
+                    {carregandoAtendentes ? "Carregando atendentes…" : "Selecione"}
+                  </option>
                   {atendentes.map((item) => (
                     <option key={item.id} value={item.codigoRe}>
                       {item.codigoRe}

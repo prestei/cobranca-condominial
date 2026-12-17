@@ -1,7 +1,13 @@
 /** Utilitários de parcelamento com integridade de centavos. */
 
 function centavos(valor: string): number {
-  const n = Number(String(valor).replace(",", "."));
+  const bruto = String(valor).trim().replace(/\s/g, "");
+  if (!bruto) return 0;
+  // Formato pt-BR (ex.: 1.234,56) — alinhado à normalização em acordos/importação.
+  const normalizado = bruto.includes(",")
+    ? bruto.replace(/\./g, "").replace(",", ".")
+    : bruto.replace(",", ".");
+  const n = Number(normalizado);
   return Number.isFinite(n) ? Math.round(n * 100) : 0;
 }
 

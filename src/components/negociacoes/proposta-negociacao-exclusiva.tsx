@@ -56,7 +56,11 @@ import {
 } from "@/data/catalogo";
 import { useCadastrosStatus } from "@/context/cadastros-context";
 import { usePermissao } from "@/hooks/use-permissao";
-import { podeDecidirStatusProposta } from "@/lib/negociacoes/helpers";
+import {
+  podeDecidirStatusProposta,
+  rotuloStatusExibicaoPropostaNegociacao,
+  variantBadgeStatusPropostaNegociacao,
+} from "@/lib/negociacoes/helpers";
 import { parcelasElegiveisParaPagamento, type ResumoAcordo } from "@/lib/acordos/resumo";
 import { identificadorColaboradorPorId } from "@/lib/colaboradores/re";
 import type { PropostaNegociacaoDetalhe } from "@/lib/negociacoes/detalhe";
@@ -69,13 +73,6 @@ type Props = {
   onRecarregar: () => void;
 };
 
-const badgeStatus: Record<string, "success" | "secondary" | "error" | "neutral"> = {
-  "Em análise": "secondary",
-  Aceita: "success",
-  Recusada: "error",
-  Cancelada: "neutral",
-};
-
 const PARCELAS_PREVIEW = 5;
 const HISTORICO_PREVIEW = 4;
 
@@ -83,11 +80,6 @@ function rotuloProposta(proposta: PropostaNegociacao) {
   const ano = proposta.criadoEm.slice(0, 4) || "2025";
   const sufixo = String(proposta.id).padStart(4, "0");
   return `PN-${ano}-${sufixo}`;
-}
-
-function rotuloStatusExibicao(status: string) {
-  if (status === "Aceita") return "Ativa";
-  return status;
 }
 
 function centavos(valor: string): number {
@@ -115,7 +107,7 @@ function tituloEventoHistorico(acao: string, campos?: string) {
 export function PropostaNegociacaoExclusiva({ propostaId, cadastros, onVoltar, onRecarregar }: Props) {
   const formId = useId();
   const { toast } = useToast();
-  const { refetch } = useCadastrosStatus();
+  const { sincronizarAposNegociacao } = useCadastrosStatus();
   const { pode, permissoes } = usePermissao();
   const podeEditar = pode("atendimentos", "editar") || pode("negociacoes", "editar");
   const podeConfirmarAcordo = podeDecidirStatusProposta(permissoes, "Aceita");
@@ -268,7 +260,7 @@ export function PropostaNegociacaoExclusiva({ propostaId, cadastros, onVoltar, o
         return;
       }
       setResumo(payload.resumo);
-      void refetch();
+      void sincronizarAposNegociacao();
       onRecarregar();
       toast({ variant: "success", title: "Recebimento confirmado", description: "Parcela quitada no resumo." });
     } finally {
@@ -367,8 +359,11 @@ export function PropostaNegociacaoExclusiva({ propostaId, cadastros, onVoltar, o
                 <span className="hidden min-[768px]:inline">Proposta de negociação </span>#{codigo}
               </span>
             </span>
-            <Badge variant={badgeStatus[proposta.status] ?? "secondary"} className="w-fit shrink-0">
-              {rotuloStatusExibicao(proposta.status)}
+            <Badge
+              variant={variantBadgeStatusPropostaNegociacao(proposta, resumo)}
+              className="w-fit shrink-0"
+            >
+              {rotuloStatusExibicaoPropostaNegociacao(proposta, resumo, { rotuloAceita: "Ativa" })}
             </Badge>
           </span>
         }
@@ -384,7 +379,7 @@ export function PropostaNegociacaoExclusiva({ propostaId, cadastros, onVoltar, o
             podeRegistrarEtapa={podeRegistrar}
             onConfirmarProposta={() => abrirSheetProposta("confirm")}
             onEtapaConcluida={() => {
-              void refetch();
+              void sincronizarAposNegociacao();
               onRecarregar();
               void carregar();
             }}
@@ -540,9 +535,10 @@ export function PropostaNegociacaoExclusiva({ propostaId, cadastros, onVoltar, o
           <AcordoEtapasBlock
             className="print:hidden"
             proposta={proposta}
+            resumoAcordo={resumo}
             podeRegistrar={podeRegistrar}
             onChanged={() => {
-              void refetch();
+              void sincronizarAposNegociacao();
               onRecarregar();
               void carregar();
             }}
@@ -620,7 +616,7 @@ export function PropostaNegociacaoExclusiva({ propostaId, cadastros, onVoltar, o
         cadastros={cadastros}
         intent={sheetIntent}
         onSalvo={() => {
-          void refetch();
+          void sincronizarAposNegociacao();
           onRecarregar();
           void carregar();
         }}
@@ -652,7 +648,7 @@ export function PropostaNegociacaoExclusiva({ propostaId, cadastros, onVoltar, o
                   onFechar={() => setSheetParcelaAberto(false)}
                   onConcluido={() => setSheetParcelaAberto(false)}
                   onChanged={() => {
-                    void refetch();
+                    void sincronizarAposNegociacao();
                     onRecarregar();
                     void carregar();
                   }}
@@ -685,7 +681,7 @@ export function PropostaNegociacaoExclusiva({ propostaId, cadastros, onVoltar, o
                   onFechar={() => setSheetPagamentoAberto(false)}
                   onConcluido={() => setSheetPagamentoAberto(false)}
                   onChanged={() => {
-                    void refetch();
+                    void sincronizarAposNegociacao();
                     onRecarregar();
                     void carregar();
                   }}

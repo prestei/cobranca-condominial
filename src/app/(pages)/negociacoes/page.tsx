@@ -24,7 +24,7 @@ function NegociacoesPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const cadastros = useCadastros();
-  const { refetch } = useCadastrosStatus();
+  const { sincronizarAposNegociacao } = useCadastrosStatus();
   const { pode, permissoes, carregando: permissoesCarregando } = usePermissao();
 
   const podeLer = pode("negociacoes", "ler") || pode("atendimentos", "ler");
@@ -194,7 +194,7 @@ function NegociacoesPageContent() {
           cadastros={cadastros}
           onVoltar={() => selecionarProposta(null)}
           onRecarregar={() => {
-            void refetch();
+            void sincronizarAposNegociacao();
             void carregar();
           }}
         />
@@ -223,7 +223,7 @@ function NegociacoesPageContent() {
                 selecionadaId={propostaSelecionadaId}
                 onSelecionar={selecionarProposta}
                 onRecarregar={() => {
-                  void refetch();
+                  void sincronizarAposNegociacao();
                   void carregar();
                 }}
                 erro={erro}
@@ -245,7 +245,7 @@ function NegociacoesPageContent() {
         open={novaOpen}
         onOpenChange={setNovaOpen}
         onSalvo={() => {
-          void refetch();
+          void sincronizarAposNegociacao();
           void carregar();
         }}
       />

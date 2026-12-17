@@ -9,30 +9,40 @@ import { nomesAdvogadosUsuarios } from "@/data/catalogo";
 import { invalidateScopedDebtsCache } from "@/lib/db/repositories/debt-list-cache";
 import { invalidateFullOperationalCadastrosCache } from "@/lib/db/cadastros-scope";
 
-let escopoCache: { at: number; data: Cadastros } | null = null;
+let escopoCache: { at: number; geracao: number; data: Cadastros } | null = null;
 let escopoEmCarga: Promise<Cadastros> | null = null;
+let geracaoEscopoCache = 0;
 const ESCOPO_TTL_MS = 15_000;
+
+async function carregarEscopoParaGeracao(geracao: number): Promise<Cadastros> {
+  const data = await loadCadastrosForScope();
+  if (geracao !== geracaoEscopoCache) {
+    return cadastrosEscopo();
+  }
+  escopoCache = { at: Date.now(), geracao, data };
+  return data;
+}
 
 async function cadastrosEscopo(): Promise<Cadastros> {
   const now = Date.now();
-  if (escopoCache && now - escopoCache.at < ESCOPO_TTL_MS) {
+  const geracao = geracaoEscopoCache;
+  if (escopoCache && escopoCache.geracao === geracao && now - escopoCache.at < ESCOPO_TTL_MS) {
     return escopoCache.data;
   }
   if (escopoEmCarga) {
     return escopoEmCarga;
   }
-  escopoEmCarga = loadCadastrosForScope()
-    .then((data) => {
-      escopoCache = { at: Date.now(), data };
-      return data;
-    })
-    .finally(() => {
+  const promessa = carregarEscopoParaGeracao(geracao).finally(() => {
+    if (escopoEmCarga === promessa) {
       escopoEmCarga = null;
-    });
-  return escopoEmCarga;
+    }
+  });
+  escopoEmCarga = promessa;
+  return promessa;
 }
 
 export function invalidateServiceContextCache() {
+  geracaoEscopoCache += 1;
   escopoCache = null;
   escopoEmCarga = null;
   invalidateScopedDebtsCache();

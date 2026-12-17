@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/context/auth-context";
 import { useCadastrosStatus } from "@/context/cadastros-context";
+import { usePermissao } from "@/hooks/use-permissao";
 import type { ModuloDadosOperacionais } from "@/lib/client/dados-operacionais-fetch";
 
 function modulosParaPathname(pathname: string): ModuloDadosOperacionais[] {
@@ -49,11 +50,24 @@ function modulosParaPathname(pathname: string): ModuloDadosOperacionais[] {
   return [];
 }
 
+function precisaColaboradoresParaGestaoAtendimentos(pathname: string, podeCriarUsuario: boolean) {
+  if (!podeCriarUsuario) return false;
+  return pathname.startsWith("/atendimentos") || pathname.startsWith("/minha-agenda");
+}
+
 /** Dispara apenas as requisições de domínio necessárias para a rota atual. */
 export function DadosOperacionaisRota() {
   const pathname = usePathname() ?? "/";
   const { user, loading: sessaoCarregando } = useAuth();
+  const { pode } = usePermissao();
   const { ensureModulos, loading: referenciasCarregando } = useCadastrosStatus();
+  const gestaoAtendimentos = precisaColaboradoresParaGestaoAtendimentos(pathname, pode("usuarios", "criar"));
+
+  useEffect(() => {
+    if (sessaoCarregando || referenciasCarregando || !user?.userId) return;
+    if (!gestaoAtendimentos) return;
+    void ensureModulos(["cargos", "usuarios"]);
+  }, [ensureModulos, gestaoAtendimentos, referenciasCarregando, sessaoCarregando, user?.userId]);
 
   useEffect(() => {
     if (sessaoCarregando || referenciasCarregando || !user?.userId) return;

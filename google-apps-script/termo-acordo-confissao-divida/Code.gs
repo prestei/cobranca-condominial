@@ -13,7 +13,7 @@
 
 var MENU_TITULO_ = "Termo de acordo e confissão da dívida";
 /** Identificador da lógica do anexo (mesclagem DocumentApp, sem batchUpdate de borda). */
-var SCRIPT_BUILD_MINUTA_ = "anexo-negrito-total-v26-2026-12-11";
+var SCRIPT_BUILD_MINUTA_ = "anexo-tabela-completa-v29-2026-12-16";
 var DOC_MODELO_MINUTA_ID_ = "1gG6O_Z1FVy4hoC50hVZneqGBCpBSJ5OLZ11LOI1vMWo";
 
 function onOpen() {
@@ -213,6 +213,10 @@ function doPost(e) {
   }
   var modo = String(corpo.modo || "exportar").trim().toLowerCase();
   var googleDocumentId = String(corpo.googleDocumentId || "").trim();
+  if (modo === "importardocx") {
+    var importado = importarDocxCorrigidoParaExport_(propostaId, corpo);
+    return ContentService.createTextOutput(JSON.stringify(importado)).setMimeType(ContentService.MimeType.JSON);
+  }
   if (modo === "exportar" || modo === "link") {
     var exportacao = prepararMinutaPropostaExport_(propostaId, googleDocumentId, corpo);
     return ContentService.createTextOutput(JSON.stringify(exportacao)).setMimeType(ContentService.MimeType.JSON);
@@ -350,7 +354,12 @@ function criarCopiaPreenchidaMinuta_(propostaId, googleDocumentId, corpo) {
       "O modelo do Google Docs não tem marcadores para preenchimento (ex.: [CREDOR_NOME], [UNIDADE]). Substitua os dados fixos pelos marcadores listados no cadastro de Minutas.",
     );
   }
-  return { copia: copia, docId: docId, tituloArquivo: tituloArquivo };
+  return {
+    copia: copia,
+    docId: docId,
+    tituloArquivo: tituloArquivo,
+    metaAnexo: preenchido.metaAnexo || null,
+  };
 }
 
 function urlsExportacaoDocumento_(docId, tituloArquivo) {
@@ -390,9 +399,9 @@ function buscarCopiaMinutaExistente_(propostaId) {
   return maisRecente;
 }
 
-function respostaExportacaoMinuta_(docId, tituloArquivo, reutilizado) {
+function respostaExportacaoMinuta_(docId, tituloArquivo, reutilizado, metaAnexo) {
   var urls = urlsExportacaoDocumento_(docId, tituloArquivo);
-  return {
+  var resposta = {
     ok: true,
     build: SCRIPT_BUILD_MINUTA_,
     reutilizado: Boolean(reutilizado),
@@ -402,9 +411,15 @@ function respostaExportacaoMinuta_(docId, tituloArquivo, reutilizado) {
     exportUrlDocx: urls.exportUrlDocx,
     exportUrlPdf: urls.exportUrlPdf,
   };
+  if (metaAnexo) {
+    resposta.linhasAnexoPayload = metaAnexo.linhasPayload;
+    resposta.linhasAnexoInseridas = metaAnexo.linhasInseridas;
+    resposta.anexoInserido = metaAnexo.inserido;
+  }
+  return resposta;
 }
 
-/** Atualiza só [CHAVE] em cópia já gerada (evita duplicar anexo/tabelas). */
+/** Atualiza [CHAVE] e recompõe o Anexo I (todas as linhas vinculadas) em cópia já gerada. */
 function atualizarVariaveisDocumentoMinuta_(docId, corpo) {
   var payload = montarPayloadPreenchimento_(corpo);
   var doc = DocumentApp.openById(docId);
@@ -414,25 +429,73 @@ function atualizarVariaveisDocumentoMinuta_(docId, corpo) {
   substituicoes += aplicarSubstituicoesViaDocsApi_(docId, payload.variaveis);
   doc = DocumentApp.openById(docId);
   substituicoes += preencherNomesBlocoAssinatura_(doc, payload.variaveis);
+  if (payload.anexoComposicaoDebitos) {
+    var anexoAtualizado = inserirAnexoComposicaoDebitosNoDoc_(payload.anexoComposicaoDebitos, doc);
+    doc = anexoAtualizado.doc;
+  }
   doc.saveAndClose();
   return substituicoes;
 }
 
 /** Preenche cópia do modelo e devolve links de exportação nativos do Google Docs (download no navegador). */
+/**
+ * Publica DOCX já corrigido no servidor (tabela do Anexo com todas as linhas) como Google Doc para exportar PDF.
+ * Corpo: contentBase64 — DOCX binário em base64.
+ */
+function importarDocxCorrigidoParaExport_(propostaId, corpo) {
+  var b64 = String(corpo.contentBase64 || "").trim();
+  if (!b64) {
+    throw new Error("Informe contentBase64 do DOCX corrigido.");
+  }
+  var tituloArquivo = tituloArquivoMinuta_(propostaId);
+  var bytes = Utilities.base64Decode(b64);
+  var blob = Utilities.newBlob(bytes, MIME_DOCX_MINUTA_, tituloArquivo + ".docx");
+  var recurso = {
+    title: tituloArquivo,
+    mimeType: MimeType.GOOGLE_DOCS,
+  };
+  var arquivo;
+  if (typeof Drive !== "undefined" && Drive.Files && Drive.Files.insert) {
+    arquivo = Drive.Files.insert(recurso, blob);
+  } else {
+    throw new Error(
+      "Ative o serviço avançado Drive API no projeto do Apps Script (v2) para exportar PDF com anexo corrigido.",
+    );
+  }
+  var file = DriveApp.getFileById(arquivo.id);
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  return respostaExportacaoMinuta_(arquivo.id, tituloArquivo, false, {
+    linhasPayload: corpo.linhasAnexoEsperadas || 0,
+    linhasInseridas: corpo.linhasAnexoEsperadas || 0,
+    inserido: true,
+  });
+}
+
 function prepararMinutaPropostaExport_(propostaId, googleDocumentId, corpo) {
   var tituloArquivo = tituloArquivoMinuta_(propostaId);
-  if (!regenerarMinutaSolicitado_(corpo)) {
+  var qtdLinhasAnexo = (corpo.anexoComposicaoDebitos && corpo.anexoComposicaoDebitos.linhas && corpo.anexoComposicaoDebitos.linhas.length) || 0;
+  var forcarCopiaNova = regenerarMinutaSolicitado_(corpo) || qtdLinhasAnexo > 0;
+  if (!forcarCopiaNova) {
     var existente = buscarCopiaMinutaExistente_(propostaId);
     if (existente) {
       var docIdExistente = existente.getId();
       atualizarVariaveisDocumentoMinuta_(docIdExistente, corpo);
       existente.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-      return respostaExportacaoMinuta_(docIdExistente, tituloArquivo, true);
+      return respostaExportacaoMinuta_(docIdExistente, tituloArquivo, true, metaAnexoFromCorpo_(corpo));
     }
   }
   var criado = criarCopiaPreenchidaMinuta_(propostaId, googleDocumentId, corpo);
   criado.copia.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-  return respostaExportacaoMinuta_(criado.docId, tituloArquivo, false);
+  return respostaExportacaoMinuta_(criado.docId, tituloArquivo, false, criado.metaAnexo);
+}
+
+function metaAnexoFromCorpo_(corpo) {
+  var linhas = (corpo.anexoComposicaoDebitos && corpo.anexoComposicaoDebitos.linhas) || [];
+  return {
+    linhasPayload: linhas.length,
+    linhasInseridas: linhas.length,
+    inserido: linhas.length > 0,
+  };
 }
 
 function gerarArquivoMinutaProposta_(propostaId, googleDocumentId, corpo, formato) {
@@ -462,13 +525,15 @@ function preencherDocumentoComPayload_(docId, payload) {
   doc = DocumentApp.openById(docId);
   substituicoes += preencherNomesBlocoAssinatura_(doc, payload.variaveis);
   var anexoInserido = false;
+  var metaAnexo = null;
   if (payload.anexoComposicaoDebitos) {
     var anexo = inserirAnexoComposicaoDebitosNoDoc_(payload.anexoComposicaoDebitos, doc);
     doc = anexo.doc;
     anexoInserido = anexo.inserido;
+    metaAnexo = anexo.meta || null;
   }
   doc.saveAndClose();
-  return { substituicoes: substituicoes, anexoInserido: anexoInserido };
+  return { substituicoes: substituicoes, anexoInserido: anexoInserido, metaAnexo: metaAnexo };
 }
 
 /** Textos fixos de exemplo do modelo → marcadores (itens a/b e entrada). */
@@ -1195,33 +1260,80 @@ function inserirAnexoComposicaoDebitos_(anexo, docOuId) {
   return resultado.inserido;
 }
 
-/** Insere ou preenche a tabela do Anexo I (preserva o layout do modelo quando existir). */
-function inserirAnexoComposicaoDebitosNoDoc_(anexo, doc) {
-  if (!anexo) return { doc: doc, inserido: false };
-  var body = doc.getBody();
-  var ponto = localizarParagrafoInsercaoAnexo_(body);
-  if (!ponto) return { doc: doc, inserido: false };
+function removerTabelaAnexoSePossivel_(tabela) {
+  if (!tabela || !tabela.removeFromParent) return;
+  try {
+    tabela.removeFromParent();
+  } catch (e) {}
+}
 
-  var tabelaModelo = encontrarTabelaAnexoModelo_(body, ponto);
-  if (tabelaModelo && tabelaAnexoModeloValida_(tabelaModelo)) {
-    if (ponto.marcador) {
-      removerMarcadorAnexoDoDocumento_(ponto.marcador);
-    }
-    var preenchido = preencherTabelaAnexoModelo_(tabelaModelo, anexo);
-    if (preenchido === "ok") {
-      aplicarNegritoSomenteLinhaTotalAnexo_(tabelaModelo);
-      return { doc: doc, inserido: true };
-    }
-    // Falhou ao expandir linhas do modelo (célula mesclada): recria a tabela completa.
+function tabelaTemCabecalhoAnexo_(tabela) {
+  try {
+    var idxCab = indiceLinhaCabecalhoColunasAnexoDocumentApp_(tabela);
+    return primeiraCelulaEhCabecalhoColunasAnexo_(tabela.getRow(idxCab).getCell(0).getText());
+  } catch (e) {
+    return false;
   }
+}
 
+/** Remove tabelas do Anexo I no intervalo até a CLÁUSULA 2ª (inclui modelo de exemplo e anexo antigo). */
+function limparTabelasAnexoExistentes_(body, ponto) {
   if (ponto.marcador) {
+    var el = ponto.marcador.getElement();
+    var parent = el.getParent();
+    while (parent) {
+      if (parent.getType && parent.getType() === DocumentApp.ElementType.TABLE) {
+        removerTabelaAnexoSePossivel_(parent.asTable());
+        break;
+      }
+      if (parent.getType && parent.getType() === DocumentApp.ElementType.BODY_SECTION) break;
+      parent = parent.getParent ? parent.getParent() : null;
+    }
     removerMarcadorAnexoDoDocumento_(ponto.marcador);
   }
+  removerTabelasAnexoAposParagrafo_(body, ponto.indiceParagrafo);
+}
+
+/** Primeira tabela do Anexo (Venc.…) logo após o título do anexo. */
+function encontrarTabelaAnexoInserida_(body, indiceParagrafo) {
+  for (var i = indiceParagrafo + 1; i < body.getNumChildren(); i++) {
+    var child = body.getChild(i);
+    if (child.getType() === DocumentApp.ElementType.TABLE) {
+      var tabela = child.asTable();
+      if (tabelaTemCabecalhoAnexo_(tabela)) return tabela;
+    }
+    if (child.getType() === DocumentApp.ElementType.PARAGRAPH) {
+      var txt = child.asParagraph().getText().trim();
+      if (/^CLÁUSULA\s+2/i.test(txt) || /^E,\s+por estarem/i.test(txt)) break;
+    }
+  }
+  return null;
+}
+
+function contarLinhasDadosNaMatrizAnexo_(matriz) {
+  if (!matriz || !matriz.length) return 0;
+  var comTitulo = comTituloAnexoNaMatriz_(matriz);
+  return Math.max(0, matriz.length - (comTitulo ? 1 : 0) - 2);
+}
+
+/** Sempre monta tabela nova com todas as linhas do payload (sem reaproveitar linhas de exemplo do modelo). */
+function inserirAnexoComposicaoDebitosNoDoc_(anexo, doc) {
+  var linhasPayload = (anexo && anexo.linhas) || [];
+  var meta = {
+    linhasPayload: linhasPayload.length,
+    linhasInseridas: 0,
+    inserido: false,
+  };
+  if (!anexo || linhasPayload.length === 0) return { doc: doc, inserido: false, meta: meta };
+  var body = doc.getBody();
+  var ponto = localizarParagrafoInsercaoAnexo_(body);
+  if (!ponto) return { doc: doc, inserido: false, meta: meta };
+
+  limparTabelasAnexoExistentes_(body, ponto);
 
   var indice = ponto.indiceParagrafo;
-  indice = removerTabelasAnexoAposParagrafo_(body, indice);
   var linhasTabela = montarMatrizAnexoComposicao_(anexo);
+  meta.linhasInseridas = contarLinhasDadosNaMatrizAnexo_(linhasTabela);
   body.insertTable(indice + 1, linhasTabela);
 
   var docId = doc.getId();
@@ -1231,12 +1343,16 @@ function inserirAnexoComposicaoDebitosNoDoc_(anexo, doc) {
   doc.saveAndClose();
   aplicarMesclagemAnexoComposicaoViaApi_(docId, numLinhas, numColunas, comTitulo);
   doc = DocumentApp.openById(docId);
-  var tabela = encontrarUltimaTabelaNoCorpo_(doc.getBody());
-  if (tabela) formatarTabelaAnexoComposicao_(tabela);
+  var tabela = encontrarTabelaAnexoInserida_(doc.getBody(), indice);
+  if (tabela) {
+    formatarTabelaAnexoComposicao_(tabela);
+    aplicarNegritoSomenteLinhaTotalAnexo_(tabela);
+  }
   doc.saveAndClose();
   aplicarEstiloVisualAnexoViaApi_(docId);
   doc = DocumentApp.openById(docId);
-  return { doc: doc, inserido: true };
+  meta.inserido = true;
+  return { doc: doc, inserido: true, meta: meta };
 }
 
 function removerMarcadorAnexoDoDocumento_(found) {
@@ -1283,9 +1399,10 @@ function encontrarTabelaAnexoModelo_(body, ponto) {
 function tabelaAnexoModeloValida_(tabela) {
   try {
     if (tabela.getNumRows() < 3) return false;
-    if (tabela.getRow(0).getNumCells() < COLUNAS_ANEXO_.length) return false;
     var idxCab = indiceLinhaCabecalhoColunasAnexoDocumentApp_(tabela);
-    return primeiraCelulaEhCabecalhoColunasAnexo_(tabela.getRow(idxCab).getCell(0).getText());
+    var linhaCab = tabela.getRow(idxCab);
+    if (linhaCab.getNumCells() < COLUNAS_ANEXO_.length) return false;
+    return primeiraCelulaEhCabecalhoColunasAnexo_(linhaCab.getCell(0).getText());
   } catch (err) {
     return false;
   }
@@ -1298,11 +1415,42 @@ function setTextoCelulaAnexo_(celula, texto) {
   edit.setText(t);
 }
 
+function limparLinhaTabelaAnexo_(row) {
+  var numCells = row.getNumCells();
+  for (var c = 0; c < numCells; c++) {
+    setTextoCelulaAnexo_(row.getCell(c), "");
+  }
+}
+
 function preencherLinhaTabelaAnexo_(row, valores) {
+  limparLinhaTabelaAnexo_(row);
   var numCells = row.getNumCells();
   for (var c = 0; c < numCells && c < valores.length; c++) {
     setTextoCelulaAnexo_(row.getCell(c), valores[c]);
   }
+}
+
+/** Confere se cada linha de dados do payload foi escrita na tabela (evita exemplo antigo + só Total atualizado). */
+function anexoLinhasDadosConferemTodas_(tabela, idxFirstData, linhasDados) {
+  if (!linhasDados || !linhasDados.length) return true;
+  for (var i = 0; i < linhasDados.length; i++) {
+    var linha = linhasDados[i] || [];
+    var esperadoVenc = String(linha[0] || "").trim();
+    var esperadoDesc = String(linha[3] || "").trim();
+    if (!esperadoVenc && !esperadoDesc) continue;
+    try {
+      var row = tabela.getRow(idxFirstData + i);
+      var obtidoVenc = String(row.getCell(0).getText() || "").trim();
+      if (esperadoVenc && obtidoVenc !== esperadoVenc) return false;
+      if (esperadoDesc && row.getNumCells() > 3) {
+        var obtidoDesc = String(row.getCell(3).getText() || "").trim();
+        if (obtidoDesc !== esperadoDesc) return false;
+      }
+    } catch (e) {
+      return false;
+    }
+  }
+  return true;
 }
 
 function preencherLinhaTotalAnexo_(row, totalRow) {
@@ -1383,6 +1531,9 @@ function preencherTabelaAnexoModelo_(tabela, anexo) {
       preencherLinhaTabelaAnexo_(tabela.getRow(idxFirstData + i), linhasDados[i]);
     }
     preencherLinhaTotalAnexo_(tabela.getRow(tabela.getNumRows() - 1), linhaTotal);
+    if (!anexoLinhasDadosConferemTodas_(tabela, idxFirstData, linhasDados)) {
+      return "recriar";
+    }
     return "ok";
   } catch (err) {
     Logger.log("preencherTabelaAnexoModelo_: " + (err && err.message ? err.message : err));

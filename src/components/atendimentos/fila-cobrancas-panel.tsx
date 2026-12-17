@@ -59,7 +59,7 @@ function FilaCobrancasOperacaoPanel({
   const { toast } = useToast();
   const { user } = useAuth();
   const cadastros = useCadastros();
-  const { refetch } = useCadastrosStatus();
+  const { refetch, sincronizarAposNegociacao } = useCadastrosStatus();
   const { visao, copy } = useVisaoAtendimentosOperacao();
   const { permissoes, pode } = usePermissao();
   const podeImportar = pode("importacoes", "criar");
@@ -144,8 +144,8 @@ function FilaCobrancasOperacaoPanel({
     }
   }, [carregando, destaqueUnidadeId, itens, router, searchParams]);
 
-  const recarregar = useCallback(async () => {
-    setCarregando(true);
+  const recarregar = useCallback(async (opcoes?: { silencioso?: boolean }) => {
+    if (!opcoes?.silencioso) setCarregando(true);
     setErro("");
     try {
       const params = new URLSearchParams();
@@ -272,7 +272,7 @@ function FilaCobrancasOperacaoPanel({
         onEncaminharJuridico={podeJuridicoFila ? abrirJuridico : undefined}
         onConcluirRetorno={podeEditarAtendimento ? solicitarConcluirRetorno : undefined}
         onRegistrarCompleto={podeRegistrarPalitagemNaFila(permissoes) ? registrarAtendimento : undefined}
-        onSalvoAtendimento={() => void recarregar()}
+        onSalvoAtendimento={() => void recarregar({ silencioso: true })}
       />
 
       <HistoricoUnidadeSheet
@@ -291,9 +291,9 @@ function FilaCobrancasOperacaoPanel({
         tituloCondominio={propostaContexto?.condominio}
         debitoIdsIniciais={propostaContexto?.debitoIds ?? null}
         onClose={() => setPropostaContexto(null)}
-        onSalvo={async () => {
-          await refetch();
-          void recarregar();
+        onSalvo={() => {
+          void recarregar({ silencioso: true });
+          void sincronizarAposNegociacao();
         }}
       />
       <EncaminhamentoJuridicoSheet

@@ -71,8 +71,23 @@ describe("escopo de listagem de negociações para atendente autor", () => {
     assert.equal(ids.has(10), true);
   });
 
+  test("sem propostas no cadastros não expande escopo do autor (ex.: loadCadastrosForScope)", () => {
+    const base = cadastrosBase();
+    base.propostasNegociacao = [];
+    const ids = unidadeIdsEscopoListagemNegociacoes(base, atendenteId, permAtendente);
+    assert.equal(ids.has(10), false);
+  });
+
   test("não expande escopo para advogado", () => {
     const base = cadastrosBase();
+    base.usuarios.push({
+      id: 5,
+      nome: "Dr. Teste",
+      cargoId: 3,
+      email: "",
+      avatar: "",
+      status: "Ativo",
+    });
     const ids = unidadeIdsEscopoListagemNegociacoes(base, 5, permAdvogado);
     assert.equal(ids.has(10), false);
   });

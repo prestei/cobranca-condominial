@@ -22,13 +22,14 @@ import {
 } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
 import {
-  debitoEmAberto,
+  debitoEmAbertoOperacional,
   formatarData,
   formatarMoeda,
   type Cadastros,
   type PropostaNegociacao,
 } from "@/data/catalogo";
 import { useCadastrosStatus } from "@/context/cadastros-context";
+import { useGarantirDadosOperacionais } from "@/hooks/use-garantir-dados-operacionais";
 import { useEdicaoInlineDebitos } from "@/hooks/use-edicao-inline-debitos";
 import { usePermissao } from "@/hooks/use-permissao";
 import { aplicarMascaraMoedaPtBr } from "@/lib/moeda-input";
@@ -64,12 +65,13 @@ export function PropostaEdicaoSheet({
   onSalvo,
 }: Props) {
   const formId = useId();
-  const { refetch } = useCadastrosStatus();
+  const { mesclarPropostaNegociacaoLocal, sincronizarAposNegociacao } = useCadastrosStatus();
   const { toast } = useToast();
   const { permissoes } = usePermissao();
   const podeConfirmarAcordo = podeDecidirStatusProposta(permissoes, "Aceita");
   const podeRecusarProposta = podeDecidirStatusProposta(permissoes, "Recusada");
   const podeCancelarProposta = podeDecidirStatusProposta(permissoes, "Cancelada");
+  useGarantirDadosOperacionais("debitos");
 
   const [valorProposto, setValorProposto] = useState("");
   const [valorEntrada, setValorEntrada] = useState("");
@@ -87,12 +89,22 @@ export function PropostaEdicaoSheet({
   const debitosSelecionaveis = useMemo(() => {
     if (!proposta) return [];
     const daUnidade = cadastros.debitos.filter((item) => item.unidadeId === proposta.unidadeId);
+    const idsVinculados = new Set(proposta.debitoIds ?? []);
+    const vinculadosNaUnidade = daUnidade.filter((item) => idsVinculados.has(item.id));
     if (proposta.status === "Aceita") {
-      const vinculados = new Set(proposta.debitoIds ?? []);
-      const lista = daUnidade.filter((item) => vinculados.has(item.id));
-      return lista.length > 0 ? lista : daUnidade.filter(debitoEmAberto);
+      return vinculadosNaUnidade.length > 0
+        ? vinculadosNaUnidade
+        : daUnidade.filter(debitoEmAbertoOperacional);
     }
-    return daUnidade.filter(debitoEmAberto);
+    const elegiveis = daUnidade.filter(debitoEmAbertoOperacional);
+    const porId = new Map<number, (typeof daUnidade)[number]>();
+    for (const debito of vinculadosNaUnidade) {
+      porId.set(debito.id, debito);
+    }
+    for (const debito of elegiveis) {
+      porId.set(debito.id, debito);
+    }
+    return [...porId.values()];
   }, [cadastros.debitos, proposta]);
 
   const edicaoInlineDebitos = useEdicaoInlineDebitos(debitosSelecionaveis);
@@ -123,9 +135,12 @@ export function PropostaEdicaoSheet({
     setTermosErro("");
     setEntradaErro("");
     setPrimeiroVencimento("");
+    const idsProposta = (proposta.debitoIds ?? []).filter((id) => Number.isFinite(id) && id > 0);
     const permitidos = new Set(debitosSelecionaveis.map((item) => item.id));
-    const vinculados = (proposta.debitoIds ?? []).filter((id) => permitidos.has(id));
-    setDebitoIds(vinculados.length > 0 ? vinculados : [...permitidos]);
+    const vinculados = idsProposta.filter((id) => permitidos.has(id));
+    setDebitoIds(
+      vinculados.length > 0 ? vinculados : idsProposta.length > 0 ? idsProposta : [...permitidos],
+    );
   }, [open, proposta, debitosSelecionaveis, detalhe, cadastros]);
 
   const parcelamentoIndicativo = useMemo(() => {
@@ -181,7 +196,8 @@ export function PropostaEdicaoSheet({
       if (exibirToast) {
         toast({ variant: "success", title: sucesso });
       }
-      void refetch();
+      mesclarPropostaNegociacaoLocal(payload.proposta);
+      void sincronizarAposNegociacao();
       if (fecharAoSalvar) {
         onSalvo?.();
         onOpenChange(false);
@@ -256,8 +272,15 @@ export function PropostaEdicaoSheet({
         setTermosErro("Informe os termos aprovados do acordo.");
         return;
       }
-      const conteudoSalvo = await salvarConteudoProposta({ fecharAoSalvar: false, exibirToast: false });
-      if (!conteudoSalvo) return;
+      const debitosPersistidos = (proposta.debitoIds ?? []).filter((id) => Number.isFinite(id) && id > 0);
+      if (debitosPersistidos.length === 0) {
+        toast({
+          variant: "error",
+          title: "Proposta",
+          description: "A proposta não tem débitos vinculados. Edite a proposta antes de confirmar o acordo.",
+        });
+        return;
+      }
       await patchProposta(
         {
           status: "Aceita",
@@ -469,7 +492,9 @@ export function PropostaEdicaoSheet({
                           onAlternarTodos={alternarTodosDebitos}
                           edicaoInline={edicaoInlineDebitos}
                           podeMarcarDebito={(debito) =>
-                            proposta.status === "Aceita" ? true : debitoEmAberto(debito)
+                            proposta.status === "Aceita"
+                              ? true
+                              : debitoEmAbertoOperacional(debito)
                           }
                           layout="responsivo"
                         />

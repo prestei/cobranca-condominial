@@ -7,6 +7,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { formatarData, type PropostaNegociacao } from "@/data/catalogo";
+import type { ResumoAcordo } from "@/lib/acordos/resumo";
+import {
+  exibirAvisoMinutaSemParcelasCronograma,
+  MENSAGEM_AVISO_MINUTA_SEM_PARCELAS,
+} from "@/lib/negociacoes/helpers";
 import { identificadorColaboradorPorId } from "@/lib/colaboradores/re";
 import { useCadastros } from "@/context/cadastros-context";
 import { useToast } from "@/components/ui/toast";
@@ -35,7 +40,7 @@ async function concluirEtapaApi(propostaId: number, step: AgreementPipelineManua
     body: JSON.stringify({ step }),
   });
   const payload = (await response.json()) as { error?: string };
-  return { ok: response.ok, error: payload.error };
+  return { ok: response.ok, status: response.status, error: payload.error };
 }
 
 type PendenciaAtualProps = {
@@ -68,6 +73,7 @@ export function AcordoPendenciaAtualAlert({
       const resultado = await concluirEtapaApi(proposta.id, step);
       if (!resultado.ok) {
         toast({ variant: "error", title: "Etapa", description: resultado.error ?? "Não foi possível concluir." });
+        if (resultado.status === 409) onEtapaConcluida?.();
         return;
       }
       toast({ variant: "success", title: "Etapa concluída" });
@@ -125,16 +131,19 @@ export function AcordoPendenciaAtualAlert({
 
 type Props = {
   proposta: PropostaNegociacao;
+  /** Resumo do acordo (parcelas no cronograma) — usado para aviso antes de gerar a minuta. */
+  resumoAcordo?: ResumoAcordo | null;
   podeRegistrar: boolean;
   onChanged?: () => void;
   className?: string;
 };
 
-export function AcordoEtapasBlock({ proposta, podeRegistrar, onChanged, className }: Props) {
+export function AcordoEtapasBlock({ proposta, resumoAcordo, podeRegistrar, onChanged, className }: Props) {
   const cadastros = useCadastros();
   const { toast } = useToast();
   const [salvando, setSalvando] = useState<string | null>(null);
   const progresso = agreementPipelineProgress(proposta);
+  const avisoMinutaSemParcelas = exibirAvisoMinutaSemParcelasCronograma(proposta, resumoAcordo);
 
   async function concluir(step: AgreementPipelineManualStepKey) {
     if (salvando) return;
@@ -143,6 +152,7 @@ export function AcordoEtapasBlock({ proposta, podeRegistrar, onChanged, classNam
       const resultado = await concluirEtapaApi(proposta.id, step);
       if (!resultado.ok) {
         toast({ variant: "error", title: "Etapa", description: resultado.error ?? "Não foi possível concluir." });
+        if (resultado.status === 409) onChanged?.();
         return;
       }
       toast({ variant: "success", title: "Etapa concluída" });
@@ -216,23 +226,30 @@ export function AcordoEtapasBlock({ proposta, podeRegistrar, onChanged, classNam
                     Confirme o acordo nesta proposta para avançar.
                   </p>
                 ) : null}
-                {atual && step.key === "documents_sent" ? (
-                  <div className="mt-sm flex flex-wrap items-center gap-sm">
-                    <MinutaGerarBaixarButton
-                      propostaId={proposta.id}
-                      minutaGoogleDocumentId={proposta.minutaGoogleDocumentId}
-                      disabled={salvando != null}
-                    />
-                    {podeRegistrar ? (
-                      <Button
-                        type="button"
-                        size="sm"
-                        disabled={salvando != null}
-                        onClick={() => void concluir(step.key)}
-                      >
-                        {salvando === step.key ? "Salvando…" : ACAO_ETAPA[step.key]}
-                      </Button>
+                {step.key === "documents_sent" && proposta.status === "Aceita" ? (
+                  <div className="mt-sm flex min-w-0 flex-col gap-sm">
+                    {avisoMinutaSemParcelas ? (
+                      <Alert variant="warning" title="Cronograma sem parcelas">
+                        {MENSAGEM_AVISO_MINUTA_SEM_PARCELAS}
+                      </Alert>
                     ) : null}
+                    <div className="flex flex-wrap items-center gap-sm">
+                      <MinutaGerarBaixarButton
+                        propostaId={proposta.id}
+                        minutaGoogleDocumentId={proposta.minutaGoogleDocumentId}
+                        disabled={salvando != null}
+                      />
+                      {atual && podeRegistrar ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={salvando != null}
+                          onClick={() => void concluir(step.key)}
+                        >
+                          {salvando === step.key ? "Salvando…" : ACAO_ETAPA[step.key]}
+                        </Button>
+                      ) : null}
+                    </div>
                   </div>
                 ) : null}
                 {atual && isAgreementPipelineManualStep(step.key) && step.key !== "documents_sent" && podeRegistrar ? (

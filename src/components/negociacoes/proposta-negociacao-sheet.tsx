@@ -41,7 +41,12 @@ import { useCadastros, useCadastrosStatus } from "@/context/cadastros-context";
 import { useEdicaoInlineDebitos } from "@/hooks/use-edicao-inline-debitos";
 import { useGarantirDadosOperacionais } from "@/hooks/use-garantir-dados-operacionais";
 import { usePermissao } from "@/hooks/use-permissao";
-import { montarResumoCamposProposta } from "@/lib/negociacoes/helpers";
+import {
+  montarResumoCamposProposta,
+  resumoAcordoPropostaEmCadastros,
+  rotuloStatusExibicaoPropostaNegociacao,
+  variantBadgeStatusPropostaNegociacao,
+} from "@/lib/negociacoes/helpers";
 import {
   mensagemBloqueioNovaProposta,
   propostaBloqueandoNovaNaUnidade,
@@ -65,13 +70,6 @@ type Props = {
   onSalvo?: () => void;
 };
 
-const badgeStatus: Record<string, "success" | "secondary" | "error" | "neutral"> = {
-  "Em análise": "secondary",
-  Aceita: "success",
-  Recusada: "error",
-  Cancelada: "neutral",
-};
-
 export function PropostaNegociacaoSheet({
   unidadeId,
   condominioId,
@@ -83,7 +81,7 @@ export function PropostaNegociacaoSheet({
 }: Props) {
   useGarantirDadosOperacionais("debitos", "negociacoes");
   const cadastros = useCadastros();
-  const { refetch } = useCadastrosStatus();
+  const { mesclarPropostaNegociacaoLocal, sincronizarAposNegociacao } = useCadastrosStatus();
   const formId = useId();
   const { toast } = useToast();
   const { pode } = usePermissao();
@@ -276,7 +274,8 @@ export function PropostaNegociacaoSheet({
         toast({ variant: "error", title: "Não foi possível salvar", description: payload.error });
         return;
       }
-      void refetch();
+      mesclarPropostaNegociacaoLocal(payload.proposta);
+      void sincronizarAposNegociacao();
       toast({
         variant: "success",
         title: "Proposta registrada",
@@ -337,13 +336,16 @@ export function PropostaNegociacaoSheet({
               <ul className="mt-sm flex flex-col gap-sm">
                 {propostas.map((item) => {
                   const resumo = montarResumoCamposProposta(item, cadastros);
+                  const resumoAcordo = resumoAcordoPropostaEmCadastros(item, cadastros);
                   return (
                   <li
                     key={item.id}
                     className="flex flex-col gap-sm rounded-md border border-border-subtle bg-surface px-md py-sm"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-sm">
-                      <Badge variant={badgeStatus[item.status] ?? "secondary"}>{item.status}</Badge>
+                      <Badge variant={variantBadgeStatusPropostaNegociacao(item, resumoAcordo)}>
+                        {rotuloStatusExibicaoPropostaNegociacao(item, resumoAcordo)}
+                      </Badge>
                       <time className="text-body-sm tabular-nums text-on-surface-variant" dateTime={item.criadoEm}>
                         {formatarData(item.criadoEm)}
                       </time>

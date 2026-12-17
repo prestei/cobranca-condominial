@@ -147,7 +147,7 @@ export async function executarConfirmacaoImportacaoTransacional<TPayload, TConte
       input.linhasIgnoradas,
     );
 
-    adapter.finalizarPersistencia(contexto, { userId, origem, arquivo, ...meta });
+    await Promise.resolve(adapter.finalizarPersistencia(contexto, { userId, origem, arquivo, ...meta }));
 
     const relatorioFinal = {
       ...relatorio,

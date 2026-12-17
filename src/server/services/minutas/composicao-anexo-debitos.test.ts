@@ -4,6 +4,7 @@ import { type Cadastros, type Debito, type PropostaNegociacao } from "@/data/cat
 import {
   COLUNAS_ANEXO_COMPOSICAO_DEBITOS,
   montarAnexoComposicaoDebitos,
+  resolverDebitoIdsVinculadosProposta,
 } from "@/lib/minutas/composicao-anexo-debitos";
 
 function debitoBase(partial: Partial<Debito> & Pick<Debito, "id">): Debito {
@@ -91,6 +92,37 @@ describe("montarAnexoComposicaoDebitos", () => {
     assert.equal(anexo.linhas[1]?.comp, "11/2026");
     assert.equal(anexo.linhas[1]?.vencimento, "09/11/26");
     assert.equal(anexo.totais.total, "598,60");
+  });
+
+  test("resolve ids do JSON antes da tabela de vínculo", () => {
+    assert.deepEqual(resolverDebitoIdsVinculadosProposta({ debitoIds: [3, 1] }, [9, 2]), [3, 1]);
+    assert.deepEqual(resolverDebitoIdsVinculadosProposta({ debitoIds: [] }, [9, 2]), [9, 2]);
+  });
+
+  test("com ids efetivos, não inclui outros débitos em aberto da unidade", () => {
+    const anexo = montarAnexoComposicaoDebitos(
+      { unidadeId: 1, debitoIds: [] } as PropostaNegociacao,
+      {
+        debitos: [
+          debitoBase({ id: 1 }),
+          debitoBase({
+            id: 2,
+            dataVencimento: "2026-11-09",
+            referencia: "11/2026",
+            valorOriginal: "100.00",
+            juros: "0.00",
+            multa: "0.00",
+            correcao: "0.00",
+            honorarios: "0.00",
+          }),
+        ],
+      } as Cadastros,
+      "Unidade",
+      undefined,
+      [1],
+    );
+    assert.equal(anexo.linhas.length, 1);
+    assert.equal(anexo.totais.total, "325,78");
   });
 
   test("usa só os débitos selecionados na proposta", () => {
