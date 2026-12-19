@@ -1,6 +1,6 @@
 # Deploy
 
-Um único arquivo Python: **`deploy/vps.py`**.
+Entrypoint local: **`deploy/vps.py`**. Na VPS, `remote` executa **`deploy/remote.sh`**.
 
 ## No seu PC
 
@@ -25,6 +25,6 @@ python3 deploy/vps.py remote deploy
 python3 deploy/vps.py remote git-sync
 ```
 
-O passo `remote` executa o bash embutido no mesmo `vps.py` (bootstrap, migrate, build, units systemd em `/etc/systemd/system/`).
+O passo `remote` executa `deploy/remote.sh` (bootstrap, migrate, build em `.next-candidate` com app no ar, cutover só se build e healthcheck ok, units systemd em `/etc/systemd/system/`).
 
 Seed do banco: `npx prisma db seed` (ver `prisma/seed.ts`).

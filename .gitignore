@@ -3,6 +3,13 @@ data/legal-documents/
 
 node_modules/
 .next/
+.deploy-cache/
+.next-deploy-backup/
+.next-candidate/
+.deploy-modules-staging/
+node_modules.runtime/
+node_modules.previous/
+.next-cache-keep/
 .env
 .env.local
 .env.*.local

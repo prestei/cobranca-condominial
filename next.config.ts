@@ -12,6 +12,8 @@ function allowedDevOriginsFromEnv(): string[] | undefined {
 }
 
 const nextConfig: NextConfig = {
+  // Deploy na VPS: build em pasta separada (NEXT_DIST_DIR) enquanto produção segue em .next
+  distDir: process.env.NEXT_DIST_DIR?.trim() || ".next",
   allowedDevOrigins: allowedDevOriginsFromEnv(),
   // Débito TypeScript pré-existente no repositório; não bloqueia o artefato de produção.
   // Remover quando a suíte tipada estiver limpa.
