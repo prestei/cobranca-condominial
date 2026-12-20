@@ -371,6 +371,12 @@
       "@/lib/moeda-input/*": [
         "./src/shared/lib/moeda-input/*"
       ],
+      "@/lib/data-input": [
+        "./src/shared/lib/data-input"
+      ],
+      "@/lib/data-input/*": [
+        "./src/shared/lib/data-input/*"
+      ],
       "@/lib/cep": [
         "./src/shared/lib/cep"
       ],

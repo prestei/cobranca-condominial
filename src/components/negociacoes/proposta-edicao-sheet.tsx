@@ -5,6 +5,7 @@ import { Building2, DoorOpen, FileText, Handshake, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { DebitosSelecaoInadimplencia } from "@/components/debitos/debitos-selecao-inadimplencia";
+import { DateInput } from "@/components/ui/date-input";
 import { FormField, Input, Textarea } from "@/components/ui/input";
 import {
   Sheet,
@@ -349,10 +350,9 @@ export function PropostaEdicaoSheet({
                   {podeConfirmarAcordo ? (
                     <>
                       <FormField label="1º vencimento do cronograma (opcional)">
-                        <Input
-                          type="date"
+                        <DateInput
                           value={primeiroVencimento}
-                          onChange={(event) => setPrimeiroVencimento(event.target.value)}
+                          onChange={setPrimeiroVencimento}
                         />
                       </FormField>
                       <FormField
@@ -368,7 +368,7 @@ export function PropostaEdicaoSheet({
                             setTermos(event.target.value);
                             if (event.target.value.trim()) setTermosErro("");
                           }}
-                          rows={12}
+                          rows={14}
                           aria-invalid={termosErro ? true : undefined}
                         />
                       </FormField>

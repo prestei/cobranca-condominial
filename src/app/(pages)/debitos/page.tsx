@@ -61,6 +61,7 @@ import { FilterBar } from "@/components/ui/filter-bar";
 import { FiltrosSection } from "@/components/ui/filtros-section";
 import { FormSteps } from "@/components/ui/form-steps";
 import { Icon } from "@/components/ui/icon";
+import { DateInput } from "@/components/ui/date-input";
 import { FormField, Input, Select, Textarea } from "@/components/ui/input";
 import { PAGE_SIZE, Pagination } from "@/components/ui/pagination";
 import { PageContent, PageHeader } from "@/components/layout/page-header";
@@ -1792,13 +1793,11 @@ function DebitosPage() {
                 <>
                   <div className={gradeFormularioDupla}>
                     <FormField label="Vencimento" htmlFor={`${formId}-vencimento`} required error={errors.dataVencimento}>
-                      <Input
+                      <DateInput
                         id={`${formId}-vencimento`}
-                        icon={Calendar}
-                        type="date"
                         value={form.dataVencimento}
                         invalid={Boolean(errors.dataVencimento)}
-                        onChange={(event) => setForm((current) => ({ ...current, dataVencimento: event.target.value }))}
+                        onChange={(dataVencimento) => setForm((current) => ({ ...current, dataVencimento }))}
                       />
                     </FormField>
                     <FormField label="Situação" htmlFor={`${formId}-status`} required error={errors.status}>
@@ -2019,13 +2018,11 @@ function DebitosPage() {
                       required={form.status === "Pago"}
                       error={errors.dataPagamento}
                     >
-                      <Input
+                      <DateInput
                         id={`${formId}-pagamento`}
-                        icon={Calendar}
-                        type="date"
                         value={form.dataPagamento}
                         invalid={Boolean(errors.dataPagamento)}
-                        onChange={(event) => setForm((current) => ({ ...current, dataPagamento: event.target.value }))}
+                        onChange={(dataPagamento) => setForm((current) => ({ ...current, dataPagamento }))}
                       />
                     </FormField>
                     <FormField

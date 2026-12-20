@@ -12,6 +12,10 @@ import {
 } from "../src/server/services/permissions/seeds";
 import { extrairIdGoogleDocumento } from "../src/server/services/minutas/google-document";
 import { MINUTA_PADRAO_FABRICA_ID } from "../src/server/services/minutas/ids";
+import {
+  CHAVE_APP_SETTING_DISTRIBUICAO_AUTOMATICA,
+  CONFIG_DISTRIBUICAO_AUTOMATICA_PADRAO,
+} from "../src/server/services/distribution/automatic-config";
 
 const prisma = new PrismaClient();
 
@@ -152,6 +156,17 @@ async function main() {
       },
     });
   }
+
+  await prisma.configuracao_app.upsert({
+    where: { chave: CHAVE_APP_SETTING_DISTRIBUICAO_AUTOMATICA },
+    create: {
+      chave: CHAVE_APP_SETTING_DISTRIBUICAO_AUTOMATICA,
+      valor: CONFIG_DISTRIBUICAO_AUTOMATICA_PADRAO,
+    },
+    update: {
+      valor: CONFIG_DISTRIBUICAO_AUTOMATICA_PADRAO,
+    },
+  });
 
   await prisma.acordo_modelo_minuta.upsert({
     where: { id: MINUTA_PADRAO_FABRICA_ID },

@@ -14,8 +14,11 @@ export async function GET() {
     return Response.json({ templates: [], integracaoConfigurada: false });
   }
 
+  const url = new URL(request.url);
+  const connectionId = url.searchParams.get("connectionId")?.trim() || undefined;
+
   try {
-    const templates = await listarTemplatesIntegracaoWhatsapp();
+    const templates = await listarTemplatesIntegracaoWhatsapp({ connectionId });
     return Response.json({ templates, integracaoConfigurada: true });
   } catch {
     return Response.json({ templates: [], integracaoConfigurada: true, erro: "falha_listagem" });

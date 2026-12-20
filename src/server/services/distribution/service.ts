@@ -385,7 +385,7 @@ async function executarDistribuicaoAutomaticaCore(
 
   const carteiras = opcoes.escopoGlobal
     ? listarCarteiraGlobalPorRe()
-    : listarCarteiraPorRe(opcoes.escopoUserId ?? atribuidoPorId);
+    : await listarCarteiraPorRe(opcoes.escopoUserId ?? atribuidoPorId);
   const contagemUnidades = new Map<number, number>(carteiras.map((item) => [item.atendenteId, item.totalUnidades]));
   const contagemVolume = opcoes.escopoGlobal
     ? montarVolumeInadimplenciaGlobalPorRe()

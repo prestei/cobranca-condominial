@@ -14,6 +14,22 @@ import {
 
 export const CHAVE_APP_SETTING_DISPARO_WHATSAPP = "disparo_whatsapp";
 
+/** Conexão legada do assistente (sem `connection_id` na API). */
+export const CHAVE_CONEXAO_PADRAO_DISPARO_WHATSAPP = "__default__";
+
+export function chaveConexaoConfigDisparoWhatsapp(connectionId: string | undefined | null) {
+  const id = connectionId?.trim();
+  if (!id || id === "legacy") return CHAVE_CONEXAO_PADRAO_DISPARO_WHATSAPP;
+  return id;
+}
+
+/** `__default__` → `undefined` para chamadas ao assistente. */
+export function connectionIdApiDisparoWhatsapp(chaveConexao: string) {
+  const chave = chaveConexao.trim();
+  if (!chave || chave === CHAVE_CONEXAO_PADRAO_DISPARO_WHATSAPP) return undefined;
+  return chave;
+}
+
 export {
   CATALOGO_PROCESSOS_DISPARO_WHATSAPP,
   MENSAGEM_MODELO_DISPARO_COBRANCA_PRAZO,
@@ -41,6 +57,10 @@ export type DisparoWhatsappConfig = {
   conexoesPorCondominio: Record<string, string>;
   processoMensagemAtivo: string;
   mensagensPorProcesso: Record<string, MensagemDisparoProcesso>;
+  /** Connection id (ou `__default__`) → mensagens por processo. */
+  mensagensPorConexao: Record<string, Record<string, MensagemDisparoProcesso>>;
+  variaveisOrdemPorConexao: Record<string, string[]>;
+  languageCodePorConexao: Record<string, string>;
 };
 
 function mensagemProcessoPadrao(): MensagemDisparoProcesso {
@@ -92,7 +112,91 @@ export function configPadraoDisparoWhatsapp(): DisparoWhatsappConfig {
     conexoesPorCondominio: {},
     processoMensagemAtivo: PROCESSO_DISPARO_USADO_NA_FILA,
     mensagensPorProcesso: mensagensPorProcessoIniciais(),
+    mensagensPorConexao: {},
+    variaveisOrdemPorConexao: {},
+    languageCodePorConexao: {},
   };
+}
+
+function parseMapaStringArray(raw: unknown): Record<string, string[]> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const out: Record<string, string[]> = {};
+  for (const [chave, valor] of Object.entries(raw as Record<string, unknown>)) {
+    const id = chaveConexaoConfigDisparoWhatsapp(chave);
+    if (!Array.isArray(valor)) continue;
+    const lista = valor.map((item) => String(item).trim()).filter(Boolean);
+    if (lista.length > 0) out[id] = lista;
+  }
+  return out;
+}
+
+function parseMapaLanguageCode(raw: unknown): Record<string, string> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const out: Record<string, string> = {};
+  for (const [chave, valor] of Object.entries(raw as Record<string, unknown>)) {
+    const id = chaveConexaoConfigDisparoWhatsapp(chave);
+    const lang = typeof valor === "string" ? valor.trim() : "";
+    if (lang) out[id] = lang;
+  }
+  return out;
+}
+
+function clonarMensagensPorProcesso(mapa: Record<string, MensagemDisparoProcesso>) {
+  return Object.fromEntries(
+    Object.entries(mapa).map(([chave, valor]) => [chave, { ...valor }]),
+  ) as Record<string, MensagemDisparoProcesso>;
+}
+
+function parseMensagensPorConexao(
+  raw: unknown,
+  legado: Pick<DisparoWhatsappConfig, "mensagem" | "templateName">,
+  mensagensPorProcesso: Record<string, MensagemDisparoProcesso>,
+): Record<string, Record<string, MensagemDisparoProcesso>> {
+  const baseProcessos = garantirCatalogoMensagensDisparo(mensagensPorProcesso);
+  const resultado: Record<string, Record<string, MensagemDisparoProcesso>> = {};
+
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+    for (const [chave, valor] of Object.entries(raw as Record<string, unknown>)) {
+      const connectionKey = chaveConexaoConfigDisparoWhatsapp(chave);
+      if (!valor || typeof valor !== "object" || Array.isArray(valor)) continue;
+      const processos: Record<string, MensagemDisparoProcesso> = { ...baseProcessos };
+      for (const [processoId, procRaw] of Object.entries(valor as Record<string, unknown>)) {
+        if (!processoId.trim()) continue;
+        processos[processoId] = parseMensagemProcesso(
+          procRaw,
+          processos[processoId] ?? mensagemProcessoPadrao(),
+        );
+      }
+      resultado[connectionKey] = garantirCatalogoMensagensDisparo(processos);
+    }
+  }
+
+  if (Object.keys(resultado).length === 0) {
+    resultado[CHAVE_CONEXAO_PADRAO_DISPARO_WHATSAPP] = clonarMensagensPorProcesso(baseProcessos);
+  }
+
+  if (!resultado[CHAVE_CONEXAO_PADRAO_DISPARO_WHATSAPP]) {
+    resultado[CHAVE_CONEXAO_PADRAO_DISPARO_WHATSAPP] = clonarMensagensPorProcesso(baseProcessos);
+  }
+
+  return resultado;
+}
+
+function garantirMensagensPorConexao(config: DisparoWhatsappConfig): DisparoWhatsappConfig {
+  const mensagensPorConexao = parseMensagensPorConexao(
+    config.mensagensPorConexao,
+    { mensagem: config.mensagem, templateName: config.templateName },
+    config.mensagensPorProcesso,
+  );
+  const variaveisOrdemPorConexao = { ...config.variaveisOrdemPorConexao };
+  if (!variaveisOrdemPorConexao[CHAVE_CONEXAO_PADRAO_DISPARO_WHATSAPP]?.length) {
+    variaveisOrdemPorConexao[CHAVE_CONEXAO_PADRAO_DISPARO_WHATSAPP] = [...config.variaveisOrdem];
+  }
+  const languageCodePorConexao = { ...config.languageCodePorConexao };
+  if (!languageCodePorConexao[CHAVE_CONEXAO_PADRAO_DISPARO_WHATSAPP]) {
+    languageCodePorConexao[CHAVE_CONEXAO_PADRAO_DISPARO_WHATSAPP] = config.languageCode;
+  }
+  return { ...config, mensagensPorConexao, variaveisOrdemPorConexao, languageCodePorConexao };
 }
 
 function parseCondominiosAtivos(raw: unknown): number[] {
@@ -128,14 +232,16 @@ export function normalizarDisparoWhatsappConfig(config: DisparoWhatsappConfig): 
     const connectionId = conexoesPorCondominio[String(id)];
     if (connectionId) conexoesFiltradas[String(id)] = connectionId;
   }
-  const preparado = sincronizarCamposLegadoMensagem({
-    ...config,
-    condominiosAtivos,
-    conexoesPorCondominio: conexoesFiltradas,
-    ativo: condominiosAtivos.length > 0,
-    languageCode: config.languageCode.trim() || "pt_BR",
-    variaveisOrdem: normalizarVariaveisOrdem(config.variaveisOrdem),
-  });
+  const preparado = garantirMensagensPorConexao(
+    sincronizarCamposLegadoMensagem({
+      ...config,
+      condominiosAtivos,
+      conexoesPorCondominio: conexoesFiltradas,
+      ativo: condominiosAtivos.length > 0,
+      languageCode: config.languageCode.trim() || "pt_BR",
+      variaveisOrdem: normalizarVariaveisOrdem(config.variaveisOrdem),
+    }),
+  );
   return parseDisparoWhatsappConfig(preparado);
 }
 
@@ -223,17 +329,114 @@ export function definirMensagemProcessoDisparo(
   processoId: string,
   patch: Partial<MensagemDisparoProcesso>,
 ): DisparoWhatsappConfig {
+  return definirMensagemDisparoParaConexao(
+    config,
+    CHAVE_CONEXAO_PADRAO_DISPARO_WHATSAPP,
+    processoId,
+    patch,
+  );
+}
+
+export function obterMensagemDisparoParaConexao(
+  config: DisparoWhatsappConfig,
+  connectionId: string | undefined | null,
+  processoId = PROCESSO_DISPARO_COBRANCA_PRAZO,
+): MensagemDisparoProcesso {
   const id = processoId.trim() || PROCESSO_DISPARO_COBRANCA_PRAZO;
-  const atual = obterMensagemProcessoDisparo(config, id);
+  const chave = chaveConexaoConfigDisparoWhatsapp(connectionId);
+  const cfg = garantirMensagensPorConexao(config);
+  const direto = cfg.mensagensPorConexao[chave]?.[id];
+  if (direto && (direto.mensagem.trim() || direto.templateName.trim())) return direto;
+  if (chave !== CHAVE_CONEXAO_PADRAO_DISPARO_WHATSAPP) {
+    const padrao = cfg.mensagensPorConexao[CHAVE_CONEXAO_PADRAO_DISPARO_WHATSAPP]?.[id];
+    if (padrao && (padrao.mensagem.trim() || padrao.templateName.trim())) return padrao;
+  }
+  return obterMensagemProcessoDisparo(cfg, id);
+}
+
+export function obterVariaveisOrdemDisparoParaConexao(
+  config: DisparoWhatsappConfig,
+  connectionId: string | undefined | null,
+): string[] {
+  const cfg = garantirMensagensPorConexao(config);
+  const chave = chaveConexaoConfigDisparoWhatsapp(connectionId);
+  const ordem =
+    cfg.variaveisOrdemPorConexao[chave] ??
+    (chave !== CHAVE_CONEXAO_PADRAO_DISPARO_WHATSAPP
+      ? cfg.variaveisOrdemPorConexao[CHAVE_CONEXAO_PADRAO_DISPARO_WHATSAPP]
+      : undefined) ??
+    cfg.variaveisOrdem;
+  return normalizarVariaveisOrdem(ordem);
+}
+
+export function obterLanguageCodeDisparoParaConexao(
+  config: DisparoWhatsappConfig,
+  connectionId: string | undefined | null,
+): string {
+  const cfg = garantirMensagensPorConexao(config);
+  const chave = chaveConexaoConfigDisparoWhatsapp(connectionId);
+  return (
+    cfg.languageCodePorConexao[chave]?.trim() ||
+    (chave !== CHAVE_CONEXAO_PADRAO_DISPARO_WHATSAPP
+      ? cfg.languageCodePorConexao[CHAVE_CONEXAO_PADRAO_DISPARO_WHATSAPP]?.trim()
+      : "") ||
+    cfg.languageCode.trim() ||
+    "pt_BR"
+  );
+}
+
+export function definirMensagemDisparoParaConexao(
+  config: DisparoWhatsappConfig,
+  connectionKey: string,
+  processoId: string,
+  patch: Partial<MensagemDisparoProcesso>,
+  opcoes?: { variaveisOrdem?: string[]; languageCode?: string },
+): DisparoWhatsappConfig {
+  const chave = chaveConexaoConfigDisparoWhatsapp(connectionKey);
+  const id = processoId.trim() || PROCESSO_DISPARO_COBRANCA_PRAZO;
+  const cfg = garantirMensagensPorConexao(config);
+  const processosAtuais =
+    cfg.mensagensPorConexao[chave] ?? clonarMensagensPorProcesso(cfg.mensagensPorProcesso);
+  const atual = processosAtuais[id] ?? mensagemProcessoPadrao();
   const proxima = { ...atual, ...patch };
-  const mensagensPorProcesso = {
-    ...config.mensagensPorProcesso,
-    [id]: proxima,
+  const mensagensPorConexao = {
+    ...cfg.mensagensPorConexao,
+    [chave]: {
+      ...processosAtuais,
+      [id]: proxima,
+    },
   };
-  return sincronizarCamposLegadoMensagem({
-    ...config,
-    mensagensPorProcesso,
-  });
+
+  let proximo: DisparoWhatsappConfig = {
+    ...cfg,
+    mensagensPorConexao,
+    variaveisOrdemPorConexao: { ...cfg.variaveisOrdemPorConexao },
+    languageCodePorConexao: { ...cfg.languageCodePorConexao },
+  };
+
+  if (opcoes?.variaveisOrdem?.length) {
+    proximo.variaveisOrdemPorConexao[chave] = normalizarVariaveisOrdem(opcoes.variaveisOrdem);
+  }
+  if (opcoes?.languageCode?.trim()) {
+    proximo.languageCodePorConexao[chave] = opcoes.languageCode.trim();
+  }
+
+  if (chave === CHAVE_CONEXAO_PADRAO_DISPARO_WHATSAPP) {
+    proximo = {
+      ...proximo,
+      mensagensPorProcesso: {
+        ...proximo.mensagensPorProcesso,
+        [id]: proxima,
+      },
+      variaveisOrdem:
+        proximo.variaveisOrdemPorConexao[chave] ?? proximo.variaveisOrdem,
+      languageCode:
+        proximo.languageCodePorConexao[chave]?.trim() || proximo.languageCode,
+    };
+    proximo = sincronizarCamposLegadoMensagem(proximo);
+  }
+
+  return proximo;
 }
 
 export { mensagemModeloExibicaoDisparo } from "@/shared/constants/disparo-whatsapp-mensagem";
@@ -269,8 +472,25 @@ export function parseDisparoWhatsappConfig(raw: unknown): DisparoWhatsappConfig 
       mensagem: mensagemLegado,
       templateName: templateLegado,
     }),
+    mensagensPorConexao: {},
+    variaveisOrdemPorConexao: parseMapaStringArray(
+      row.variaveisOrdemPorConexao ?? row.variaveis_ordem_por_conexao,
+    ),
+    languageCodePorConexao: parseMapaLanguageCode(
+      row.languageCodePorConexao ?? row.language_code_por_conexao,
+    ),
   };
-  return sincronizarCamposLegadoMensagem(parsed);
+  const comConexoes = garantirMensagensPorConexao(
+    sincronizarCamposLegadoMensagem({
+      ...parsed,
+      mensagensPorConexao: parseMensagensPorConexao(
+        row.mensagensPorConexao ?? row.mensagens_por_conexao,
+        { mensagem: mensagemLegado, templateName: templateLegado },
+        parsed.mensagensPorProcesso,
+      ),
+    }),
+  );
+  return comConexoes;
 }
 
 let configMemoria: DisparoWhatsappConfig | null = null;

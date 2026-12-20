@@ -28,3 +28,11 @@ python3 deploy/vps.py remote git-sync
 O passo `remote` executa `deploy/remote.sh` (bootstrap, migrate, build em `.next-candidate` com app no ar, cutover só se build e healthcheck ok, units systemd em `/etc/systemd/system/`).
 
 Seed do banco: `npx prisma db seed` (ver `prisma/seed.ts`).
+
+### Planilha semanal (lançamentos mensais)
+
+Na home, o sistema gera e disponibiliza a planilha de negociações. O envio automático por e-mail (toda segunda, 8h, fuso `America/Bahia`) usa:
+
+- `LANCAMENTOS_MENSAIS_EMAIL_TO` — destinatários (vírgula ou ponto-e-vírgula)
+- `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` — envio SMTP
+- `CRON_SECRET` — opcional, para `POST /api/internal/cron/lancamentos-mensais` (`Authorization: Bearer …` ou `?forcar=1` para gerar e enviar na hora)

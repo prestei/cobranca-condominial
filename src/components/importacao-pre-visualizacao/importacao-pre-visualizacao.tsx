@@ -41,6 +41,8 @@ import {
 } from "@/shared/lib/importacao";
 import type { PreviewImportacaoModulo } from "@/shared/types/preview-importacao-modulo";
 import type { PreviewImportacaoDebitos, ResultadoCorrecaoPreviewDebitos } from "@/shared/types/debitos-import-preview";
+import { DateInput } from "@/components/ui/date-input";
+import { DateInput } from "@/components/ui/date-input";
 import { FormField, Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 
@@ -482,11 +484,10 @@ export function ImportacaoPreVisualizacao({
 
       {cabecalho.moduloDestino === "debitos" && onDataBaseChange ? (
         <FormField label="Data-base" htmlFor={dataBaseFieldId} required className="max-w-[200px]">
-          <Input
+          <DateInput
             id={dataBaseFieldId}
-            type="date"
             value={cabecalho.dataBase ?? ""}
-            onChange={(event) => onDataBaseChange(event.target.value)}
+            onChange={onDataBaseChange}
           />
         </FormField>
       ) : null}
