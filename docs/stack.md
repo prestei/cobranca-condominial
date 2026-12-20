@@ -91,19 +91,9 @@ Na VPS: `python3 deploy/vps.py remote deploy` (também `bootstrap`, `git-sync`, 
 
 ### VPS nova (só IP, senha e domínio)
 
-Na VPS você **não configura nada**. No PC, com Ubuntu/Debian limpo na VPS (root + senha SSH):
+Passo a passo em linguagem simples: **[subir-vps.md](subir-vps.md)**.
 
-1. No registrador do domínio: **DNS A** de `@` e `www` → IP da VPS.
-2. Tenha o **`.env` na raiz** preenchido (copie de `.env.example`); o subir envia esse arquivo para a VPS (sem `VPS_*`).
-3. Repo privado: `GITHUB_DEPLOY_TOKEN` no `.env` se precisar.
-4. Rode:
-
-```bash
-python3 deploy/vps.py subir 203.0.113.10 'senha-root' meudominio.com.br
-# ou: npm run vps:subir -- --host 203.0.113.10 --password '…' --domain meudominio.com.br
-```
-
-O script atualiza `VPS_*`/domínio no `.env` local, envia o env para a VPS, instala stack, SSL, build, seed e timer Git. Só preenche no `.env` local o que estiver vazio (`AUTH_SECRET`, `POSTGRES_*`, …). Login: `prisma/seed.ts`.
+Resumo: DNS → `.env` na raiz → `python3 deploy/vps.py subir IP SENHA dominio.com.br` (ou `npm run vps:subir`).
 
 ## PostgreSQL (desenvolvimento)
 
