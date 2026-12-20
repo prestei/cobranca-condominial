@@ -54,6 +54,11 @@ import {
   type ConfigDisparoWhatsappForm,
   type MensagemDisparoSalva,
 } from "@/components/integracao-whatsapp-externa/config-disparo-botao-sheet";
+import { DisparoHistoricoEnvioPainel } from "@/components/integracao-whatsapp-externa/disparo-historico-envio-painel";
+import {
+  DisparoWhatsappVisaoTabs,
+  type DisparoWhatsappVisaoId,
+} from "@/components/integracao-whatsapp-externa/disparo-whatsapp-visao-tabs";
 import {
   CATALOGO_PROCESSOS_DISPARO_WHATSAPP,
   PROCESSO_DISPARO_USADO_NA_FILA,
@@ -513,6 +518,8 @@ export default function DisparosWhatsappPage() {
   const [celulaAtiva, setCelulaAtiva] = useState<string | null>(null);
   const [salvandoAlteracoes, setSalvandoAlteracoes] = useState(false);
   const [condominiosAbertos, setCondominiosAbertos] = useState<Set<string>>(() => new Set());
+  const [visao, setVisao] = useState<DisparoWhatsappVisaoId>("fila");
+  const [historicoVersao, setHistoricoVersao] = useState(0);
 
   const envioEmAndamento = painel?.lote?.status === "enviando";
   const itens = useMemo(
@@ -937,6 +944,7 @@ export default function DisparosWhatsappPage() {
             : `${data.enviados ?? 0} enviada(s), ${data.falhas ?? 0} falha(s).`,
       });
       await carregar();
+      setHistoricoVersao((atual) => atual + 1);
     } catch (error) {
       toast({
         variant: "error",
@@ -964,7 +972,18 @@ export default function DisparosWhatsappPage() {
           }
         />
         <PageContent className="flex flex-col gap-lg">
-          <SkeletonDisparoWhatsapp label="Carregando disparos" />
+          <div className="flex flex-col gap-sm border-b border-border-subtle min-[768px]:flex-row min-[768px]:items-end min-[768px]:justify-between">
+            <DisparoWhatsappVisaoTabs
+              className="min-w-0 w-full flex-1"
+              value={visao}
+              onValueChange={setVisao}
+            />
+          </div>
+          {visao === "fila" ? (
+            <SkeletonDisparoWhatsapp label="Carregando disparos" />
+          ) : (
+            <DisparoHistoricoEnvioPainel ativo atualizarVersao={historicoVersao} />
+          )}
         </PageContent>
       </WorkspaceShell>
     );
@@ -1017,6 +1036,20 @@ export default function DisparosWhatsappPage() {
         }
       />
       <PageContent className="flex flex-col gap-lg">
+        <div className="flex flex-col gap-sm border-b border-border-subtle min-[768px]:flex-row min-[768px]:items-end min-[768px]:justify-between">
+          <DisparoWhatsappVisaoTabs
+            className="min-w-0 w-full flex-1"
+            value={visao}
+            onValueChange={setVisao}
+          />
+        </div>
+
+        {visao === "historico" ? (
+          <DisparoHistoricoEnvioPainel ativo atualizarVersao={historicoVersao} />
+        ) : null}
+
+        {visao === "fila" ? (
+        <>
         <div className="flex flex-wrap items-center justify-between gap-md rounded-xl border border-border-subtle bg-surface-subtle px-md py-sm">
           <div className="flex flex-wrap items-center gap-sm">
             {podeEditar && itens.length > 0 ? (
@@ -1329,6 +1362,8 @@ export default function DisparosWhatsappPage() {
             })}
           </div>
         )}
+        </>
+        ) : null}
 
         <ConfirmDialog
           open={confirmarEnvio}
@@ -1344,7 +1379,7 @@ export default function DisparosWhatsappPage() {
         />
       </PageContent>
 
-      {podeEditar && alteracoesPendentes.length > 0 ? (
+      {visao === "fila" && podeEditar && alteracoesPendentes.length > 0 ? (
         <div
           className="pointer-events-none fixed bottom-[4.25rem] left-1/2 z-[70] w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 min-[480px]:bottom-[3.25rem]"
           role="region"

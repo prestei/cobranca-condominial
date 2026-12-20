@@ -84,6 +84,7 @@ Gateway: `/api/integrations/v1/whatsapp/*` — `src/app/api/integrations/v1/what
 | Método | Path | Permissão |
 |--------|------|-----------|
 | GET | `/api/integracao-whatsapp/disparos` | `disparos_whatsapp.ler` |
+| GET | `/api/integracao-whatsapp/disparos/historico` | `disparos_whatsapp.ler` — últimos envios (`enviado` / `falha`) |
 | PATCH | `/api/integracao-whatsapp/disparos/config` | `disparos_whatsapp.editar` |
 | PATCH | `/api/integracao-whatsapp/disparos/itens` | `disparos_whatsapp.editar` |
 | POST | `/api/integracao-whatsapp/disparos/sincronizar` | `disparos_whatsapp.editar` |
@@ -100,7 +101,7 @@ Gateway: `/api/integrations/v1/whatsapp/*` — `src/app/api/integrations/v1/what
 
 - Disparos: `src/server/services/integracao-whatsapp/`
 - Conexão externa (assistente): `src/server/services/integracao-whatsapp-externa/`, UI `src/components/integracao-whatsapp-externa/`
-- Tabelas: `whatsapp_disparo_lote`, `whatsapp_disparo_item` (Prisma `WhatsappDisparoLote` / `WhatsappDisparoItem`)
+- Tabelas: `whatsapp_disparo_lote`, `whatsapp_disparo_item`, `whatsapp_disparo_envio_registro` (histórico imutável por tentativa — não é apagado ao sincronizar a fila)
 
 ## Erros conhecidos
 

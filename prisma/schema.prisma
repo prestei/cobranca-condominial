@@ -620,7 +620,30 @@ model whatsapp_disparo_lote {
 
   aprovado_por usuario?                 @relation("WhatsappDisparoApprovedBy", fields: [aprovado_por_usuario_id], references: [id])
   itens      whatsapp_disparo_item[]
+  registros_envio whatsapp_disparo_envio_registro[]
 
+}
+
+model whatsapp_disparo_envio_registro {
+  id                 Int      @id @default(autoincrement())
+  chave_idempotencia String?  @db.VarChar(255)
+  item_id            Int?
+  lote_id            Int
+  unidade_id         Int
+  debito_id          Int
+  telefone           String   @db.VarChar(32)
+  situacao           String   @db.VarChar(32)
+  erro               String?  @db.Text
+  registrado_em      DateTime @default(now()) @db.Timestamptz(6)
+  nome_titular       String?  @db.VarChar(255)
+  nome_condominio    String?  @db.VarChar(255)
+  rotulo_unidade     String?  @db.VarChar(64)
+  dias_atraso        Int?
+  referencia_debito  String?  @db.VarChar(64)
+
+  lote whatsapp_disparo_lote @relation(fields: [lote_id], references: [id], onDelete: Cascade)
+
+  @@index([registrado_em(sort: Desc)], map: "whatsapp_disparo_envio_registro_registrado_em_idx")
 }
 
 model whatsapp_disparo_item {

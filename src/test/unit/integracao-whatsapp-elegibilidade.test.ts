@@ -9,6 +9,9 @@ import {
   mensagemDisparoParaCorpoMeta,
   corpoMetaParaMensagemDisparo,
   prepararCorpoMetaDisparo,
+  ordemVariaveisParaCorpoMetaAprovado,
+  rotuloStatusTemplateMetaWhatsapp,
+  rotuloTemplateMetaWhatsappNaLista,
   textoPreviewMensagemDisparoWhatsapp,
   saudacaoHorarioDisparoWhatsapp,
   envolverFormatacaoWhatsappEditor,
@@ -141,14 +144,48 @@ describe("disparo-whatsapp conversão de variáveis no texto", () => {
   it("renumera variáveis do modelo padrão sem lacunas para a Meta", () => {
     const { corpo, ordemUsada } = prepararCorpoMetaDisparo(MENSAGEM_MODELO_DISPARO_COBRANCA_PRAZO);
     const indices = [...corpo.matchAll(/\{\{(\d+)\}\}/g)].map((match) => Number(match[1]));
-    const max = Math.max(...indices);
-    assert.equal(indices.length, max);
+    const unicos = [...new Set(indices)].sort((a, b) => a - b);
+    const max = unicos.at(-1) ?? 0;
+    assert.equal(unicos.length, max);
     assert.ok(max <= ordemUsada.length);
     assert.ok(ordemUsada.length >= 5);
+  });
+
+  it("traduz status de template Meta para rótulo na lista", () => {
+    assert.equal(rotuloStatusTemplateMetaWhatsapp("APPROVED"), "Aprovado");
+    assert.equal(rotuloStatusTemplateMetaWhatsapp("PENDING"), "Em aprovação");
+    assert.equal(
+      rotuloTemplateMetaWhatsappNaLista({ name: "cobranca_prazo_test", status: "APPROVED" }),
+      "cobranca_prazo_test · Aprovado",
+    );
+  });
+
+  it("infere ordem de envio a partir do corpo Meta aprovado (template padrão)", () => {
+    const { corpo, ordemUsada } = prepararCorpoMetaDisparo(MENSAGEM_MODELO_DISPARO_COBRANCA_PRAZO);
+    const inferida = ordemVariaveisParaCorpoMetaAprovado(corpo);
+    assert.deepEqual(inferida, ordemUsada);
+    assert.equal(inferida.length, 5);
   });
 });
 
 describe("config disparo whatsapp app_setting", () => {
+  it("preserva variaveisOrdem curta (template Meta) sem expandir para lista completa", () => {
+    const base = configPadraoDisparoWhatsapp();
+    const config = normalizarDisparoWhatsappConfig({
+      ...base,
+      ativo: true,
+      condominiosAtivos: [1],
+      variaveisOrdem: ["saudacao", "nome_atendente", "condominio", "unidade", "mes_ano_vencimento"],
+    });
+    assert.deepEqual(config.variaveisOrdem, [
+      "saudacao",
+      "nome_atendente",
+      "condominio",
+      "unidade",
+      "mes_ano_vencimento",
+    ]);
+  });
+
   it("normaliza condominiosAtivos e ativo antes de gravar", () => {
     const base = configPadraoDisparoWhatsapp();
     const config = normalizarDisparoWhatsappConfig({

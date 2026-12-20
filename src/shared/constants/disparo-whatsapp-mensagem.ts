@@ -37,6 +37,35 @@ export function statusTemplateMetaWhatsappVinculavelDisparo(status: string) {
   return statusTemplateMetaWhatsappAprovado(valor) || valor === "PENDING";
 }
 
+/** Rótulo em português do status bruto retornado pela Meta / assistente. */
+export function rotuloStatusTemplateMetaWhatsapp(status: string) {
+  const valor = status.trim().toUpperCase();
+  switch (valor) {
+    case "APPROVED":
+    case "ACTIVE":
+      return "Aprovado";
+    case "PENDING":
+      return "Em aprovação";
+    case "IN_APPEAL":
+      return "Em recurso";
+    case "REJECTED":
+      return "Recusado";
+    case "DISABLED":
+      return "Desativado";
+    case "PAUSED":
+      return "Pausado";
+    case "DELETED":
+      return "Excluído";
+    default:
+      return status.trim() || "—";
+  }
+}
+
+export function rotuloTemplateMetaWhatsappNaLista(template: { name: string; status: string }) {
+  const status = rotuloStatusTemplateMetaWhatsapp(template.status);
+  return `${template.name} · ${status}`;
+}
+
 export const PROCESSO_DISPARO_USADO_NA_FILA = PROCESSO_DISPARO_COBRANCA_PRAZO;
 
 export type MensagemStatusDisparoWhatsapp = "aprovada" | "em_aprovacao" | "rascunho" | "recusada";
@@ -213,6 +242,47 @@ export function prepararCorpoMetaDisparo(
 ): { corpo: string; ordemUsada: string[] } {
   const bruto = substituirMarcadoresCorpoMetaBruto(texto, ordem);
   return compactarIndicesCorpoMetaDisparo(bruto, ordem);
+}
+
+function normalizarCorpoMetaComparacao(corpo: string) {
+  return corpo.replace(/\s+/g, " ").trim();
+}
+
+/**
+ * Ordem dos parâmetros do corpo Meta aprovado ({{1}}…), para montar `components` no envio.
+ * Cruza o corpo do template com o texto do editor ou com os modelos padrão do processo.
+ */
+export function ordemVariaveisParaCorpoMetaAprovado(
+  corpoMeta: string,
+  mensagemEditor = "",
+  ordemCompleta: readonly string[] = ORDEM_VARIAVEIS_DISPARO_WHATSAPP,
+): string[] {
+  const alvo = normalizarCorpoMetaComparacao(corpoMeta);
+  if (!alvo) return [];
+
+  const candidatosEditor = [
+    mensagemEditor.trim(),
+    ...Object.values(MENSAGENS_MODELO_POR_PROCESSO_DISPARO),
+  ].filter(Boolean);
+
+  for (const texto of candidatosEditor) {
+    const prep = prepararCorpoMetaDisparo(texto, ordemCompleta);
+    if (normalizarCorpoMetaComparacao(prep.corpo) === alvo) {
+      return prep.ordemUsada;
+    }
+  }
+
+  const prepPadrao = prepararCorpoMetaDisparo(MENSAGEM_MODELO_DISPARO_COBRANCA_PRAZO, ordemCompleta);
+  const indicesUnicos = new Set(
+    [...corpoMeta.matchAll(/\{\{(\d+)\}\}/g)]
+      .map((match) => Number.parseInt(match[1], 10))
+      .filter((indice) => Number.isFinite(indice) && indice > 0),
+  );
+  if (indicesUnicos.size > 0 && indicesUnicos.size === prepPadrao.ordemUsada.length) {
+    return prepPadrao.ordemUsada;
+  }
+
+  return compactarIndicesCorpoMetaDisparo(corpoMeta, ordemCompleta).ordemUsada;
 }
 
 export function mensagemDisparoParaCorpoMeta(

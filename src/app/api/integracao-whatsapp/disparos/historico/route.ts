@@ -1,0 +1,24 @@
+import { isErrorResponse, requirePermissao, requireSession } from "@/lib/api/require-auth";
+import { listarHistoricoEnvioDisparoWhatsapp } from "@/lib/integracao-whatsapp/servico-disparo";
+
+export async function GET(request: Request) {
+  const session = await requireSession();
+  if (isErrorResponse(session)) return session;
+  const denied = await requirePermissao(session, "disparos_whatsapp", "ler");
+  if (denied) return denied;
+
+  const url = new URL(request.url);
+  const limitRaw = Number(url.searchParams.get("limit") ?? "");
+  const limit = Number.isFinite(limitRaw) && limitRaw > 0 ? limitRaw : undefined;
+
+  try {
+    const itens = await listarHistoricoEnvioDisparoWhatsapp(limit);
+    return Response.json({ itens });
+  } catch (error) {
+    console.error("[whatsapp-disparo] GET historico:", error);
+    return Response.json(
+      { error: "Não foi possível carregar o histórico de envios." },
+      { status: 500 },
+    );
+  }
+}

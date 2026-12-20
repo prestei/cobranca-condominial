@@ -30,6 +30,7 @@ import {
   PROCESSO_DISPARO_USADO_NA_FILA,
   definirMensagemProcessoDisparo,
   carregarConfigDisparoWhatsappDoPostgres,
+  normalizarDisparoWhatsappConfig,
   obterMensagemProcessoDisparo,
   parseDisparoWhatsappConfig,
   salvarConfigDisparoWhatsapp,
@@ -39,6 +40,7 @@ import {
   corpoMetaParaMensagemDisparo,
   mensagemDisparoParaCorpoMeta,
   nomeTemplateDisparoCobrancaPrazo,
+  ordemVariaveisParaCorpoMetaAprovado,
   prepararCorpoMetaDisparo,
   saudacaoHorarioDisparoWhatsapp,
   statusTemplateMetaWhatsappAprovado,
@@ -439,8 +441,230 @@ async function sincronizarStatusMensagemComMeta(config: DisparoWhatsappConfig): 
   return config;
 }
 
+const LIMITE_HISTORICO_ENVIO_DISPARO_WHATSAPP = 500;
+
+type SnapshotRegistroHistoricoDisparo = {
+  id: number;
+  lote_id: number;
+  unidade_id: number;
+  debito_id: number;
+  telefone: string;
+  chave_idempotencia: string;
+  nome_titular: string | null;
+  nome_condominio: string | null;
+  rotulo_unidade: string | null;
+  dias_atraso: number | null;
+  referencia_debito: string | null;
+};
+
+export type SituacaoHistoricoEnvioDisparoWhatsapp =
+  | "enfileirado"
+  | "aguardando_pacote"
+  | "enviado"
+  | "falha";
+
+async function registrarHistoricoEnvioDisparoWhatsapp(
+  item: SnapshotRegistroHistoricoDisparo,
+  situacao: SituacaoHistoricoEnvioDisparoWhatsapp,
+  erro: string | null,
+  registradoEm?: Date,
+) {
+  try {
+    await prisma.whatsapp_disparo_envio_registro.create({
+      data: {
+        chave_idempotencia: item.chave_idempotencia,
+        item_id: item.id,
+        lote_id: item.lote_id,
+        unidade_id: item.unidade_id,
+        debito_id: item.debito_id,
+        telefone: item.telefone,
+        situacao,
+        erro,
+        registrado_em: registradoEm ?? new Date(),
+        nome_titular: item.nome_titular,
+        nome_condominio: item.nome_condominio,
+        rotulo_unidade: item.rotulo_unidade,
+        dias_atraso: item.dias_atraso,
+        referencia_debito: item.referencia_debito,
+      },
+    });
+  } catch (error) {
+    console.warn(
+      "[whatsapp-disparo] Não foi possível gravar histórico de envio:",
+      error instanceof Error ? error.message : error,
+    );
+  }
+}
+
+function linhaHistoricoDisparoWhatsapp(input: {
+  id: number;
+  telefone: string;
+  situacao: string;
+  erro: string | null;
+  momento: Date | null;
+  nome_titular: string | null;
+  nome_condominio: string | null;
+  rotulo_unidade: string | null;
+  dias_atraso: number | null;
+  referencia_debito: string | null;
+}) {
+  const telefone = digitosTelefone(input.telefone);
+  return {
+    id: input.id,
+    telefone,
+    email: "",
+    responsavelId: null as number | null,
+    vinculos: [] as VinculoDisparoItem[],
+    incluido: true,
+    status: input.situacao,
+    erro: input.erro,
+    enviadoEm: input.momento?.toISOString() ?? null,
+    nomeTitular: input.nome_titular ?? "",
+    nomeCondominio: input.nome_condominio ?? "",
+    rotuloUnidade: input.rotulo_unidade ?? "",
+    diasAtraso: input.dias_atraso ?? 0,
+    referenciaDebito: input.referencia_debito ?? "",
+  };
+}
+
+function deduplicarHistoricoDisparoPorChave<
+  T extends { chave: string; momento: Date | null; id: number },
+>(linhas: T[]) {
+  const porChave = new Map<string, T>();
+  for (const linha of linhas) {
+    const atual = porChave.get(linha.chave);
+    if (!atual) {
+      porChave.set(linha.chave, linha);
+      continue;
+    }
+    const tAtual = atual.momento?.getTime() ?? 0;
+    const tNovo = linha.momento?.getTime() ?? 0;
+    if (tNovo > tAtual || (tNovo === tAtual && linha.id > atual.id)) {
+      porChave.set(linha.chave, linha);
+    }
+  }
+  return [...porChave.values()].sort((a, b) => {
+    const ta = a.momento?.getTime() ?? 0;
+    const tb = b.momento?.getTime() ?? 0;
+    if (tb !== ta) return tb - ta;
+    return b.id - a.id;
+  });
+}
+
+export async function listarHistoricoEnvioDisparoWhatsapp(
+  limit = LIMITE_HISTORICO_ENVIO_DISPARO_WHATSAPP,
+) {
+  const limite = Math.min(Math.max(limit, 1), LIMITE_HISTORICO_ENVIO_DISPARO_WHATSAPP);
+  const linhasBrutas: Array<{
+    chave: string;
+    momento: Date | null;
+    id: number;
+    payload: ReturnType<typeof linhaHistoricoDisparoWhatsapp>;
+  }> = [];
+
+  try {
+    const registros = await prisma.whatsapp_disparo_envio_registro.findMany({
+      orderBy: { registrado_em: "desc" },
+      take: limite * 3,
+    });
+    for (const row of registros) {
+      const chave = row.chave_idempotencia?.trim() || `registro:${row.id}`;
+      linhasBrutas.push({
+        chave,
+        momento: row.registrado_em,
+        id: row.id,
+        payload: linhaHistoricoDisparoWhatsapp({
+          id: row.id,
+          telefone: row.telefone,
+          situacao: row.situacao,
+          erro: row.erro,
+          momento: row.registrado_em,
+          nome_titular: row.nome_titular,
+          nome_condominio: row.nome_condominio,
+          rotulo_unidade: row.rotulo_unidade,
+          dias_atraso: row.dias_atraso,
+          referencia_debito: row.referencia_debito,
+        }),
+      });
+    }
+  } catch (error) {
+    console.warn(
+      "[whatsapp-disparo] Tabela de histórico indisponível; usando apenas itens enviados:",
+      error instanceof Error ? error.message : error,
+    );
+  }
+
+  const enviadosLegado = await prisma.whatsapp_disparo_item.findMany({
+    where: { situacao: { in: ["enviado", "falha"] } },
+    orderBy: [{ enviado_em: "desc" }, { id: "desc" }],
+    take: limite,
+    include: { lote: { select: { aprovado_em: true } } },
+  });
+  for (const row of enviadosLegado) {
+    const momento =
+      row.enviado_em ?? (row.situacao === "falha" ? row.lote.aprovado_em : null);
+    linhasBrutas.push({
+      chave: row.chave_idempotencia,
+      momento,
+      id: row.id,
+      payload: linhaHistoricoDisparoWhatsapp({
+        id: row.id,
+        telefone: row.telefone,
+        situacao: row.situacao,
+        erro: row.erro,
+        momento,
+        nome_titular: row.nome_titular,
+        nome_condominio: row.nome_condominio,
+        rotulo_unidade: row.rotulo_unidade,
+        dias_atraso: row.dias_atraso,
+        referencia_debito: row.referencia_debito,
+      }),
+    });
+  }
+
+  const aguardandoPacote = await prisma.whatsapp_disparo_item.findMany({
+    where: {
+      incluido: true,
+      situacao: "pendente_revisao",
+      lote: { situacao: "enviando", aprovado_em: { not: null } },
+    },
+    include: { lote: { select: { aprovado_em: true } } },
+  });
+  for (const row of aguardandoPacote) {
+    linhasBrutas.push({
+      chave: row.chave_idempotencia,
+      momento: row.lote.aprovado_em,
+      id: row.id,
+      payload: linhaHistoricoDisparoWhatsapp({
+        id: row.id,
+        telefone: row.telefone,
+        situacao: "aguardando_pacote",
+        erro: null,
+        momento: row.lote.aprovado_em,
+        nome_titular: row.nome_titular,
+        nome_condominio: row.nome_condominio,
+        rotulo_unidade: row.rotulo_unidade,
+        dias_atraso: row.dias_atraso,
+        referencia_debito: row.referencia_debito,
+      }),
+    });
+  }
+
+  return deduplicarHistoricoDisparoPorChave(linhasBrutas)
+    .slice(0, limite)
+    .map((linha) => linha.payload);
+}
+
 export async function obterPainelDisparoWhatsapp() {
   let config = await carregarConfigDisparoWhatsappDoPostgres();
+  try {
+    config = await alinharVariaveisOrdemComTemplateMetaDisparo(config);
+  } catch (error) {
+    console.warn(
+      "[whatsapp-disparo] Falha ao alinhar variáveis com template Meta:",
+      error instanceof Error ? error.message : error,
+    );
+  }
   try {
     config = await sincronizarStatusMensagemComMeta(config);
   } catch (error) {
@@ -613,7 +837,13 @@ export async function sincronizarCandidatosDisparoWhatsapp() {
       // Em revisão, preserva WhatsApp já editado na fila; só completa se estiver vazio.
       const telefoneItem = digitosTelefone(existente.telefone);
       const telefone =
-        reentrada || telefoneItem.length < 10 ? candidato.telefone : telefoneItem;
+        reentrada
+          ? telefoneItem.length >= 10
+            ? telefoneItem
+            : candidato.telefone
+          : telefoneItem.length < 10
+            ? candidato.telefone
+            : telefoneItem;
       const temTelefone = telefone.length >= 10;
       // Por padrão inclui quem tem WhatsApp. Se o telefone acabou de ficar disponível,
       // marca como incluído (não preserva o false legado de quando ainda não havia número).
@@ -682,6 +912,65 @@ function normalizarTextoTemplate(texto: string) {
   return texto.replace(/\s+/g, " ").trim();
 }
 
+function ordensVariaveisDisparoIguais(a: readonly string[], b: readonly string[]) {
+  return a.length === b.length && a.every((chave, indice) => chave === b[indice]);
+}
+
+/** `legacy` ou vazio → conexão padrão do assistente (sem `connection_id` na API). */
+function connectionIdEnvioDisparoWhatsapp(raw: string | undefined): string | undefined {
+  const id = raw?.trim();
+  if (!id || id === "legacy") return undefined;
+  return id;
+}
+
+async function alinharVariaveisOrdemComTemplateMetaDisparo(
+  config: DisparoWhatsappConfig,
+): Promise<DisparoWhatsappConfig> {
+  if (!integracaoWhatsappConfigurada()) return config;
+
+  const mensagemProc = obterMensagemProcessoDisparo(config, PROCESSO_DISPARO_USADO_NA_FILA);
+  const nomeTemplate = mensagemProc.templateName.trim() || config.templateName.trim();
+  if (!nomeTemplate) return config;
+
+  let templates: Awaited<ReturnType<typeof listarTemplatesIntegracaoWhatsapp>>;
+  try {
+    templates = await listarTemplatesIntegracaoWhatsapp();
+  } catch {
+    return config;
+  }
+
+  const template = templates.find((item) => item.name === nomeTemplate);
+  if (!template?.body?.trim()) return config;
+
+  const ordem = ordemVariaveisParaCorpoMetaAprovado(template.body, mensagemProc.mensagem);
+  if (ordem.length === 0) return config;
+
+  const mensagemEditor = corpoMetaParaMensagemDisparo(template.body, ordem);
+  const variaveisAlteradas = !ordensVariaveisDisparoIguais(config.variaveisOrdem, ordem);
+  const mensagemAlterada = mensagemProc.mensagem.trim() !== mensagemEditor.trim();
+  const templateAlterado = config.templateName.trim() !== template.name;
+
+  if (!variaveisAlteradas && !mensagemAlterada && !templateAlterado) return config;
+
+  const procId = PROCESSO_DISPARO_USADO_NA_FILA;
+  const atualizado = normalizarDisparoWhatsappConfig({
+    ...config,
+    templateName: template.name,
+    variaveisOrdem: ordem,
+    mensagensPorProcesso: {
+      ...config.mensagensPorProcesso,
+      [procId]: {
+        ...mensagemProc,
+        mensagem: mensagemEditor,
+        templateName: template.name,
+        mensagemStatus: statusTemplateMetaWhatsappAprovado(template.status) ? "aprovada" : mensagemProc.mensagemStatus,
+      },
+    },
+  });
+
+  return salvarConfigDisparoWhatsapp(atualizado);
+}
+
 async function resolverTemplateMetaPeloTexto(mensagem: string, processoId: string) {
   const alvo = normalizarTextoTemplate(mensagem);
   if (!alvo) return null;
@@ -745,8 +1034,19 @@ export async function atualizarConfigDisparoWhatsapp(patch: AtualizarConfigDispa
           400,
         );
       }
+      const ordemTemplate = ordemVariaveisParaCorpoMetaAprovado(
+        template.body,
+        mensagemAtual.mensagem,
+      );
+      const ordem =
+        ordemTemplate.length > 0 ? ordemTemplate : atual.variaveisOrdem;
+      atual = {
+        ...atual,
+        templateName: template.name,
+        variaveisOrdem: ordem,
+      };
       atual = definirMensagemProcessoDisparo(atual, processoId, {
-        mensagem: corpoMetaParaMensagemDisparo(template.body, atual.variaveisOrdem),
+        mensagem: corpoMetaParaMensagemDisparo(template.body, ordem),
         templateName: template.name,
         mensagemStatus: "aprovada",
       });
@@ -844,6 +1144,23 @@ export async function atualizarConfigDisparoWhatsapp(patch: AtualizarConfigDispa
   return salva;
 }
 
+function resolverResponsavelIdAtualizacaoContatoDisparo(
+  dados: DadosResponsaveisUnidadeDisparo | undefined,
+  nomeTitular: string | null | undefined,
+  responsavelIdExplicito?: number,
+) {
+  if (responsavelIdExplicito != null && responsavelIdExplicito > 0) {
+    return responsavelIdExplicito;
+  }
+  const titular = (nomeTitular ?? "").trim().toLocaleLowerCase("pt-BR");
+  const porNome = titular
+    ? dados?.vinculos.find(
+        (item) => item.nome.trim().toLocaleLowerCase("pt-BR") === titular,
+      )?.responsavelId
+    : undefined;
+  return porNome ?? dados?.contato?.responsavelId ?? undefined;
+}
+
 export async function atualizarItensDisparoWhatsapp(
   updates: Array<{
     id: number;
@@ -897,14 +1214,11 @@ export async function atualizarItensDisparoWhatsapp(
       if (!emailDisparoValido(email)) {
         throw new IntegracaoWhatsappServiceError("E-mail inválido.", 400);
       }
-      const responsavelIdEmail =
-        responsavelIdAlvo ??
-        dados?.vinculos.find(
-          (item) =>
-            item.nome.trim().toLocaleLowerCase("pt-BR") ===
-            (atual.nome_titular ?? "").trim().toLocaleLowerCase("pt-BR"),
-        )?.responsavelId ??
-        dados?.contato?.responsavelId;
+      const responsavelIdEmail = resolverResponsavelIdAtualizacaoContatoDisparo(
+        dados,
+        nomeTitular ?? atual.nome_titular,
+        responsavelIdAlvo ?? patch.responsavelId,
+      );
       if (!responsavelIdEmail) {
         throw new IntegracaoWhatsappServiceError(
           "Unidade sem responsável para atualizar o e-mail.",
@@ -915,6 +1229,39 @@ export async function atualizarItensDisparoWhatsapp(
         where: { id: responsavelIdEmail },
         data: { email: email || null },
       });
+    }
+
+    if (telefone !== undefined) {
+      const responsavelIdTelefone = resolverResponsavelIdAtualizacaoContatoDisparo(
+        dados,
+        nomeTitular ?? atual.nome_titular,
+        responsavelIdAlvo ?? patch.responsavelId,
+      );
+      if (telefone.length >= 10) {
+        if (!responsavelIdTelefone) {
+          throw new IntegracaoWhatsappServiceError(
+            "Unidade sem responsável para atualizar o WhatsApp.",
+            400,
+          );
+        }
+        const existenteResp = await prisma.responsavel.findUnique({
+          where: { id: responsavelIdTelefone },
+          select: { telefone: true },
+        });
+        const telefoneCadastro = digitosTelefone(existenteResp?.telefone ?? "");
+        await prisma.responsavel.update({
+          where: { id: responsavelIdTelefone },
+          data: {
+            telefone_whatsapp: telefone,
+            ...(telefoneCadastro.length < 10 ? { telefone } : {}),
+          },
+        });
+      } else if (responsavelIdTelefone) {
+        await prisma.responsavel.update({
+          where: { id: responsavelIdTelefone },
+          data: { telefone_whatsapp: null },
+        });
+      }
     }
 
     if (patch.incluido === true) {
@@ -970,7 +1317,9 @@ async function primeiroNomeColaboradorDisparo(usuario_id: number) {
 }
 
 async function validarConfigParaEnvioDisparoWhatsapp() {
-  const config = await sincronizarStatusMensagemComMeta(await carregarConfigDisparoWhatsappDoPostgres());
+  let config = await carregarConfigDisparoWhatsappDoPostgres();
+  config = await alinharVariaveisOrdemComTemplateMetaDisparo(config);
+  config = await sincronizarStatusMensagemComMeta(config);
   const mensagemProc = obterMensagemProcessoDisparo(config, PROCESSO_DISPARO_USADO_NA_FILA);
   if (!mensagemProc.mensagem.trim() || !mensagemProc.templateName.trim()) {
     throw new IntegracaoWhatsappServiceError("Configure a mensagem do disparo antes de enviar.", 400);
@@ -1022,10 +1371,10 @@ async function enviarPacoteDisparoWhatsapp(loteId: number, usuario_id: number) {
   const grupos = new Map<string, typeof itens>();
   for (const item of itens) {
     const condominioId = condominioPorUnidade.get(item.unidade_id);
-    const connectionId =
-      (condominioId != null ? config.conexoesPorCondominio[String(condominioId)]?.trim() : "") ||
-      "";
-    const chave = connectionId || "__default__";
+    const rawConnection =
+      condominioId != null ? config.conexoesPorCondominio[String(condominioId)] : undefined;
+    const resolved = connectionIdEnvioDisparoWhatsapp(rawConnection);
+    const chave = resolved ?? "__default__";
     const lista = grupos.get(chave) ?? [];
     lista.push(item);
     grupos.set(chave, lista);
@@ -1033,16 +1382,6 @@ async function enviarPacoteDisparoWhatsapp(loteId: number, usuario_id: number) {
 
   for (const [chave, grupo] of grupos) {
     const connectionId = chave === "__default__" ? undefined : chave;
-    if (!connectionId) {
-      for (const item of grupo) {
-        porId.set(String(item.id), {
-          externalId: String(item.id),
-          ok: false,
-          error: "missing_connection",
-        });
-      }
-      continue;
-    }
 
     const payload = grupo.map((item) => {
       const vars =
@@ -1064,7 +1403,10 @@ async function enviarPacoteDisparoWhatsapp(loteId: number, usuario_id: number) {
     });
 
     try {
-      const resposta = await enviarMensagensIntegracaoWhatsapp(payload, { connectionId });
+      const resposta = await enviarMensagensIntegracaoWhatsapp(
+        payload,
+        connectionId ? { connectionId } : undefined,
+      );
       for (const row of resposta.results ?? []) {
         porId.set(row.externalId, row);
       }
@@ -1083,15 +1425,17 @@ async function enviarPacoteDisparoWhatsapp(loteId: number, usuario_id: number) {
   for (const item of itens) {
     const resultado = porId.get(String(item.id));
     const ok = resultado?.ok === true;
+    const erroEnvio = ok ? null : resultado?.error ?? "send_failed";
     await prisma.whatsapp_disparo_item.update({
       where: { id: item.id },
       data: {
         situacao: ok ? "enviado" : "falha",
-        erro: ok ? null : resultado?.error ?? "send_failed",
-        enviado_em: ok ? agora : null,
+        erro: erroEnvio,
+        enviado_em: agora,
         payload_resposta: resultado ? (resultado as Prisma.InputJsonValue) : undefined,
       },
     });
+    await registrarHistoricoEnvioDisparoWhatsapp(item, ok ? "enviado" : "falha", erroEnvio, agora);
   }
 
   const restantes = await prisma.whatsapp_disparo_item.count({
@@ -1166,10 +1510,23 @@ export async function aprovarEnvioDisparoWhatsapp(usuario_id: number) {
     throw new IntegracaoWhatsappServiceError("Nenhum destino selecionado para envio.", 400);
   }
 
+  const aprovadoEm = new Date();
   await prisma.whatsapp_disparo_lote.update({
     where: { id: lote.id },
-    data: { situacao: "enviando", aprovado_por_usuario_id: usuario_id, aprovado_em: new Date() },
+    data: {
+      situacao: "enviando",
+      aprovado_por_usuario_id: usuario_id,
+      aprovado_em: aprovadoEm,
+    },
   });
+
+  const filaEnvio = await prisma.whatsapp_disparo_item.findMany({
+    where: { lote_id: lote.id, incluido: true, situacao: "pendente_revisao" },
+    orderBy: { id: "asc" },
+  });
+  for (const item of filaEnvio) {
+    await registrarHistoricoEnvioDisparoWhatsapp(item, "enfileirado", null, aprovadoEm);
+  }
 
   try {
     const resultado = await enviarPacoteDisparoWhatsapp(lote.id, usuario_id);

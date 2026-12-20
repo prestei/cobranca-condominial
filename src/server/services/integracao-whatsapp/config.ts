@@ -105,17 +105,17 @@ function parseCondominiosAtivos(raw: unknown): number[] {
 
 function normalizarVariaveisOrdem(ordem: string[]): string[] {
   const padrao = [...ORDEM_VARIAVEIS_DISPARO_WHATSAPP];
+  const padraoSet = new Set<string>(padrao);
   const vistos = new Set<string>();
   const resultado: string[] = [];
   for (const chave of ordem) {
     const id = chave.trim();
-    if (!id || vistos.has(id)) continue;
+    if (!id || vistos.has(id) || !padraoSet.has(id)) continue;
     vistos.add(id);
     resultado.push(id);
   }
-  for (const chave of padrao) {
-    if (!vistos.has(chave)) resultado.push(chave);
-  }
+  // Só usa a lista completa quando nada foi configurado; não expande após vínculo com template Meta (ex.: 5 parâmetros).
+  if (resultado.length === 0) return [...padrao];
   return resultado;
 }
 

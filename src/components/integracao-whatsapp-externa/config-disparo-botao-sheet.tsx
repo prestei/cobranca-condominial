@@ -42,6 +42,9 @@ import {
   nomeTemplateDisparoCobrancaPrazo,
   PROCESSO_DISPARO_COBRANCA_PRAZO,
   ROTULO_STATUS_MENSAGEM_DISPARO_WHATSAPP,
+  rotuloStatusTemplateMetaWhatsapp,
+  rotuloTemplateMetaWhatsappNaLista,
+  statusTemplateMetaWhatsappAprovado,
   statusTemplateMetaWhatsappVinculavelDisparo,
   type MensagemStatusDisparoWhatsapp,
 } from "@/shared/constants/disparo-whatsapp-mensagem";
@@ -118,6 +121,23 @@ function rotuloContaWhatsapp(conta: {
   const nome = conta.verified_name?.trim() || "WhatsApp";
   const telefone = conta.display_phone ? formatarTelefone(conta.display_phone) : "";
   return telefone ? `${nome} · ${telefone}` : nome;
+}
+
+function variantBadgeStatusTemplateMeta(
+  status: string,
+): "secondary" | "success" | "error" | "neutral" {
+  const valor = status.trim().toUpperCase();
+  if (statusTemplateMetaWhatsappAprovado(valor)) return "success";
+  if (valor === "PENDING" || valor === "IN_APPEAL") return "secondary";
+  if (
+    valor === "REJECTED" ||
+    valor === "DISABLED" ||
+    valor === "DELETED" ||
+    valor === "PAUSED"
+  ) {
+    return "error";
+  }
+  return "neutral";
 }
 
 function variantBadgeStatusMensagemDisparo(
@@ -540,9 +560,14 @@ export function ConfigDisparoWhatsappBotaoSheet({
                     ) : templatesCobrancaPrazoAtivos.length === 1 ? (
                       <div className="flex flex-col gap-xs">
                         <span className="text-label-lg text-primary-container">Template na Meta</span>
-                        <p className="rounded-lg border border-border-subtle bg-surface-subtle px-md py-sm font-mono text-body-sm text-on-surface">
-                          {templatesCobrancaPrazoAtivos[0].name}
-                        </p>
+                        <div className="flex flex-wrap items-center gap-sm rounded-lg border border-border-subtle bg-surface-subtle px-md py-sm">
+                          <span className="font-mono text-body-sm text-on-surface">
+                            {templatesCobrancaPrazoAtivos[0].name}
+                          </span>
+                          <Badge variant={variantBadgeStatusTemplateMeta(templatesCobrancaPrazoAtivos[0].status)}>
+                            {rotuloStatusTemplateMetaWhatsapp(templatesCobrancaPrazoAtivos[0].status)}
+                          </Badge>
+                        </div>
                       </div>
                     ) : (
                       <div className="flex flex-col gap-xs">
@@ -560,7 +585,7 @@ export function ConfigDisparoWhatsappBotaoSheet({
                           <option value="">Escolha qual template usar…</option>
                           {templatesCobrancaPrazoAtivos.map((item) => (
                             <option key={item.name} value={item.name}>
-                              {item.name}
+                              {rotuloTemplateMetaWhatsappNaLista(item)}
                             </option>
                           ))}
                         </Select>

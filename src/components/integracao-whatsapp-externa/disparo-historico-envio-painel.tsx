@@ -1,0 +1,392 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Building2, ChevronDown, DoorOpen, History, RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Icon } from "@/components/ui/icon";
+import { EmptyState } from "@/components/ui/empty-state";
+import { SkeletonDisparoWhatsapp } from "@/components/ui/skeleton";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  listGroupAccordionChevronClassName,
+  listGroupAccordionChevronDesktopClassName,
+  listGroupAccordionCondominiumIconClassName,
+  listGroupAccordionDesktopHeaderGridClassName,
+  listGroupAccordionDesktopToggleSubgridClassName,
+  listGroupAccordionActionColumn12,
+  listGroupAccordionPanelClassName,
+  listGroupAccordionToggleClassName,
+  listGroupEmbeddedTableContainerContentLastClassName,
+  listGroupEmbeddedTableHeaderClassName,
+  inadimplenciaDebitoRowClassName,
+  inadimplenciaRelatorioUnitIconClassName,
+} from "@/components/ui/list-group-accordion";
+import { useToast } from "@/components/ui/toast";
+import { formatarTelefone } from "@/lib/telefone";
+import { formatarDataHoraUltimoAtendimentoFila } from "@/shared/lib/fila-helpers";
+
+type ItemHistoricoDisparo = {
+  id: number;
+  nomeTitular: string;
+  nomeCondominio: string;
+  rotuloUnidade: string;
+  telefone: string;
+  diasAtraso: number;
+  referenciaDebito: string;
+  status: string;
+  erro: string | null;
+  enviadoEm: string | null;
+};
+
+type GrupoHistoricoCondominio = {
+  chave: string;
+  nome: string;
+  itens: ItemHistoricoDisparo[];
+};
+
+function identificacaoUnidadeHistorico(item: ItemHistoricoDisparo) {
+  if (item.rotuloUnidade.includes(" · ")) {
+    return item.rotuloUnidade.slice(item.rotuloUnidade.indexOf(" · ") + 3);
+  }
+  return item.rotuloUnidade.trim() || "—";
+}
+
+function agruparHistoricoPorCondominio(itens: ItemHistoricoDisparo[]): GrupoHistoricoCondominio[] {
+  const mapa = new Map<string, ItemHistoricoDisparo[]>();
+  for (const item of itens) {
+    const nome = item.nomeCondominio.trim() || "Sem condomínio";
+    const lista = mapa.get(nome) ?? [];
+    lista.push(item);
+    mapa.set(nome, lista);
+  }
+
+  return [...mapa.entries()]
+    .map(([nome, lista]) => ({
+      chave: nome,
+      nome,
+      itens: [...lista].sort((a, b) =>
+        identificacaoUnidadeHistorico(a).localeCompare(identificacaoUnidadeHistorico(b), "pt-BR"),
+      ),
+    }))
+    .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+}
+
+function rotuloStatusHistorico(status: string): string {
+  switch (status) {
+    case "enfileirado":
+      return "Envio iniciado";
+    case "aguardando_pacote":
+      return "Aguardando pacote";
+    case "enviado":
+      return "Enviado";
+    case "falha":
+      return "Falha no envio";
+    default:
+      return "—";
+  }
+}
+
+function variantBadgeStatusHistorico(
+  status: string,
+): "primary" | "secondary" | "neutral" | "success" | "error" {
+  switch (status) {
+    case "enfileirado":
+    case "aguardando_pacote":
+      return "secondary";
+    case "enviado":
+      return "success";
+    case "falha":
+      return "error";
+    default:
+      return "neutral";
+  }
+}
+
+function rotuloErroHistorico(erro: string | null) {
+  if (!erro?.trim()) return "—";
+  const texto = erro.trim();
+  if (texto === "missing_connection") return "Sem conexão WhatsApp no condomínio";
+  if (texto === "send_failed") return "Falha no assistente";
+  if (texto === "whatsapp_official_disconnected") return "WhatsApp oficial desconectado";
+  return texto.length > 48 ? `${texto.slice(0, 45)}…` : texto;
+}
+
+type Props = {
+  ativo: boolean;
+  /** Incrementar após um envio na aba Fila para recarregar o histórico. */
+  atualizarVersao?: number;
+};
+
+export function DisparoHistoricoEnvioPainel({ ativo, atualizarVersao = 0 }: Props) {
+  const { toast } = useToast();
+  const [carregando, setCarregando] = useState(false);
+  const [itens, setItens] = useState<ItemHistoricoDisparo[]>([]);
+  const [carregouUmaVez, setCarregouUmaVez] = useState(false);
+  const [condominiosAbertos, setCondominiosAbertos] = useState<Set<string>>(() => new Set());
+
+  const grupos = useMemo(() => agruparHistoricoPorCondominio(itens), [itens]);
+  const chavesCondominios = useMemo(
+    () => grupos.map((grupo) => grupo.chave).join("\u0000"),
+    [grupos],
+  );
+
+  useEffect(() => {
+    if (!chavesCondominios) {
+      setCondominiosAbertos((atual) => (atual.size === 0 ? atual : new Set()));
+      return;
+    }
+    const chaves = chavesCondominios.split("\u0000");
+    setCondominiosAbertos((atual) => {
+      if (atual.size === chaves.length && chaves.every((chave) => atual.has(chave))) {
+        return atual;
+      }
+      return new Set(chaves);
+    });
+  }, [chavesCondominios]);
+
+  const carregar = useCallback(async () => {
+    setCarregando(true);
+    try {
+      const response = await fetch("/api/integracao-whatsapp/disparos/historico", {
+        credentials: "same-origin",
+      });
+      const data = (await response.json()) as { itens?: ItemHistoricoDisparo[]; error?: string };
+      if (!response.ok) {
+        throw new Error(data.error ?? "Não foi possível carregar o histórico.");
+      }
+      setItens(data.itens ?? []);
+      setCarregouUmaVez(true);
+    } catch (error) {
+      toast({
+        variant: "error",
+        title: "Histórico de envios",
+        description: error instanceof Error ? error.message : "Falha ao carregar.",
+      });
+    } finally {
+      setCarregando(false);
+    }
+  }, [toast]);
+
+  useEffect(() => {
+    if (!ativo) return;
+    void carregar();
+  }, [ativo, atualizarVersao, carregar]);
+
+  function alternarCondominio(chave: string) {
+    setCondominiosAbertos((atual) => {
+      const proximo = new Set(atual);
+      if (proximo.has(chave)) proximo.delete(chave);
+      else proximo.add(chave);
+      return proximo;
+    });
+  }
+
+  if (carregando && !carregouUmaVez) {
+    return <SkeletonDisparoWhatsapp label="Carregando histórico de envios" />;
+  }
+
+  if (itens.length === 0) {
+    return (
+      <div className="flex flex-col gap-md">
+        <div className="flex justify-end">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => void carregar()}
+            disabled={carregando}
+          >
+            <RefreshCw className={`size-4 ${carregando ? "animate-spin" : ""}`} aria-hidden />
+            Atualizar
+          </Button>
+        </div>
+        <EmptyState
+          icon={<Icon icon={History} size="lg" />}
+          title="Nenhum envio registrado"
+          description="Quando mensagens forem disparadas pela fila, elas aparecerão aqui com data, status e eventual erro."
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-lg">
+      <div className="flex flex-wrap items-center justify-between gap-sm">
+        <p className="text-body-sm text-on-surface-variant">
+          Últimos {itens.length} registro{itens.length === 1 ? "" : "s"} (enviados ou com falha).
+        </p>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => void carregar()}
+          disabled={carregando}
+        >
+          <RefreshCw className={`size-4 ${carregando ? "animate-spin" : ""}`} aria-hidden />
+          Atualizar
+        </Button>
+      </div>
+
+      <div className="flex flex-col gap-lg" aria-label="Histórico de envios por condomínio">
+        {grupos.map((grupo) => {
+          const aberto = condominiosAbertos.has(grupo.chave);
+          const painelId = `historico-disparo-condo-${grupo.chave.replace(/\s+/g, "-").toLowerCase()}`;
+          const qtdUnidades = grupo.itens.length;
+
+          return (
+            <section
+              key={grupo.chave}
+              className="overflow-hidden rounded-lg border border-border-subtle bg-surface-card shadow-card"
+            >
+              <h3 className="text-label-lg text-on-surface">
+                <div className="hidden md:block">
+                  <div
+                    className={listGroupAccordionDesktopHeaderGridClassName(
+                      listGroupAccordionActionColumn12,
+                    )}
+                  >
+                    <button
+                      type="button"
+                      className={listGroupAccordionDesktopToggleSubgridClassName}
+                      aria-expanded={aberto}
+                      aria-controls={painelId}
+                      onClick={() => alternarCondominio(grupo.chave)}
+                    >
+                      <span className="flex min-w-0 items-center gap-sm">
+                        <span className={listGroupAccordionCondominiumIconClassName} aria-hidden>
+                          <Icon icon={Building2} size="sm" />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block truncate font-semibold text-on-surface">
+                            {grupo.nome}
+                          </span>
+                          <span className="mt-xs block text-body-sm font-normal text-on-surface-variant">
+                            {qtdUnidades} envio{qtdUnidades === 1 ? "" : "s"}
+                          </span>
+                        </span>
+                      </span>
+                      <span
+                        className={`${listGroupAccordionChevronClassName} ${listGroupAccordionChevronDesktopClassName}`}
+                        aria-hidden
+                      >
+                        <Icon
+                          icon={ChevronDown}
+                          size="sm"
+                          className={`transition-transform duration-200 ${aberto ? "rotate-180" : ""}`}
+                        />
+                      </span>
+                    </button>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className={`${listGroupAccordionToggleClassName} md:hidden`}
+                  aria-expanded={aberto}
+                  aria-controls={painelId}
+                  onClick={() => alternarCondominio(grupo.chave)}
+                >
+                  <span className="flex min-w-0 items-center gap-sm">
+                    <span className={listGroupAccordionCondominiumIconClassName} aria-hidden>
+                      <Icon icon={Building2} size="sm" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate font-semibold text-on-surface">{grupo.nome}</span>
+                      <span className="mt-xs block text-body-sm font-normal text-on-surface-variant">
+                        {qtdUnidades} envio{qtdUnidades === 1 ? "" : "s"}
+                      </span>
+                    </span>
+                  </span>
+                  <span className={listGroupAccordionChevronClassName} aria-hidden>
+                    <Icon
+                      icon={ChevronDown}
+                      size="sm"
+                      className={`transition-transform duration-200 ${aberto ? "rotate-180" : ""}`}
+                    />
+                  </span>
+                </button>
+              </h3>
+
+              {aberto ? (
+                <div
+                  id={painelId}
+                  role="region"
+                  aria-label={`Histórico de ${grupo.nome}`}
+                  className={listGroupAccordionPanelClassName}
+                >
+                  <Table
+                    aria-label={`Envios de ${grupo.nome}`}
+                    showExport={false}
+                    containerClassName={listGroupEmbeddedTableContainerContentLastClassName}
+                  >
+                    <TableHeader className={listGroupEmbeddedTableHeaderClassName}>
+                      <TableRow className="border-border-subtle/50 hover:bg-transparent">
+                        <TableHead>Unidade</TableHead>
+                        <TableHead>Destinatário</TableHead>
+                        <TableHead>WhatsApp</TableHead>
+                        <TableHead>Atraso</TableHead>
+                        <TableHead>Débito</TableHead>
+                        <TableHead>Enviado em</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead>Detalhe</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {grupo.itens.map((item) => {
+                        const unidade = identificacaoUnidadeHistorico(item);
+                        const telefone =
+                          formatarTelefone(item.telefone) || item.telefone.trim() || "—";
+                        const enviadoEm =
+                          formatarDataHoraUltimoAtendimentoFila(item.enviadoEm) || "—";
+                        return (
+                          <TableRow key={item.id} className={inadimplenciaDebitoRowClassName}>
+                            <TableCell className="align-middle font-medium whitespace-nowrap">
+                              <div className="flex items-center gap-sm">
+                                <span
+                                  className={inadimplenciaRelatorioUnitIconClassName}
+                                  aria-hidden
+                                >
+                                  <Icon icon={DoorOpen} size="sm" />
+                                </span>
+                                <span>{unidade}</span>
+                              </div>
+                            </TableCell>
+                            <TableCell>{item.nomeTitular.trim() || "—"}</TableCell>
+                            <TableCell>{telefone}</TableCell>
+                            <TableCell>{item.diasAtraso}d</TableCell>
+                            <TableCell>{item.referenciaDebito || "—"}</TableCell>
+                            <TableCell className="whitespace-nowrap">{enviadoEm}</TableCell>
+                            <TableCell>
+                              <Badge variant={variantBadgeStatusHistorico(item.status)}>
+                                {rotuloStatusHistorico(item.status)}
+                              </Badge>
+                            </TableCell>
+                            <TableCell
+                              className="max-w-[12rem] truncate text-body-sm text-on-surface-variant"
+                              title={item.erro?.trim() || undefined}
+                            >
+                              {item.status === "falha"
+                                ? rotuloErroHistorico(item.erro)
+                                : "—"}
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
+              ) : null}
+            </section>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
