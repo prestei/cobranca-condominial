@@ -958,12 +958,7 @@ export default function CondominiosPage() {
                   >
                     <Icon icon={Building2} size="sm" />
                   </span>
-                  <div className="flex min-w-0 flex-col gap-xs">
-                    <span className="truncate">{item.nome}</span>
-                    {item.identificadorExterno ? (
-                      <span className="truncate text-body-sm text-on-surface-variant">{item.identificadorExterno}</span>
-                    ) : null}
-                  </div>
+                  <span className="min-w-0 truncate">{item.nome}</span>
                 </div>
               </TableCell>
               <TableCell className="max-w-0">
@@ -1027,8 +1022,7 @@ export default function CondominiosPage() {
                   </span>
                 </div>
                 <p className="mt-xs truncate text-body-sm text-on-surface-variant">
-                  {[item.cidade.trim(), item.identificadorExterno.trim()].filter(Boolean).join(" · ") ||
-                    "Sem cidade cadastrada"}
+                  {item.cidade.trim() || "Sem cidade cadastrada"}
                 </p>
               </div>
               <TableActionsButton label={`Ações de ${item.nome}`} actions={acoes(item)} />
