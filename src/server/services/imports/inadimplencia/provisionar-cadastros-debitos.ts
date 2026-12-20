@@ -80,7 +80,7 @@ function mesclarVinculoNaLeitura(leitura: ContextoLeituraImportacao, vinculo: Vi
   else lista.push(vinculo);
 }
 
-function gerarIdentificadorExternoCondominio(nome: string, leitura: ContextoLeituraImportacao): string {
+export function gerarIdentificadorExternoCondominio(nome: string, leitura: ContextoLeituraImportacao): string {
   const norm = normalizarCabecalhoPlanilha(nome)
     .toUpperCase()
     .replace(/[^A-Z0-9]+/g, "-")
@@ -127,7 +127,7 @@ function nomeResponsavelEquivalente(a: string, b: string): boolean {
 }
 
 /** Prefere o próprio usuário quando ele é opção válida de advogado; senão o primeiro colaborador Advogado cadastrado. */
-function resolverAdvogadosProvisionamento(userId: number, leitura: ContextoLeituraImportacao): string[] {
+export function resolverAdvogadosProvisionamento(userId: number, leitura: ContextoLeituraImportacao): string[] {
   const cadastros = leitura.cadastros;
   const usuariosAdv = nomesAdvogadosUsuarios(cadastros);
   if (usuariosAdv.length > 0) {
@@ -486,7 +486,7 @@ function unidadeIdentificacaoDuplicada(
   );
 }
 
-async function criarCondominioProvisionamento(
+export async function criarCondominioProvisionamento(
   userId: number,
   input: CondominioProvisionamentoInput,
   meta: { ip?: string; userAgent?: string } | undefined,

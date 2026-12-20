@@ -2,6 +2,9 @@
 export const OBSERVACAO_CONDOMINIO_PROVISIONADO =
   "Cadastro criado automaticamente na importação de inadimplência.";
 
+export const OBSERVACAO_CONDOMINIO_PROVISIONADO_CONTATOS =
+  "Cadastro criado automaticamente na importação de contatos das unidades.";
+
 export const OBSERVACAO_RESPONSAVEL_PROVISIONADO =
   "Cadastro criado automaticamente na importação de inadimplência (sem CPF/CNPJ no arquivo).";
 
