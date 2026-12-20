@@ -446,6 +446,10 @@ install_modules_staging() {
   rm -rf "$MODULES_STAGING"
   mkdir -p "$MODULES_STAGING"
   cp -a package.json package-lock.json "$MODULES_STAGING/"
+  # postinstall roda prisma generate; precisa do schema no cwd do npm ci
+  if [[ -d prisma ]]; then
+    cp -a prisma "$MODULES_STAGING/"
+  fi
   if ! (
     cd "$MODULES_STAGING"
     npm ci --include=dev --prefer-offline --no-audit --no-fund
@@ -538,6 +542,16 @@ else
   log_step "Banco vazio (VPS nova): migrate deploy"
   prisma_resolve_failed
   npx prisma migrate deploy
+fi
+
+if [[ "${DEPLOY_SEED_IF_EMPTY:-}" == "1" ]]; then
+  user_count="$(psql "$DATABASE_URL" -tAc 'SELECT COUNT(*)::text FROM usuario' 2>/dev/null | tr -d '[:space:]' || true)"
+  if [[ -z "$user_count" || "$user_count" == "0" ]]; then
+    log_step "Banco sem usuários — prisma db seed"
+    npx prisma db seed
+  else
+    log_step "Seed omitido (já há ${user_count} usuário(s))"
+  fi
 fi
 
 ensure_swap_for_build() {

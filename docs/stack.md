@@ -82,12 +82,28 @@ Deploy: **sem Docker** — Node 22, systemd (`cobranca-app`), Caddy, PostgreSQL 
 
 | Comando | Uso |
 |---------|-----|
-| `npm run vps:subir` | VPS nova (IP + senha SSH) |
+| `npm run vps:subir` | **VPS zerada** → instala stack, clone, build, migrate, seed, HTTPS |
 | `npm run vps:push` | Atualizar código + build na VPS |
 | `npm run vps:env` | Reenviar `.env` da raiz para a VPS |
 | `python3 deploy/vps.py status` | Saúde do serviço remoto |
 
 Na VPS: `python3 deploy/vps.py remote deploy` (também `bootstrap`, `git-sync`, `sync-env`). Build em `.next-candidate`; cutover só com healthcheck. Auto-deploy: GitHub Actions em `main` e/ou timer `cobranca-auto-deploy` (units geradas no bootstrap). Windows: `pip install paramiko` para SSH.
+
+### VPS nova (só IP, senha e domínio)
+
+Na VPS você **não configura nada**. No PC, com Ubuntu/Debian limpo na VPS (root + senha SSH):
+
+1. No registrador do domínio: **DNS A** de `@` e `www` → IP da VPS.
+2. Tenha o **`.env` na raiz** preenchido (copie de `.env.example`); o subir envia esse arquivo para a VPS (sem `VPS_*`).
+3. Repo privado: `GITHUB_DEPLOY_TOKEN` no `.env` se precisar.
+4. Rode:
+
+```bash
+python3 deploy/vps.py subir 203.0.113.10 'senha-root' meudominio.com.br
+# ou: npm run vps:subir -- --host 203.0.113.10 --password '…' --domain meudominio.com.br
+```
+
+O script atualiza `VPS_*`/domínio no `.env` local, envia o env para a VPS, instala stack, SSL, build, seed e timer Git. Só preenche no `.env` local o que estiver vazio (`AUTH_SECRET`, `POSTGRES_*`, …). Login: `prisma/seed.ts`.
 
 ## PostgreSQL (desenvolvimento)
 

@@ -292,6 +292,62 @@ def remote_sh_path() -> Path:
     return DEPLOY / "remote.sh"
 
 
+def run_remote_sh_on_host(
+    app_dir: str,
+    subcmd: str,
+    *,
+    extra_env: dict[str, str] | None = None,
+    host: str | None = None,
+    user: str | None = None,
+    password: str | None = None,
+) -> int:
+    """Executa remote.sh na VPS via SSH (funciona antes do primeiro git clone)."""
+    script = remote_sh_path()
+    if not script.is_file():
+        die(f"falta {script}")
+    payload = base64.b64encode(script.read_bytes()).decode()
+    exports = [f"APP_DIR={shlex.quote(app_dir)}"]
+    if extra_env:
+        for key, value in extra_env.items():
+            exports.append(f"{key}={shlex.quote(value)}")
+    cmd = (
+        " ".join(exports)
+        + " "
+        + f"bash -c {shlex.quote(f'echo {payload} | base64 -d | bash -s {subcmd}')}"
+    )
+    return run_ssh(cmd, host=host, user=user, password=password)
+
+
+def ensure_vps_prereqs(
+    *,
+    host: str | None = None,
+    user: str | None = None,
+    password: str | None = None,
+) -> None:
+    """Git + Python3 mínimos para o primeiro git-sync em VPS zerada (Ubuntu/Debian)."""
+    cmd = (
+        "export DEBIAN_FRONTEND=noninteractive; "
+        "if command -v apt-get >/dev/null 2>&1; then "
+        "command -v git >/dev/null && command -v python3 >/dev/null || "
+        "(apt-get update -y && apt-get install -y git python3 ca-certificates curl); "
+        "else echo 'WARN: sem apt-get — instale git e python3 manualmente' >&2; "
+        "fi; "
+        "command -v git >/dev/null && command -v python3 >/dev/null"
+    )
+    if run_ssh(cmd, host=host, user=user, password=password) != 0:
+        die("VPS precisa de git e python3 antes do primeiro deploy")
+
+
+def rewrite_env_file(values: dict[str, str]) -> None:
+    merged = parse_env_text(ENV_FILE.read_text(encoding="utf-8")) if ENV_FILE.is_file() else {}
+    merged.update(values)
+    ENV_FILE.write_text(
+        "\n".join(f"{key}={value}" for key, value in merged.items()) + "\n",
+        encoding="utf-8",
+    )
+    ENV_FILE.chmod(0o600)
+
+
 DEFAULT_USER = "root"
 DEFAULT_DOMAIN = "danieljorgeadv.com"
 DEFAULT_APP_DIR = "/opt/cobranca-condominial"
@@ -359,6 +415,20 @@ def git_default_branch() -> str:
 def resolve_remote_url(secrets: dict[str, str]) -> str:
     custom = secrets.get("DEPLOY_GIT_URL", "").strip()
     return custom or git_origin_url()
+
+
+def resolve_subir_git() -> tuple[str, str]:
+    """Origem do clone na VPS (branch main ou atual); não exige working tree limpa."""
+    secrets = load_local_env()
+    branch = (secrets.get("DEPLOY_BRANCH") or git_default_branch() or "main").strip()
+    return resolve_remote_url(secrets), branch
+
+
+def _coerce_subir_argv(argv: list[str]) -> list[str]:
+    if len(argv) >= 3 and not argv[0].startswith("-"):
+        host, password, domain = argv[0], argv[1], argv[2]
+        return ["--host", host, "--password", password, "--domain", domain, *argv[3:]]
+    return argv
 
 
 def preflight_deploy(*, strict_clean: bool = True) -> tuple[str, str]:
@@ -434,6 +504,48 @@ def remote_git_sync_command(
     return remote_on_vps_command(app_dir, "git-sync", extra_env=env)
 
 
+def git_sync_on_host(
+    app_dir: str,
+    remote_url: str,
+    branch: str,
+    github_token: str | None,
+    *,
+    host: str | None = None,
+    user: str | None = None,
+    password: str | None = None,
+) -> None:
+    env: dict[str, str] = {
+        "DEPLOY_BRANCH": branch,
+        "REMOTE_URL": remote_clone_url(remote_url),
+    }
+    if github_token:
+        env["GITHUB_DEPLOY_TOKEN"] = github_token
+    probe = f"test -f {shlex.quote(app_dir)}/deploy/vps.py"
+    if run_ssh(probe, host=host, user=user, password=password) == 0:
+        code = run_ssh(
+            remote_git_sync_command(
+                app_dir=app_dir,
+                remote_url=remote_url,
+                branch=branch,
+                github_token=github_token,
+            ),
+            host=host,
+            user=user,
+            password=password,
+        )
+    else:
+        code = run_remote_sh_on_host(
+            app_dir,
+            "git-sync",
+            extra_env=env,
+            host=host,
+            user=user,
+            password=password,
+        )
+    if code != 0:
+        die(f"git sync falhou (exit {code})")
+
+
 
 
 def cmd_remote(argv: list[str]) -> int:
@@ -471,8 +583,10 @@ def banner() -> None:
     print("║        Cobrança condominial — subir VPS                    ║")
     print("╚══════════════════════════════════════════════════════════╝")
     print()
-    print("Informe o IP e a senha SSH. Domínio e demais segredos são automáticos.")
-    print(f"(Domínio padrão: {DEFAULT_DOMAIN} — use --domain para outro.)")
+    print("Informe: IP da VPS, senha SSH (root) e domínio.")
+    print("Usa o .env da raiz do projeto (atualiza VPS_* e domínio; envia o resto para a VPS).")
+    print("Antes de rodar, aponte no registrador: DNS A do domínio (e www) → IP da VPS.")
+    print("Uso rápido: python3 deploy/vps.py subir IP SENHA dominio.com.br")
     print()
 
 
@@ -506,6 +620,73 @@ def ensure_local_tools() -> None:
             die(f"Ferramenta local ausente: {bin_name}")
 
 
+def prepare_local_env_for_subir(
+    *,
+    host: str,
+    password: str,
+    domain: str,
+    app_dir: str,
+    user: str = DEFAULT_USER,
+) -> None:
+    """Usa o .env local: atualiza VPS_*/domínio e preenche só chaves obrigatórias ausentes."""
+    if not ENV_FILE.is_file():
+        die(f"Copie .env.example → {ENV_FILE}, preencha e rode o subir de novo (ou --gerar-env).")
+
+    current = load_local_env()
+    updates: dict[str, str] = {
+        "VPS_HOST": host,
+        "VPS_USER": user,
+        "VPS_PASSWORD": password,
+        "VPS_APP_DIR": app_dir,
+        "DOMAIN": domain,
+        "ACME_EMAIL": f"admin@{domain}",
+        "NODE_ENV": "production",
+        "TZ": current.get("TZ") or "America/Bahia",
+    }
+
+    db_password = (current.get("POSTGRES_PASSWORD") or "").strip()
+    if not db_password:
+        db_password = secrets_mod.token_urlsafe(24)
+        updates["POSTGRES_PASSWORD"] = db_password
+        updates["POSTGRES_DB"] = current.get("POSTGRES_DB") or DEFAULT_DB_NAME
+        updates["POSTGRES_USER"] = current.get("POSTGRES_USER") or DEFAULT_DB_USER
+
+    if not (current.get("DATABASE_URL") or "").strip():
+        db_user = updates.get("POSTGRES_USER") or current.get("POSTGRES_USER") or DEFAULT_DB_USER
+        db_name = updates.get("POSTGRES_DB") or current.get("POSTGRES_DB") or DEFAULT_DB_NAME
+        db_pass = updates.get("POSTGRES_PASSWORD") or db_password
+        updates["DATABASE_URL"] = (
+            f"postgresql://{db_user}:{db_pass}@127.0.0.1:5432/{db_name}"
+        )
+
+    auth = (current.get("AUTH_SECRET") or "").strip()
+    if len(auth) < 32:
+        updates["AUTH_SECRET"] = secrets_mod.token_hex(32)
+
+    if not (current.get("MINUTA_GOOGLE_SCRIPT_WEB_APP_URL") or "").strip():
+        updates["MINUTA_GOOGLE_SCRIPT_WEB_APP_URL"] = DEFAULT_MINUTA_GOOGLE_SCRIPT_WEB_APP_URL
+    if not (current.get("MINUTA_GOOGLE_SCRIPT_TOKEN") or "").strip():
+        updates["MINUTA_GOOGLE_SCRIPT_TOKEN"] = secrets_mod.token_hex(32)
+    if not (current.get("MINUTA_GOOGLE_SCRIPT_TIMEOUT_MS") or "").strip():
+        updates["MINUTA_GOOGLE_SCRIPT_TIMEOUT_MS"] = "600000"
+    if not (current.get("WHATSAPP_ASSISTANT_API_URL") or "").strip():
+        updates["WHATSAPP_ASSISTANT_API_URL"] = "https://assistente.prestei.com"
+    if not (current.get("NODE_OPTIONS") or "").strip():
+        updates["NODE_OPTIONS"] = "--max-old-space-size=768"
+
+    rewrite_env_file(updates)
+    fresh = load_local_env()
+    pg_pass = (fresh.get("POSTGRES_PASSWORD") or "").strip()
+    if pg_pass:
+        db_user = fresh.get("POSTGRES_USER") or DEFAULT_DB_USER
+        db_name = fresh.get("POSTGRES_DB") or DEFAULT_DB_NAME
+        expected_db_url = (
+            f"postgresql://{db_user}:{pg_pass}@127.0.0.1:5432/{db_name}"
+        )
+        if (fresh.get("DATABASE_URL") or "").strip() != expected_db_url:
+            rewrite_env_file({"DATABASE_URL": expected_db_url})
+
+
 def write_env_file(
     domain: str,
     db_password: str,
@@ -523,31 +704,27 @@ def write_env_file(
     )
     minuta_token = (minuta_script_token or "").strip() or secrets_mod.token_hex(32)
     minuta_url = (minuta_web_app_url or "").strip() or DEFAULT_MINUTA_GOOGLE_SCRIPT_WEB_APP_URL
-    ENV_FILE.write_text(
-        "\n".join(
-            [
-                f"VPS_HOST={host}",
-                f"VPS_USER={user}",
-                f"VPS_PASSWORD={ssh_password}",
-                f"VPS_APP_DIR={app_dir}",
-                f"DOMAIN={domain}",
-                f"ACME_EMAIL=admin@{domain}",
-                "NODE_ENV=production",
-                f"AUTH_SECRET={auth_secret}",
-                f"DATABASE_URL={database_url}",
-                "NODE_OPTIONS=--max-old-space-size=768",
-                f"POSTGRES_DB={DEFAULT_DB_NAME}",
-                f"POSTGRES_USER={DEFAULT_DB_USER}",
-                f"POSTGRES_PASSWORD={db_password}",
-                f"MINUTA_GOOGLE_SCRIPT_WEB_APP_URL={minuta_url}",
-                f"MINUTA_GOOGLE_SCRIPT_TOKEN={minuta_token}",
-                "MINUTA_GOOGLE_SCRIPT_TIMEOUT_MS=600000",
-                "",
-            ]
-        ),
-        encoding="utf-8",
-    )
-    ENV_FILE.chmod(0o600)
+    values: dict[str, str] = {
+        "VPS_HOST": host,
+        "VPS_USER": user,
+        "VPS_PASSWORD": ssh_password,
+        "VPS_APP_DIR": app_dir,
+        "DOMAIN": domain,
+        "ACME_EMAIL": f"admin@{domain}",
+        "NODE_ENV": "production",
+        "TZ": "America/Bahia",
+        "AUTH_SECRET": auth_secret,
+        "DATABASE_URL": database_url,
+        "NODE_OPTIONS": "--max-old-space-size=768",
+        "POSTGRES_DB": DEFAULT_DB_NAME,
+        "POSTGRES_USER": DEFAULT_DB_USER,
+        "POSTGRES_PASSWORD": db_password,
+        "MINUTA_GOOGLE_SCRIPT_WEB_APP_URL": minuta_url,
+        "MINUTA_GOOGLE_SCRIPT_TOKEN": minuta_token,
+        "MINUTA_GOOGLE_SCRIPT_TIMEOUT_MS": "600000",
+        "WHATSAPP_ASSISTANT_API_URL": "https://assistente.prestei.com",
+    }
+    rewrite_env_file(values)
 
 
 def trust_host(host: str) -> None:
@@ -560,18 +737,6 @@ def trust_host(host: str) -> None:
         stdout=open(known, "a", encoding="utf-8"),
         stderr=subprocess.DEVNULL,
     )
-
-
-def git_sync_on_host(app_dir: str, remote_url: str, branch: str, github_token: str | None) -> None:
-    cmd = remote_git_sync_command(
-        app_dir=app_dir,
-        remote_url=remote_clone_url(remote_url),
-        branch=branch,
-        github_token=github_token,
-    )
-    code = run_ssh(cmd)
-    if code != 0:
-        die(f"git sync falhou (exit {code})")
 
 
 def upload_env_to_host(
@@ -595,16 +760,55 @@ def upload_env_to_host(
     return [key for key, _ in resolved]
 
 
+def wait_public_https(
+    domain: str,
+    *,
+    host: str | None = None,
+    user: str | None = None,
+    password: str | None = None,
+    attempts: int = 45,
+) -> bool:
+    """Aguarda https://domínio/login (DNS + certificado Caddy)."""
+    check = (
+        f"curl -fsS --max-time 10 'https://{domain}/login' >/dev/null 2>&1"
+    )
+    loop = (
+        f"for i in $(seq 1 {attempts}); do "
+        f"{check} && exit 0; sleep 4; done; exit 1"
+    )
+    return run_ssh(loop, host=host, user=user, password=password) == 0
+
+
 def cmd_subir(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(description="VPS nova (só IP + senha SSH)")
+    argv = _coerce_subir_argv(argv)
+    parser = argparse.ArgumentParser(
+        description=(
+            "VPS zerada: só IP + senha SSH + domínio → stack completa na VPS "
+            "(PostgreSQL, app, HTTPS, seed inicial)."
+        )
+    )
     parser.add_argument("--host", "--ip", dest="host")
     parser.add_argument("--password", "--senha", dest="password")
-    parser.add_argument("--domain", default=DEFAULT_DOMAIN)
-    parser.add_argument("--allow-dirty", action="store_true")
+    parser.add_argument("--domain", default=None, help="Domínio público (HTTPS)")
+    parser.add_argument(
+        "--strict-git",
+        action="store_true",
+        help="Exige commit local publicado no origin (opcional)",
+    )
     parser.add_argument("--use-secrets", action="store_true")
+    parser.add_argument(
+        "--gerar-env",
+        action="store_true",
+        help="Ignora .env local e gera um novo (padrão: usa o .env da raiz)",
+    )
+    parser.add_argument(
+        "--sem-seed",
+        action="store_true",
+        help="Não roda prisma db seed mesmo com banco vazio",
+    )
     args = parser.parse_args(argv)
 
-    secrets_from_file = load_local_env() if args.use_secrets else {}
+    secrets_from_file = load_local_env() if ENV_FILE.is_file() else {}
     if not args.host or not args.password:
         if not (
             args.use_secrets
@@ -618,67 +822,106 @@ def cmd_subir(argv: list[str]) -> int:
     password = args.password or secrets_from_file.get("VPS_PASSWORD") or ask(
         "Senha SSH (root)", secret=True
     )
-    domain = normalize_domain(args.domain)
-    app_dir = DEFAULT_APP_DIR
-    existing_env = load_local_env()
+    domain_raw = args.domain or secrets_from_file.get("DOMAIN") or ask("Domínio (ex.: escritorio.com.br)")
+    domain = normalize_domain(domain_raw)
+    app_dir = secrets_from_file.get("VPS_APP_DIR") or DEFAULT_APP_DIR
 
-    write_env_file(
-        domain,
-        secrets_mod.token_urlsafe(24),
-        secrets_mod.token_hex(32),
-        host=host,
-        ssh_password=password,
-        user=DEFAULT_USER,
-        app_dir=app_dir,
-        minuta_script_token=existing_env.get("MINUTA_GOOGLE_SCRIPT_TOKEN"),
-        minuta_web_app_url=existing_env.get("MINUTA_GOOGLE_SCRIPT_WEB_APP_URL")
-        or DEFAULT_MINUTA_GOOGLE_SCRIPT_WEB_APP_URL,
-    )
+    if args.gerar_env:
+        existing_env = load_local_env()
+        write_env_file(
+            domain,
+            secrets_mod.token_urlsafe(24),
+            secrets_mod.token_hex(32),
+            host=host,
+            ssh_password=password,
+            user=DEFAULT_USER,
+            app_dir=app_dir,
+            minuta_script_token=existing_env.get("MINUTA_GOOGLE_SCRIPT_TOKEN"),
+            minuta_web_app_url=existing_env.get("MINUTA_GOOGLE_SCRIPT_WEB_APP_URL")
+            or DEFAULT_MINUTA_GOOGLE_SCRIPT_WEB_APP_URL,
+        )
+    else:
+        prepare_local_env_for_subir(
+            host=host,
+            password=password,
+            domain=domain,
+            app_dir=app_dir,
+        )
     trust_host(host)
 
-    print("\n==> Validando git local (commit publicado no origin)")
-    remote_url, branch = preflight_deploy(strict_clean=not args.allow_dirty)
+    remote_url, branch = resolve_subir_git()
+    print(f"\n==> Clone na VPS: {remote_clone_url(remote_url)} (branch {branch})")
+    if args.strict_git:
+        preflight_deploy(strict_clean=True)
     deploy_secrets = load_local_env()
     github_token = (
         os.environ.get("GITHUB_DEPLOY_TOKEN", "").strip()
         or deploy_secrets.get("GITHUB_DEPLOY_TOKEN", "").strip()
         or None
     )
+    ssh_kw = {"host": host, "user": DEFAULT_USER, "password": password}
+    deploy_extra: dict[str, str] = {}
+    if not args.sem_seed:
+        deploy_extra["DEPLOY_SEED_IF_EMPTY"] = "1"
 
-    print("\n==> 1/5 Preparando pasta remota")
-    if run_ssh(f"mkdir -p '{app_dir}/deploy'") != 0:
+    print("\n==> 1/7 Pré-requisitos na VPS (git, python3)")
+    ensure_vps_prereqs(**ssh_kw)
+
+    print("\n==> 2/7 Preparando pasta remota")
+    if run_ssh(f"mkdir -p '{app_dir}'", **ssh_kw) != 0:
         die("mkdir remoto falhou")
 
-    print("\n==> 2/5 Atualizando código na VPS (git)")
-    git_sync_on_host(app_dir, remote_url, branch, github_token)
+    print("\n==> 3/7 Atualizando código na VPS (git)")
+    git_sync_on_host(app_dir, remote_url, branch, github_token, **ssh_kw)
 
-    print("\n==> 3/5 Enviando .env")
-    upload_env_to_host(app_dir)
+    print("\n==> 4/7 Enviando .env")
+    upload_env_to_host(app_dir, **ssh_kw)
 
-    print("\n==> 4/5 Bootstrap")
+    print("\n==> 5/7 Bootstrap (Node, Caddy, Postgres, systemd)")
     if (
-        run_ssh(
-            remote_on_vps_command(
-                app_dir,
-                "bootstrap",
-                extra_env={"DOMAIN": domain, "INSTALL_LOCAL_POSTGRES": "1"},
-            )
+        run_remote_sh_on_host(
+            app_dir,
+            "bootstrap",
+            extra_env={"DOMAIN": domain, "INSTALL_LOCAL_POSTGRES": "1"},
+            **ssh_kw,
         )
         != 0
     ):
         die("bootstrap falhou")
 
-    print("\n==> 5/5 Build, migrate e start")
-    if run_ssh(remote_on_vps_command(app_dir, "deploy")) != 0:
+    print("\n==> 6/7 Build, migrate, seed (se vazio) e start")
+    if (
+        run_remote_sh_on_host(
+            app_dir,
+            "deploy",
+            extra_env=deploy_extra or None,
+            **ssh_kw,
+        )
+        != 0
+    ):
         die("deploy falhou")
 
+    print("\n==> 7/7 Caddy (SSL) + auto-deploy GitHub")
+    run_ssh("systemctl reload caddy 2>/dev/null || systemctl restart caddy", **ssh_kw)
+    timer_env = {
+        "REMOTE_URL": remote_clone_url(remote_url),
+        "DEPLOY_BRANCH": branch,
+    }
+    if run_remote_sh_on_host(app_dir, "install-timer", extra_env=timer_env, **ssh_kw) != 0:
+        print("WARN: timer de auto-deploy não instalado — rode depois: remote install-timer")
+
+    local_ok = wait_public_https(domain, **ssh_kw)
     print()
     print("╔══════════════════════════════════════════════════════════╗")
     print("║                    VPS no ar                             ║")
     print("╚══════════════════════════════════════════════════════════╝")
-    print(f"  URL pública:       https://{domain}")
-    print(f"  DNS A: {domain} e www.{domain} → {host}")
-    print(f"  Config local:      {ENV_FILE}")
+    if local_ok:
+        print(f"  HTTPS:             https://{domain}")
+    else:
+        print(f"  App (local VPS):   http://{host}/login")
+        print(f"  HTTPS:             https://{domain} (aguardando DNS/certificado)")
+        print(f"  Confira DNS A:     {domain} e www.{domain} → {host}")
+    print(f"  .env gerado no PC: {ENV_FILE}")
     return 0
 
 
