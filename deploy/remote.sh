@@ -84,6 +84,45 @@ ENV_FILE="${APP_DIR}/.env"
 
 log() { echo "==> $*"; }
 
+die() { echo "ERROR: $*" >&2; exit 1; }
+
+# Evita falha quando unattended-upgrades / needrestart ainda seguram o dpkg.
+wait_for_apt() {
+  local timeout="${APT_LOCK_WAIT_SEC:-600}"
+  local interval=5
+  local elapsed=0
+  local locked=0
+  while (( elapsed < timeout )); do
+    locked=0
+    for lock in /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock /var/cache/apt/archives/lock; do
+      if fuser "$lock" >/dev/null 2>&1; then
+        locked=1
+        break
+      fi
+    done
+    if (( locked == 0 )); then
+      return 0
+    fi
+    if (( elapsed == 0 )); then
+      log "Aguardando outro apt/dpkg liberar o lock..."
+    fi
+    sleep "$interval"
+    elapsed=$((elapsed + interval))
+  done
+  die "Timeout (${timeout}s) aguardando lock do apt/dpkg"
+}
+
+apt_get() {
+  wait_for_apt
+  apt-get -o DPkg::Lock::Timeout="${APT_LOCK_WAIT_SEC:-600}" "$@"
+}
+
+pause_conflicting_apt_services() {
+  systemctl stop unattended-upgrades.service 2>/dev/null || true
+  systemctl stop apt-daily.service apt-daily-upgrade.service 2>/dev/null || true
+  wait_for_apt
+}
+
 load_env() {
   if [[ -f "$ENV_FILE" ]]; then
     set -a
@@ -95,8 +134,9 @@ load_env() {
 
 install_base() {
   export DEBIAN_FRONTEND=noninteractive
-  apt-get update -y
-  apt-get install -y curl git ufw openssl ca-certificates gnupg rsync build-essential
+  apt_get update -y
+  apt_get install -y curl git ufw openssl ca-certificates gnupg rsync build-essential
+  wait_for_apt
 }
 
 install_node() {
@@ -106,10 +146,20 @@ install_node() {
   fi
   # Pacote nodejs do Ubuntu costuma vir sem npm; NodeSource traz os dois.
   log "Instalando Node.js 22 + npm (NodeSource)"
-  curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
-  apt-get install -y nodejs
+  local attempt ns_ok=0
+  for attempt in 1 2 3; do
+    wait_for_apt
+    if curl -fsSL https://deb.nodesource.com/setup_22.x | bash -; then
+      ns_ok=1
+      break
+    fi
+    log "NodeSource setup falhou (tentativa ${attempt}/3) — aguardando lock do apt"
+    sleep 10
+  done
+  [[ "$ns_ok" -eq 1 ]] || die "NodeSource setup falhou após 3 tentativas"
+  apt_get install -y nodejs
   if ! command -v npm >/dev/null 2>&1; then
-    apt-get install -y npm || true
+    apt_get install -y npm || true
   fi
   if ! command -v npm >/dev/null 2>&1; then
     die "npm indisponível após instalação do Node"
@@ -124,13 +174,13 @@ install_caddy() {
     return
   fi
   log "Instalando Caddy"
-  apt-get install -y debian-keyring debian-archive-keyring apt-transport-https
+  apt_get install -y debian-keyring debian-archive-keyring apt-transport-https
   curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' \
     | gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
   curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' \
     | tee /etc/apt/sources.list.d/caddy-stable.list >/dev/null
-  apt-get update -y
-  apt-get install -y caddy
+  apt_get update -y
+  apt_get install -y caddy
 }
 
 install_postgres() {
@@ -141,7 +191,7 @@ install_postgres() {
 
   if ! command -v psql >/dev/null 2>&1; then
     log "Instalando PostgreSQL"
-    apt-get install -y postgresql postgresql-contrib
+    apt_get install -y postgresql postgresql-contrib
   else
     log "PostgreSQL já instalado"
   fi
@@ -257,8 +307,7 @@ install_app_unit() {
   systemctl enable cobranca-app.service >/dev/null 2>&1 || true
 }
 
-die() { echo "ERROR: $*" >&2; exit 1; }
-
+  pause_conflicting_apt_services
   load_env
   install_base
   install_node
