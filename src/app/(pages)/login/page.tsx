@@ -24,48 +24,48 @@ const LOGIN_FEATURES = [
 
 function LoginMarketingPanel() {
   return (
-    <aside className="relative hidden overflow-hidden lg:flex lg:min-h-screen lg:items-center lg:justify-start lg:pl-[clamp(2.75rem,5.5vw,5rem)] lg:pr-[clamp(1rem,8vw,6rem)]">
+    <aside className="relative hidden overflow-hidden lg:flex lg:h-full lg:items-center lg:justify-start lg:py-lg lg:pl-[clamp(2rem,4.5vw,4rem)] lg:pr-[clamp(1rem,6vw,4.5rem)]">
       <div
         className="pointer-events-none absolute inset-0 bg-gradient-to-r from-primary/50 via-primary/15 to-transparent"
         aria-hidden
       />
-      <div className="relative z-10 flex w-full max-w-[30rem] flex-col items-start gap-2xl text-left xl:max-w-[32rem] xl:gap-[3rem]">
+      <div className="relative z-10 flex w-full max-w-[27rem] flex-col items-start gap-lg text-left xl:max-w-[28rem] xl:gap-xl">
         <img
           src={LOGIN_BRAND_LOGO_SRC}
           alt="Daniel Jorge Condomínios"
-          className="m-0 block h-[5.25rem] w-auto max-w-[26rem] object-contain object-left mix-blend-lighten xl:h-[6rem] xl:max-w-[28rem]"
+          className="m-0 block h-[3.75rem] w-auto max-w-[22rem] object-contain object-left mix-blend-lighten xl:h-[4.25rem] xl:max-w-[24rem]"
           width={640}
           height={160}
           decoding="async"
         />
 
-        <div className="flex flex-col gap-md">
-          <h2 className="m-0 flex flex-col gap-sm p-0">
-            <span className="text-[1.625rem] font-normal leading-[1.35] tracking-[-0.01em] text-on-primary xl:text-[1.875rem]">
+        <div className="flex flex-col gap-sm">
+          <h2 className="m-0 flex flex-col gap-xs p-0">
+            <span className="text-[1.375rem] font-normal leading-snug tracking-[-0.01em] text-on-primary xl:text-[1.5rem]">
               Sua gestão condominial
             </span>
-            <span className="text-[2.375rem] font-bold leading-[1.12] tracking-[-0.02em] text-brass xl:text-[2.625rem]">
+            <span className="text-[2rem] font-bold leading-[1.12] tracking-[-0.02em] text-brass xl:text-[2.125rem]">
               mais simples e eficiente
             </span>
           </h2>
-          <p className="max-w-[26rem] text-[1.125rem] font-normal leading-relaxed text-on-primary/95 xl:text-[1.25rem]">
+          <p className="max-w-[24rem] text-body-md font-normal leading-snug text-on-primary/95">
             Tecnologia e praticidade para administrar seu condomínio.
           </p>
         </div>
 
-        <ul className="flex flex-col gap-lg xl:gap-xl">
+        <ul className="flex flex-col gap-sm xl:gap-md">
           {LOGIN_FEATURES.map(({ icon: Icon, label }) => (
-            <li key={label} className="flex items-center gap-md">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border-2 border-brass bg-inverse-surface/90 text-brass xl:h-12 xl:w-12">
-                <Icon className="h-5 w-5 text-brass" strokeWidth={2} aria-hidden />
+            <li key={label} className="flex items-center gap-sm">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border-2 border-brass bg-inverse-surface/90 text-brass">
+                <Icon className="h-4 w-4 text-brass" strokeWidth={2} aria-hidden />
               </span>
-              <span className="text-[1.125rem] font-normal text-on-primary xl:text-[1.25rem]">{label}</span>
+              <span className="text-body-md font-normal text-on-primary">{label}</span>
             </li>
           ))}
         </ul>
 
-        <div className="border-t border-brass pt-lg">
-          <p className="text-[0.8125rem] font-bold uppercase tracking-[0.24em] text-on-primary xl:text-label-md">
+        <div className="border-t border-brass pt-md">
+          <p className="text-[0.75rem] font-bold uppercase tracking-[0.2em] text-on-primary xl:text-[0.8125rem]">
             Condomínios <span className="text-brass">•</span> Organização{" "}
             <span className="text-brass">•</span> Tranquilidade
           </p>
@@ -138,7 +138,7 @@ function LoginForm() {
   }
 
   return (
-    <div className="relative min-h-screen overflow-hidden">
+    <div className="relative h-screen max-h-screen overflow-hidden">
       <img
         src={LOGIN_BG_SRC}
         alt=""
@@ -147,10 +147,10 @@ function LoginForm() {
         decoding="async"
       />
 
-      <div className="relative z-10 grid min-h-screen lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="relative z-10 grid h-full min-h-0 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <LoginMarketingPanel />
 
-        <main className="flex min-h-screen items-center justify-center px-md py-xl lg:justify-start lg:pl-[clamp(0.5rem,2.5vw,1.75rem)] lg:pr-sm lg:py-3xl xl:pl-[clamp(0.75rem,3vw,2.25rem)]">
+        <main className="flex h-full min-h-0 items-center justify-center px-md py-md lg:justify-start lg:pl-[clamp(0.5rem,2.5vw,1.75rem)] lg:pr-sm lg:py-lg xl:pl-[clamp(0.75rem,3vw,2.25rem)]">
           <div className="w-full max-w-[29.5rem] rounded-xl border border-white/10 bg-[#121e2c] p-lg shadow-[0_24px_64px_rgb(9_30_49/55%)] lg:p-10">
             <div className="mb-lg flex flex-col items-center gap-md border-b border-brass/25 pb-md text-center">
               <img
