@@ -39,7 +39,8 @@ Prefixo: **`/api/integrations/v1/whatsapp`**
 | Método | Path (sufixo) | Uso |
 |--------|------|-----|
 | GET | `/health` | Conexão oficial ativa |
-| GET | `/templates` | Lista templates (aprovados e pendentes) |
+| GET | `/templates` | Lista templates; por padrão **sincroniza** `PENDING` com a Meta (`?sync=false` para só ler o banco) |
+| POST | `/templates/sync` | Força sincronização de status na Meta e devolve a lista atualizada |
 | POST | `/templates` | Envia corpo de mensagem para aprovação na Meta (`name`, `body`, `language`) |
 | POST | `/messages` | Envio em lote (`items[]`) |
 | GET | `/signup-config` | App/Config ID Meta para cadastro incorporado |
@@ -63,7 +64,7 @@ Código no assistente: `src/server/integrations/external/`
 1. Tudo manual no painel: sincronização de candidatos pelo botão **Atualizar** ou ao abrir `/disparos-whatsapp` (GET), quando `disparo_whatsapp.ativo` em `app_setting` (ligado quando há ao menos um condomínio com `condominium.disparo_whatsapp_ativo` — aba **Condomínio ativo**). Sem job em background.
 2. Candidato: débito em aberto da unidade na fila de cobrança com prazo de inadimplência atingido ou ultrapassado (prazo do condomínio, padrão 60 dias). Na sincronização, unidades ainda em **Sem cobrança** com débito acima do prazo são promovidas para **Em cobrança** (mesmo gatilho da importação/débito manual).
 3. A administradora revisa a fila, desmarca ou corrige telefone. Condôminos sem número aparecem desmarcados até informar um WhatsApp válido.
-4. **Configuração → Mensagens:** processo `cobranca_prazo` (usado na fila), com selo de status (**Rascunho**, **Em aprovação**, **Aprovada**, **Recusada**). Use **Enviar para aprovação** mesmo sem alterar o texto sugerido (primeiro envio). Se o texto não bater com template **aprovado**, o cobrança chama `POST /templates` no assistente; fica **em aprovação** e **bloqueada** até a Meta responder (sincronização ao abrir `/disparos-whatsapp`). Recusa da Meta libera edição e novo envio.
+4. **Configuração → Mensagens:** processo `cobranca_prazo` (usado na fila). Lista templates **ativos** na Meta com prefixo `cobranca_prazo`; se houver mais de um, o usuário escolhe qual vincular (**Salvar** → `PATCH` com `templateName`). O texto é somente leitura (vem da Meta). Status **Aprovada** após vínculo; sincronização ao abrir `/disparos-whatsapp` ainda atualiza pendências legadas.
 5. **Enviar selecionados** exige mensagem **aprovada**; dispara pacotes de **até 25** mensagens ao assistente, com **5 minutos** entre pacotes (o próximo pacote segue ao atualizar/abrir o painel, após o intervalo). Template Meta e variáveis `nome`, `condominio`, `unidade`.
 6. Idempotência: chave `whatsapp_disparo:{unidade}:{debito}:{diasPrazo}:prazo` — não reenvia após status `enviado`.
 

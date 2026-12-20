@@ -527,6 +527,18 @@ export default function DisparosWhatsappPage() {
   const selecionados = itens.filter((item) => item.incluido).length;
   const primeiroPacote = Math.min(selecionados, 25);
 
+  const configSheetDisparo = useMemo(
+    () =>
+      painel
+        ? {
+            condominiosAtivos: painel.config.condominiosAtivos ?? [],
+            conexoesPorCondominio: painel.config.conexoesPorCondominio ?? {},
+            mensagensPorProcesso: normalizarMensagensConfigPainel(painel.config),
+          }
+        : null,
+    [painel],
+  );
+
   useEffect(() => {
     if (!chavesCondominios) {
       setCondominiosAbertos((atual) => (atual.size === 0 ? atual : new Set()));
@@ -946,6 +958,7 @@ export default function DisparosWhatsappPage() {
           actions={
             <div className="flex flex-wrap items-center gap-sm" aria-hidden="true">
               <Skeleton className="size-10 rounded-md" />
+              <Skeleton className="h-10 w-44 rounded-md" />
               <Skeleton className="h-10 w-36 rounded-md" />
             </div>
           }
@@ -964,7 +977,7 @@ export default function DisparosWhatsappPage() {
       description={
         painel?.config.ativo
           ? "Confira se há débitos vencidos após o prazo do condomínio e unidades em cobrança ativa."
-          : "Ative condomínios em Configuração."
+          : "Ative condomínios em Condomínios no disparo."
       }
     />
   );
@@ -993,15 +1006,7 @@ export default function DisparosWhatsappPage() {
             ) : null}
             <ConfigDisparoWhatsappBotaoSheet
               podeEditar={podeEditar}
-              config={
-                painel
-                  ? {
-                      condominiosAtivos: painel.config.condominiosAtivos ?? [],
-                      conexoesPorCondominio: painel.config.conexoesPorCondominio ?? {},
-                      mensagensPorProcesso: normalizarMensagensConfigPainel(painel.config),
-                    }
-                  : null
-              }
+              config={configSheetDisparo}
               salvando={acao === "config"}
               onSalvar={salvarConfig}
               onConexaoAlterada={() => {

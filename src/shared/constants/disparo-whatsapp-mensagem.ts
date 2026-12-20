@@ -3,6 +3,40 @@ import { dataHoraPartesOperacional } from "@/shared/lib/fuso-operacional";
 /** Processo cuja mensagem aprovada alimenta a fila em `/disparos-whatsapp`. */
 export const PROCESSO_DISPARO_COBRANCA_PRAZO = "cobranca_prazo";
 
+/** Prefixo dos nomes de template Meta criados/vinculados ao disparo por prazo. */
+export const PREFIXO_TEMPLATE_META_COBRANCA_PRAZO = "cobranca_prazo";
+
+export function nomeTemplateDisparoCobrancaPrazo(nome: string) {
+  return nome.trim().toLowerCase().startsWith(PREFIXO_TEMPLATE_META_COBRANCA_PRAZO);
+}
+
+export function statusTemplateMetaWhatsappAprovado(status: string) {
+  const valor = status.trim().toUpperCase();
+  return valor === "APPROVED" || valor === "ACTIVE";
+}
+
+/** Status que impedem envio ou vínculo manual na UI. */
+export function statusTemplateMetaWhatsappRejeitadoOuInativo(status: string) {
+  const valor = status.trim().toUpperCase();
+  return (
+    valor === "REJECTED" ||
+    valor === "DISABLED" ||
+    valor === "DELETED" ||
+    valor === "PAUSED" ||
+    valor === "IN_APPEAL"
+  );
+}
+
+/**
+ * Templates que o usuário pode escolher em Configuração → Mensagens.
+ * Inclui `PENDING`: o assistente WhatsApp costuma manter esse status mesmo após aprovação na Meta.
+ */
+export function statusTemplateMetaWhatsappVinculavelDisparo(status: string) {
+  const valor = status.trim().toUpperCase();
+  if (statusTemplateMetaWhatsappRejeitadoOuInativo(valor)) return false;
+  return statusTemplateMetaWhatsappAprovado(valor) || valor === "PENDING";
+}
+
 export const PROCESSO_DISPARO_USADO_NA_FILA = PROCESSO_DISPARO_COBRANCA_PRAZO;
 
 export type MensagemStatusDisparoWhatsapp = "aprovada" | "em_aprovacao" | "rascunho" | "recusada";
