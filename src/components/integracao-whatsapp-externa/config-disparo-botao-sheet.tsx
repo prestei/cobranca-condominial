@@ -592,9 +592,6 @@ export function ConfigDisparoWhatsappBotaoSheet({
                       <Badge variant={variantBadgeStatusMensagemDisparo(mensagemStatusAtual)}>
                         {ROTULO_STATUS_MENSAGEM_DISPARO_WHATSAPP[mensagemStatusAtual]}
                       </Badge>
-                      {definicaoProcesso.usadaNaFila ? (
-                        <Badge variant="secondary">Usada na fila</Badge>
-                      ) : null}
                     </div>
                     {textoProcessoAtual ? (
                       <MensagemDisparoPreviewWhatsapp
@@ -606,11 +603,6 @@ export function ConfigDisparoWhatsappBotaoSheet({
                       <Alert variant="success">
                         Template vinculado e pronto para disparos na fila. Para trocar o modelo, escolha outro na
                         lista e salve.
-                      </Alert>
-                    ) : mensagemStatusAtual === "em_aprovacao" ? (
-                      <Alert variant="warning">
-                        Há um envio pendente na Meta que não é mais necessário se você vincular um template já ativo.
-                        Escolha um modelo na lista e salve.
                       </Alert>
                     ) : templateSelecionado ? (
                       <Alert variant="info">
