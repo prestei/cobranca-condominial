@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """
-Deploy no PC (subir, push, …) e na VPS (`remote bootstrap|deploy|…`).
-Uso: py deploy/vps.py subir | push | remote deploy
+Deploy unificado — único entrypoint: `python3 deploy/vps.py`.
+
+No PC: subir, push, env, sync, status (SSH).
+Na VPS: `remote <comando>` executa deploy/remote.sh (bootstrap, build, git-sync, …).
+
+Uso: python3 deploy/vps.py subir | push | env | remote deploy
 """
 from __future__ import annotations
 
@@ -95,25 +99,12 @@ def env_bytes_for_vps(path: Path | None = None) -> bytes:
     return env_bytes_from_pairs(env_pairs_for_vps(path))
 
 
-def read_pasted_env() -> str:
-    if sys.stdin.isatty():
-        print(
-            "Cole o .env de produção (só KEY=valor).\n"
-            "Finalize com Ctrl-D (Linux/macOS) ou Ctrl-Z Enter (Windows):\n",
-            flush=True,
-        )
-    text = sys.stdin.read()
-    if not text.strip():
-        die("Nada colado — abortando")
-    return text
-
-
 def _import_paramiko():
     try:
         import paramiko  # type: ignore
     except ImportError:
         print(
-            "Pacote paramiko ausente. Instale: py -m pip install -r deploy/requirements-deploy.txt",
+            "Pacote paramiko ausente. Instale: py -m pip install paramiko",
             file=sys.stderr,
         )
         raise SystemExit(2) from None
@@ -447,12 +438,18 @@ def remote_git_sync_command(
 
 def cmd_remote(argv: list[str]) -> int:
     if not argv:
-        die("remote: bootstrap | deploy | git-sync | auto-pull | reset | zerar-banco | install-timer")
+        die(
+            "remote: bootstrap | deploy | git-sync | sync-env | auto-pull | "
+            "reset | zerar-banco | install-timer"
+        )
     script = remote_sh_path()
     if not script.is_file():
         die(f"falta {script}")
-    os.chmod(script, 0o755)
-    return subprocess.call(["/bin/bash", str(script), argv[0], *argv[1:]])
+    with script.open(encoding="utf-8") as remote_script:
+        return subprocess.call(
+            ["/bin/bash", "-s", argv[0], *argv[1:]],
+            stdin=remote_script,
+        )
 
 
 def normalize_domain(domain_raw: str) -> str:
@@ -498,10 +495,11 @@ def ensure_local_tools() -> None:
             import paramiko  # noqa: F401
         except ImportError:
             print("Instalando paramiko…")
-            req = DEPLOY / "requirements-deploy.txt"
-            code = subprocess.call([sys.executable, "-m", "pip", "install", "-q", "-r", str(req)])
+            code = subprocess.call(
+                [sys.executable, "-m", "pip", "install", "-q", "paramiko"],
+            )
             if code != 0:
-                die(f"Falha ao instalar paramiko. Rode: {sys.executable} -m pip install -r deploy/requirements-deploy.txt")
+                die(f"Falha ao instalar paramiko. Rode: {sys.executable} -m pip install paramiko")
         return
     for bin_name in ("python3", "ssh", "ssh-keyscan"):
         if shutil.which(bin_name) is None:
@@ -751,11 +749,11 @@ def cmd_push(argv: list[str]) -> int:
 
 
 def cmd_env(argv: list[str]) -> int:
-    """Sobe .env de produção colado (não lê o .env local) e reinicia o serviço."""
+    """Envia o .env da raiz do projeto para a VPS (sem chaves só locais) e reinicia o serviço."""
     parser = argparse.ArgumentParser(
         description=(
-            "Atualiza o .env na VPS a partir do que você colar "
-            "(não usa o .env local). SSH via flags, VPS_* no colar, ou prompt."
+            f"Atualiza {ENV_FILE} na VPS a partir do .env na raiz do repositório. "
+            "Chaves VPS_* e STANDBY_* ficam só no PC."
         )
     )
     parser.add_argument("--host", "--ip", dest="host", help="Host/IP da VPS")
@@ -767,42 +765,28 @@ def cmd_env(argv: list[str]) -> int:
         help=f"Diretório do app na VPS (padrão: {DEFAULT_APP_DIR})",
     )
     parser.add_argument(
-        "--file",
-        "-f",
-        type=Path,
-        default=None,
-        help="Arquivo com o env de produção (em vez de colar no terminal)",
-    )
-    parser.add_argument(
         "--no-restart",
         action="store_true",
         help="Não reinicia cobranca-app após enviar o .env",
     )
     args = parser.parse_args(argv)
 
-    if args.file is not None:
-        source = args.file.expanduser().resolve()
-        if not source.is_file():
-            die(f"Arquivo ausente: {source}")
-        text = source.read_text(encoding="utf-8")
-        label = str(source)
-    else:
-        text = read_pasted_env()
-        label = "colar"
+    if not ENV_FILE.is_file():
+        die(f"Arquivo ausente: {ENV_FILE} (copie de .env.example)")
 
-    raw = parse_env_text(text)
-    pairs = env_pairs_from_text(text, label=label)
+    secrets = load_local_env()
+    pairs = env_pairs_for_vps()
 
-    host = (args.host or raw.get("VPS_HOST") or "").strip() or ask("IP/host da VPS")
-    user = (args.user or raw.get("VPS_USER") or DEFAULT_USER).strip() or DEFAULT_USER
-    password = (args.password or raw.get("VPS_PASSWORD") or "").strip() or ask(
+    host = (args.host or secrets.get("VPS_HOST") or "").strip() or ask("IP/host da VPS")
+    user = (args.user or secrets.get("VPS_USER") or DEFAULT_USER).strip() or DEFAULT_USER
+    password = (args.password or secrets.get("VPS_PASSWORD") or "").strip() or ask(
         "Senha SSH", secret=True
     )
     app_dir = (
-        args.app_dir or raw.get("VPS_APP_DIR") or DEFAULT_APP_DIR
+        args.app_dir or secrets.get("VPS_APP_DIR") or DEFAULT_APP_DIR
     ).strip() or DEFAULT_APP_DIR
 
-    print(f"==> Enviando .env limpo para {user}@{host}:{app_dir} (fonte: {label})")
+    print(f"==> Enviando .env para {user}@{host}:{app_dir} (fonte: {ENV_FILE})")
     keys = upload_env_to_host(
         app_dir,
         pairs=pairs,
@@ -826,7 +810,7 @@ def cmd_env(argv: list[str]) -> int:
     )
     if code != 0:
         die(f"restart falhou (exit {code})")
-    print("Env de produção atualizado")
+    print(".env da VPS atualizado")
     return 0
 
 

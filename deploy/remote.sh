@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Deploy na VPS — um único entrypoint.
+# Lógica na VPS — invocado só via: python3 deploy/vps.py remote <comando>
 set -euo pipefail
 usage() {
-  echo "Uso: vps.py {bootstrap|deploy|git-sync|auto-pull|reset|zerar-banco|install-timer}"
+  echo "Uso: python3 deploy/vps.py remote {bootstrap|deploy|git-sync|sync-env|auto-pull|reset|zerar-banco|install-timer}"
 }
 
 write_systemd_units() {
@@ -319,7 +319,6 @@ app_paths_for_build=(
   src
   prisma
   public
-  scripts/executar-com-fuso.mjs
   package.json
   package-lock.json
   next.config.ts
@@ -772,7 +771,7 @@ else
   sync_tree
 fi
 
-chmod +x "${APP_DIR}/deploy/vps.py" "${APP_DIR}/deploy/remote.sh" 2>/dev/null || true
+chmod +x "${APP_DIR}/deploy/vps.py" 2>/dev/null || true
 log "Git sync concluído ($("${GIT[@]}" -C "$APP_DIR" rev-parse --short HEAD))"
 }
 
@@ -841,7 +840,7 @@ if [[ -n "$RUNTIME_BACKUP" && -d "$RUNTIME_BACKUP" ]]; then
   rm -rf "$RUNTIME_BACKUP"
 fi
 
-chmod +x deploy/vps.py deploy/remote.sh 2>/dev/null || true
+chmod +x deploy/vps.py 2>/dev/null || true
 APP_DIR="$APP_DIR" python3 deploy/vps.py remote deploy
 logger -t "$LOG_TAG" "deploy concluído ${REMOTE_SHA:0:7}"
 }
@@ -906,6 +905,33 @@ cmd_reset() {
   cmd_deploy
 }
 
+# --- sync-env (CI: secrets no ambiente → .env na VPS) ---
+cmd_sync_env() {
+  set -euo pipefail
+  APP_DIR="${APP_DIR:-/opt/cobranca-condominial}"
+  ENV_FILE="${APP_DIR}/.env"
+  if [[ ! -f "$ENV_FILE" ]]; then
+    echo "==> sync-env: sem ${ENV_FILE} — ignorando"
+    exit 0
+  fi
+  ensure_env() {
+    local key="$1" val="$2"
+    [[ -n "${val:-}" ]] || return 0
+    if grep -qE "^${key}=" "$ENV_FILE" 2>/dev/null; then
+      sed -i "s|^${key}=.*|${key}=${val}|" "$ENV_FILE"
+    else
+      printf '\n%s=%s\n' "$key" "$val" >>"$ENV_FILE"
+    fi
+  }
+  ensure_env WHATSAPP_ASSISTANT_API_URL "${WHATSAPP_ASSISTANT_API_URL:-https://assistente.prestei.com}"
+  ensure_env WHATSAPP_ASSISTANT_INTEGRATION_SECRET "${WHATSAPP_ASSISTANT_INTEGRATION_SECRET:-}"
+  ensure_env MINUTA_GOOGLE_SCRIPT_TOKEN "${MINUTA_GOOGLE_SCRIPT_TOKEN:-}"
+  ensure_env MINUTA_GOOGLE_SCRIPT_WEB_APP_URL "${MINUTA_GOOGLE_SCRIPT_WEB_APP_URL:-}"
+  ensure_env MINUTA_GOOGLE_SCRIPT_TIMEOUT_MS "${MINUTA_GOOGLE_SCRIPT_TIMEOUT_MS:-600000}"
+  chmod 600 "$ENV_FILE"
+  echo "==> sync-env: integrações (WhatsApp/minuta) atualizadas em .env"
+}
+
 cmd_install_timer() {
   APP_DIR="${APP_DIR:-/opt/cobranca-condominial}"
   REMOTE_URL="${REMOTE_URL:-https://github.com/prestei/cobranca-condominial.git}"
@@ -916,7 +942,7 @@ cmd_install_timer() {
   fi
   REMOTE_URL="$REMOTE_URL" DEPLOY_BRANCH="$BRANCH" APP_DIR="$APP_DIR" \
     python3 "${APP_DIR}/deploy/vps.py" remote git-sync
-  chmod +x "${APP_DIR}/deploy/vps.py" "${APP_DIR}/deploy/remote.sh"
+  chmod +x "${APP_DIR}/deploy/vps.py"
   write_systemd_units
   systemctl daemon-reload
   systemctl enable --now cobranca-auto-deploy.timer
@@ -931,6 +957,7 @@ case "$CMD" in
   deploy) cmd_deploy "$@" ;;
   git-sync) cmd_git_sync "$@" ;;
   auto-pull) cmd_auto_pull "$@" ;;
+  sync-env) cmd_sync_env "$@" ;;
   reset) cmd_reset "$@" ;;
   zerar-banco) cmd_zerar_banco "$@" ;;
   install-timer) cmd_install_timer "$@" ;;
