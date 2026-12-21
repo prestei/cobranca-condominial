@@ -1389,12 +1389,14 @@ export default function DisparosWhatsappPage() {
                                       telefone={telefoneExibido(item)}
                                       mensagem={mensagemWhatsappManual}
                                       rotuloDestino={unidade}
+                                      disabled={!mensagemWhatsappManual.trim()}
                                       onSemTelefone={() => {
                                         toast({
                                           variant: "error",
                                           title: "WhatsApp",
-                                          description:
-                                            "Informe um número válido antes de abrir o envio manual.",
+                                          description: mensagemWhatsappManual.trim()
+                                            ? "Informe um número válido antes de abrir o envio manual."
+                                            : "Não há texto de template para este condomínio. Configure em Configuração → Mensagens.",
                                         });
                                       }}
                                     />

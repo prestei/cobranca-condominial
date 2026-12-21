@@ -33,10 +33,14 @@ export function BotaoWhatsappManualDisparo({
       variant="ghost"
       size="sm"
       className="!size-9 shrink-0 !p-0 hover:bg-surface-subtle"
-      disabled={disabled || !link}
-      title="Abrir WhatsApp com a mensagem do template"
+      disabled={disabled || !link || !mensagem.trim()}
+      title={
+        !mensagem.trim()
+          ? "Configure o texto em Configuração → Mensagens"
+          : "Abrir WhatsApp com o template atual (manual)"
+      }
       onClick={() => {
-        if (!link) {
+        if (!link || !mensagem.trim()) {
           onSemTelefone?.();
           return;
         }

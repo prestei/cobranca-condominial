@@ -2,7 +2,9 @@ import {
   MENSAGENS_MODELO_POR_PROCESSO_DISPARO,
   PROCESSO_DISPARO_USADO_NA_FILA,
   corpoMetaParaMensagemDisparo,
+  mensagemModeloExibicaoDisparo,
   textoMensagemDisparoWhatsappComVariaveis,
+  type MensagemStatusDisparoWhatsapp,
 } from "@/shared/constants/disparo-whatsapp-mensagem";
 
 const CHAVE_CONEXAO_PADRAO_DISPARO_WHATSAPP = "__default__";
@@ -20,38 +22,80 @@ function textoEditorDisparoPersistido(mensagem?: string) {
   return bruto;
 }
 
+type MensagemDisparoPersistida = {
+  mensagem?: string;
+  templateName?: string;
+  mensagemStatus?: MensagemStatusDisparoWhatsapp;
+};
+
 export type ConfigTextoMensagemDisparoMinima = {
   mensagem?: string;
-  mensagensPorProcesso?: Record<string, { mensagem?: string }>;
-  mensagensPorConexao?: Record<string, Record<string, { mensagem?: string }>>;
+  templateName?: string;
+  mensagemStatus?: MensagemStatusDisparoWhatsapp;
+  mensagensPorProcesso?: Record<string, MensagemDisparoPersistida>;
+  mensagensPorConexao?: Record<string, Record<string, MensagemDisparoPersistida>>;
   conexoesPorCondominio?: Record<string, string>;
 };
 
-/** Texto do editor usado na fila, respeitando a conexão WhatsApp do condomínio. */
-export function mensagemEditorDisparoFilaParaCondominio(
+function mensagemPersistidaTemCorpo(row?: MensagemDisparoPersistida | null) {
+  return Boolean(row?.mensagem?.trim() || row?.templateName?.trim());
+}
+
+/**
+ * Mesma resolução de `obterMensagemDisparoParaConexao` no servidor (conexão → `__default__` → legado).
+ */
+export function obterMensagemDisparoResolvidaCliente(
+  config: ConfigTextoMensagemDisparoMinima,
+  connectionId: string | undefined | null,
+  processoId: string = PROCESSO_DISPARO_USADO_NA_FILA,
+): MensagemDisparoPersistida | null {
+  const chave = chaveConexaoDisparoWhatsapp(connectionId);
+  const direto = config.mensagensPorConexao?.[chave]?.[processoId];
+  if (direto && mensagemPersistidaTemCorpo(direto)) return direto;
+
+  if (chave !== CHAVE_CONEXAO_PADRAO_DISPARO_WHATSAPP) {
+    const padrao = config.mensagensPorConexao?.[CHAVE_CONEXAO_PADRAO_DISPARO_WHATSAPP]?.[processoId];
+    if (padrao && mensagemPersistidaTemCorpo(padrao)) return padrao;
+  }
+
+  const porProcesso = config.mensagensPorProcesso?.[processoId];
+  if (porProcesso && mensagemPersistidaTemCorpo(porProcesso)) return porProcesso;
+
+  if (
+    processoId === PROCESSO_DISPARO_USADO_NA_FILA &&
+    (config.mensagem?.trim() || config.templateName?.trim())
+  ) {
+    return {
+      mensagem: config.mensagem,
+      templateName: config.templateName,
+      mensagemStatus: config.mensagemStatus,
+    };
+  }
+
+  return null;
+}
+
+/**
+ * Texto do template **atual** na config (rascunho, em aprovação ou aprovado), pela conexão do condomínio.
+ * O envio manual via wa.me não exige aprovação Meta; o disparo em lote continua exigindo.
+ */
+export function mensagemTemplateAtualDisparoParaCondominio(
   config: ConfigTextoMensagemDisparoMinima,
   condominioId: number,
 ): string {
   const processoId = PROCESSO_DISPARO_USADO_NA_FILA;
-  const chave = chaveConexaoDisparoWhatsapp(config.conexoesPorCondominio?.[String(condominioId)]);
+  const connectionId = config.conexoesPorCondominio?.[String(condominioId)];
+  const row = obterMensagemDisparoResolvidaCliente(config, connectionId, processoId);
+  const persistido = textoEditorDisparoPersistido(row?.mensagem);
+  if (persistido) return persistido;
+  return mensagemModeloExibicaoDisparo(processoId).trim() || MENSAGENS_MODELO_POR_PROCESSO_DISPARO[processoId]?.trim() || "";
+}
 
-  const direto = textoEditorDisparoPersistido(config.mensagensPorConexao?.[chave]?.[processoId]?.mensagem);
-  if (direto) return direto;
-
-  if (chave !== CHAVE_CONEXAO_PADRAO_DISPARO_WHATSAPP) {
-    const padrao = textoEditorDisparoPersistido(
-      config.mensagensPorConexao?.[CHAVE_CONEXAO_PADRAO_DISPARO_WHATSAPP]?.[processoId]?.mensagem,
-    );
-    if (padrao) return padrao;
-  }
-
-  const porProcesso = textoEditorDisparoPersistido(config.mensagensPorProcesso?.[processoId]?.mensagem);
-  if (porProcesso) return porProcesso;
-
-  const legado = textoEditorDisparoPersistido(config.mensagem);
-  if (legado) return legado;
-
-  return MENSAGENS_MODELO_POR_PROCESSO_DISPARO[processoId]?.trim() ?? "";
+export function mensagemEditorDisparoFilaParaCondominio(
+  config: ConfigTextoMensagemDisparoMinima,
+  condominioId: number,
+): string {
+  return mensagemTemplateAtualDisparoParaCondominio(config, condominioId);
 }
 
 export function montarTextoWhatsappManualDisparoItem(params: {
@@ -62,7 +106,8 @@ export function montarTextoWhatsappManualDisparoItem(params: {
   /** Valores exibidos na fila (contato/unidade editados na tela). */
   overrides?: Partial<Record<string, string>>;
 }) {
-  const editor = mensagemEditorDisparoFilaParaCondominio(params.config, params.condominioId);
+  const editor = mensagemTemplateAtualDisparoParaCondominio(params.config, params.condominioId);
+  if (!editor.trim()) return "";
   const base =
     params.variaveisTemplate && typeof params.variaveisTemplate === "object"
       ? params.variaveisTemplate

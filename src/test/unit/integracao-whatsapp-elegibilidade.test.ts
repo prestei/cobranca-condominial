@@ -138,6 +138,60 @@ describe("disparo-whatsapp inclusão na fila", () => {
   });
 });
 
+describe("disparo-whatsapp envio manual", () => {
+  it("usa template atual da conexão do condomínio mesmo em rascunho", async () => {
+    const { mensagemTemplateAtualDisparoParaCondominio, montarTextoWhatsappManualDisparoItem } =
+      await import("@/shared/lib/mensagem-disparo-whatsapp-manual");
+    const processo = "cobranca_prazo";
+    const config = {
+      conexoesPorCondominio: { "42": "conn-b" },
+      mensagensPorConexao: {
+        __default__: {
+          [processo]: {
+            mensagem: "Modelo legado",
+            templateName: "legado",
+            mensagemStatus: "aprovada" as const,
+          },
+        },
+        "conn-b": {
+          [processo]: {
+            mensagem: "Olá [NOME DO COLABORADOR], unidade [UNIDADE].",
+            templateName: "cobranca_prazo_conn_b",
+            mensagemStatus: "aprovada" as const,
+          },
+        },
+      },
+    };
+    const texto = mensagemTemplateAtualDisparoParaCondominio(config, 42);
+    assert.match(texto, /Olá/);
+    assert.doesNotMatch(texto, /Modelo legado/);
+
+    const rascunho = {
+      ...config,
+      mensagensPorConexao: {
+        ...config.mensagensPorConexao,
+        "conn-b": {
+          [processo]: {
+            mensagem: "Rascunho para [UNIDADE]",
+            templateName: "x",
+            mensagemStatus: "rascunho" as const,
+          },
+        },
+      },
+    };
+    assert.equal(mensagemTemplateAtualDisparoParaCondominio(rascunho, 42), "Rascunho para [UNIDADE]");
+    assert.match(
+      montarTextoWhatsappManualDisparoItem({
+        config: rascunho,
+        condominioId: 42,
+        variaveisTemplate: { unidade: "101" },
+        nomeColaborador: "Ana",
+      }),
+      /Rascunho para 101/,
+    );
+  });
+});
+
 describe("disparo-whatsapp conversão de variáveis no texto", () => {
   it("converte saudação para primeiro parâmetro Meta", () => {
     const meta = mensagemDisparoParaCorpoMeta("Olá, [SAUDAÇÃO]! Tudo bem?");
