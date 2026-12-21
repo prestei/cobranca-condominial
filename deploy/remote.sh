@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Deploy na VPS — um único entrypoint.
+# Lógica na VPS — invocado só via: python3 deploy/vps.py remote <comando>
 set -euo pipefail
 usage() {
-  echo "Uso: vps.py {bootstrap|deploy|git-sync|auto-pull|reset|zerar-banco|install-timer}"
+  echo "Uso: python3 deploy/vps.py remote {bootstrap|deploy|git-sync|sync-env|auto-pull|reset|zerar-banco|install-timer}"
 }
 
 write_systemd_units() {
@@ -84,6 +84,45 @@ ENV_FILE="${APP_DIR}/.env"
 
 log() { echo "==> $*"; }
 
+die() { echo "ERROR: $*" >&2; exit 1; }
+
+# Evita falha quando unattended-upgrades / needrestart ainda seguram o dpkg.
+wait_for_apt() {
+  local timeout="${APT_LOCK_WAIT_SEC:-600}"
+  local interval=5
+  local elapsed=0
+  local locked=0
+  while (( elapsed < timeout )); do
+    locked=0
+    for lock in /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock /var/cache/apt/archives/lock; do
+      if fuser "$lock" >/dev/null 2>&1; then
+        locked=1
+        break
+      fi
+    done
+    if (( locked == 0 )); then
+      return 0
+    fi
+    if (( elapsed == 0 )); then
+      log "Aguardando outro apt/dpkg liberar o lock..."
+    fi
+    sleep "$interval"
+    elapsed=$((elapsed + interval))
+  done
+  die "Timeout (${timeout}s) aguardando lock do apt/dpkg"
+}
+
+apt_get() {
+  wait_for_apt
+  apt-get -o DPkg::Lock::Timeout="${APT_LOCK_WAIT_SEC:-600}" "$@"
+}
+
+pause_conflicting_apt_services() {
+  systemctl stop unattended-upgrades.service 2>/dev/null || true
+  systemctl stop apt-daily.service apt-daily-upgrade.service 2>/dev/null || true
+  wait_for_apt
+}
+
 load_env() {
   if [[ -f "$ENV_FILE" ]]; then
     set -a
@@ -95,8 +134,9 @@ load_env() {
 
 install_base() {
   export DEBIAN_FRONTEND=noninteractive
-  apt-get update -y
-  apt-get install -y curl git ufw openssl ca-certificates gnupg rsync build-essential
+  apt_get update -y
+  apt_get install -y curl git ufw openssl ca-certificates gnupg rsync build-essential
+  wait_for_apt
 }
 
 install_node() {
@@ -106,10 +146,20 @@ install_node() {
   fi
   # Pacote nodejs do Ubuntu costuma vir sem npm; NodeSource traz os dois.
   log "Instalando Node.js 22 + npm (NodeSource)"
-  curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
-  apt-get install -y nodejs
+  local attempt ns_ok=0
+  for attempt in 1 2 3; do
+    wait_for_apt
+    if curl -fsSL https://deb.nodesource.com/setup_22.x | bash -; then
+      ns_ok=1
+      break
+    fi
+    log "NodeSource setup falhou (tentativa ${attempt}/3) — aguardando lock do apt"
+    sleep 10
+  done
+  [[ "$ns_ok" -eq 1 ]] || die "NodeSource setup falhou após 3 tentativas"
+  apt_get install -y nodejs
   if ! command -v npm >/dev/null 2>&1; then
-    apt-get install -y npm || true
+    apt_get install -y npm || true
   fi
   if ! command -v npm >/dev/null 2>&1; then
     die "npm indisponível após instalação do Node"
@@ -124,13 +174,13 @@ install_caddy() {
     return
   fi
   log "Instalando Caddy"
-  apt-get install -y debian-keyring debian-archive-keyring apt-transport-https
+  apt_get install -y debian-keyring debian-archive-keyring apt-transport-https
   curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' \
     | gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
   curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' \
     | tee /etc/apt/sources.list.d/caddy-stable.list >/dev/null
-  apt-get update -y
-  apt-get install -y caddy
+  apt_get update -y
+  apt_get install -y caddy
 }
 
 install_postgres() {
@@ -141,7 +191,7 @@ install_postgres() {
 
   if ! command -v psql >/dev/null 2>&1; then
     log "Instalando PostgreSQL"
-    apt-get install -y postgresql postgresql-contrib
+    apt_get install -y postgresql postgresql-contrib
   else
     log "PostgreSQL já instalado"
   fi
@@ -257,8 +307,7 @@ install_app_unit() {
   systemctl enable cobranca-app.service >/dev/null 2>&1 || true
 }
 
-die() { echo "ERROR: $*" >&2; exit 1; }
-
+  pause_conflicting_apt_services
   load_env
   install_base
   install_node
@@ -319,7 +368,6 @@ app_paths_for_build=(
   src
   prisma
   public
-  scripts/executar-com-fuso.mjs
   package.json
   package-lock.json
   next.config.ts
@@ -447,6 +495,10 @@ install_modules_staging() {
   rm -rf "$MODULES_STAGING"
   mkdir -p "$MODULES_STAGING"
   cp -a package.json package-lock.json "$MODULES_STAGING/"
+  # postinstall roda prisma generate; precisa do schema no cwd do npm ci
+  if [[ -d prisma ]]; then
+    cp -a prisma "$MODULES_STAGING/"
+  fi
   if ! (
     cd "$MODULES_STAGING"
     npm ci --include=dev --prefer-offline --no-audit --no-fund
@@ -539,6 +591,16 @@ else
   log_step "Banco vazio (VPS nova): migrate deploy"
   prisma_resolve_failed
   npx prisma migrate deploy
+fi
+
+if [[ "${DEPLOY_SEED_IF_EMPTY:-}" == "1" ]]; then
+  user_count="$(psql "$DATABASE_URL" -tAc 'SELECT COUNT(*)::text FROM usuario' 2>/dev/null | tr -d '[:space:]' || true)"
+  if [[ -z "$user_count" || "$user_count" == "0" ]]; then
+    log_step "Banco sem usuários — prisma db seed"
+    npx prisma db seed
+  else
+    log_step "Seed omitido (já há ${user_count} usuário(s))"
+  fi
 fi
 
 ensure_swap_for_build() {
@@ -772,7 +834,7 @@ else
   sync_tree
 fi
 
-chmod +x "${APP_DIR}/deploy/vps.py" "${APP_DIR}/deploy/remote.sh" 2>/dev/null || true
+chmod +x "${APP_DIR}/deploy/vps.py" 2>/dev/null || true
 log "Git sync concluído ($("${GIT[@]}" -C "$APP_DIR" rev-parse --short HEAD))"
 }
 
@@ -841,7 +903,7 @@ if [[ -n "$RUNTIME_BACKUP" && -d "$RUNTIME_BACKUP" ]]; then
   rm -rf "$RUNTIME_BACKUP"
 fi
 
-chmod +x deploy/vps.py deploy/remote.sh 2>/dev/null || true
+chmod +x deploy/vps.py 2>/dev/null || true
 APP_DIR="$APP_DIR" python3 deploy/vps.py remote deploy
 logger -t "$LOG_TAG" "deploy concluído ${REMOTE_SHA:0:7}"
 }
@@ -906,6 +968,33 @@ cmd_reset() {
   cmd_deploy
 }
 
+# --- sync-env (CI: secrets no ambiente → .env na VPS) ---
+cmd_sync_env() {
+  set -euo pipefail
+  APP_DIR="${APP_DIR:-/opt/cobranca-condominial}"
+  ENV_FILE="${APP_DIR}/.env"
+  if [[ ! -f "$ENV_FILE" ]]; then
+    echo "==> sync-env: sem ${ENV_FILE} — ignorando"
+    exit 0
+  fi
+  ensure_env() {
+    local key="$1" val="$2"
+    [[ -n "${val:-}" ]] || return 0
+    if grep -qE "^${key}=" "$ENV_FILE" 2>/dev/null; then
+      sed -i "s|^${key}=.*|${key}=${val}|" "$ENV_FILE"
+    else
+      printf '\n%s=%s\n' "$key" "$val" >>"$ENV_FILE"
+    fi
+  }
+  ensure_env WHATSAPP_ASSISTANT_API_URL "${WHATSAPP_ASSISTANT_API_URL:-https://assistente.prestei.com}"
+  ensure_env WHATSAPP_ASSISTANT_INTEGRATION_SECRET "${WHATSAPP_ASSISTANT_INTEGRATION_SECRET:-}"
+  ensure_env MINUTA_GOOGLE_SCRIPT_TOKEN "${MINUTA_GOOGLE_SCRIPT_TOKEN:-}"
+  ensure_env MINUTA_GOOGLE_SCRIPT_WEB_APP_URL "${MINUTA_GOOGLE_SCRIPT_WEB_APP_URL:-}"
+  ensure_env MINUTA_GOOGLE_SCRIPT_TIMEOUT_MS "${MINUTA_GOOGLE_SCRIPT_TIMEOUT_MS:-600000}"
+  chmod 600 "$ENV_FILE"
+  echo "==> sync-env: integrações (WhatsApp/minuta) atualizadas em .env"
+}
+
 cmd_install_timer() {
   APP_DIR="${APP_DIR:-/opt/cobranca-condominial}"
   REMOTE_URL="${REMOTE_URL:-https://github.com/prestei/cobranca-condominial.git}"
@@ -916,7 +1005,7 @@ cmd_install_timer() {
   fi
   REMOTE_URL="$REMOTE_URL" DEPLOY_BRANCH="$BRANCH" APP_DIR="$APP_DIR" \
     python3 "${APP_DIR}/deploy/vps.py" remote git-sync
-  chmod +x "${APP_DIR}/deploy/vps.py" "${APP_DIR}/deploy/remote.sh"
+  chmod +x "${APP_DIR}/deploy/vps.py"
   write_systemd_units
   systemctl daemon-reload
   systemctl enable --now cobranca-auto-deploy.timer
@@ -931,6 +1020,7 @@ case "$CMD" in
   deploy) cmd_deploy "$@" ;;
   git-sync) cmd_git_sync "$@" ;;
   auto-pull) cmd_auto_pull "$@" ;;
+  sync-env) cmd_sync_env "$@" ;;
   reset) cmd_reset "$@" ;;
   zerar-banco) cmd_zerar_banco "$@" ;;
   install-timer) cmd_install_timer "$@" ;;

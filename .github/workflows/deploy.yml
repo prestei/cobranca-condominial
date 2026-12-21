@@ -40,23 +40,13 @@ jobs:
               GITHUB_DEPLOY_TOKEN="${GITHUB_DEPLOY_TOKEN:-}" \
               python3 "${APP_DIR}/deploy/vps.py" remote git-sync
 
-            ENV_FILE="${APP_DIR}/.env"
-            if [ -f "${ENV_FILE}" ]; then
-              ensure_env() {
-                local key="$1" val="$2"
-                [ -n "${val:-}" ] || return 0
-                if grep -qE "^${key}=" "${ENV_FILE}" 2>/dev/null; then
-                  sed -i "s|^${key}=.*|${key}=${val}|" "${ENV_FILE}"
-                else
-                  printf '\n%s=%s\n' "${key}" "${val}" >> "${ENV_FILE}"
-                fi
-              }
-              ensure_env WHATSAPP_ASSISTANT_API_URL "${WHATSAPP_ASSISTANT_API_URL:-https://assistente.prestei.com}"
-              ensure_env WHATSAPP_ASSISTANT_INTEGRATION_SECRET "${WHATSAPP_ASSISTANT_INTEGRATION_SECRET:-}"
-              ensure_env MINUTA_GOOGLE_SCRIPT_TOKEN "${MINUTA_GOOGLE_SCRIPT_TOKEN:-}"
-              ensure_env MINUTA_GOOGLE_SCRIPT_WEB_APP_URL "${MINUTA_GOOGLE_SCRIPT_WEB_APP_URL:-}"
-              ensure_env MINUTA_GOOGLE_SCRIPT_TIMEOUT_MS "${MINUTA_GOOGLE_SCRIPT_TIMEOUT_MS:-600000}"
-            fi
+            APP_DIR="${APP_DIR}" \
+              WHATSAPP_ASSISTANT_API_URL="${WHATSAPP_ASSISTANT_API_URL:-}" \
+              WHATSAPP_ASSISTANT_INTEGRATION_SECRET="${WHATSAPP_ASSISTANT_INTEGRATION_SECRET:-}" \
+              MINUTA_GOOGLE_SCRIPT_TOKEN="${MINUTA_GOOGLE_SCRIPT_TOKEN:-}" \
+              MINUTA_GOOGLE_SCRIPT_WEB_APP_URL="${MINUTA_GOOGLE_SCRIPT_WEB_APP_URL:-}" \
+              MINUTA_GOOGLE_SCRIPT_TIMEOUT_MS="${MINUTA_GOOGLE_SCRIPT_TIMEOUT_MS:-}" \
+              python3 "${APP_DIR}/deploy/vps.py" remote sync-env
 
             if [[ "${{ github.event_name == 'workflow_dispatch' && inputs.reset_producao == true && '1' || '' }}" == "1" ]]; then
               APP_DIR="${APP_DIR}" python3 "${APP_DIR}/deploy/vps.py" remote reset
