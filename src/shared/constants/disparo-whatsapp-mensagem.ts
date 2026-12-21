@@ -397,6 +397,44 @@ export function envolverFormatacaoWhatsappEditor(
   return { texto: proximo, selecaoInicio, selecaoFim };
 }
 
+/** Substitui marcadores do editor pelos valores reais do item (envio manual via wa.me). */
+export function textoMensagemDisparoWhatsappComVariaveis(
+  texto: string,
+  variaveis: Record<string, string>,
+  opcoes?: { agora?: Date; nomeColaborador?: string },
+): string {
+  const agora = opcoes?.agora ?? new Date();
+  const nomeAtendente =
+    opcoes?.nomeColaborador?.trim() || variaveis.nome_atendente?.trim() || "";
+  const saudacao = variaveis.saudacao?.trim() || saudacaoHorarioDisparoWhatsapp(agora);
+  const vars: Record<string, string> = {
+    ...variaveis,
+    saudacao,
+    nome_atendente: nomeAtendente,
+  };
+
+  let resultado = texto;
+  for (const chave of ORDEM_VARIAVEIS_DISPARO_WHATSAPP) {
+    const marcador = TOKEN_EDITOR_VARIAVEL_DISPARO_WHATSAPP[chave];
+    const valor = (vars[chave] ?? "").trim();
+    if (marcador) resultado = resultado.split(marcador).join(valor);
+  }
+  if (nomeAtendente) {
+    resultado = resultado.replace(REGEX_MARCADOR_LEGADO_NOME_COLABORADOR, nomeAtendente);
+  }
+  resultado = resultado.replace(/bom dia\/boa tarde/gi, saudacao);
+  const unidade = vars.unidade?.trim();
+  if (unidade) resultado = resultado.split("[XXX]").join(unidade);
+  const tipoLancamento = vars.tipo_lancamento?.trim();
+  if (tipoLancamento) {
+    resultado = resultado.replace(
+      "[taxas condominiais / parcelas de acordo / taxas condominiais e parcelas de acordo]",
+      tipoLancamento,
+    );
+  }
+  return resultado;
+}
+
 export function textoPreviewMensagemDisparoWhatsapp(
   texto: string,
   opcoes?: { agora?: Date; nomeColaborador?: string },

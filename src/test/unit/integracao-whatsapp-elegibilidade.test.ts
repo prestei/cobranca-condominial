@@ -12,6 +12,7 @@ import {
   ordemVariaveisParaCorpoMetaAprovado,
   rotuloStatusTemplateMetaWhatsapp,
   rotuloTemplateMetaWhatsappNaLista,
+  textoMensagemDisparoWhatsappComVariaveis,
   textoPreviewMensagemDisparoWhatsapp,
   saudacaoHorarioDisparoWhatsapp,
   envolverFormatacaoWhatsappEditor,
@@ -132,6 +133,24 @@ describe("disparo-whatsapp conversão de variáveis no texto", () => {
     assert.match(preview, /Maria/);
     assert.match(preview, /101/);
     assert.match(preview, /Residencial Horizonte/);
+  });
+
+  it("substitui marcadores pelos valores reais do item", () => {
+    const editor = "Olá, [SAUDAÇÃO]! Unidade [UNIDADE] — [NOME DO CONDOMÍNIO], ref. [REFERÊNCIA DO DÉBITO].";
+    const texto = textoMensagemDisparoWhatsappComVariaveis(
+      editor,
+      {
+        saudacao: "boa tarde",
+        unidade: "202",
+        condominio: "Alpha Residence",
+        referencia_debito: "11/2025",
+      },
+      { nomeColaborador: "Paulo" },
+    );
+    assert.match(texto, /boa tarde/);
+    assert.match(texto, /202/);
+    assert.match(texto, /Alpha Residence/);
+    assert.match(texto, /11\/2025/);
   });
 
   it("reverte parâmetros Meta para marcadores do editor", () => {

@@ -129,6 +129,7 @@ function mapItem(
     responsavelId?: number | null;
     nomeTitular?: string;
     vinculos?: VinculoDisparoItem[];
+    condominioId?: number;
   },
 ) {
   const telefoneItem = digitosTelefone(row.telefone);
@@ -138,6 +139,7 @@ function mapItem(
     id: row.id,
     lote_id: row.lote_id,
     unidadeId: row.unidade_id,
+    condominioId: extras?.condominioId ?? 0,
     debitoId: row.debito_id,
     telefone,
     email: extras?.email ?? "",
@@ -735,6 +737,18 @@ async function montarPainelDisparoWhatsapp(config: DisparoWhatsappConfig) {
     ? await dadosResponsaveisPorUnidades(lote.itens.map((item) => item.unidade_id))
     : new Map();
 
+  const condominioPorUnidade = new Map<number, number>();
+  if (lote && lote.itens.length > 0) {
+    const unidadeIds = [...new Set(lote.itens.map((item) => item.unidade_id))];
+    const unidades = await prisma.unidade.findMany({
+      where: { id: { in: unidadeIds } },
+      select: { id: true, condominio_id: true },
+    });
+    for (const unidade of unidades) {
+      condominioPorUnidade.set(unidade.id, unidade.condominio_id);
+    }
+  }
+
   return {
     config,
     integracaoConfigurada: integracaoWhatsappConfigurada(),
@@ -771,6 +785,7 @@ async function montarPainelDisparoWhatsapp(config: DisparoWhatsappConfig) {
               responsavelId: escolhido?.responsavelId ?? null,
               nomeTitular: escolhido?.nome || item.nome_titular || "",
               vinculos: candidatos,
+              condominioId: condominioPorUnidade.get(item.unidade_id) ?? 0,
             });
           }),
         }

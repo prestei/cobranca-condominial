@@ -46,7 +46,10 @@ import {
   inadimplenciaRelatorioUnitIconClassName,
 } from "@/components/ui/list-group-accordion";
 import { useToast } from "@/components/ui/toast";
+import { useAuth } from "@/context/auth-context";
 import { usePermissao } from "@/hooks/use-permissao";
+import { BotaoWhatsappManualDisparo } from "@/components/integracao-whatsapp-externa/botao-whatsapp-manual-disparo";
+import { montarTextoWhatsappManualDisparoItem } from "@/shared/lib/mensagem-disparo-whatsapp-manual";
 import { digitosTelefone, formatarTelefone } from "@/lib/telefone";
 import { Skeleton, SkeletonDisparoWhatsapp } from "@/components/ui/skeleton";
 import {
@@ -96,6 +99,7 @@ type VinculoDisparo = {
 type ItemDisparo = {
   id: number;
   unidadeId: number;
+  condominioId: number;
   incluido: boolean;
   status: string;
   telefone: string;
@@ -108,6 +112,7 @@ type ItemDisparo = {
   diasAtraso: number;
   referenciaDebito: string;
   erro: string | null;
+  variaveisTemplate?: Record<string, string>;
 };
 
 function rotuloTipoVinculoDisparo(tipo: string) {
@@ -509,7 +514,12 @@ function normalizarMensagensConfigPainel(config: PainelDisparo["config"]): Recor
 
 export default function DisparosWhatsappPage() {
   const { toast } = useToast();
+  const { user } = useAuth();
   const { pode } = usePermissao();
+  const primeiroNomeColaborador = useMemo(
+    () => user?.nome?.trim().split(/\s+/)[0] ?? "",
+    [user?.nome],
+  );
   const podeEditar = pode("disparos_whatsapp", "editar");
 
   const [carregando, setCarregando] = useState(true);
@@ -1209,6 +1219,7 @@ export default function DisparosWhatsappPage() {
                             <TableHead>Atraso</TableHead>
                             <TableHead>Débito</TableHead>
                             <TableHead>Status</TableHead>
+                            <TableHead align="center">Manual</TableHead>
                           </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -1220,6 +1231,23 @@ export default function DisparosWhatsappPage() {
                               inquilinos.find((vinculo) => vinculo.responsavelId === responsavelIdAtual) ??
                               inquilinos[0] ??
                               null;
+                            const nomeCondomino =
+                              vinculoAtual?.nome?.trim() || item.nomeTitular.trim();
+                            const mensagemWhatsappManual = painel
+                              ? montarTextoWhatsappManualDisparoItem({
+                                  config: painel.config,
+                                  condominioId: item.condominioId,
+                                  variaveisTemplate: item.variaveisTemplate,
+                                  nomeColaborador: primeiroNomeColaborador,
+                                  overrides: {
+                                    nome: nomeCondomino.split(/\s+/)[0] || "condômino",
+                                    unidade,
+                                    condominio: item.nomeCondominio.trim(),
+                                    referencia_debito: item.referenciaDebito.trim(),
+                                    dias_atraso: String(item.diasAtraso),
+                                  },
+                                })
+                              : "";
                             return (
                               <TableRow key={item.id} className={inadimplenciaDebitoRowClassName}>
                                 <TableCell align="center">
@@ -1354,6 +1382,23 @@ export default function DisparosWhatsappPage() {
                                   <Badge variant={variantBadgeStatusItemDisparoWhatsapp(item.status)}>
                                     {rotuloStatusItemDisparoWhatsapp(item.status)}
                                   </Badge>
+                                </TableCell>
+                                <TableCell align="center">
+                                  <div className="flex justify-center">
+                                    <BotaoWhatsappManualDisparo
+                                      telefone={telefoneExibido(item)}
+                                      mensagem={mensagemWhatsappManual}
+                                      rotuloDestino={unidade}
+                                      onSemTelefone={() => {
+                                        toast({
+                                          variant: "error",
+                                          title: "WhatsApp",
+                                          description:
+                                            "Informe um número válido antes de abrir o envio manual.",
+                                        });
+                                      }}
+                                    />
+                                  </div>
                                 </TableCell>
                               </TableRow>
                             );
