@@ -190,6 +190,106 @@ describe("disparo-whatsapp envio manual", () => {
       /Rascunho para 101/,
     );
   });
+
+  it("usa o template do único número salvo quando o condomínio não tem conexão vinculada", async () => {
+    const { montarTextoWhatsappManualDisparoItem } = await import(
+      "@/shared/lib/mensagem-disparo-whatsapp-manual"
+    );
+    const processo = "cobranca_prazo";
+    const texto = montarTextoWhatsappManualDisparoItem({
+      config: {
+        conexoesPorCondominio: {},
+        mensagensPorConexao: {
+          __default__: {
+            [processo]: {
+              mensagem: MENSAGEM_MODELO_DISPARO_COBRANCA_PRAZO,
+              templateName: "legado",
+              mensagemStatus: "aprovada",
+            },
+          },
+          "conn-unica": {
+            [processo]: {
+              mensagem: "Pendência da unidade [UNIDADE], sem detalhar o mês.",
+              templateName: "cobranca_prazo_conn",
+              mensagemStatus: "aprovada",
+            },
+          },
+        },
+      },
+      condominioId: 7,
+      variaveisTemplate: {
+        unidade: "101",
+        tipo_lancamento: "07/2026",
+        mes_ano_vencimento: "07/2026",
+        descricao_debito: "07/2026",
+      },
+      nomeColaborador: "Ana",
+    });
+    assert.equal(texto, "Pendência da unidade 101, sem detalhar o mês.");
+    assert.doesNotMatch(texto, /Ela se refere/);
+    assert.doesNotMatch(texto, /07\/2026/);
+  });
+
+  it("não cai no modelo de fábrica quando o template vinculado ainda não tem corpo", async () => {
+    const { mensagemTemplateAtualDisparoParaCondominio } = await import(
+      "@/shared/lib/mensagem-disparo-whatsapp-manual"
+    );
+    const texto = mensagemTemplateAtualDisparoParaCondominio(
+      {
+        conexoesPorCondominio: { "3": "conn-a" },
+        mensagensPorConexao: {
+          "conn-a": {
+            cobranca_prazo: {
+              mensagem: "",
+              templateName: "cobranca_prazo_conn_a",
+              mensagemStatus: "aprovada",
+            },
+          },
+        },
+      },
+      3,
+    );
+    assert.equal(texto, "");
+  });
+
+  it("reconstrói marcadores do corpo Meta compactado na ordem do template", async () => {
+    const { mensagemTemplateAtualDisparoParaCondominio, montarTextoWhatsappManualDisparoItem } =
+      await import("@/shared/lib/mensagem-disparo-whatsapp-manual");
+    const { prepararCorpoMetaDisparo } = await import("@/shared/constants/disparo-whatsapp-mensagem");
+    const { corpo, ordemUsada } = prepararCorpoMetaDisparo(MENSAGEM_MODELO_DISPARO_COBRANCA_PRAZO);
+    const config = {
+      conexoesPorCondominio: { "1": "conn-a" },
+      variaveisOrdemPorConexao: { "conn-a": ordemUsada },
+      mensagensPorConexao: {
+        "conn-a": {
+          cobranca_prazo: {
+            mensagem: corpo,
+            templateName: "cobranca_prazo_conn_a",
+            mensagemStatus: "aprovada" as const,
+          },
+        },
+      },
+    };
+    const editor = mensagemTemplateAtualDisparoParaCondominio(config, 1);
+    assert.match(editor, /\[TIPO DE LANÇAMENTO\]/);
+    assert.match(editor, /\[MÊS\/ANO\]/);
+    assert.match(editor, /unidade \[UNIDADE\]/);
+
+    const texto = montarTextoWhatsappManualDisparoItem({
+      config,
+      condominioId: 1,
+      variaveisTemplate: {
+        unidade: "202",
+        condominio: "Alpha",
+        tipo_lancamento: "taxas condominiais",
+        mes_ano_vencimento: "07/2026",
+        descricao_debito: "TAXA CONDOMINIAL",
+      },
+      nomeColaborador: "Ana",
+    });
+    assert.match(texto, /Ela se refere a taxas condominiais dos meses de 07\/2026/);
+    assert.doesNotMatch(texto, /Ela se refere a 07\/2026/);
+  });
 });
 
 describe("disparo-whatsapp conversão de variáveis no texto", () => {
@@ -354,6 +454,18 @@ describe("integracao-whatsapp montar variaveis", () => {
     assert.equal(vars.nome, "Maria");
     assert.equal(vars.dias_atraso, "72");
     assert.equal(vars.mes_ano_vencimento, "03/2025");
+    assert.equal(vars.tipo_lancamento, "taxas condominiais");
+    const varsMes = montarVariaveisDisparo({
+      nomeTitular: "Maria Silva",
+      nomeCondominio: "Residencial Teste",
+      rotuloUnidade: "101",
+      diasAtraso: 72,
+      referenciaDebito: "07/2026",
+      descricaoDebito: "07/2026",
+      dataVencimento: "2026-07-10",
+    });
+    assert.equal(varsMes.tipo_lancamento, "taxas condominiais");
+    assert.equal(varsMes.mes_ano_vencimento, "07/2026");
     const components = montarComponentsMeta(["nome", "condominio", "unidade"], vars);
     assert.equal(components.length, 1);
     const body = components[0] as { parameters: Array<{ text: string }> };
