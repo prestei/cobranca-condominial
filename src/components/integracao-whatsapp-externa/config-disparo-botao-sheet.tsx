@@ -309,7 +309,6 @@ export function ConfigDisparoWhatsappBotaoSheet({
 
   const mensagemStatusAtual: MensagemStatusDisparoWhatsapp =
     mapaSalvo[processoId]?.mensagemStatus ?? "rascunho";
-  const mensagemBloqueada = mensagemStatusAtual === "em_aprovacao";
 
   const textoProcessoAtual =
     rascunhoMensagem ?? textoExibicaoProcesso(processoId, mapaSalvo);
@@ -429,7 +428,6 @@ export function ConfigDisparoWhatsappBotaoSheet({
       ? textoProcessoAtual.trim() !== textoSalvoComparacao
       : textoProcessoAtual.trim() !== mensagemModeloExibicaoDisparo(processoId).trim();
   const submeterMensagemParaMeta =
-    !mensagemBloqueada &&
     textoProcessoAtual.trim() !== "" &&
     (textoMensagemAlterado || statusPermiteEnvioMeta(mensagemStatusAtual));
   const condominiosSalvos = config?.condominiosAtivos ?? [];
@@ -452,7 +450,7 @@ export function ConfigDisparoWhatsappBotaoSheet({
         fim: number,
       ) => { texto: string; selecaoInicio: number; selecaoFim: number },
     ) => {
-      if (!podeEditar || mensagemBloqueada) return;
+      if (!podeEditar) return;
       const atual = textoProcessoAtual;
       const campo = document.getElementById("disparo-whatsapp-mensagem");
       if (!(campo instanceof HTMLTextAreaElement)) return;
@@ -465,7 +463,7 @@ export function ConfigDisparoWhatsappBotaoSheet({
         campo.setSelectionRange(selecaoInicio, selecaoFim);
       });
     },
-    [mensagemBloqueada, podeEditar, textoProcessoAtual],
+    [podeEditar, textoProcessoAtual],
   );
 
   const inserirVariavelTemplate = useCallback(
@@ -692,7 +690,7 @@ export function ConfigDisparoWhatsappBotaoSheet({
                           type="button"
                           size="sm"
                           variant="outline"
-                          disabled={!podeEditar || mensagemBloqueada}
+                          disabled={!podeEditar}
                           aria-label="Negrito"
                           title="Negrito"
                           onClick={() => aplicarFormatacaoTemplate("negrito")}
@@ -703,7 +701,7 @@ export function ConfigDisparoWhatsappBotaoSheet({
                           type="button"
                           size="sm"
                           variant="outline"
-                          disabled={!podeEditar || mensagemBloqueada}
+                          disabled={!podeEditar}
                           aria-label="Itálico"
                           title="Itálico"
                           onClick={() => aplicarFormatacaoTemplate("italico")}
@@ -715,7 +713,7 @@ export function ConfigDisparoWhatsappBotaoSheet({
                             type="button"
                             size="sm"
                             variant="outline"
-                            disabled={!podeEditar || mensagemBloqueada}
+                            disabled={!podeEditar}
                             aria-expanded={menuVariavelAberto}
                             aria-haspopup="listbox"
                             onClick={() => setMenuVariavelAberto((aberto) => !aberto)}
@@ -754,7 +752,7 @@ export function ConfigDisparoWhatsappBotaoSheet({
                       id="disparo-whatsapp-mensagem"
                       icon={FileText}
                       value={textoProcessoAtual}
-                      disabled={!podeEditar || mensagemBloqueada}
+                      disabled={!podeEditar}
                       rows={20}
                       className="min-h-[min(18rem,36vh)] shrink-0 resize-y text-body-md leading-relaxed"
                       placeholder="Escreva o texto do template; ao salvar, enviamos para aprovação na Meta quando necessário."
@@ -778,10 +776,10 @@ export function ConfigDisparoWhatsappBotaoSheet({
                       <Alert variant="error">
                         A Meta recusou este modelo. Ajuste o texto e envie novamente para aprovação.
                       </Alert>
-                    ) : mensagemBloqueada ? (
+                    ) : mensagemStatusAtual === "em_aprovacao" ? (
                       <Alert variant="warning">
-                        Em aprovação: não é possível editar até a Meta responder. A situação atualiza ao reabrir esta
-                        tela ou ao atualizar a lista de disparos.
+                        Em aprovação na Meta. Você pode alterar o texto; ao salvar, enviamos um novo modelo para
+                        aprovação. A situação atualiza ao reabrir esta tela ou ao atualizar a lista de disparos.
                       </Alert>
                     ) : (
                       <Alert variant="info">

@@ -683,7 +683,7 @@ export default function DisparosWhatsappPage() {
         title: tituloToast,
         description:
           statusSalvo === "em_aprovacao"
-            ? "A mensagem ficará bloqueada para edição até a Meta aprovar."
+            ? "A Meta pode levar até 24 horas. Você ainda pode editar o texto e enviar um novo modelo."
             : statusSalvo === "aprovada"
               ? "O texto já pode ser usado nos disparos da fila."
               : statusSalvo === "recusada"

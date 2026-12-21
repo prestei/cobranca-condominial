@@ -1167,13 +1167,6 @@ export async function atualizarConfigDisparoWhatsapp(patch: AtualizarConfigDispa
   }
 
   if (patch.mensagem !== undefined && patch.templateName === undefined) {
-    if (mensagemAtual.mensagemStatus === "em_aprovacao") {
-      throw new IntegracaoWhatsappServiceError(
-        "Esta mensagem está em aprovação na Meta e não pode ser editada. Aguarde a resposta da Meta.",
-        409,
-      );
-    }
-
     const textoEditor = patch.mensagem.trim();
     const { corpo: corpoMeta, ordemUsada } = prepararCorpoMetaDisparo(textoEditor);
     if (!textoEditor) {
