@@ -487,15 +487,17 @@ export async function obterHistoricoUnidade(
   unidadeId: number,
   cadastros?: Cadastros,
 ): Promise<HistoricoUnidadeResposta> {
+  let reconciliouDisparo = false;
   try {
-    await reconciliarPalitagemDisparoUnidade(unidadeId);
+    reconciliouDisparo = await reconciliarPalitagemDisparoUnidade(unidadeId);
   } catch (error) {
     console.warn(
       `[historico-unidade] Falha ao reconciliar palitagem de disparo da unidade ${unidadeId}:`,
       error instanceof Error ? error.message : error,
     );
   }
-  const base = cadastros ?? (await loadFullOperationalCadastros());
+  const base =
+    cadastros && !reconciliouDisparo ? cadastros : await loadFullOperationalCadastros();
   const unidade = base.unidades.find((item) => item.id === unidadeId);
   if (!unidade) {
     throw new HistoricoUnidadeServiceError("Unidade não encontrada.", 404);
