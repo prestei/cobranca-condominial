@@ -1045,6 +1045,7 @@ export default function DisparosWhatsappPage() {
         body: JSON.stringify({
           id: item.id,
           telefone: telefoneExibido(item),
+          confirmado: true,
         }),
       });
       const data = (await response.json()) as PainelDisparo & { error?: string };
@@ -1127,7 +1128,12 @@ export default function DisparosWhatsappPage() {
           {visao === "fila" ? (
             <SkeletonDisparoWhatsapp label="Carregando disparos" />
           ) : (
-            <DisparoHistoricoEnvioPainel ativo atualizarVersao={historicoVersao} />
+            <DisparoHistoricoEnvioPainel
+              ativo
+              atualizarVersao={historicoVersao}
+              podeEditar={podeEditar}
+              onReversaoEnvioManual={() => void carregar()}
+            />
           )}
         </PageContent>
       </WorkspaceShell>
@@ -1190,7 +1196,12 @@ export default function DisparosWhatsappPage() {
         </div>
 
         {visao === "historico" ? (
-          <DisparoHistoricoEnvioPainel ativo atualizarVersao={historicoVersao} />
+          <DisparoHistoricoEnvioPainel
+            ativo
+            atualizarVersao={historicoVersao}
+            podeEditar={podeEditar}
+            onReversaoEnvioManual={() => void carregar()}
+          />
         ) : null}
 
         {visao === "fila" ? (

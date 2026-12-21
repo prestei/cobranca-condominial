@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Building2, ChevronDown, DoorOpen, History, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -29,12 +29,16 @@ import {
   inadimplenciaDebitoRowClassName,
   inadimplenciaRelatorioUnitIconClassName,
 } from "@/components/ui/list-group-accordion";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
 import { formatarTelefone } from "@/lib/telefone";
 import { formatarDataHoraUltimoAtendimentoFila } from "@/shared/lib/fila-helpers";
 
 type ItemHistoricoDisparo = {
   id: number;
+  itemId: number | null;
+  envioManual?: boolean;
+  podeReverter?: boolean;
   nomeTitular: string;
   nomeCondominio: string;
   rotuloUnidade: string;
@@ -123,10 +127,20 @@ type Props = {
   ativo: boolean;
   /** Incrementar após um envio na aba Fila para recarregar o histórico. */
   atualizarVersao?: number;
+  podeEditar?: boolean;
+  /** Chamado após reverter um envio manual para atualizar a aba Fila. */
+  onReversaoEnvioManual?: () => void;
 };
 
-export function DisparoHistoricoEnvioPainel({ ativo, atualizarVersao = 0 }: Props) {
+export function DisparoHistoricoEnvioPainel({
+  ativo,
+  atualizarVersao = 0,
+  podeEditar = false,
+  onReversaoEnvioManual,
+}: Props) {
   const { toast } = useToast();
+  const reversaoEmAndamentoRef = useRef<Set<number>>(new Set());
+  const [confirmarReversao, setConfirmarReversao] = useState<ItemHistoricoDisparo | null>(null);
   const [carregando, setCarregando] = useState(false);
   const [itens, setItens] = useState<ItemHistoricoDisparo[]>([]);
   const [carregouUmaVez, setCarregouUmaVez] = useState(false);
@@ -185,6 +199,41 @@ export function DisparoHistoricoEnvioPainel({ ativo, atualizarVersao = 0 }: Prop
     if (!ativo) return;
     void carregar();
   }, [ativo, atualizarVersao, carregar]);
+
+  async function reverterEnvioManual(item: ItemHistoricoDisparo) {
+    const itemId = item.itemId;
+    if (!podeEditar || itemId == null || itemId <= 0) return;
+    if (reversaoEmAndamentoRef.current.has(itemId)) return;
+    reversaoEmAndamentoRef.current.add(itemId);
+    try {
+      const response = await fetch("/api/integracao-whatsapp/disparos/envio-manual/reverter", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: itemId }),
+      });
+      const data = (await response.json()) as { error?: string };
+      if (!response.ok) {
+        throw new Error(data.error ?? "Não foi possível reverter o registro.");
+      }
+      toast({
+        variant: "success",
+        title: "Registro desfeito",
+        description: `A unidade ${identificacaoUnidadeHistorico(item)} voltou para a fila de disparo e o atendimento foi ajustado.`,
+      });
+      onReversaoEnvioManual?.();
+      await carregar();
+    } catch (error) {
+      toast({
+        variant: "error",
+        title: "Reverter envio manual",
+        description: error instanceof Error ? error.message : "Falha ao reverter.",
+      });
+    } finally {
+      reversaoEmAndamentoRef.current.delete(itemId);
+      setConfirmarReversao(null);
+    }
+  }
 
   function alternarCondominio(chave: string) {
     setCondominiosAbertos((atual) => {
@@ -378,13 +427,26 @@ export function DisparoHistoricoEnvioPainel({ ativo, atualizarVersao = 0 }: Prop
                                 {rotuloStatusHistorico(item.status)}
                               </Badge>
                             </TableCell>
-                            <TableCell
-                              className="max-w-[12rem] truncate text-body-sm text-on-surface-variant"
-                              title={item.erro?.trim() || undefined}
-                            >
-                              {item.status === "falha"
-                                ? rotuloErroHistorico(item.erro)
-                                : "—"}
+                            <TableCell className="max-w-[14rem] text-body-sm text-on-surface-variant">
+                              {item.status === "falha" ? (
+                                <span className="block truncate" title={item.erro?.trim() || undefined}>
+                                  {rotuloErroHistorico(item.erro)}
+                                </span>
+                              ) : item.podeReverter && podeEditar ? (
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-auto px-xs py-xs text-body-sm whitespace-normal"
+                                  onClick={() => setConfirmarReversao(item)}
+                                >
+                                  Desfazer registro manual
+                                </Button>
+                              ) : item.envioManual && item.status === "enviado" ? (
+                                "Envio manual"
+                              ) : (
+                                "—"
+                              )}
                             </TableCell>
                           </TableRow>
                         );
@@ -397,6 +459,24 @@ export function DisparoHistoricoEnvioPainel({ ativo, atualizarVersao = 0 }: Prop
           );
         })}
       </div>
+
+      <ConfirmDialog
+        open={confirmarReversao !== null}
+        onOpenChange={(open) => {
+          if (!open) setConfirmarReversao(null);
+        }}
+        title="Desfazer registro de envio?"
+        description={
+          confirmarReversao
+            ? `A mensagem para a unidade ${identificacaoUnidadeHistorico(confirmarReversao)} não foi enviada? O registro sairá do histórico, a tentativa será removida do atendimento e a unidade voltará à fila de disparo.`
+            : undefined
+        }
+        confirmLabel="Sim, desfazer"
+        confirmVariant="critical"
+        onConfirm={() => {
+          if (confirmarReversao) void reverterEnvioManual(confirmarReversao);
+        }}
+      />
     </div>
   );
 }

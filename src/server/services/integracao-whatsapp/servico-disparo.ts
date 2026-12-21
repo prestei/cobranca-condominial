@@ -60,7 +60,9 @@ import {
 } from "@/shared/constants/disparo-whatsapp-mensagem";
 import { digitosTelefone } from "@/lib/telefone";
 import { AtendimentoServiceError, criarAtendimento } from "@/lib/atendimentos/service";
+import { deleteServiceTicket } from "@/lib/db/repositories/service-ticket-repository";
 import { getCadastrosEscopo, openAssignmentForUnit } from "@/lib/db/service-context";
+import { writeAuditLog } from "@/lib/db/repositories/audit-repository";
 import { permissoesDoUsuarioId } from "@/lib/permissions/access";
 import { temPermissao } from "@/lib/permissions/check";
 
@@ -518,8 +520,14 @@ async function registrarHistoricoEnvioDisparoWhatsapp(
   }
 }
 
+export function payloadIndicaEnvioManualDisparoWhatsapp(payload: Prisma.JsonValue | null | undefined): boolean {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return false;
+  return (payload as Record<string, unknown>).canal === "manual";
+}
+
 function linhaHistoricoDisparoWhatsapp(input: {
   id: number;
+  itemId: number | null;
   telefone: string;
   situacao: string;
   erro: string | null;
@@ -529,10 +537,16 @@ function linhaHistoricoDisparoWhatsapp(input: {
   rotulo_unidade: string | null;
   dias_atraso: number | null;
   referencia_debito: string | null;
+  envioManual: boolean;
 }) {
   const telefone = digitosTelefone(input.telefone);
+  const podeReverter =
+    input.envioManual && input.situacao === "enviado" && input.itemId != null && input.itemId > 0;
   return {
     id: input.id,
+    itemId: input.itemId,
+    envioManual: input.envioManual,
+    podeReverter,
     telefone,
     email: "",
     responsavelId: null as number | null,
@@ -611,6 +625,24 @@ export async function listarHistoricoEnvioDisparoWhatsapp(
     });
     for (const row of registros) {
       const chave = row.chave_idempotencia?.trim() || `registro:${row.id}`;
+      let itemId = row.item_id ?? null;
+      let envioManual = false;
+      if (itemId) {
+        const itemRow = await prisma.whatsapp_disparo_item.findUnique({
+          where: { id: itemId },
+          select: { payload_resposta: true },
+        });
+        envioManual = payloadIndicaEnvioManualDisparoWhatsapp(itemRow?.payload_resposta ?? null);
+      } else if (row.chave_idempotencia?.trim()) {
+        const itemRow = await prisma.whatsapp_disparo_item.findUnique({
+          where: { chave_idempotencia: row.chave_idempotencia.trim() },
+          select: { id: true, payload_resposta: true },
+        });
+        if (itemRow) {
+          itemId = itemRow.id;
+          envioManual = payloadIndicaEnvioManualDisparoWhatsapp(itemRow.payload_resposta);
+        }
+      }
       linhasBrutas.push({
         chave,
         momento: row.registrado_em,
@@ -618,6 +650,7 @@ export async function listarHistoricoEnvioDisparoWhatsapp(
         unidadeId: row.unidade_id,
         payload: linhaHistoricoDisparoWhatsapp({
           id: row.id,
+          itemId,
           telefone: row.telefone,
           situacao: row.situacao,
           erro: row.erro,
@@ -627,6 +660,7 @@ export async function listarHistoricoEnvioDisparoWhatsapp(
           rotulo_unidade: row.rotulo_unidade,
           dias_atraso: row.dias_atraso,
           referencia_debito: row.referencia_debito,
+          envioManual,
         }),
       });
     }
@@ -653,6 +687,7 @@ export async function listarHistoricoEnvioDisparoWhatsapp(
       unidadeId: row.unidade_id,
       payload: linhaHistoricoDisparoWhatsapp({
         id: row.id,
+        itemId: row.id,
         telefone: row.telefone,
         situacao: row.situacao,
         erro: row.erro,
@@ -662,6 +697,7 @@ export async function listarHistoricoEnvioDisparoWhatsapp(
         rotulo_unidade: row.rotulo_unidade,
         dias_atraso: row.dias_atraso,
         referencia_debito: row.referencia_debito,
+        envioManual: payloadIndicaEnvioManualDisparoWhatsapp(row.payload_resposta),
       }),
     });
   }
@@ -683,6 +719,7 @@ export async function listarHistoricoEnvioDisparoWhatsapp(
       unidadeId: row.unidade_id,
       payload: linhaHistoricoDisparoWhatsapp({
         id: row.id,
+        itemId: row.id,
         telefone: row.telefone,
         situacao: "aguardando_pacote",
         erro: null,
@@ -692,6 +729,7 @@ export async function listarHistoricoEnvioDisparoWhatsapp(
         rotulo_unidade: row.rotulo_unidade,
         dias_atraso: row.dias_atraso,
         referencia_debito: row.referencia_debito,
+        envioManual: false,
       }),
     });
   }
@@ -1507,11 +1545,159 @@ async function registrarPalitagemEnvioDisparoWhatsapp(
   }
 }
 
+async function resolverLoteIdParaDevolverItemDisparo(loteIdAtual: number): Promise<number> {
+  const loteEmRevisao = await prisma.whatsapp_disparo_lote.findFirst({
+    where: { situacao: "em_revisao" },
+    orderBy: { gerado_em: "desc" },
+    select: { id: true },
+  });
+  if (loteEmRevisao) return loteEmRevisao.id;
+
+  const loteAtual = await prisma.whatsapp_disparo_lote.findUnique({
+    where: { id: loteIdAtual },
+    select: { id: true, situacao: true },
+  });
+  if (!loteAtual) {
+    throw new IntegracaoWhatsappServiceError("Lote do disparo não encontrado.", 404);
+  }
+  if (loteAtual.situacao === "em_revisao" || loteAtual.situacao === "enviando") {
+    return loteAtual.id;
+  }
+  await prisma.whatsapp_disparo_lote.update({
+    where: { id: loteAtual.id },
+    data: { situacao: "em_revisao" },
+  });
+  return loteAtual.id;
+}
+
+async function removerPalitagemEnvioManualDisparoWhatsapp(
+  item: { unidade_id: number; enviado_em: Date | null },
+  usuarioId: number,
+  meta?: { ip?: string; userAgent?: string },
+) {
+  const base = item.enviado_em ?? new Date();
+  const inicio = new Date(base.getTime() - 10 * 60 * 1000);
+  const fim = new Date(base.getTime() + 10 * 60 * 1000);
+  const candidatos = await prisma.atendimento.findMany({
+    where: {
+      unidade_id: item.unidade_id,
+      assunto: "Disparo de cobrança",
+      descricao: { contains: "WhatsApp manual a partir do disparo de cobrança" },
+      data_hora: { gte: inicio, lte: fim },
+    },
+    orderBy: { data_hora: "desc" },
+    take: 3,
+  });
+  const alvo =
+    candidatos.length === 0
+      ? null
+      : candidatos.reduce((melhor, atual) => {
+          if (!item.enviado_em) return atual;
+          const diffAtual = Math.abs(atual.data_hora.getTime() - item.enviado_em.getTime());
+          const diffMelhor = Math.abs(melhor.data_hora.getTime() - item.enviado_em.getTime());
+          return diffAtual < diffMelhor ? atual : melhor;
+        });
+  if (!alvo) return;
+
+  await deleteServiceTicket(alvo.id);
+  await writeAuditLog({
+    entity: "service_ticket",
+    recordId: alvo.id,
+    action: "DELETE",
+    previousData: alvo.assunto ?? alvo.canal ?? "Disparo de cobrança",
+    newData: "",
+    changedFields: "registro,reversao_envio_manual_disparo",
+    userId: usuarioId,
+    ip: meta?.ip,
+    userAgent: meta?.userAgent,
+  });
+}
+
+/**
+ * Desfaz um envio manual registrado por engano: volta o item à fila, remove o histórico e a palitagem
+ * gerada pelo disparo.
+ */
+export async function reverterEnvioManualDisparoWhatsapp(
+  itemId: number,
+  opcoes?: { usuarioId?: number; meta?: { ip?: string; userAgent?: string } },
+) {
+  if (!Number.isInteger(itemId) || itemId <= 0) {
+    throw new IntegracaoWhatsappServiceError("Item inválido.", 400);
+  }
+  const usuarioId = opcoes?.usuarioId;
+  if (usuarioId == null) {
+    throw new IntegracaoWhatsappServiceError("Usuário não informado.", 401);
+  }
+
+  const escopo = await unidadeIdsEscopoDisparoWhatsapp(usuarioId);
+  const item = await prisma.whatsapp_disparo_item.findUnique({ where: { id: itemId } });
+  if (!item) throw new IntegracaoWhatsappServiceError("Item não encontrado.", 404);
+  if (escopo && !escopo.has(item.unidade_id)) {
+    throw new IntegracaoWhatsappServiceError("Item fora do seu escopo de disparo.", 403);
+  }
+  if (item.situacao !== "enviado") {
+    throw new IntegracaoWhatsappServiceError("Só é possível reverter envios marcados como enviados.", 409);
+  }
+  if (!payloadIndicaEnvioManualDisparoWhatsapp(item.payload_resposta)) {
+    throw new IntegracaoWhatsappServiceError(
+      "Este envio não foi registrado como manual; use o suporte para ajustes de envio automático.",
+      409,
+    );
+  }
+
+  const loteDestinoId = await resolverLoteIdParaDevolverItemDisparo(item.lote_id);
+  const enviadoEmAnterior = item.enviado_em;
+
+  await prisma.$transaction([
+    prisma.whatsapp_disparo_envio_registro.deleteMany({
+      where: {
+        OR: [
+          { item_id: item.id },
+          ...(item.chave_idempotencia?.trim()
+            ? [{ chave_idempotencia: item.chave_idempotencia.trim() }]
+            : []),
+        ],
+      },
+    }),
+    prisma.whatsapp_disparo_item.update({
+      where: { id: item.id },
+      data: {
+        lote_id: loteDestinoId,
+        incluido: true,
+        situacao: "pendente_revisao",
+        erro: null,
+        enviado_em: null,
+        payload_resposta: Prisma.DbNull,
+      },
+    }),
+  ]);
+
+  await removerPalitagemEnvioManualDisparoWhatsapp(
+    { unidade_id: item.unidade_id, enviado_em: enviadoEmAnterior },
+    usuarioId,
+    opcoes?.meta,
+  );
+
+  return obterPainelDisparoWhatsapp({ agendarManutencao: false, usuarioId });
+}
+
 /** Marca o item da fila como enviado pelo atalho manual (wa.me) e grava o histórico. */
 export async function registrarEnvioManualDisparoWhatsapp(
   itemId: number,
-  opcoes?: { telefone?: string; usuarioId?: number; meta?: { ip?: string; userAgent?: string } },
+  opcoes?: {
+    telefone?: string;
+    usuarioId?: number;
+    confirmado?: boolean;
+    meta?: { ip?: string; userAgent?: string };
+  },
 ) {
+  if (opcoes?.confirmado !== true) {
+    throw new IntegracaoWhatsappServiceError(
+      "Confirme no sistema que a mensagem foi enviada no WhatsApp antes de registrar.",
+      400,
+    );
+  }
+
   if (!Number.isInteger(itemId) || itemId <= 0) {
     throw new IntegracaoWhatsappServiceError("Item inválido.", 400);
   }

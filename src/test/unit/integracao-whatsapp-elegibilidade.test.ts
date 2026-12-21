@@ -139,6 +139,14 @@ describe("disparo-whatsapp inclusão na fila", () => {
 });
 
 describe("disparo-whatsapp envio manual", () => {
+  it("identifica payload de registro manual no disparo", async () => {
+    const { payloadIndicaEnvioManualDisparoWhatsapp } = await import(
+      "@/lib/integracao-whatsapp/servico-disparo"
+    );
+    assert.equal(payloadIndicaEnvioManualDisparoWhatsapp({ canal: "manual" }), true);
+    assert.equal(payloadIndicaEnvioManualDisparoWhatsapp({ canal: "meta" }), false);
+    assert.equal(payloadIndicaEnvioManualDisparoWhatsapp(null), false);
+  });
   it("usa template atual da conexão do condomínio mesmo em rascunho", async () => {
     const { mensagemTemplateAtualDisparoParaCondominio, montarTextoWhatsappManualDisparoItem } =
       await import("@/shared/lib/mensagem-disparo-whatsapp-manual");
