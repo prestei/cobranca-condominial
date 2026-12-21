@@ -156,7 +156,7 @@ export async function corrigirLinhaPreviaDebitos(
   const parseadas = [...sessao.parseadas];
   parseadas[indice] = linhaRevalidada;
 
-  const linhasInternas = pipelineConferencia(parseadas, adapter, sessao.contexto).map((item) => {
+  const linhasInternas = (await pipelineConferencia(parseadas, adapter, sessao.contexto)).map((item) => {
     if (item.linha !== input.linha) return item;
     if (!item.payload) return item;
     return {
@@ -298,7 +298,7 @@ export async function corrigirLinhaPreviaContatosUnidades(
   const parseadas = [...sessao.parseadas];
   parseadas[indice] = linhaRevalidada;
 
-  let linhasInternas = pipelineConferencia(parseadas, adapter, sessao.contexto);
+  let linhasInternas = await pipelineConferencia(parseadas, adapter, sessao.contexto);
   if (adapter.aposConferencia) {
     linhasInternas = adapter.aposConferencia(linhasInternas, sessao.contexto);
   }

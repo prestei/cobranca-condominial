@@ -604,22 +604,29 @@ if [[ "${DEPLOY_SEED_IF_EMPTY:-}" == "1" ]]; then
 fi
 
 ensure_swap_for_build() {
-  local swapfile="/swapfile"
-  local size_mb="${DEPLOY_SWAP_MB:-2048}"
-  local min_total_mb="${DEPLOY_SWAP_MIN_MB:-1536}"
+  # Arquivo extra: nunca faz swapoff do /swapfile (produção permanece no ar).
+  local extra_file="/swapfile-build"
+  local extra_mb="${DEPLOY_SWAP_EXTRA_MB:-2048}"
+  local min_total_mb="${DEPLOY_SWAP_MIN_MB:-4096}"
   local current_mb
   current_mb="$(free -m | awk '/^Swap:/ {print $2}')"
   if [[ "${current_mb:-0}" -ge "$min_total_mb" ]]; then
     return
   fi
-  if swapon --show 2>/dev/null | grep -q "$swapfile"; then
+  if swapon --show 2>/dev/null | grep -q "$extra_file"; then
     return
   fi
-  log_step "Swap atual ${current_mb:-0}MB < ${min_total_mb}MB — criando ${size_mb}MB em ${swapfile}"
-  fallocate -l "${size_mb}M" "$swapfile" 2>/dev/null || dd if=/dev/zero of="$swapfile" bs=1M count="$size_mb" status=progress
-  chmod 600 "$swapfile"
-  mkswap "$swapfile" >/dev/null
-  swapon "$swapfile"
+  if [[ -f "$extra_file" ]]; then
+    swapon "$extra_file" 2>/dev/null && return
+  fi
+  log_step "Swap extra ${extra_mb}MB em ${extra_file} (app no ar; /swapfile intacto)"
+  fallocate -l "${extra_mb}M" "$extra_file" 2>/dev/null || dd if=/dev/zero of="$extra_file" bs=1M count="$extra_mb" status=none
+  chmod 600 "$extra_file"
+  mkswap "$extra_file" >/dev/null
+  swapon "$extra_file"
+  if ! grep -q "$extra_file" /etc/fstab 2>/dev/null; then
+    echo "$extra_file none swap sw 0 0" >>/etc/fstab
+  fi
 }
 
 prepare_next_candidate() {
@@ -649,7 +656,14 @@ if [[ "$need_build" -eq 1 ]]; then
   prepare_next_candidate
   log_step "Build Next.js em ${NEXT_CANDIDATE} (produção em ${NEXT_LIVE} — app no ar)"
   BUILD_NODE_OPTIONS="${DEPLOY_BUILD_NODE_OPTIONS:---max-old-space-size=1536}"
-  NEXT_DIST_DIR="$NEXT_CANDIDATE" NODE_OPTIONS="$BUILD_NODE_OPTIONS" npm run build -- --webpack
+  # nice: o cobranca-app continua atendendo; o compile não compete em CPU no mesmo nível.
+  if command -v ionice >/dev/null 2>&1; then
+    NEXT_DIST_DIR="$NEXT_CANDIDATE" NODE_OPTIONS="$BUILD_NODE_OPTIONS" \
+      nice -n 10 ionice -c 2 -n 7 npm run build -- --webpack
+  else
+    NEXT_DIST_DIR="$NEXT_CANDIDATE" NODE_OPTIONS="$BUILD_NODE_OPTIONS" \
+      nice -n 10 npm run build -- --webpack
+  fi
   if ! next_runnable_dir "$NEXT_CANDIDATE"; then
     echo "ERROR: build candidato inválido (sintaxe/compilação ou artefato incompleto)" >&2
     abort_before_cutover 1

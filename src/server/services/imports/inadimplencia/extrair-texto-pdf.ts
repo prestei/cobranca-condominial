@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import path from "node:path";
 import { inflateSync } from "node:zlib";
 import { textoPareceRelatorioInadimplencia } from "@/lib/importacoes/inadimplencia/detectar-layout-relatorio-pdf";
@@ -97,16 +97,15 @@ function montarLayoutPorCoordenadas(elementos: ElementoTextoPdf[]): string {
   const toleranciaY = 6;
 
   for (const item of ordenados) {
-    const existente = linhas.find((linha) => Math.abs(linha.y - item.y) <= toleranciaY);
-    if (existente) {
-      existente.partes.push({ x: item.x, text: item.text });
-      existente.y = (existente.y + item.y) / 2;
+    const ultima = linhas[linhas.length - 1];
+    if (ultima && Math.abs(ultima.y - item.y) <= toleranciaY) {
+      ultima.partes.push({ x: item.x, text: item.text });
+      ultima.y = (ultima.y + item.y) / 2;
     } else {
       linhas.push({ y: item.y, partes: [{ x: item.x, text: item.text }] });
     }
   }
 
-  linhas.sort((a, b) => b.y - a.y);
   return linhas
     .map((linha) => {
       const partes = linha.partes.sort((a, b) => a.x - b.x);
@@ -125,14 +124,50 @@ function pdftotextPareceRelatorioInadimplencia(texto: string): boolean {
   return textoPareceRelatorioInadimplencia(texto);
 }
 
-function extrairTextoViaPdftotext(buffer: Buffer): string | null {
-  const resultado = spawnSync("pdftotext", ["-layout", "-", "-"], {
-    input: buffer,
-    encoding: "utf8",
-    maxBuffer: 24 * 1024 * 1024,
+async function executarStdin(
+  command: string,
+  args: readonly string[],
+  input: Buffer,
+  maxBuffer: number,
+  cwd?: string,
+): Promise<{ status: number | null; stdout: string }> {
+  return new Promise((resolve) => {
+    const child = spawn(command, [...args], { stdio: ["pipe", "pipe", "pipe"], cwd });
+    const chunks: Buffer[] = [];
+    let total = 0;
+    let estouro = false;
+    child.stdout.on("data", (chunk: Buffer) => {
+      total += chunk.length;
+      if (total > maxBuffer) {
+        estouro = true;
+        child.kill("SIGKILL");
+        return;
+      }
+      chunks.push(chunk);
+    });
+    child.stderr.resume();
+    child.on("error", () => resolve({ status: 1, stdout: "" }));
+    child.on("close", (status) => {
+      if (estouro) {
+        resolve({ status: 1, stdout: "" });
+        return;
+      }
+      resolve({ status, stdout: Buffer.concat(chunks).toString("utf8") });
+    });
+    child.stdin.on("error", () => undefined);
+    child.stdin.end(input);
   });
+}
+
+export async function extrairTextoViaPdftotextLayout(buffer: Buffer): Promise<string | null> {
+  const resultado = await executarStdin("pdftotext", ["-layout", "-", "-"], buffer, 24 * 1024 * 1024);
   if (resultado.status !== 0) return null;
-  const texto = (resultado.stdout ?? "").trim();
+  const texto = resultado.stdout.trim();
+  return texto || null;
+}
+
+async function extrairTextoViaPdftotext(buffer: Buffer): Promise<string | null> {
+  const texto = await extrairTextoViaPdftotextLayout(buffer);
   if (!texto || !pdftotextPareceRelatorioInadimplencia(texto)) return null;
   return texto;
 }
@@ -159,15 +194,16 @@ function montarLinhasPorCoordenadas(partes: ParteTextoPdfJs[], toleranciaY = 4):
   return linhas;
 }
 
-function extrairTextoViaPdfJsWorker(buffer: Buffer): { texto: string; paginas: number } | null {
+async function extrairTextoViaPdfJsWorker(buffer: Buffer): Promise<{ texto: string; paginas: number } | null> {
   const script = path.join(process.cwd(), "src/server/workers/extrair-texto-pdf-worker.mts");
-  const resultado = spawnSync(process.execPath, ["--import", "tsx", script], {
-    input: buffer,
-    maxBuffer: 32 * 1024 * 1024,
-    cwd: process.cwd(),
-    encoding: "utf8",
-  });
-  if (resultado.status !== 0 || !resultado.stdout?.trim()) return null;
+  const resultado = await executarStdin(
+    process.execPath,
+    ["--import", "tsx", script],
+    buffer,
+    32 * 1024 * 1024,
+    process.cwd(),
+  );
+  if (resultado.status !== 0 || !resultado.stdout.trim()) return null;
   try {
     const parsed = JSON.parse(resultado.stdout) as { texto?: string; paginas?: number } | null;
     if (!parsed?.texto?.trim()) return null;
@@ -187,32 +223,28 @@ function textoRelatorioInadimplenciaReconhecivel(texto: string): boolean {
 }
 
 export async function extrairTextoLegivelPdf(buffer: Buffer): Promise<ResultadoExtracaoTextoPdf> {
-  const candidatos: ResultadoExtracaoTextoPdf[] = [];
-
-  const viaPdftotext = extrairTextoViaPdftotext(buffer);
-  if (viaPdftotext) {
+  const viaPdftotext = await extrairTextoViaPdftotext(buffer);
+  if (viaPdftotext && textoRelatorioInadimplenciaReconhecivel(viaPdftotext)) {
     const paginas = viaPdftotext.match(/Pág:\s*\d+\/\d+/g)?.length;
-    candidatos.push({ texto: viaPdftotext, metodo: "pdftotext", paginas });
+    return { texto: viaPdftotext, metodo: "pdftotext", paginas };
   }
 
   const viaPdfJs = await extrairTextoViaPdfJs(buffer);
-  if (viaPdfJs) {
-    candidatos.push({ texto: viaPdfJs.texto, metodo: "pdfjs", paginas: viaPdfJs.paginas });
+  if (viaPdfJs && textoRelatorioInadimplenciaReconhecivel(viaPdfJs.texto)) {
+    return { texto: viaPdfJs.texto, metodo: "pdfjs", paginas: viaPdfJs.paginas };
   }
 
   const layout = extrairTextoViaFlateLayout(buffer);
-  if (layout.trim()) {
-    candidatos.push({ texto: layout, metodo: "flate_layout" });
+  if (layout.trim() && textoRelatorioInadimplenciaReconhecivel(layout)) {
+    return { texto: layout, metodo: "flate_layout" };
   }
 
-  const reconhecivel = candidatos.find((item) => textoRelatorioInadimplenciaReconhecivel(item.texto));
-  if (reconhecivel) return reconhecivel;
-
-  const porQualidade = candidatos.find((item) => item.metodo === "pdfjs")
-    ?? candidatos.find((item) => item.metodo === "pdftotext")
-    ?? candidatos[0];
-
-  if (porQualidade) return porQualidade;
+  if (viaPdfJs) return { texto: viaPdfJs.texto, metodo: "pdfjs", paginas: viaPdfJs.paginas };
+  if (viaPdftotext) {
+    const paginas = viaPdftotext.match(/Pág:\s*\d+\/\d+/g)?.length;
+    return { texto: viaPdftotext, metodo: "pdftotext", paginas };
+  }
+  if (layout.trim()) return { texto: layout, metodo: "flate_layout" };
 
   return { texto: "", metodo: "flate_layout" };
 }

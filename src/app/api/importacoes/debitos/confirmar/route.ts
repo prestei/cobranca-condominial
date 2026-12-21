@@ -1,7 +1,5 @@
 import { isErrorResponse, requireSession } from "@/lib/api/require-auth";
 import { requirePermissaoAcaoImportacao } from "@/lib/importacoes/permissoes";
-import { escopoCondominios } from "@/data/catalogo";
-import { loadFullOperationalCadastros } from "@/lib/db/cadastros-scope";
 import type { AcaoConflitoImportacao, DecisaoLinhaImportacao } from "@/lib/importacao-centro/detecao-duplicidades";
 import { ImportacaoDebitosError, confirmarImportacaoDebitos } from "@/lib/importacoes/debitos-service";
 import { mensagemErroSchemaDesatualizado } from "@/lib/db/repositories/prisma-errors";
@@ -94,29 +92,7 @@ export async function POST(request: Request) {
 
   try {
     const resultado = await confirmarImportacaoDebitos(session.userId, input, requestMeta(request));
-    const cadastros = await loadFullOperationalCadastros();
-    const condominiosEscopo = escopoCondominios(cadastros, session.userId);
-    const scopeIds = new Set(condominiosEscopo.map((item) => item.id));
-    // Inclui condomínios/unidades da carteira após a distribuição automática pós-importação.
-    const unidades = cadastros.unidades.filter((item) => scopeIds.has(item.condominioId));
-    const unidadeIds = new Set(unidades.map((item) => item.id));
-    const condominioIdsUnidades = new Set(unidades.map((item) => item.condominioId));
-    const condominios = cadastros.condominios.filter(
-      (item) => scopeIds.has(item.id) || condominioIdsUnidades.has(item.id),
-    );
-    const debitos = cadastros.debitos.filter((item) => scopeIds.has(item.condominioId) || unidadeIds.has(item.unidadeId));
-    const vinculos = cadastros.vinculos.filter((item) => unidadeIds.has(item.unidadeId));
-    const responsavelIds = new Set(vinculos.map((item) => item.responsavelId));
-    const responsaveis = cadastros.responsaveis.filter((item) => responsavelIds.has(item.id));
-    return Response.json({
-      resultado,
-      debitos,
-      condominios,
-      unidades,
-      responsaveis,
-      vinculos,
-      atribuicoesCobranca: cadastros.atribuicoesCobranca,
-    });
+    return Response.json({ resultado, cadastrosAtualizados: true });
   } catch (error) {
     if (error instanceof ImportacaoDebitosError) {
       return Response.json({ error: error.message }, { status: error.status });

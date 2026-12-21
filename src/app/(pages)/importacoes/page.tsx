@@ -355,6 +355,7 @@ function ImportacoesPage() {
         return false;
       }
       setPreview(body.preview);
+      void refetch();
       return true;
     } catch {
       toast({
@@ -540,6 +541,7 @@ function ImportacoesPage() {
       setDataHoraPrevia(agoraIso());
       setStep(1);
       setSheetOpen(true);
+      void refetch();
     } catch {
       toast({ variant: "error", title: "Erro de rede", description: "Não foi possível retomar a conferência." });
     } finally {
@@ -736,11 +738,7 @@ function ImportacoesPage() {
         });
         return;
       }
-      if (body.condominios) void refetch()
-      if (body.unidades) void refetch()
-      if (body.responsaveis || body.vinculos) {
-        void refetch()
-      }
+      void refetch();
       setPreview(body.preview);
       setDataBaseImportacao(body.preview.dataBase ?? "");
       setDataHoraPrevia(agoraIso());
@@ -790,12 +788,7 @@ function ImportacoesPage() {
         });
         return;
       }
-      if (body.debitos) void refetch()
-      if (body.condominios) void refetch()
-      if (body.unidades) void refetch()
-      if (body.responsaveis || body.vinculos) {
-        void refetch()
-      }
+      void refetch();
       if (sessao?.userId) limparRascunhoImportacaoLocal(sessao.userId);
       setResultado(body.resultado);
       setStep(2);

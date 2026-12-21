@@ -1,6 +1,4 @@
-import { loadFullOperationalCadastros } from "@/lib/db/cadastros-scope";
 import { isErrorResponse, requireSession } from "@/lib/api/require-auth";
-import { escopoCondominios } from "@/data/catalogo";
 import { parseCorpoPreviewConfirmarImportacao } from "@/lib/importacoes/entrada-arquivo";
 import { ImportacaoCondominiosError, confirmarImportacaoCondominios } from "@/lib/importacoes/module-facades";
 import { requirePermissaoAcaoImportacao } from "@/lib/importacoes/permissoes";
@@ -26,8 +24,7 @@ export async function POST(request: Request) {
 
   try {
     const resultado = await confirmarImportacaoCondominios(session.userId, input, requestMeta(request));
-    const condominios = escopoCondominios((await loadFullOperationalCadastros()), session.userId);
-    return Response.json({ resultado, condominios });
+    return Response.json({ resultado, cadastrosAtualizados: true });
   } catch (error) {
     if (error instanceof ImportacaoCondominiosError) {
       return Response.json({ error: error.message }, { status: error.status });

@@ -317,9 +317,7 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
         setDataBaseImportacao(body.preview.dataBase ?? "");
         setDataHoraPrevia(agoraIso());
         setStep(1);
-        if (body.condominios || body.unidades || body.responsaveis || body.vinculos) {
-          void refetch();
-        }
+        void refetch();
       } catch {
         toast({ variant: "error", title: "Erro de rede", description: "Não foi possível retomar a conferência." });
       } finally {
@@ -502,9 +500,7 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
       setDecisoesLinha([]);
       setDataHoraPrevia(agoraIso());
       setStep(1);
-      if (body.condominios || body.unidades || body.responsaveis || body.vinculos) {
-        void refetch();
-      }
+      void refetch();
     } catch {
       toast({ variant: "error", title: "Erro de rede", description: "Não foi possível validar o arquivo." });
     } finally {
@@ -555,16 +551,7 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
       if (sessao?.id) limparRascunhoImportacaoLocal(sessao.id);
       setResultado(body.resultado);
       setStep(2);
-      if (
-        body.debitos ||
-        body.condominios ||
-        body.unidades ||
-        body.responsaveis ||
-        body.vinculos ||
-        body.atribuicoesCobranca
-      ) {
-        void refetch();
-      }
+      void refetch();
       onHistoricoAtualizado?.();
       onConcluida?.(
         (body.resultado.dataBase || dataBaseImportacao)
