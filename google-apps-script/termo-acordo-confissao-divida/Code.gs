@@ -13,7 +13,7 @@
 
 var MENU_TITULO_ = "Termo de acordo e confissão da dívida";
 /** Identificador da lógica do anexo (mesclagem DocumentApp, sem batchUpdate de borda). */
-var SCRIPT_BUILD_MINUTA_ = "frase-venc-honorarios-2026-12-21e";
+var SCRIPT_BUILD_MINUTA_ = "frase-venc-honorarios-2026-12-21f";
 var DOC_MODELO_MINUTA_ID_ = "1WGNvfWvoK_hcJEnBDirHDbEXhEzzBS55fADYC8kNANE";
 
 function onOpen() {
@@ -942,11 +942,24 @@ function aplicarSubstituicoesClausulaPagamentoRegex_(variaveis, doc) {
       );
     }
     if (vencHon) {
+      var fraseVencRegex = fraseVencimentoBoletoHonorarios_(vencHon);
       total += substituirRegexNaSecao_(
         sec,
         "vencimento para o dia \\d{2}/\\d{2}/\\d{4}",
         "vencimento para o dia " + escaparSubstituicaoReplaceText_(vencHon),
       );
+      if (fraseVencRegex) {
+        total += substituirRegexNaSecao_(
+          sec,
+          "com \\$1\\d{2}/\\d{2}/\\d{4}",
+          escaparSubstituicaoReplaceText_(fraseVencRegex),
+        );
+        total += substituirRegexNaSecao_(
+          sec,
+          "com \\$\\d{2}/\\d{2}/\\d{4}",
+          escaparSubstituicaoReplaceText_(fraseVencRegex),
+        );
+      }
     }
     if (qtd && qtdEx && parcela && parcelaEx) {
       var fraseParcela = fraseValorMinuta_(parcela, parcelaEx);
@@ -1526,19 +1539,29 @@ function normalizarComVencimentoHonorariosNoParagrafo_(texto, vencHon) {
   if (!frase) return texto;
   var t = String(texto || "");
   var data = String(vencHon || "").trim();
-  if (data && t.indexOf(frase) >= 0) return t;
+  // «$1» grudado na data: «com $127/12/2026» = «$1» + «27/12/2026».
+  t = t.replace(/com\s*\$1\d{2}\/\d{2}\/\d{4}/gi, frase);
+  t = t.replace(/vencimento\s+para\s+o\s+dia\s*\$1\d{2}\/\d{2}\/\d{4}/gi, "vencimento para o dia " + data);
+  t = t.replace(/\$1\d{2}\/\d{2}\/\d{4}/g, data);
   t = t.replace(/vencimento\s+para\s+o\s+dia\s*\$1\b/gi, "vencimento para o dia " + data);
   t = t.replace(/com\s*\$1\b/gi, frase);
-  t = t.replace(/com\s*\$(\d{2}\/\d{2}\/\d{4})/gi, frase);
+  t = t.replace(/com\s*\$\d{2}\/\d{2}\/\d{4}/gi, frase);
   t = t.replace(
-    /(boleto bancário,\s*)com\s*(?:vencimento\s+para\s+o\s+dia\s*)?\$?(\d{2}\/\d{2}\/\d{4})/gi,
-    "$1" + frase,
+    /(boleto bancário,\s*)com\s*(?:vencimento\s+para\s+o\s+dia\s*)?\$?\d{2}\/\d{2}\/\d{4}/gi,
+    function (_todo, prefixo) {
+      return prefixo + frase;
+    },
   );
   if (data) {
     t = t.replace(
       new RegExp("com\\s+(?!" + escapeRegex_("vencimento para o dia ") + ")" + escapeRegex_(data), "gi"),
       frase,
     );
+  }
+  if (/honorários advocatícios/i.test(t) && /boleto bancário/i.test(t)) {
+    t = t.replace(/(boleto bancário,\s*)com\s+[^.]*\.?/i, function (_todo, prefixo) {
+      return prefixo + frase + ".";
+    });
   }
   return t;
 }
@@ -1556,7 +1579,7 @@ function normalizarFraseVencimentoHonorariosDocumento_(doc, variaveis) {
     for (var p = 0; p < pars.length; p++) {
       var texto = pars[p].getText();
       if (!texto || !/honorários advocatícios/i.test(texto)) continue;
-      if (!/boleto bancário/i.test(texto) && !/com\s*\$/i.test(texto) && !/\$1\b/.test(texto)) continue;
+      if (!/boleto bancário/i.test(texto) && !/com\s*\$/i.test(texto) && !/\$1/.test(texto)) continue;
       var novo = normalizarComVencimentoHonorariosNoParagrafo_(texto, vencHon);
       if (novo !== texto) {
         pars[p].setText(novo);
