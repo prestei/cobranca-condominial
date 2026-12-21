@@ -18,7 +18,7 @@ export const MARCADORES_MINUTA_UI = [
   { token: "[VALOR_PARCELA_EXTENSO]", rotulo: "Parcela por extenso" },
   { token: "[PRIMEIRO_VENCIMENTO]", rotulo: "1º vencimento" },
   { token: "[DIA_VENCIMENTO_PARCELAS]", rotulo: "Dia venc. parcelas (item b)" },
-  { token: "[ADVOGADO_CPF]", rotulo: "CPF advogado (honorários)" },
+  { token: "[ADVOGADO_CPF]", rotulo: "Advogado — texto fixo (honorários)" },
   { token: "[VENCIMENTO_BOLETO_HONORARIOS]", rotulo: "Venc. boleto honorários" },
   { token: "[COMPOSICAO_DEBITOS]", rotulo: "Composição débitos (texto)" },
   {

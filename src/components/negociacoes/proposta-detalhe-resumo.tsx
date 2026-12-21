@@ -67,6 +67,12 @@ export function PropostaDetalheResumo({
         <dt className="text-on-surface-variant">Valor negociado</dt>
         <dd className="font-medium tabular-nums">{formatarMoeda(proposta.valorProposto)}</dd>
       </div>
+      {Number(proposta.valorEntrada || 0) > 0 ? (
+        <div>
+          <dt className="text-on-surface-variant">Entrada (honorários, item a)</dt>
+          <dd className="tabular-nums">{formatarMoeda(proposta.valorEntrada!)}</dd>
+        </div>
+      ) : null}
       <div>
         <dt className="text-on-surface-variant">Parcelas acordadas</dt>
         <dd>{proposta.quantidadeParcelas ?? "—"}</dd>

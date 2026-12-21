@@ -16,7 +16,6 @@ import {
 } from "@/lib/importacoes/contatos-unidades/importar-matriz";
 import {
   criarCondominioProvisionamento,
-  gerarIdentificadorExternoCondominio,
   resolverAdvogadosProvisionamento,
   resolverEnderecoPadraoCondominioProvisionamento,
 } from "@/lib/importacoes/inadimplencia/provisionar-cadastros-debitos";
@@ -139,7 +138,7 @@ async function provisionarCondominiosImportacaoContatos(
         userId,
         {
           nome,
-          identificadorExterno: gerarIdentificadorExternoCondominio(nome, leitura),
+          identificadorExterno: "",
           status: "Ativo",
           advogados: advogadosPadrao,
           administradora,

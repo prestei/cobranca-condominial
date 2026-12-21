@@ -28,10 +28,16 @@ import {
 import {
   PROCESSO_DISPARO_COBRANCA_PRAZO,
   PROCESSO_DISPARO_USADO_NA_FILA,
-  definirMensagemProcessoDisparo,
+  CHAVE_CONEXAO_PADRAO_DISPARO_WHATSAPP,
+  chaveConexaoConfigDisparoWhatsapp,
+  connectionIdApiDisparoWhatsapp,
+  definirMensagemDisparoParaConexao,
   carregarConfigDisparoWhatsappDoPostgres,
   normalizarDisparoWhatsappConfig,
+  obterLanguageCodeDisparoParaConexao,
+  obterMensagemDisparoParaConexao,
   obterMensagemProcessoDisparo,
+  obterVariaveisOrdemDisparoParaConexao,
   parseDisparoWhatsappConfig,
   salvarConfigDisparoWhatsapp,
   type DisparoWhatsappConfig,
@@ -404,37 +410,41 @@ function patchSincronizacaoMetaProcesso(
 async function sincronizarStatusMensagemComMeta(config: DisparoWhatsappConfig): Promise<DisparoWhatsappConfig> {
   if (!integracaoWhatsappConfigurada()) return config;
 
-  const aguardandoMeta = Object.keys(config.mensagensPorProcesso).some((processoId) => {
-    return obterMensagemProcessoDisparo(config, processoId).mensagemStatus === "em_aprovacao";
-  });
+  const aguardandoMeta = Object.entries(config.mensagensPorConexao ?? {}).some(([, processos]) =>
+    Object.values(processos).some((row) => row.mensagemStatus === "em_aprovacao"),
+  );
   if (!aguardandoMeta) return config;
-
-  let templates: Awaited<ReturnType<typeof listarTemplatesIntegracaoWhatsapp>>;
-  try {
-    templates = await listarTemplatesIntegracaoWhatsapp();
-  } catch (error) {
-    console.warn(
-      "[whatsapp-disparo] Sincronização de templates ignorada:",
-      error instanceof Error ? error.message : error,
-    );
-    return config;
-  }
 
   let atual = config;
   let mudou = false;
 
-  for (const processoId of Object.keys(atual.mensagensPorProcesso)) {
-    const mensagemProc = obterMensagemProcessoDisparo(atual, processoId);
-    if (mensagemProc.mensagemStatus !== "em_aprovacao") continue;
-    const patch = patchSincronizacaoMetaProcesso(
-      processoId,
-      mensagemProc,
-      templates,
-      atual.variaveisOrdem,
-    );
-    if (!patch) continue;
-    atual = definirMensagemProcessoDisparo(atual, processoId, patch);
-    mudou = true;
+  for (const [chaveConexao, processos] of Object.entries(atual.mensagensPorConexao ?? {})) {
+    const connectionId = connectionIdApiDisparoWhatsapp(chaveConexao);
+    let templates: Awaited<ReturnType<typeof listarTemplatesIntegracaoWhatsapp>>;
+    try {
+      templates = await listarTemplatesIntegracaoWhatsapp({ connectionId });
+    } catch (error) {
+      console.warn(
+        "[whatsapp-disparo] Sincronização de templates ignorada:",
+        error instanceof Error ? error.message : error,
+      );
+      continue;
+    }
+
+    for (const processoId of Object.keys(processos)) {
+      const mensagemProc = obterMensagemDisparoParaConexao(atual, connectionId, processoId);
+      if (mensagemProc.mensagemStatus !== "em_aprovacao") continue;
+      const variaveisOrdem = obterVariaveisOrdemDisparoParaConexao(atual, connectionId);
+      const patch = patchSincronizacaoMetaProcesso(
+        processoId,
+        mensagemProc,
+        templates,
+        variaveisOrdem,
+      );
+      if (!patch) continue;
+      atual = definirMensagemDisparoParaConexao(atual, chaveConexao, processoId, patch);
+      mudou = true;
+    }
   }
 
   if (mudou) return salvarConfigDisparoWhatsapp(atual);
@@ -928,53 +938,64 @@ async function alinharVariaveisOrdemComTemplateMetaDisparo(
 ): Promise<DisparoWhatsappConfig> {
   if (!integracaoWhatsappConfigurada()) return config;
 
-  const mensagemProc = obterMensagemProcessoDisparo(config, PROCESSO_DISPARO_USADO_NA_FILA);
-  const nomeTemplate = mensagemProc.templateName.trim() || config.templateName.trim();
-  if (!nomeTemplate) return config;
-
-  let templates: Awaited<ReturnType<typeof listarTemplatesIntegracaoWhatsapp>>;
-  try {
-    templates = await listarTemplatesIntegracaoWhatsapp();
-  } catch {
-    return config;
-  }
-
-  const template = templates.find((item) => item.name === nomeTemplate);
-  if (!template?.body?.trim()) return config;
-
-  const ordem = ordemVariaveisParaCorpoMetaAprovado(template.body, mensagemProc.mensagem);
-  if (ordem.length === 0) return config;
-
-  const mensagemEditor = corpoMetaParaMensagemDisparo(template.body, ordem);
-  const variaveisAlteradas = !ordensVariaveisDisparoIguais(config.variaveisOrdem, ordem);
-  const mensagemAlterada = mensagemProc.mensagem.trim() !== mensagemEditor.trim();
-  const templateAlterado = config.templateName.trim() !== template.name;
-
-  if (!variaveisAlteradas && !mensagemAlterada && !templateAlterado) return config;
-
   const procId = PROCESSO_DISPARO_USADO_NA_FILA;
-  const atualizado = normalizarDisparoWhatsappConfig({
-    ...config,
-    templateName: template.name,
-    variaveisOrdem: ordem,
-    mensagensPorProcesso: {
-      ...config.mensagensPorProcesso,
-      [procId]: {
+  let atual = config;
+  let mudou = false;
+
+  for (const [chaveConexao] of Object.entries(atual.mensagensPorConexao ?? {})) {
+    const connectionId = connectionIdApiDisparoWhatsapp(chaveConexao);
+    const mensagemProc = obterMensagemDisparoParaConexao(atual, connectionId, procId);
+    const nomeTemplate = mensagemProc.templateName.trim();
+    if (!nomeTemplate) continue;
+
+    let templates: Awaited<ReturnType<typeof listarTemplatesIntegracaoWhatsapp>>;
+    try {
+      templates = await listarTemplatesIntegracaoWhatsapp({ connectionId });
+    } catch {
+      continue;
+    }
+
+    const template = templates.find((item) => item.name === nomeTemplate);
+    if (!template?.body?.trim()) continue;
+
+    const ordem = ordemVariaveisParaCorpoMetaAprovado(template.body, mensagemProc.mensagem);
+    if (ordem.length === 0) continue;
+
+    const mensagemEditor = corpoMetaParaMensagemDisparo(template.body, ordem);
+    const variaveisAtuais = obterVariaveisOrdemDisparoParaConexao(atual, connectionId);
+    const variaveisAlteradas = !ordensVariaveisDisparoIguais(variaveisAtuais, ordem);
+    const mensagemAlterada = mensagemProc.mensagem.trim() !== mensagemEditor.trim();
+    if (!variaveisAlteradas && !mensagemAlterada) continue;
+
+    atual = definirMensagemDisparoParaConexao(
+      atual,
+      chaveConexao,
+      procId,
+      {
         ...mensagemProc,
         mensagem: mensagemEditor,
         templateName: template.name,
-        mensagemStatus: statusTemplateMetaWhatsappAprovado(template.status) ? "aprovada" : mensagemProc.mensagemStatus,
+        mensagemStatus: statusTemplateMetaWhatsappAprovado(template.status)
+          ? "aprovada"
+          : mensagemProc.mensagemStatus,
       },
-    },
-  });
+      { variaveisOrdem: ordem, languageCode: template.language.trim() || undefined },
+    );
+    mudou = true;
+  }
 
-  return salvarConfigDisparoWhatsapp(atualizado);
+  if (!mudou) return config;
+  return salvarConfigDisparoWhatsapp(normalizarDisparoWhatsappConfig(atual));
 }
 
-async function resolverTemplateMetaPeloTexto(mensagem: string, processoId: string) {
+async function resolverTemplateMetaPeloTexto(
+  mensagem: string,
+  processoId: string,
+  connectionId?: string,
+) {
   const alvo = normalizarTextoTemplate(mensagem);
   if (!alvo) return null;
-  const templates = await listarTemplatesIntegracaoWhatsapp();
+  const templates = await listarTemplatesIntegracaoWhatsapp({ connectionId });
   if (processoId === PROCESSO_DISPARO_COBRANCA_PRAZO) {
     return buscarTemplateAprovadoCobrancaPrazoPorCorpo(templates, mensagem);
   }
@@ -988,6 +1009,8 @@ async function resolverTemplateMetaPeloTexto(mensagem: string, processoId: strin
 export type AtualizarConfigDisparoWhatsappPatch = Partial<DisparoWhatsappConfig> & {
   /** Processo cuja mensagem está sendo salva (não altera qual mensagem a fila usa). */
   processoEdicaoMensagem?: string;
+  /** Connection id do WhatsApp (vazio = conexão padrão legada). */
+  conexaoEdicaoMensagem?: string;
 };
 
 export async function atualizarConfigDisparoWhatsapp(patch: AtualizarConfigDisparoWhatsappPatch) {
@@ -996,7 +1019,9 @@ export async function atualizarConfigDisparoWhatsapp(patch: AtualizarConfigDispa
     patch.processoEdicaoMensagem?.trim() ||
     (typeof patch.processoMensagemAtivo === "string" ? patch.processoMensagemAtivo.trim() : "") ||
     PROCESSO_DISPARO_USADO_NA_FILA;
-  const mensagemAtual = obterMensagemProcessoDisparo(atual, processoId);
+  const conexaoChave = chaveConexaoConfigDisparoWhatsapp(patch.conexaoEdicaoMensagem);
+  const connectionIdApi = connectionIdApiDisparoWhatsapp(conexaoChave);
+  const mensagemAtual = obterMensagemDisparoParaConexao(atual, connectionIdApi, processoId);
   let condominiosAlterados = false;
 
   if (
@@ -1006,7 +1031,7 @@ export async function atualizarConfigDisparoWhatsapp(patch: AtualizarConfigDispa
   ) {
     const nome = patch.templateName.trim();
     if (!nome) {
-      atual = definirMensagemProcessoDisparo(atual, processoId, {
+      atual = definirMensagemDisparoParaConexao(atual, conexaoChave, processoId, {
         mensagem: "",
         templateName: "",
         mensagemStatus: "rascunho",
@@ -1014,7 +1039,7 @@ export async function atualizarConfigDisparoWhatsapp(patch: AtualizarConfigDispa
     } else {
       let templates: Awaited<ReturnType<typeof listarTemplatesIntegracaoWhatsapp>>;
       try {
-        templates = await listarTemplatesIntegracaoWhatsapp();
+        templates = await listarTemplatesIntegracaoWhatsapp({ connectionId: connectionIdApi });
       } catch (error) {
         throw new IntegracaoWhatsappServiceError(
           error instanceof Error ? error.message : "Não foi possível listar templates na Meta.",
@@ -1022,11 +1047,8 @@ export async function atualizarConfigDisparoWhatsapp(patch: AtualizarConfigDispa
         );
       }
       const template = templates.find((item) => item.name === nome);
-      if (!template || !nomeTemplateDisparoCobrancaPrazo(template.name)) {
-        throw new IntegracaoWhatsappServiceError(
-          "Template não encontrado ou fora do prefixo cobranca_prazo.",
-          400,
-        );
+      if (!template) {
+        throw new IntegracaoWhatsappServiceError("Template não encontrado na conta WhatsApp selecionada.", 400);
       }
       if (!statusTemplateMetaWhatsappVinculavelDisparo(template.status)) {
         throw new IntegracaoWhatsappServiceError(
@@ -1039,20 +1061,23 @@ export async function atualizarConfigDisparoWhatsapp(patch: AtualizarConfigDispa
         mensagemAtual.mensagem,
       );
       const ordem =
-        ordemTemplate.length > 0 ? ordemTemplate : atual.variaveisOrdem;
-      atual = {
-        ...atual,
-        templateName: template.name,
-        variaveisOrdem: ordem,
-      };
-      atual = definirMensagemProcessoDisparo(atual, processoId, {
-        mensagem: corpoMetaParaMensagemDisparo(template.body, ordem),
-        templateName: template.name,
-        mensagemStatus: "aprovada",
-      });
-      if (template.language.trim()) {
-        atual = { ...atual, languageCode: template.language.trim() };
-      }
+        ordemTemplate.length > 0
+          ? ordemTemplate
+          : obterVariaveisOrdemDisparoParaConexao(atual, connectionIdApi);
+      atual = definirMensagemDisparoParaConexao(
+        atual,
+        conexaoChave,
+        processoId,
+        {
+          mensagem: corpoMetaParaMensagemDisparo(template.body, ordem),
+          templateName: template.name,
+          mensagemStatus: "aprovada",
+        },
+        {
+          variaveisOrdem: ordem,
+          languageCode: template.language.trim() || undefined,
+        },
+      );
     }
   }
 
@@ -1087,52 +1112,65 @@ export async function atualizarConfigDisparoWhatsapp(patch: AtualizarConfigDispa
     const textoEditor = patch.mensagem.trim();
     const { corpo: corpoMeta, ordemUsada } = prepararCorpoMetaDisparo(textoEditor);
     if (!textoEditor) {
-      atual = definirMensagemProcessoDisparo(atual, processoId, {
+      atual = definirMensagemDisparoParaConexao(atual, conexaoChave, processoId, {
         mensagem: "",
         templateName: "",
         mensagemStatus: "rascunho",
       });
     } else if (!integracaoWhatsappConfigurada()) {
-      atual = definirMensagemProcessoDisparo(atual, processoId, {
+      atual = definirMensagemDisparoParaConexao(atual, conexaoChave, processoId, {
         mensagem: textoEditor,
         templateName: "",
         mensagemStatus: "rascunho",
       });
     } else {
-      if (ordemUsada.length > 0) {
-        atual = { ...atual, variaveisOrdem: ordemUsada };
-      }
-      const template = await resolverTemplateMetaPeloTexto(corpoMeta, processoId);
+      const languageCode = obterLanguageCodeDisparoParaConexao(atual, connectionIdApi);
+      const template = await resolverTemplateMetaPeloTexto(corpoMeta, processoId, connectionIdApi);
       if (template && statusTemplateAprovado(template.status)) {
-        atual = definirMensagemProcessoDisparo(atual, processoId, {
-          mensagem: textoEditor,
-          templateName: template.name,
-          mensagemStatus: "aprovada",
-        });
-        if (template.language.trim()) {
-          atual = { ...atual, languageCode: template.language.trim() };
-        }
+        atual = definirMensagemDisparoParaConexao(
+          atual,
+          conexaoChave,
+          processoId,
+          {
+            mensagem: textoEditor,
+            templateName: template.name,
+            mensagemStatus: "aprovada",
+          },
+          {
+            variaveisOrdem: ordemUsada.length > 0 ? ordemUsada : undefined,
+            languageCode: template.language.trim() || undefined,
+          },
+        );
       } else {
         const nome = gerarNomeTemplateDisparo(processoId);
         let criado;
         try {
-          criado = await solicitarAprovacaoTemplateIntegracaoWhatsapp({
-            name: nome,
-            body: corpoMeta,
-            language: atual.languageCode,
-          });
+          criado = await solicitarAprovacaoTemplateIntegracaoWhatsapp(
+            {
+              name: nome,
+              body: corpoMeta,
+              language: languageCode,
+            },
+            { connectionId: connectionIdApi },
+          );
         } catch (error) {
           const msg = error instanceof Error ? error.message : "Falha ao enviar template para a Meta.";
           throw new IntegracaoWhatsappServiceError(msg, 502);
         }
-        atual = definirMensagemProcessoDisparo(atual, processoId, {
-          mensagem: textoEditor,
-          templateName: criado.name?.trim() || nome,
-          mensagemStatus: "em_aprovacao",
-        });
-        if (criado.language?.trim()) {
-          atual = { ...atual, languageCode: criado.language.trim() };
-        }
+        atual = definirMensagemDisparoParaConexao(
+          atual,
+          conexaoChave,
+          processoId,
+          {
+            mensagem: textoEditor,
+            templateName: criado.name?.trim() || nome,
+            mensagemStatus: "em_aprovacao",
+          },
+          {
+            variaveisOrdem: ordemUsada.length > 0 ? ordemUsada : undefined,
+            languageCode: criado.language?.trim() || languageCode,
+          },
+        );
       }
     }
   }
@@ -1316,34 +1354,64 @@ async function primeiroNomeColaboradorDisparo(usuario_id: number) {
   return primeiro || "Equipe";
 }
 
-async function validarConfigParaEnvioDisparoWhatsapp() {
-  let config = await carregarConfigDisparoWhatsappDoPostgres();
-  config = await alinharVariaveisOrdemComTemplateMetaDisparo(config);
-  config = await sincronizarStatusMensagemComMeta(config);
-  const mensagemProc = obterMensagemProcessoDisparo(config, PROCESSO_DISPARO_USADO_NA_FILA);
+function exigirMensagemDisparoAprovadaParaConexao(
+  config: DisparoWhatsappConfig,
+  connectionId: string | undefined,
+  rotuloConexao?: string,
+) {
+  const prefixo = rotuloConexao ? `${rotuloConexao}: ` : "";
+  const mensagemProc = obterMensagemDisparoParaConexao(
+    config,
+    connectionId,
+    PROCESSO_DISPARO_USADO_NA_FILA,
+  );
   if (!mensagemProc.mensagem.trim() || !mensagemProc.templateName.trim()) {
-    throw new IntegracaoWhatsappServiceError("Configure a mensagem do disparo antes de enviar.", 400);
+    throw new IntegracaoWhatsappServiceError(
+      `${prefixo}Configure o template deste WhatsApp em Configuração → Mensagens antes de enviar.`,
+      400,
+    );
   }
   if (mensagemProc.mensagemStatus === "em_aprovacao") {
     throw new IntegracaoWhatsappServiceError(
-      "A mensagem ainda está em aprovação na Meta. Aguarde antes de enviar os disparos.",
+      `${prefixo}O template deste WhatsApp ainda está em aprovação na Meta.`,
       409,
     );
   }
   if (mensagemProc.mensagemStatus !== "aprovada") {
     throw new IntegracaoWhatsappServiceError(
-      "Salve uma mensagem vinculada a um template aprovado na Meta antes de enviar.",
+      `${prefixo}Salve um template aprovado na Meta para este WhatsApp antes de enviar.`,
       400,
     );
   }
+}
+
+async function validarConfigParaEnvioDisparoWhatsapp(opcoes?: {
+  chavesConexao?: string[];
+}) {
+  let config = await carregarConfigDisparoWhatsappDoPostgres();
+  config = await alinharVariaveisOrdemComTemplateMetaDisparo(config);
+  config = await sincronizarStatusMensagemComMeta(config);
   if (!integracaoWhatsappConfigurada()) {
     throw new IntegracaoWhatsappServiceError("Integração com o assistente WhatsApp não configurada.", 503);
+  }
+
+  const chaves =
+    opcoes?.chavesConexao?.length && opcoes.chavesConexao.length > 0
+      ? [...new Set(opcoes.chavesConexao)]
+      : [CHAVE_CONEXAO_PADRAO_DISPARO_WHATSAPP];
+
+  for (const chave of chaves) {
+    const connectionId = connectionIdApiDisparoWhatsapp(chave);
+    const rotulo =
+      chave === CHAVE_CONEXAO_PADRAO_DISPARO_WHATSAPP
+        ? "WhatsApp padrão"
+        : `WhatsApp ${chave}`;
+    exigirMensagemDisparoAprovadaParaConexao(config, connectionId, rotulo);
   }
   return config;
 }
 
 async function enviarPacoteDisparoWhatsapp(loteId: number, usuario_id: number) {
-  const config = await validarConfigParaEnvioDisparoWhatsapp();
   const itens = await prisma.whatsapp_disparo_item.findMany({
     where: { lote_id: loteId, incluido: true, situacao: "pendente_revisao" },
     orderBy: { id: "asc" },
@@ -1364,6 +1432,7 @@ async function enviarPacoteDisparoWhatsapp(loteId: number, usuario_id: number) {
   });
   const condominioPorUnidade = new Map(unidades.map((row) => [row.id, row.condominio_id]));
 
+  const configRascunho = await carregarConfigDisparoWhatsappDoPostgres();
   const nomeColaborador = await primeiroNomeColaboradorDisparo(usuario_id);
   const agora = new Date();
   const porId = new Map<string, { externalId: string; ok: boolean; error?: string }>();
@@ -1372,7 +1441,9 @@ async function enviarPacoteDisparoWhatsapp(loteId: number, usuario_id: number) {
   for (const item of itens) {
     const condominioId = condominioPorUnidade.get(item.unidade_id);
     const rawConnection =
-      condominioId != null ? config.conexoesPorCondominio[String(condominioId)] : undefined;
+      condominioId != null
+        ? configRascunho.conexoesPorCondominio[String(condominioId)]
+        : undefined;
     const resolved = connectionIdEnvioDisparoWhatsapp(rawConnection);
     const chave = resolved ?? "__default__";
     const lista = grupos.get(chave) ?? [];
@@ -1380,8 +1451,21 @@ async function enviarPacoteDisparoWhatsapp(loteId: number, usuario_id: number) {
     grupos.set(chave, lista);
   }
 
+  const chavesPacote = [...grupos.keys()].map((chave) =>
+    chave === "__default__" ? CHAVE_CONEXAO_PADRAO_DISPARO_WHATSAPP : chaveConexaoConfigDisparoWhatsapp(chave),
+  );
+  const config = await validarConfigParaEnvioDisparoWhatsapp({ chavesConexao: chavesPacote });
+
   for (const [chave, grupo] of grupos) {
     const connectionId = chave === "__default__" ? undefined : chave;
+    const mensagemConexao = obterMensagemDisparoParaConexao(
+      config,
+      connectionId,
+      PROCESSO_DISPARO_USADO_NA_FILA,
+    );
+    const templateName = mensagemConexao.templateName.trim();
+    const languageCode = obterLanguageCodeDisparoParaConexao(config, connectionId);
+    const variaveisOrdem = obterVariaveisOrdemDisparoParaConexao(config, connectionId);
 
     const payload = grupo.map((item) => {
       const vars =
@@ -1396,9 +1480,9 @@ async function enviarPacoteDisparoWhatsapp(loteId: number, usuario_id: number) {
       return {
         externalId: String(item.id),
         phone: item.telefone,
-        templateName: config.templateName,
-        languageCode: config.languageCode,
-        components: montarComponentsMeta(config.variaveisOrdem, varsEnvio),
+        templateName,
+        languageCode,
+        components: montarComponentsMeta(variaveisOrdem, varsEnvio),
       };
     });
 
@@ -1483,8 +1567,6 @@ export async function executarPacotesDisparoWhatsappPendentes() {
 }
 
 export async function aprovarEnvioDisparoWhatsapp(usuario_id: number) {
-  await validarConfigParaEnvioDisparoWhatsapp();
-
   const envioEmAndamento = await prisma.whatsapp_disparo_lote.findFirst({
     where: { situacao: "enviando" },
     select: { id: true },
@@ -1502,13 +1584,33 @@ export async function aprovarEnvioDisparoWhatsapp(usuario_id: number) {
     include: {
       itens: {
         where: { incluido: true, situacao: "pendente_revisao" },
-        select: { id: true },
+        select: { id: true, unidade_id: true },
       },
     },
   });
   if (!lote || lote.itens.length === 0) {
     throw new IntegracaoWhatsappServiceError("Nenhum destino selecionado para envio.", 400);
   }
+
+  const configEnvio = await carregarConfigDisparoWhatsappDoPostgres();
+  const unidadesEnvio = await prisma.unidade.findMany({
+    where: { id: { in: [...new Set(lote.itens.map((item) => item.unidade_id))] } },
+    select: { id: true, condominio_id: true },
+  });
+  const condominioPorUnidadeEnvio = new Map(unidadesEnvio.map((row) => [row.id, row.condominio_id]));
+  const chavesEnvio = new Set<string>();
+  for (const item of lote.itens) {
+    const condominioId = condominioPorUnidadeEnvio.get(item.unidade_id);
+    const raw =
+      condominioId != null ? configEnvio.conexoesPorCondominio[String(condominioId)] : undefined;
+    const resolved = connectionIdEnvioDisparoWhatsapp(raw);
+    const chave =
+      resolved == null
+        ? CHAVE_CONEXAO_PADRAO_DISPARO_WHATSAPP
+        : chaveConexaoConfigDisparoWhatsapp(resolved);
+    chavesEnvio.add(chave);
+  }
+  await validarConfigParaEnvioDisparoWhatsapp({ chavesConexao: [...chavesEnvio] });
 
   const aprovadoEm = new Date();
   await prisma.whatsapp_disparo_lote.update({

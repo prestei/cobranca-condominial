@@ -1,5 +1,6 @@
 .data/
 data/legal-documents/
+data/lancamentos-mensais/
 
 node_modules/
 .next/

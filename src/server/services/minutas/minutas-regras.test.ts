@@ -8,7 +8,16 @@ import {
 import {
   montarMapaVariaveisMinuta,
   substituirMarcadoresMinuta,
+  tituloUnidadeCredor,
 } from "@/lib/minutas/preencher-variaveis";
+import { ADVOGADO_IDENTIFICACAO_MINUTA } from "@/lib/minutas/advogado-termo";
+import { montarTituloBaseArquivoMinuta } from "@/lib/minutas/formatar-documento";
+import { tituloEhModeloMinutaListavel } from "@/lib/minutas/filtro-titulo-modelo";
+import {
+  identificadorExternoParaCnpjCredorMinuta,
+  listarPendenciasVariaveisMinuta,
+  valorVariavelMinutaConsideradoVazio,
+} from "@/lib/minutas/pendencias-variaveis";
 import type { Cadastros, Debito, PropostaNegociacao } from "@/data/catalogo";
 
 function template(parcial: Partial<acordo_modelo_minuta> & Pick<acordo_modelo_minuta, "id">): acordo_modelo_minuta {
@@ -24,6 +33,13 @@ function template(parcial: Partial<acordo_modelo_minuta> & Pick<acordo_modelo_mi
     criado_por_id: parcial.criado_por_id ?? null,
   };
 }
+
+describe("filtro de título na listagem do Drive", () => {
+  test("só modelos com nome começando em minuta", () => {
+    assert.equal(tituloEhModeloMinutaListavel("minuta-oficial"), true);
+    assert.equal(tituloEhModeloMinutaListavel("termo-acordo_1"), false);
+  });
+});
 
 describe("seleção de minuta por condomínio", () => {
   test("minuta específica vence a padrão", () => {
@@ -49,6 +65,34 @@ describe("exclusividade de condomínios", () => {
   });
 });
 
+describe("pendências de variáveis", () => {
+  test("IMPORT- e traço são vazios", () => {
+    assert.equal(valorVariavelMinutaConsideradoVazio("IMPORT-FLORATTA"), true);
+    assert.equal(valorVariavelMinutaConsideradoVazio("—"), true);
+    assert.equal(valorVariavelMinutaConsideradoVazio("12.345.678/0001-90"), false);
+  });
+
+  test("CNPJ credor omite identificador provisório de importação", () => {
+    assert.equal(identificadorExternoParaCnpjCredorMinuta("IMPORT-ALAMEDA"), "");
+    assert.equal(identificadorExternoParaCnpjCredorMinuta(""), "");
+    assert.equal(identificadorExternoParaCnpjCredorMinuta("64.591.904/0001-11"), "64.591.904/0001-11");
+  });
+
+  test("lista campos faltantes no mapa", () => {
+    const pendencias = listarPendenciasVariaveisMinuta({
+      CREDOR_CNPJ: "IMPORT-X",
+      CREDOR_ENDERECO: "",
+      DEVEDOR_NOME: "Maria",
+      DATA_ATUAL: "Feira de Santana-BA, 1 de janeiro de 2026",
+    });
+    const chaves = pendencias.map((item) => item.chave);
+    assert.ok(chaves.includes("CREDOR_CNPJ"));
+    assert.ok(chaves.includes("CREDOR_ENDERECO"));
+    assert.ok(!chaves.includes("DEVEDOR_NOME"));
+    assert.ok(!chaves.includes("DATA_ATUAL"));
+  });
+});
+
 describe("marcadores", () => {
   test("substitui tokens conhecidos", () => {
     const html = substituirMarcadoresMinuta("<p>[CREDOR_NOME] – [UNIDADE]</p>", {
@@ -57,6 +101,36 @@ describe("marcadores", () => {
     });
     assert.match(html, /Condomínio Teste/);
     assert.match(html, /101/);
+  });
+
+  test("UNIDADE_TITULO inclui rótulos UNIDADE e CONDOMÍNIO", () => {
+    assert.equal(
+      tituloUnidadeCredor("159 I I", "RECANTO DOS PÁSSAROS"),
+      "UNIDADE 159 I I - CONDOMÍNIO RECANTO DOS PÁSSAROS",
+    );
+  });
+
+  test("UNIDADE no mapa usa identificação e bloco", () => {
+    const proposta = {
+      id: 1,
+      condominioId: 1,
+      unidadeId: 10,
+      usuarioId: 1,
+      criadoEm: "2026-01-01",
+      status: "Aceita",
+      valorProposto: "100.00",
+      debitoIds: [],
+    } as unknown as PropostaNegociacao;
+    const cadastros = {
+      condominios: [{ id: 1, nome: "Alameda das Flores" }],
+      unidades: [{ id: 10, condominioId: 1, identificacao: "055", bloco: "A" }],
+      vinculos: [],
+      responsaveis: [],
+      debitos: [],
+    } as unknown as Cadastros;
+    const mapa = montarMapaVariaveisMinuta({ proposta, cadastros });
+    assert.equal(mapa.UNIDADE, "055 - A");
+    assert.equal(mapa.UNIDADE_TITULO, "UNIDADE 055 - A - CONDOMÍNIO Alameda das Flores");
   });
 
   test("DEVEDOR_NOME vem do responsável vinculado à unidade", () => {
@@ -180,14 +254,52 @@ describe("marcadores", () => {
       proposta,
       cadastros,
       vencimentoBoletoHonorarios: "2026-12-07",
-      advogadoCpf: "005.625.515-22",
     });
     assert.equal(vars.QTD_PARCELAS, "16");
     assert.equal(vars.QTD_PARCELAS_EXTENSO, "dezesseis");
-    assert.equal(vars.VALOR_PARCELA, "R$\u00a0141,65");
-    assert.equal(vars.VALOR_PARCELA_EXTENSO, "cento e quarenta e um reais e sessenta e cinco centavos");
-    assert.equal(vars.ADVOGADO_CPF, "005.625.515-22");
+    assert.equal(vars.VALOR_PARCELA, "R$141,65");
+    assert.equal(
+      vars.VALOR_PARCELA_EXTENSO,
+      "cento e quarenta e um reais e sessenta e cinco centavos.",
+    );
+    assert.equal(vars.ADVOGADO_CPF, ADVOGADO_IDENTIFICACAO_MINUTA);
     assert.equal(vars.VENCIMENTO_BOLETO_HONORARIOS, "07/12/2026");
+  });
+
+  test("valor da parcela na minuta segue o cronograma quando o acordo está aceito", () => {
+    const proposta = {
+      id: "p-cron",
+      condominioId: 1,
+      unidadeId: 1,
+      usuarioId: 1,
+      criadoEm: "2026-01-01",
+      status: "Aceita",
+      valorProposto: "390.46",
+      valorEntrada: "65.08",
+      observacoes: "",
+      debitoIds: [],
+      quantidadeParcelas: 2,
+      valoresDefinidosPorId: null,
+      valoresAprovadosPorId: null,
+    } as unknown as PropostaNegociacao;
+    const cadastros = {
+      debitos: [],
+      condominios: [],
+      unidades: [],
+      responsaveis: [],
+      vinculos: [],
+      usuarios: [],
+    } as unknown as Cadastros;
+    const vars = montarMapaVariaveisMinuta({
+      proposta,
+      cadastros,
+      parcelasCronograma: [
+        { numero: 1, valorPrevisto: "162.69" },
+        { numero: 2, valorPrevisto: "162.69" },
+      ],
+    });
+    assert.equal(vars.VALOR_PARCELA, "R$162,69");
+    assert.equal(vars.QTD_PARCELAS, "2");
   });
 
   test("dia do mês das parcelas a partir do primeiro vencimento", () => {
@@ -227,5 +339,13 @@ describe("marcadores", () => {
     });
     assert.equal(vars.PRIMEIRO_VENCIMENTO, "20/02/2026");
     assert.equal(vars.DIA_VENCIMENTO_PARCELAS, "20");
+  });
+
+  test("título do arquivo: termo-acordo_condominio_unidade_data", () => {
+    const titulo = montarTituloBaseArquivoMinuta(
+      { CREDOR_NOME: "Condomínio Reserva Humaitá", UNIDADE: "132 - A" },
+      "2026-12-21",
+    );
+    assert.equal(titulo, "termo-acordo_condominio_reserva_humaita_132_a_2026-12-21");
   });
 });

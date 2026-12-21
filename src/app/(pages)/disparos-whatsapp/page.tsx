@@ -466,6 +466,10 @@ type PainelDisparo = {
       string,
       { mensagem: string; templateName: string; mensagemStatus: string }
     >;
+    mensagensPorConexao?: Record<
+      string,
+      Record<string, { mensagem: string; templateName: string; mensagemStatus: string }>
+    >;
   };
   integracaoConfigurada: boolean;
   lote: {
@@ -541,6 +545,7 @@ export default function DisparosWhatsappPage() {
             condominiosAtivos: painel.config.condominiosAtivos ?? [],
             conexoesPorCondominio: painel.config.conexoesPorCondominio ?? {},
             mensagensPorProcesso: normalizarMensagensConfigPainel(painel.config),
+            mensagensPorConexao: painel.config.mensagensPorConexao ?? {},
           }
         : null,
     [painel],

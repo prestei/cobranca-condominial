@@ -2,10 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ExternalLink, FileText, Pencil, Plus, Trash2 } from "lucide-react";
+import { ExternalLink, FileText, Pencil, RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Icon } from "@/components/ui/icon";
 import { PageContent, PageHeader } from "@/components/layout/page-header";
@@ -15,17 +14,19 @@ import { WorkspaceShell } from "@/components/layout/workspace-shell";
 import { useAuth } from "@/context/auth-context";
 import { usePermissao } from "@/hooks/use-permissao";
 import { MinutaEditarSheet } from "@/components/minutas/minuta-editar-sheet";
-import { MinutaNovoSheet } from "@/components/minutas/minuta-novo-sheet";
+import { MinutasGuiaInterativo } from "@/components/minutas/minutas-guia-interativo";
 import { TIPOS_MINUTA_UI } from "@/shared/constants/minuta-marcadores";
 
 export type MinutaListItem = {
-  id: string;
+  id: string | null;
   titulo: string;
   tipo: string;
-  googleDocumentId: string | null;
-  urlGoogleDocs: string | null;
+  googleDocumentId: string;
+  urlGoogleDocs: string;
   padrao: boolean;
   condominioIds: number[];
+  vinculada: boolean;
+  atualizadoEmDrive?: string | null;
 };
 
 export type MinutasListagemInicial =
@@ -49,19 +50,20 @@ export function MinutasListPage({ inicial }: MinutasListPageProps) {
   const { loading: sessaoCarregando } = useAuth();
   const { pode } = usePermissao();
   const podeLer = pode("minutas", "ler");
-  const podeCriar = pode("minutas", "criar");
   const podeEditar = pode("minutas", "editar");
   const podeExcluir = pode("minutas", "excluir");
-
   const listagemServidorPronta = inicial?.status === "ok" || inicial?.status === "erro";
   const [minutas, setMinutas] = useState<MinutaListItem[]>(inicial?.status === "ok" ? inicial.minutas : []);
   const [loading, setLoading] = useState(!listagemServidorPronta);
   const [erroListagem, setErroListagem] = useState(inicial?.status === "erro" ? inicial.mensagem : "");
   const [excluirId, setExcluirId] = useState<string | null>(null);
-  const [sheetNovoOpen, setSheetNovoOpen] = useState(false);
+  const [excluirGoogleDocumentId, setExcluirGoogleDocumentId] = useState<string | null>(null);
   const [sheetEditarOpen, setSheetEditarOpen] = useState(false);
   const [editarPadrao, setEditarPadrao] = useState(false);
   const [editarMinutaId, setEditarMinutaId] = useState<string | undefined>();
+  const [editarGoogleDocumentId, setEditarGoogleDocumentId] = useState<string | undefined>();
+  const [editarTituloDrive, setEditarTituloDrive] = useState("");
+  const [editarVinculada, setEditarVinculada] = useState(false);
   const processouEditarQuery = useRef(false);
 
   const carregar = useCallback(async () => {
@@ -109,12 +111,15 @@ export function MinutasListPage({ inicial }: MinutasListPageProps) {
   }, [router, searchParams]);
 
   function abrirEditar(item: MinutaListItem) {
-    if (item.padrao) {
+    setEditarGoogleDocumentId(item.googleDocumentId);
+    setEditarTituloDrive(item.titulo);
+    setEditarVinculada(item.vinculada);
+    if (item.padrao && item.id) {
       setEditarPadrao(true);
-      setEditarMinutaId(undefined);
+      setEditarMinutaId(item.id);
     } else {
       setEditarPadrao(false);
-      setEditarMinutaId(item.id);
+      setEditarMinutaId(item.id ?? undefined);
     }
     setSheetEditarOpen(true);
   }
@@ -134,14 +139,24 @@ export function MinutasListPage({ inicial }: MinutasListPageProps) {
   const exibirSkeleton = !listagemServidorPronta && (sessaoCarregando || loading);
 
   async function confirmarExclusao() {
-    if (!excluirId || !podeExcluir) return;
-    const res = await fetch(`/api/minutas/${excluirId}`, { method: "DELETE" });
+    if (!podeExcluir) return;
+    const res =
+      excluirGoogleDocumentId ?
+        await fetch(
+          `/api/minutas/vincular?googleDocumentId=${encodeURIComponent(excluirGoogleDocumentId)}`,
+          { method: "DELETE" },
+        )
+      : excluirId ?
+        await fetch(`/api/minutas/${excluirId}`, { method: "DELETE" })
+      : null;
+    if (!res) return;
     const data = (await res.json()) as { error?: string };
     if (!res.ok) {
       toast({ variant: "error", title: "Exclusão", description: data.error });
       return;
     }
     setExcluirId(null);
+    setExcluirGoogleDocumentId(null);
     await carregar();
   }
 
@@ -150,17 +165,24 @@ export function MinutasListPage({ inicial }: MinutasListPageProps) {
       <PageHeader
         icon={FileText}
         title="Minutas"
-        description="Modelos de termo no Google Docs — o link fica aqui; a edição é feita no documento."
+        description="Docs do Google da conta do escritório. Configure qual termo usar nas negociações."
         actions={
-          podeCriar ?
-            <Button type="button" size="md" onClick={() => setSheetNovoOpen(true)}>
-              <Icon icon={Plus} size="sm" />
-              Novo modelo
-            </Button>
-          : null
+          <Button
+            type="button"
+            variant="ghost"
+            size="md"
+            className="!px-sm"
+            aria-label="Atualizar lista de documentos"
+            title="Atualizar lista de documentos"
+            disabled={loading}
+            onClick={() => void carregar()}
+          >
+            <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} aria-hidden />
+          </Button>
         }
       />
-      <PageContent className="relative min-h-[calc(100dvh-12.5rem)]">
+      <PageContent className="relative flex min-h-[calc(100dvh-12.5rem)] flex-col gap-md">
+        <MinutasGuiaInterativo />
         {exibirSkeleton ?
           <SkeletonListPage rows={3} showMetrics={false} showFilters={false} label="Carregando minutas" />
         : erroListagem ?
@@ -179,23 +201,15 @@ export function MinutasListPage({ inicial }: MinutasListPageProps) {
         : minutas.length === 0 ?
           <EmptyState
             icon={<Icon icon={FileText} size="lg" />}
-            title="Nenhum modelo cadastrado"
-            description="Cadastre o link do Google Docs do termo de acordo para usar nas negociações."
-            action={
-              podeCriar ?
-                <Button type="button" size="sm" onClick={() => setSheetNovoOpen(true)}>
-                  <Icon icon={Plus} size="sm" />
-                  Novo modelo
-                </Button>
-              : undefined
-            }
+            title="Nenhum documento encontrado"
+            description="Crie Docs do Google com o nome começando por minuta (ex.: minuta-oficial). Eles aparecem nesta lista quando estiverem na conta do escritório."
           />
         : <ul
             className="grid list-none gap-md p-0 min-[640px]:grid-cols-2 min-[1200px]:grid-cols-3"
-            aria-label="Minutas cadastradas"
+            aria-label="Docs do Google"
           >
             {minutas.map((item) => (
-              <li key={item.id}>
+              <li key={item.googleDocumentId}>
                 <article className="flex h-full min-h-[220px] flex-col rounded-xl border border-border-subtle bg-surface-card p-md shadow-card min-[768px]:p-lg">
                   <div className="flex items-start gap-sm">
                     <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary-fixed/40 text-primary-container">
@@ -206,21 +220,10 @@ export function MinutasListPage({ inicial }: MinutasListPageProps) {
                       <p className="mt-xs text-body-sm text-on-surface-variant">{rotuloTipo(item.tipo)}</p>
                     </div>
                   </div>
-                  <div className="mt-md flex flex-wrap gap-xs">
-                    {item.padrao ?
-                      <Badge variant="secondary">Padrão</Badge>
-                    : <Badge variant="neutral">Específica</Badge>}
-                    <Badge variant="neutral">{item.googleDocumentId ? "Google Docs" : "Sem link"}</Badge>
-                    <Badge variant="neutral">
-                      {item.padrao ?
-                        "Todos os condomínios"
-                      : item.condominioIds.length === 0 ?
-                        "Sem condomínio vinculado"
-                      : `${item.condominioIds.length} condomínio${item.condominioIds.length === 1 ? "" : "s"}`}
-                    </Badge>
-                  </div>
                   <p className="mt-md line-clamp-2 flex-1 text-body-sm leading-relaxed text-on-surface-variant">
-                    Edite o termo diretamente no Google Docs vinculado a este modelo.
+                    {item.vinculada ?
+                      "Usada nas negociações conforme tipo, padrão e condomínios configurados."
+                    : "Configure para usar este documento nas negociações. O texto é editado nos Docs do Google."}
                   </p>
                   <div className="mt-md flex flex-wrap gap-sm border-t border-border-subtle/40 pt-md">
                     {item.urlGoogleDocs ?
@@ -242,13 +245,21 @@ export function MinutasListPage({ inicial }: MinutasListPageProps) {
                         onClick={() => abrirEditar(item)}
                       >
                         <Icon icon={Pencil} size="sm" />
-                        {item.padrao ? "Configurar padrão" : "Editar cadastro"}
+                        {item.padrao ? "Configurar padrão" : item.vinculada ? "Editar configuração" : "Configurar uso"}
                       </Button>
                     : null}
-                    {podeExcluir && !item.padrao ?
-                      <Button type="button" size="sm" variant="ghost" onClick={() => setExcluirId(item.id)}>
+                    {podeExcluir && item.vinculada && !item.padrao ?
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                          setExcluirId(item.id);
+                          setExcluirGoogleDocumentId(item.googleDocumentId);
+                        }}
+                      >
                         <Icon icon={Trash2} size="sm" />
-                        Excluir
+                        Desvincular
                       </Button>
                     : null}
                   </div>
@@ -260,21 +271,18 @@ export function MinutasListPage({ inicial }: MinutasListPageProps) {
       </PageContent>
 
       <ConfirmDialog
-        open={excluirId != null}
-        onOpenChange={(open) => !open && setExcluirId(null)}
-        title="Excluir minuta"
-        description="Esta ação não pode ser desfeita."
-        confirmLabel="Excluir"
+        open={excluirId != null || excluirGoogleDocumentId != null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setExcluirId(null);
+            setExcluirGoogleDocumentId(null);
+          }
+        }}
+        title="Desvincular documento"
+        description="Remove a configuração no sistema. O arquivo continua nos Docs do Google."
+        confirmLabel="Desvincular"
         onConfirm={() => void confirmarExclusao()}
       />
-
-      {podeCriar ?
-        <MinutaNovoSheet
-          open={sheetNovoOpen}
-          onOpenChange={setSheetNovoOpen}
-          onSaved={() => void carregar()}
-        />
-      : null}
 
       {podeEditar ?
         <MinutaEditarSheet
@@ -282,6 +290,9 @@ export function MinutasListPage({ inicial }: MinutasListPageProps) {
           onOpenChange={setSheetEditarOpen}
           padraoFabrica={editarPadrao}
           minutaId={editarMinutaId}
+          googleDocumentId={editarGoogleDocumentId}
+          tituloDrive={editarTituloDrive}
+          vinculada={editarVinculada}
           onSaved={() => void carregar()}
         />
       : null}

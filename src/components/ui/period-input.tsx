@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Calendar, ChevronDown } from "lucide-react";
 import { Icon } from "@/components/ui/icon";
+import { DateInput } from "@/components/ui/date-input";
 import { FormField, Input, formControlClassName } from "@/components/ui/input";
 
 export const periodPresets = [
@@ -197,19 +198,17 @@ export function PeriodInput({
             <p className="text-label-sm uppercase text-on-surface-variant">Período personalizado</p>
             <div className="grid grid-cols-2 gap-sm">
               <FormField label="De" htmlFor={`${fieldId}-de`}>
-                <Input
+                <DateInput
                   id={`${fieldId}-de`}
-                  type="date"
                   value={value.de}
-                  onChange={(event) => onChange({ preset: "personalizado", de: event.target.value, ate: value.ate })}
+                  onChange={(de) => onChange({ preset: "personalizado", de, ate: value.ate })}
                 />
               </FormField>
               <FormField label="Até" htmlFor={`${fieldId}-ate`}>
-                <Input
+                <DateInput
                   id={`${fieldId}-ate`}
-                  type="date"
                   value={value.ate}
-                  onChange={(event) => onChange({ preset: "personalizado", de: value.de, ate: event.target.value })}
+                  onChange={(ate) => onChange({ preset: "personalizado", de: value.de, ate })}
                 />
               </FormField>
             </div>

@@ -2,8 +2,9 @@
 
 import { useCadastrosStatus } from "@/context/cadastros-context";
 import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
-import { Calendar, CalendarClock, FileText, Flag } from "lucide-react";
+import { CalendarClock, FileText, Flag } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DateInput } from "@/components/ui/date-input";
 import { FormField, Input, Select, Textarea } from "@/components/ui/input";
 import { Icon } from "@/components/ui/icon";
 import {
@@ -153,12 +154,10 @@ export function AtendimentoSituacaoRetornoSheet({
             ) : (
               <>
                 <FormField label="Data do retorno" htmlFor={`${formId}-data`} required>
-                  <Input
+                  <DateInput
                     id={`${formId}-data`}
-                    icon={Calendar}
-                    type="date"
                     value={dataProximaAcao}
-                    onChange={(event) => setDataProximaAcao(event.target.value)}
+                    onChange={setDataProximaAcao}
                   />
                 </FormField>
                 <FormField label="Próxima ação" htmlFor={`${formId}-acao`}>

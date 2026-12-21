@@ -16,6 +16,7 @@ import { resolverPeriodo, type PeriodValue } from "@/lib/periodo";
 import { DashboardAdministradoraView } from "@/components/dashboard/dashboard-administradora-view";
 import { DashboardAtendenteView } from "@/components/dashboard/dashboard-atendente-view";
 import { DashboardAdvogadoView } from "@/components/dashboard/dashboard-advogado-view";
+import { DashboardLancamentosMensais } from "@/components/dashboard/dashboard-lancamentos-mensais";
 
 export function DashboardHome() {
   const router = useRouter();
@@ -101,6 +102,8 @@ export function DashboardHome() {
         />
       )}
       <PageContent className="flex flex-col gap-xl">
+        {!carregando && !erro && sessao?.userId ? <DashboardLancamentosMensais /> : null}
+
         {carregando ? <SkeletonDashboard label="Carregando dashboard" /> : null}
 
         {!carregando && erro ? (

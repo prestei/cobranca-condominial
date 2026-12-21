@@ -5,6 +5,7 @@ import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { Calendar, Flag, Wallet } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DateInput } from "@/components/ui/date-input";
 import { FormField, Input, Select } from "@/components/ui/input";
 import { SkeletonTable } from "@/components/ui/skeleton";
 import { SheetBody, SheetFooterForm, SheetForm } from "@/components/ui/sheet";
@@ -354,11 +355,10 @@ export function AcordoAcompanhamentoBlock({
           />
         </FormField>
         <FormField label="Data de vencimento">
-          <Input
+          <DateInput
             id={`${formId}-vencimento`}
-            type="date"
             value={novaVencimento}
-            onChange={(event) => setNovaVencimento(event.target.value)}
+            onChange={setNovaVencimento}
           />
           {Number(novaQuantidadeParcelas.replace(/\D/g, "")) > 1 ? (
             <p className="mt-xs text-body-sm text-on-surface-variant">
@@ -396,7 +396,7 @@ export function AcordoAcompanhamentoBlock({
             />
           </FormField>
           <FormField label="Data">
-            <Input type="date" value={dataPagamento} onChange={(event) => setDataPagamento(event.target.value)} />
+            <DateInput value={dataPagamento} onChange={setDataPagamento} />
           </FormField>
         </div>
         <FormField label="Referência / comprovante">

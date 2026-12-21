@@ -596,6 +596,17 @@ model configuracao_app {
 
 }
 
+model relatorio_lancamentos_mensais {
+  id                  Int       @id @default(autoincrement())
+  gerado_em           DateTime  @db.Timestamptz(6)
+  chave_arquivo       String    @db.VarChar(512)
+  quantidade_linhas   Int
+  envio_email_em      DateTime? @db.Timestamptz(6)
+  destinatarios_email String?   @db.Text
+
+  @@index([gerado_em(sort: Desc)], map: "relatorio_lancamentos_mensais_gerado_em_idx")
+}
+
 model acordo_modelo_minuta {
   id                String   @id @db.VarChar(64)
   titulo             String @db.VarChar(255)
