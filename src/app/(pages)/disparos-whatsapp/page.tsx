@@ -57,6 +57,7 @@ import {
   montarTextoWhatsappManualDisparoItem,
 } from "@/shared/lib/mensagem-disparo-whatsapp-manual";
 import { corpoMetaParaMensagemDisparo } from "@/shared/constants/disparo-whatsapp-mensagem";
+import { hrefWhatsApp } from "@/lib/contato-responsavel";
 import { digitosTelefone, formatarTelefone } from "@/lib/telefone";
 import { Skeleton, SkeletonDisparoWhatsapp } from "@/components/ui/skeleton";
 import {
@@ -542,6 +543,12 @@ export default function DisparosWhatsappPage() {
   const [visao, setVisao] = useState<DisparoWhatsappVisaoId>("fila");
   const [historicoVersao, setHistoricoVersao] = useState(0);
   const envioManualEmAndamentoRef = useRef<Set<number>>(new Set());
+  const [envioManualDialog, setEnvioManualDialog] = useState<{
+    item: ItemDisparo;
+    fase: "abrir" | "confirmar";
+    mensagem: string;
+    rotuloDestino: string;
+  } | null>(null);
   const [corpoEditorMetaPorChaveConexao, setCorpoEditorMetaPorChaveConexao] = useState<
     Record<string, Record<string, string>>
   >({});
@@ -997,6 +1004,35 @@ export default function DisparosWhatsappPage() {
     }
   }
 
+  function iniciarFluxoEnvioManual(item: ItemDisparo, mensagem: string, rotuloDestino: string) {
+    if (!podeEditar) return;
+    if (!mensagem.trim()) {
+      toast({
+        variant: "error",
+        title: "WhatsApp",
+        description: "Não há texto de template para este condomínio. Configure em Configuração → Mensagens.",
+      });
+      return;
+    }
+    if (digitosTelefoneEfetivos(item).length < 10) {
+      toast({
+        variant: "error",
+        title: "WhatsApp",
+        description: "Informe um número válido antes de abrir o envio manual.",
+      });
+      return;
+    }
+    setEnvioManualDialog({ item, fase: "abrir", mensagem, rotuloDestino });
+  }
+
+  function abrirJanelaWhatsappEnvioManual() {
+    if (!envioManualDialog) return;
+    const link = hrefWhatsApp(telefoneExibido(envioManualDialog.item), envioManualDialog.mensagem);
+    if (!link) return;
+    window.open(link, "_blank", "noopener,noreferrer");
+    setEnvioManualDialog((atual) => (atual ? { ...atual, fase: "confirmar" } : null));
+  }
+
   async function registrarEnvioManual(item: ItemDisparo) {
     if (!podeEditar) return;
     if (envioManualEmAndamentoRef.current.has(item.id)) return;
@@ -1026,7 +1062,7 @@ export default function DisparosWhatsappPage() {
         variant: "error",
         title: "Envio manual",
         description:
-          error instanceof Error ? error.message : "WhatsApp aberto, mas o registro na fila falhou.",
+          error instanceof Error ? error.message : "Não foi possível registrar o envio no atendimento.",
       });
     } finally {
       envioManualEmAndamentoRef.current.delete(item.id);
@@ -1487,8 +1523,15 @@ export default function DisparosWhatsappPage() {
                                       mensagem={mensagemWhatsappManual}
                                       rotuloDestino={unidade}
                                       disabled={!mensagemWhatsappManual.trim()}
-                                      onRegistrarEnvio={
-                                        podeEditar ? () => registrarEnvioManual(item) : undefined
+                                      onSolicitarEnvio={
+                                        podeEditar
+                                          ? () =>
+                                              iniciarFluxoEnvioManual(
+                                                item,
+                                                mensagemWhatsappManual,
+                                                unidade,
+                                              )
+                                          : undefined
                                       }
                                       onSemTelefone={() => {
                                         toast({
@@ -1528,6 +1571,34 @@ export default function DisparosWhatsappPage() {
           }
           confirmLabel="Enviar"
           onConfirm={() => void enviarSelecionados()}
+        />
+
+        <ConfirmDialog
+          open={envioManualDialog !== null}
+          onOpenChange={(open) => {
+            if (!open) setEnvioManualDialog(null);
+          }}
+          title={
+            envioManualDialog?.fase === "confirmar"
+              ? "Registrar disparo no atendimento?"
+              : "Envio manual pelo WhatsApp"
+          }
+          description={
+            envioManualDialog?.fase === "confirmar"
+              ? `Confirme somente se a mensagem foi enviada para a unidade ${envioManualDialog.rotuloDestino}. Caso contrário, o painel de atendimento não deve registrar tentativa de disparo.`
+              : `Abriremos o WhatsApp para a unidade ${envioManualDialog?.rotuloDestino ?? ""}. Depois de enviar a mensagem, confirme para registrar a tentativa no painel de atendimento.`
+          }
+          confirmLabel={
+            envioManualDialog?.fase === "confirmar" ? "Sim, mensagem enviada" : "Abrir WhatsApp"
+          }
+          cancelLabel={envioManualDialog?.fase === "confirmar" ? "Não enviei" : "Cancelar"}
+          onConfirm={() => {
+            if (envioManualDialog?.fase === "confirmar") {
+              void registrarEnvioManual(envioManualDialog.item).finally(() => setEnvioManualDialog(null));
+              return;
+            }
+            abrirJanelaWhatsappEnvioManual();
+          }}
         />
       </PageContent>
 

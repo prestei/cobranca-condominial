@@ -130,6 +130,7 @@ export function DisparoHistoricoEnvioPainel({ ativo, atualizarVersao = 0 }: Prop
   const [carregando, setCarregando] = useState(false);
   const [itens, setItens] = useState<ItemHistoricoDisparo[]>([]);
   const [carregouUmaVez, setCarregouUmaVez] = useState(false);
+  const [erroCarregar, setErroCarregar] = useState<string | null>(null);
   const [condominiosAbertos, setCondominiosAbertos] = useState<Set<string>>(() => new Set());
 
   const grupos = useMemo(() => agruparHistoricoPorCondominio(itens), [itens]);
@@ -154,9 +155,11 @@ export function DisparoHistoricoEnvioPainel({ ativo, atualizarVersao = 0 }: Prop
 
   const carregar = useCallback(async () => {
     setCarregando(true);
+    setErroCarregar(null);
     try {
       const response = await fetch("/api/integracao-whatsapp/disparos/historico", {
         credentials: "same-origin",
+        cache: "no-store",
       });
       const data = (await response.json()) as { itens?: ItemHistoricoDisparo[]; error?: string };
       if (!response.ok) {
@@ -165,10 +168,13 @@ export function DisparoHistoricoEnvioPainel({ ativo, atualizarVersao = 0 }: Prop
       setItens(data.itens ?? []);
       setCarregouUmaVez(true);
     } catch (error) {
+      const mensagem = error instanceof Error ? error.message : "Falha ao carregar.";
+      setErroCarregar(mensagem);
+      setCarregouUmaVez(true);
       toast({
         variant: "error",
         title: "Histórico de envios",
-        description: error instanceof Error ? error.message : "Falha ao carregar.",
+        description: mensagem,
       });
     } finally {
       setCarregando(false);
@@ -210,8 +216,11 @@ export function DisparoHistoricoEnvioPainel({ ativo, atualizarVersao = 0 }: Prop
         </div>
         <EmptyState
           icon={<Icon icon={History} size="lg" />}
-          title="Nenhum envio registrado"
-          description="Quando mensagens forem disparadas pela fila, elas aparecerão aqui com data, status e eventual erro."
+          title={erroCarregar ? "Histórico indisponível" : "Nenhum envio registrado"}
+          description={
+            erroCarregar ??
+            "Quando mensagens forem disparadas pela fila, elas aparecerão aqui com data, status e eventual erro."
+          }
         />
       </div>
     );
@@ -221,7 +230,8 @@ export function DisparoHistoricoEnvioPainel({ ativo, atualizarVersao = 0 }: Prop
     <div className="flex flex-col gap-lg">
       <div className="flex flex-wrap items-center justify-between gap-sm">
         <p className="text-body-sm text-on-surface-variant">
-          Últimos {itens.length} registro{itens.length === 1 ? "" : "s"} (enviados ou com falha).
+          Últimos {itens.length} registro{itens.length === 1 ? "" : "s"} (envio iniciado, aguardando
+          pacote, enviado ou falha).
         </p>
         <Button
           type="button"

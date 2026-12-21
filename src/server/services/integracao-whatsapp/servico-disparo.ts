@@ -586,17 +586,26 @@ async function unidadeIdsEscopoDisparoWhatsapp(usuarioId?: number): Promise<Set<
 
 export async function listarHistoricoEnvioDisparoWhatsapp(
   limit = LIMITE_HISTORICO_ENVIO_DISPARO_WHATSAPP,
+  usuarioId?: number,
 ) {
   const limite = Math.min(Math.max(limit, 1), LIMITE_HISTORICO_ENVIO_DISPARO_WHATSAPP);
+  const escopo = await unidadeIdsEscopoDisparoWhatsapp(usuarioId);
+  if (escopo && escopo.size === 0) {
+    return [];
+  }
+  const filtroUnidade = escopo ? { unidade_id: { in: [...escopo] } } : undefined;
+
   const linhasBrutas: Array<{
     chave: string;
     momento: Date | null;
     id: number;
+    unidadeId: number;
     payload: ReturnType<typeof linhaHistoricoDisparoWhatsapp>;
   }> = [];
 
   try {
     const registros = await prisma.whatsapp_disparo_envio_registro.findMany({
+      where: filtroUnidade,
       orderBy: { registrado_em: "desc" },
       take: limite * 3,
     });
@@ -606,6 +615,7 @@ export async function listarHistoricoEnvioDisparoWhatsapp(
         chave,
         momento: row.registrado_em,
         id: row.id,
+        unidadeId: row.unidade_id,
         payload: linhaHistoricoDisparoWhatsapp({
           id: row.id,
           telefone: row.telefone,
@@ -628,7 +638,7 @@ export async function listarHistoricoEnvioDisparoWhatsapp(
   }
 
   const enviadosLegado = await prisma.whatsapp_disparo_item.findMany({
-    where: { situacao: { in: ["enviado", "falha"] } },
+    where: { situacao: { in: ["enviado", "falha"] }, ...filtroUnidade },
     orderBy: [{ enviado_em: "desc" }, { id: "desc" }],
     take: limite,
     include: { lote: { select: { aprovado_em: true } } },
@@ -640,6 +650,7 @@ export async function listarHistoricoEnvioDisparoWhatsapp(
       chave: row.chave_idempotencia,
       momento,
       id: row.id,
+      unidadeId: row.unidade_id,
       payload: linhaHistoricoDisparoWhatsapp({
         id: row.id,
         telefone: row.telefone,
@@ -660,6 +671,7 @@ export async function listarHistoricoEnvioDisparoWhatsapp(
       incluido: true,
       situacao: "pendente_revisao",
       lote: { situacao: "enviando", aprovado_em: { not: null } },
+      ...filtroUnidade,
     },
     include: { lote: { select: { aprovado_em: true } } },
   });
@@ -668,6 +680,7 @@ export async function listarHistoricoEnvioDisparoWhatsapp(
       chave: row.chave_idempotencia,
       momento: row.lote.aprovado_em,
       id: row.id,
+      unidadeId: row.unidade_id,
       payload: linhaHistoricoDisparoWhatsapp({
         id: row.id,
         telefone: row.telefone,
