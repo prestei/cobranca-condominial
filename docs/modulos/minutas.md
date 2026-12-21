@@ -2,7 +2,7 @@
 
 ## Objetivo
 
-Cadastrar qual **Google Docs** usar como modelo de termo (**padrão** ou **por condomínio**). O texto e as variáveis são editados **somente no Google Docs** (incluindo Apps Script do escritório).
+Listar os **Google Docs** já existentes na conta do escritório e configurar qual usar nas negociações (**padrão** ou **por condomínio**). Não há “criação” de minuta no sistema — o documento vive no Drive; aqui só se define o uso. O texto e as variáveis são editados **somente no Google Docs** (incluindo Apps Script do escritório).
 
 ## Conexões
 
@@ -14,7 +14,7 @@ Cadastrar qual **Google Docs** usar como modelo de termo (**padrão** ou **por c
 
 | Rota | Descrição |
 | --- | --- |
-| `/minutas` | Listagem em cards; **Novo modelo** e **Configurar padrão** / **Editar cadastro** abrem sheet lateral |
+| `/minutas` | Listagem dos documentos do Drive; **Configurar uso** / **Configurar padrão** abrem sheet lateral |
 | `/minutas/padrao/editar` | Redireciona para `/minutas?editar=padrao` (compatibilidade) |
 | `/minutas/[id]/editar` | Redireciona para `/minutas?editar=<id>` (compatibilidade) |
 
@@ -31,8 +31,11 @@ Cadastrar qual **Google Docs** usar como modelo de termo (**padrão** ou **por c
 
 | Método | Path | Descrição |
 | --- | --- | --- |
-| GET | `/api/minutas` | Listar modelos |
-| POST | `/api/minutas` | Criar modelo |
+| GET | `/api/minutas` | Listar documentos do Drive + vínculos no banco |
+| GET | `/api/minutas/google-docs` | Listar Google Docs no Drive (via Apps Script) |
+| POST | `/api/minutas/vincular` | Salvar configuração (tipo, padrão, condomínios) para um documento do Drive |
+| DELETE | `/api/minutas/vincular?googleDocumentId=` | Desvincular (remove só do sistema) |
+| POST | `/api/minutas` | Legado — preferir vincular |
 | GET/PATCH | `/api/minutas/padrao` | Minuta padrão |
 | GET/PATCH/DELETE | `/api/minutas/[id]` | CRUD metadados |
 | GET | `/api/propostas/[id]/minuta` | Modelo resolvido + URL do Google Docs |

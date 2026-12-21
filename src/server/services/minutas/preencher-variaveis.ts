@@ -1,6 +1,5 @@
 import {
   formatarData,
-  formatarMoeda,
   type Cadastros,
   type Condominio,
   type Debito,
@@ -26,7 +25,15 @@ import { hojeIsoOperacional } from "@/lib/datetime/fuso-operacional";
 import { montarResumoCamposProposta } from "@/lib/negociacoes/helpers";
 import { distribuirValorEmParcelas, valorLiquidoParaParcelamento } from "@/lib/negociacoes/parcelamento";
 import { contatoResponsavelDaUnidade } from "@/shared/lib/contato-responsavel";
-import { inteiroPorExtenso, valorMonetarioPorExtenso } from "@/lib/minutas/valor-extenso";
+import { rotuloIdentificacaoUnidade } from "@/shared/lib/fila-helpers";
+import { formatarMoedaMinuta } from "@/lib/minutas/formatar-documento";
+import { ADVOGADO_IDENTIFICACAO_MINUTA } from "@/lib/minutas/advogado-termo";
+import { identificadorExternoParaCnpjCredorMinuta } from "@/lib/minutas/pendencias-variaveis";
+import {
+  inteiroPorExtenso,
+  valorMonetarioPorExtenso,
+  valorMonetarioPorExtensoClausula,
+} from "@/lib/minutas/valor-extenso";
 
 const MESES_NOME = [
   "janeiro",
@@ -106,8 +113,33 @@ function periodoDebitos(proposta: PropostaNegociacao, cadastros: Cadastros): str
   return primeiro === ultimo ? primeiro : `${primeiro} a ${ultimo}`;
 }
 
-function tituloUnidadeCredor(unidadeIdentificacao: string | undefined, nomeCredor: string | undefined): string {
-  return [unidadeIdentificacao?.trim(), nomeCredor?.trim()].filter(Boolean).join(" - ");
+function rotuloUnidadeMinuta(identificacao: string): string {
+  const t = identificacao.trim();
+  if (!t || t === "—") return "";
+  if (/^unidade\b/i.test(t)) return t;
+  return `UNIDADE ${t}`;
+}
+
+function rotuloCredorMinuta(nomeCondominio: string): string {
+  const t = nomeCondominio.trim();
+  if (!t) return "";
+  if (/^condom[ií]nio\b/i.test(t)) return t;
+  return `CONDOMÍNIO ${t}`;
+}
+
+/** Ex.: UNIDADE 159 I I - CONDOMÍNIO RECANTO DOS PÁSSAROS (cabeçalho / Anexo I). */
+export function tituloUnidadeCredor(unidadeIdentificacao: string | undefined, nomeCredor: string | undefined): string {
+  const u = rotuloUnidadeMinuta(unidadeIdentificacao ?? "");
+  const c = rotuloCredorMinuta(nomeCredor ?? "");
+  if (u && c) return `${u} - ${c}`;
+  return u || c;
+}
+
+function identificacaoUnidadeParaMinuta(unidade: { identificacao: string; bloco: string } | undefined): string {
+  if (!unidade) return "";
+  const rotulo = rotuloIdentificacaoUnidade(unidade.identificacao, unidade.bloco, { separador: " - " }).trim();
+  if (!rotulo || rotulo === "—") return "";
+  return rotulo;
 }
 
 /** Dia do mês (1–31) para cláusula «todo o dia N dos meses subsequentes». */
@@ -127,7 +159,7 @@ function composicaoDebitos(proposta: PropostaNegociacao, cadastros: Cadastros): 
     .map((item) => {
       const ref = item.referencia?.trim() || "—";
       const desc = item.descricao?.trim() || "—";
-      const valor = formatarMoeda(item.valorAtualizado || item.valor || item.valorOriginal || "0");
+      const valor = formatarMoedaMinuta(item.valorAtualizado || item.valor || item.valorOriginal || "0");
       return `${ref} – ${desc} (${valor})`;
     })
     .join("; ");
@@ -139,11 +171,10 @@ export type ContextoPreenchimentoMinuta = {
   primeiroVencimento?: string;
   /** Vencimento do boleto de honorários advocatícios (item a do termo), AAAA-MM-DD. */
   vencimentoBoletoHonorarios?: string;
-  advogadoCpf?: string;
 };
 
 export function montarMapaVariaveisMinuta(ctx: ContextoPreenchimentoMinuta): Record<string, string> {
-  const { proposta, cadastros, primeiroVencimento, vencimentoBoletoHonorarios, advogadoCpf } = ctx;
+  const { proposta, cadastros, primeiroVencimento, vencimentoBoletoHonorarios } = ctx;
   const condominio = cadastros.condominios.find((item) => item.id === proposta.condominioId);
   const unidade = cadastros.unidades.find((item) => item.id === proposta.unidadeId);
   const resumo = montarResumoCamposProposta(proposta, cadastros);
@@ -159,46 +190,50 @@ export function montarMapaVariaveisMinuta(ctx: ContextoPreenchimentoMinuta): Rec
   const qtd = qtdParcelas != null ? String(qtdParcelas) : "—";
   const qtdExtenso =
     qtdParcelas != null && qtdParcelas > 0 ? inteiroPorExtenso(qtdParcelas) : "—";
+  let valorParcela = "—";
   let valorParcelaExtenso = "—";
   if (qtdParcelas != null) {
     try {
       const liquido = valorLiquidoParaParcelamento(proposta.valorProposto, proposta.valorEntrada);
       const parcelas = distribuirValorEmParcelas(liquido, qtdParcelas);
-      valorParcelaExtenso = valorMonetarioPorExtenso(parcelas[0] ?? "0.00");
+      const primeiraParcela = parcelas[0] ?? "0.00";
+      valorParcela = formatarMoedaMinuta(primeiraParcela);
+      valorParcelaExtenso = valorMonetarioPorExtensoClausula(primeiraParcela);
     } catch {
+      valorParcela = "—";
       valorParcelaExtenso = "—";
     }
   }
 
   const nomeCredor = condominio?.nome?.trim() ?? "";
-  const identificacaoUnidade = unidade?.identificacao?.trim() ?? "";
+  const identificacaoUnidade = identificacaoUnidadeParaMinuta(unidade);
 
   return {
     CREDOR_NOME: nomeCredor,
-    CREDOR_CNPJ: condominio?.identificadorExterno?.trim() ?? "",
+    CREDOR_CNPJ: identificadorExternoParaCnpjCredorMinuta(condominio?.identificadorExterno),
     CREDOR_ENDERECO: enderecoCondominio(condominio),
     DEVEDOR_NOME:
       contato.nome.trim() ||
       responsavel?.nome?.trim() ||
       (resumo.devedorNome.trim() !== "—" ? resumo.devedorNome.trim() : ""),
-    DEVEDOR_DOCUMENTO: responsavel?.cpfCnpj?.trim() ?? "",
+    DEVEDOR_DOCUMENTO: identificadorExternoParaCnpjCredorMinuta(responsavel?.cpfCnpj),
     DEVEDOR_ENDERECO: responsavel?.endereco?.trim() ?? "",
     UNIDADE: identificacaoUnidade,
     UNIDADE_TITULO: tituloUnidadeCredor(identificacaoUnidade, nomeCredor),
-    VALOR_DIVIDA_ORIGINAL: formatarMoeda(valorOriginal),
-    VALOR_NEGOCIADO: formatarMoeda(valorNegociado),
+    VALOR_DIVIDA_ORIGINAL: formatarMoedaMinuta(valorOriginal),
+    VALOR_NEGOCIADO: formatarMoedaMinuta(valorNegociado),
     VALOR_NEGOCIADO_EXTENSO: valorMonetarioPorExtenso(valorNegociado),
-    VALOR_ENTRADA: formatarMoeda(entrada),
-    VALOR_ENTRADA_EXTENSO: valorMonetarioPorExtenso(entrada),
+    VALOR_ENTRADA: formatarMoedaMinuta(entrada),
+    VALOR_ENTRADA_EXTENSO: valorMonetarioPorExtensoClausula(entrada),
     QTD_PARCELAS: qtd,
     QTD_PARCELAS_EXTENSO: qtdExtenso,
-    VALOR_PARCELA: resumo.valorParcelaIndicativo === "—" ? "—" : resumo.valorParcelaIndicativo,
+    VALOR_PARCELA: valorParcela,
     VALOR_PARCELA_EXTENSO: valorParcelaExtenso,
     PRIMEIRO_VENCIMENTO: primeiroVencimento?.trim()
       ? formatarData(primeiroVencimento)
       : "—",
     DIA_VENCIMENTO_PARCELAS: diaVencimentoParcelasMensal(primeiroVencimento),
-    ADVOGADO_CPF: advogadoCpf?.trim() ? advogadoCpf.trim() : "—",
+    ADVOGADO_CPF: ADVOGADO_IDENTIFICACAO_MINUTA,
     VENCIMENTO_BOLETO_HONORARIOS: vencimentoBoletoHonorarios?.trim()
       ? formatarData(vencimentoBoletoHonorarios)
       : "—",

@@ -82,4 +82,14 @@ describe("docx-anexo-injetar", () => {
     });
     assert.match(tabela, /A &amp; B &lt;teste&gt;/);
   });
+
+  test("ooxml aplica layout compacto do modelo (Arial 5pt, zebra, sem grade vertical)", () => {
+    const tabela = gerarOoxmlTabelaAnexo(anexoExemplo);
+    assert.match(tabela, /w:ascii="Arial"/);
+    assert.match(tabela, /<w:sz w:val="10"\/>/);
+    assert.match(tabela, /w:fill="E4E8EB"/);
+    assert.match(tabela, /w:fill="EDF1F4"/);
+    assert.match(tabela, /<w:insideV w:val="nil"\/>/);
+    assert.match(tabela, /<w:gridSpan w:val="10"\/>/);
+  });
 });

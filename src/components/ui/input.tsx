@@ -61,7 +61,7 @@ export const formControlClassName =
   "h-input w-full rounded-md border bg-surface-card pl-[calc(var(--spacing-md)-5px)] text-body-md text-on-surface transition-colors duration-150 placeholder:text-on-surface-variant focus-visible:border-brass focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brass/20 disabled:cursor-not-allowed disabled:opacity-60";
 
 /** Base sem padding esquerdo — use com `paddingCampo` ou `paddingComIcone`. */
-const formControlBaseClassName =
+export const formControlBaseClassName =
   "h-input w-full rounded-md border bg-surface-card text-body-md text-on-surface transition-colors duration-150 placeholder:text-on-surface-variant focus-visible:border-brass focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brass/20 disabled:cursor-not-allowed disabled:opacity-60";
 
 const textareaControlClassName =

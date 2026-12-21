@@ -81,3 +81,10 @@ export function valorMonetarioPorExtenso(valor: string): string {
   const parteCentavos = `${centenasPorExtenso(centavos)} ${centavos === 1 ? "centavo" : "centavos"}`;
   return `${parteReais} e ${parteCentavos}`;
 }
+
+/** Cláusulas (a)/(b): extenso terminando em ponto dentro dos parênteses. */
+export function valorMonetarioPorExtensoClausula(valor: string): string {
+  const t = valorMonetarioPorExtenso(valor).trim();
+  if (!t) return "";
+  return t.endsWith(".") ? t : `${t}.`;
+}

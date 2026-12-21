@@ -1,8 +1,9 @@
 "use client";
 
 import { type FormEvent, useEffect, useId, useMemo, useRef, useState } from "react";
-import { FileText, LayoutGrid, Link2 } from "lucide-react";
-import { FormField, Input, Select, Switch } from "@/components/ui/input";
+import { ExternalLink, FileText } from "lucide-react";
+import { FormField, Input, Switch } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import {
   Sheet,
@@ -40,6 +41,9 @@ type MinutaEditarSheetProps = {
   onOpenChange: (open: boolean) => void;
   padraoFabrica?: boolean;
   minutaId?: string;
+  googleDocumentId?: string;
+  tituloDrive?: string;
+  vinculada?: boolean;
   onSaved?: () => void;
 };
 
@@ -48,6 +52,9 @@ export function MinutaEditarSheet({
   onOpenChange,
   padraoFabrica = false,
   minutaId,
+  googleDocumentId,
+  tituloDrive = "",
+  vinculada = false,
   onSaved,
 }: MinutaEditarSheetProps) {
   useGarantirDadosOperacionais("debitos", "negociacoes");
@@ -63,11 +70,12 @@ export function MinutaEditarSheet({
   const [salvando, setSalvando] = useState(false);
   const [existePadrao, setExistePadrao] = useState(false);
   const [idAtual, setIdAtual] = useState(minutaId ?? "");
+  const [docId, setDocId] = useState(googleDocumentId ?? "");
+  const [urlDocs, setUrlDocs] = useState("");
 
-  const [titulo, setTitulo] = useState("");
-  const [tipo, setTipo] = useState(TIPOS_MINUTA_UI[0]?.id ?? "termo_acordo_extrajudicial");
-  const [linkGoogleDocs, setLinkGoogleDocs] = useState("");
+  const [titulo, setTitulo] = useState(tituloDrive);
   const [padrao, setPadrao] = useState(padraoFabrica);
+  const tipoMinuta = TIPOS_MINUTA_UI[0]?.id ?? "termo_acordo_extrajudicial";
   const [condominioIds, setCondominioIds] = useState<number[]>([]);
 
   const condominiosAtivos = useMemo(
@@ -77,7 +85,8 @@ export function MinutaEditarSheet({
 
   const tituloSheet =
     padraoFabrica ? "Minuta padrão"
-    : "Editar cadastro";
+    : vinculada ? "Editar configuração"
+    : "Configurar uso no sistema";
 
   useEffect(() => {
     if (!open) return;
@@ -88,26 +97,52 @@ export function MinutaEditarSheet({
       setCarregando(true);
       setSalvando(false);
       setExistePadrao(false);
-      try {
-        const url = padraoFabrica ? "/api/minutas/padrao" : `/api/minutas/${minutaId}`;
-        const res = await fetch(url, { credentials: "same-origin" });
-        const data = (await res.json()) as { error?: string; minuta?: Minuta };
-        if (!res.ok) throw new Error(data.error ?? "Não foi possível carregar.");
-        const item = data.minuta;
-        if (!item) throw new Error("Minuta não encontrada.");
-        if (cancelado) return;
-        setIdAtual(item.id);
-        setTitulo(item.titulo);
-        setTipo(item.tipo);
-        setLinkGoogleDocs(item.urlGoogleDocs ?? item.googleDocumentId ?? "");
-        setPadrao(item.padrao);
-        setCondominioIds(item.condominioIds);
+      setDocId(googleDocumentId ?? "");
+      setTitulo(tituloDrive);
+      setUrlDocs(
+        googleDocumentId ? `https://docs.google.com/document/d/${googleDocumentId}/edit` : "",
+      );
 
-        if (!padraoFabrica && minutaId) {
+      try {
+        if (padraoFabrica) {
+          const res = await fetch("/api/minutas/padrao", { credentials: "same-origin" });
+          const data = (await res.json()) as { error?: string; minuta?: Minuta };
+          if (!res.ok) throw new Error(data.error ?? "Não foi possível carregar.");
+          const item = data.minuta;
+          if (!item) throw new Error("Minuta não encontrada.");
+          if (cancelado) return;
+          setIdAtual(item.id);
+          setTitulo(item.titulo);
+          setDocId(item.googleDocumentId ?? googleDocumentId ?? "");
+          setUrlDocs(item.urlGoogleDocs ?? "");
+          setPadrao(true);
+          setCondominioIds([]);
+        } else if (minutaId) {
+          const res = await fetch(`/api/minutas/${minutaId}`, { credentials: "same-origin" });
+          const data = (await res.json()) as { error?: string; minuta?: Minuta };
+          if (!res.ok) throw new Error(data.error ?? "Não foi possível carregar.");
+          const item = data.minuta;
+          if (!item) throw new Error("Minuta não encontrada.");
+          if (cancelado) return;
+          setIdAtual(item.id);
+          setTitulo(tituloDrive || item.titulo);
+          setDocId(item.googleDocumentId ?? googleDocumentId ?? "");
+          setUrlDocs(item.urlGoogleDocs ?? "");
+          setPadrao(item.padrao);
+          setCondominioIds(item.condominioIds);
+        } else {
+          setIdAtual("");
+          setPadrao(false);
+          setCondominioIds([]);
+        }
+
+        if (!padraoFabrica && (minutaId || googleDocumentId)) {
           const listRes = await fetch("/api/minutas", { credentials: "same-origin" });
-          const listData = (await listRes.json()) as { minutas?: Minuta[] };
+          const listData = (await listRes.json()) as { minutas?: Array<{ id: string | null; padrao: boolean }> };
           if (!cancelado && listData.minutas) {
-            setExistePadrao(listData.minutas.some((m) => m.padrao && m.id !== minutaId));
+            setExistePadrao(
+              listData.minutas.some((m) => m.padrao && m.id != null && m.id !== minutaId),
+            );
           }
         }
       } catch (error) {
@@ -128,7 +163,7 @@ export function MinutaEditarSheet({
     return () => {
       cancelado = true;
     };
-  }, [open, minutaId, onOpenChange, padraoFabrica]);
+  }, [open, minutaId, googleDocumentId, tituloDrive, onOpenChange, padraoFabrica, vinculada]);
 
   function toggleCondominio(id: number) {
     setCondominioIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
@@ -138,10 +173,21 @@ export function MinutaEditarSheet({
     event.preventDefault();
     setSalvando(true);
     try {
-      const payload = { titulo, tipo, linkGoogleDocs, padrao, condominioIds };
-      const urlSalvar = padraoFabrica ? "/api/minutas/padrao" : `/api/minutas/${idAtual}`;
+      const payload = {
+        titulo: titulo.trim() || tituloDrive,
+        tipo: tipoMinuta,
+        padrao,
+        condominioIds,
+        googleDocumentId: docId,
+        linkGoogleDocs: urlDocs || docId,
+      };
+      const urlSalvar =
+        padraoFabrica ? "/api/minutas/padrao"
+        : docId ? "/api/minutas/vincular"
+        : `/api/minutas/${idAtual}`;
+      const method = padraoFabrica || !docId ? "PATCH" : "POST";
       const res = await fetch(urlSalvar, {
-        method: "PATCH",
+        method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
         credentials: "same-origin",
@@ -149,8 +195,8 @@ export function MinutaEditarSheet({
       const data = (await res.json()) as { error?: string };
       if (!res.ok) throw new Error(data.error ?? "Não foi possível salvar.");
       toast({
-        title: "Modelo salvo",
-        description: "O termo é editado diretamente no Google Docs.",
+        title: vinculada ? "Configuração salva" : "Documento configurado",
+        description: "O texto do termo é editado no Google Docs.",
       });
       onOpenChange(false);
       onSaved?.();
@@ -178,9 +224,9 @@ export function MinutaEditarSheet({
                 <SheetTitle id={titleId}>{tituloSheet}</SheetTitle>
                 <SheetDescription
                   id={descId}
-                  title="Cadastre o link do Google Docs. O texto do termo é mantido e editado somente no documento."
+                  title="Este documento já está no Google Drive. Aqui você define como o sistema usa o termo nas negociações."
                 >
-                  Cadastre o link do Google Docs. O texto do termo é mantido e editado somente no documento.
+                  Este documento já está no Google Drive. Aqui você define como o sistema usa o termo nas negociações.
                 </SheetDescription>
               </SheetHeaderText>
             </SheetHeaderLead>
@@ -190,41 +236,21 @@ export function MinutaEditarSheet({
             {carregando ?
               <p className="text-body-sm text-on-surface-variant">Carregando…</p>
             : <>
-                <FormField label="Título" htmlFor={`${formId}-titulo`} required>
-                  <Input
-                    id={`${formId}-titulo`}
-                    icon={FileText}
-                    value={titulo}
-                    onChange={(event) => setTitulo(event.target.value)}
-                    required
-                  />
+                <FormField label="Documento no Google Drive" htmlFor={`${formId}-titulo`}>
+                  <Input id={`${formId}-titulo`} icon={FileText} value={titulo} readOnly />
                 </FormField>
-                <FormField label="Tipo" htmlFor={`${formId}-tipo`} required>
-                  <Select
-                    id={`${formId}-tipo`}
-                    icon={LayoutGrid}
-                    value={tipo}
-                    onChange={(event) => setTipo(event.target.value)}
-                    required
+                {urlDocs ?
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="self-start"
+                    onClick={() => window.open(urlDocs, "_blank", "noopener,noreferrer")}
                   >
-                    {TIPOS_MINUTA_UI.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.label}
-                      </option>
-                    ))}
-                  </Select>
-                </FormField>
-                <FormField label="Link ou ID do Google Docs" htmlFor={`${formId}-google`} required>
-                  <Input
-                    id={`${formId}-google`}
-                    icon={Link2}
-                    value={linkGoogleDocs}
-                    onChange={(event) => setLinkGoogleDocs(event.target.value)}
-                    placeholder="https://docs.google.com/document/d/…/edit"
-                    required
-                  />
-                </FormField>
-                <SheetHelpText>Cole o link de compartilhamento do documento do escritório.</SheetHelpText>
+                    <Icon icon={ExternalLink} size="sm" />
+                    Abrir no Google Docs
+                  </Button>
+                : null}
                 {!padraoFabrica ?
                   <>
                     <FormField label="Minuta padrão da carteira">
@@ -258,7 +284,7 @@ export function MinutaEditarSheet({
                           </div>
                         </FormField>
                         <SheetHelpText>
-                          Deixe vazio para não vincular, ou marque os condomínios que usam este modelo.
+                          Deixe vazio para não vincular a condomínios específicos (use a minuta padrão quando couber).
                         </SheetHelpText>
                       </>
                     : null}

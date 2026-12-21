@@ -1,12 +1,12 @@
 import { getSession } from "@/lib/auth/session";
-import { listarMinutas, MinutaServiceError } from "@/lib/minutas/service-listar";
+import { listarMinutasDoGoogleDrive, MinutaServiceError } from "@/lib/minutas/service";
 import {
   MinutasListPage,
   type MinutaListItem,
   type MinutasListagemInicial,
 } from "@/components/minutas/minutas-list-page";
 
-function paraItemLista(minuta: Awaited<ReturnType<typeof listarMinutas>>[number]): MinutaListItem {
+function paraItemLista(minuta: Awaited<ReturnType<typeof listarMinutasDoGoogleDrive>>[number]): MinutaListItem {
   return {
     id: minuta.id,
     titulo: minuta.titulo,
@@ -15,6 +15,8 @@ function paraItemLista(minuta: Awaited<ReturnType<typeof listarMinutas>>[number]
     urlGoogleDocs: minuta.urlGoogleDocs,
     padrao: minuta.padrao,
     condominioIds: minuta.condominioIds,
+    vinculada: minuta.vinculada,
+    atualizadoEmDrive: minuta.atualizadoEmDrive,
   };
 }
 
@@ -23,7 +25,7 @@ export default async function MinutasPage() {
   const sessao = await getSession();
   if (sessao?.userId) {
     try {
-      const minutas = await listarMinutas(sessao.userId);
+      const minutas = await listarMinutasDoGoogleDrive(sessao.userId);
       inicial = { status: "ok", minutas: minutas.map(paraItemLista) };
     } catch (error) {
       const mensagem =

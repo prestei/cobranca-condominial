@@ -13,7 +13,7 @@
 
 var MENU_TITULO_ = "Termo de acordo e confissão da dívida";
 /** Identificador da lógica do anexo (mesclagem DocumentApp, sem batchUpdate de borda). */
-var SCRIPT_BUILD_MINUTA_ = "anexo-tabela-completa-v29-2026-12-16";
+var SCRIPT_BUILD_MINUTA_ = "moeda-clausula-ab-negrito-2026-12-21";
 var DOC_MODELO_MINUTA_ID_ = "1gG6O_Z1FVy4hoC50hVZneqGBCpBSJ5OLZ11LOI1vMWo";
 
 function onOpen() {
@@ -257,6 +257,8 @@ function doGet(e) {
       token: params.token,
       acao: params.acao,
       googleDocumentId: params.googleDocumentId,
+      busca: params.busca,
+      limite: params.limite,
     };
     if (!tokenValido_(corpo.token)) {
       return ContentService.createTextOutput(JSON.stringify({ error: "Não autorizado." })).setMimeType(
@@ -268,7 +270,7 @@ function doGet(e) {
       JSON.stringify({
         ok: true,
         build: SCRIPT_BUILD_MINUTA_,
-        acoes: ["marcadoresPagamento", "templateizarModelo"],
+        acoes: ["marcadoresPagamento", "templateizarModelo", "listarModelosGoogleDocs"],
       }),
     ).setMimeType(ContentService.MimeType.JSON);
   }
@@ -285,6 +287,9 @@ function doGet(e) {
 
 function processarAcaoRemotaMinuta_(corpo) {
   var acao = String(corpo.acao || "").trim();
+  if (acao === "listarModelosGoogleDocs") {
+    return listarModelosGoogleDocsRemoto_(corpo);
+  }
   var docId = String(corpo.googleDocumentId || MODELO_TERMO_DOC_ID_ || DOC_MODELO_MINUTA_ID_).trim();
   if (!docId) {
     throw new Error("Informe googleDocumentId.");
@@ -297,6 +302,44 @@ function processarAcaoRemotaMinuta_(corpo) {
     return templateizarModeloTermoPorId_(docId);
   }
   throw new Error("Ação desconhecida: " + acao);
+}
+
+/** Lista Google Docs da conta do escritório (modelos de minuta no Drive). */
+function listarModelosGoogleDocsRemoto_(corpo) {
+  var limite = Number(corpo.limite);
+  if (isNaN(limite) || limite < 1) limite = 100;
+  if (limite > 200) limite = 200;
+  var busca = String(corpo.busca || "")
+    .trim()
+    .toLowerCase();
+  var query = "mimeType='application/vnd.google-apps.document' and trashed=false";
+  var it = DriveApp.searchFiles(query);
+  var documentos = [];
+  while (it.hasNext() && documentos.length < limite) {
+    var f = it.next();
+    var titulo = f.getName();
+    if (/^Termo acordo /i.test(titulo)) continue;
+    if (busca && titulo.toLowerCase().indexOf(busca) < 0) continue;
+    var id = f.getId();
+    documentos.push({
+      id: id,
+      titulo: titulo,
+      editUrl: urlsExportacaoDocumento_(id, titulo).editUrl,
+      atualizadoEm: f.getLastUpdated().toISOString(),
+    });
+  }
+  documentos.sort(function (a, b) {
+    var ta = a.atualizadoEm || "";
+    var tb = b.atualizadoEm || "";
+    if (tb !== ta) return tb < ta ? -1 : 1;
+    return a.titulo.localeCompare(b.titulo, "pt-BR");
+  });
+  return {
+    ok: true,
+    acao: "listarModelosGoogleDocs",
+    documentos: documentos,
+    build: SCRIPT_BUILD_MINUTA_,
+  };
 }
 
 function atualizarMarcadoresPagamentoRemoto_(docId) {
@@ -532,6 +575,8 @@ function preencherDocumentoComPayload_(docId, payload) {
     anexoInserido = anexo.inserido;
     metaAnexo = anexo.meta || null;
   }
+  normalizarMoedaExibidaNoDocumento_(doc);
+  aplicarNegritoValoresClausulaPagamento_(doc);
   doc.saveAndClose();
   return { substituicoes: substituicoes, anexoInserido: anexoInserido, metaAnexo: metaAnexo };
 }
@@ -539,6 +584,10 @@ function preencherDocumentoComPayload_(docId, payload) {
 /** Textos fixos de exemplo do modelo → marcadores (itens a/b e entrada). */
 function paresExemploParaMarcadoresPagamento_() {
   return [
+    [
+      "DANIEL CÂMERA JORGE (OAB/BA 23.242) - CPF: 005.625.515-22",
+      "[ADVOGADO_CPF]",
+    ],
     ["005.625.515-22", "[ADVOGADO_CPF]"],
     ["07/12/2026", "[VENCIMENTO_BOLETO_HONORARIOS]"],
     ["16 (dezesseis)", "[QTD_PARCELAS] ([QTD_PARCELAS_EXTENSO])"],
@@ -784,15 +833,19 @@ function aplicarSubstituicoesClausulaPagamentoRegex_(variaveis, doc) {
   for (var s = 0; s < secoes.length; s++) {
     var sec = secoes[s];
     if (entrada && entradaEx) {
+      var fraseEntrada = fraseValorMinuta_(entrada, entradaEx);
       total += substituirRegexNaSecao_(
         sec,
-        "A importância de " +
-          REGEX_MOEDA_MODELO_ +
-          "\\s*\\([^)]+\\)\\s*como entrada",
-        "A importância de " + escaparSubstituicaoReplaceText_(entrada) + " (" + entradaEx + ") como entrada",
+        "A importância de " + REGEX_MOEDA_MODELO_ + "\\s*\\([^)]+\\)\\s*como entrada",
+        escaparSubstituicaoReplaceText_(fraseEntrada),
+      );
+      total += substituirRegexNaSecao_(
+        sec,
+        "no valor de " + REGEX_MOEDA_MODELO_ + "\\s*\\([^)]+\\)",
+        escaparSubstituicaoReplaceText_(fraseEntrada),
       );
     }
-    if (cpf) {
+    if (cpf && !advogadoVariavelEhIdentificacaoCompleta_(cpf)) {
       total += substituirRegexNaSecao_(
         sec,
         "inscrito no CPF sob o n[º°oO\\.\\s]*[\\d.\\-]+",
@@ -803,29 +856,27 @@ function aplicarSubstituicoesClausulaPagamentoRegex_(variaveis, doc) {
       total += substituirRegexNaSecao_(
         sec,
         "(honorários advocatícios,[\\s\\S]{0,1200}?vencimento para o dia )\\d{2}/\\d{2}/\\d{4}",
-        "$1" + vencHon,
+        sufixoAposGrupoReplaceText_(1, vencHon),
       );
       total += substituirRegexNaSecao_(
         sec,
         "(vencimento para o dia )\\d{2}/\\d{2}/\\d{4}\\.",
-        "$1" + vencHon + ".",
+        sufixoAposGrupoReplaceText_(1, vencHon + "."),
       );
     }
     if (qtd && qtdEx && parcela && parcelaEx) {
+      var fraseParcela = fraseValorMinuta_(parcela, parcelaEx);
       total += substituirRegexNaSecao_(
         sec,
-        "Mais \\d+ \\([^)]+\\) parcelas de " +
+        "Mais \\d+ \\([^)]+\\) parcelas (?:no valor de |de )" +
           REGEX_MOEDA_MODELO_ +
-          " \\([^)]+\\) cada",
+          " \\([^)]+\\)(?: cada)?",
         "Mais " +
           qtd +
           " (" +
           qtdEx +
-          ") parcelas de " +
-          escaparSubstituicaoReplaceText_(parcela) +
-          " (" +
-          parcelaEx +
-          ") cada",
+          ") parcelas " +
+          escaparSubstituicaoReplaceText_(fraseParcela),
       );
     }
     if (dia) {
@@ -855,12 +906,13 @@ function aplicarSubstituicoesClausulaPagamentoPorParagrafo_(variaveis, doc) {
   var dia = valorPreenchimentoVariavel_(variaveis, "DIA_VENCIMENTO_PARCELAS");
 
   var reMoeda = /R\$[\s\u00a0]?(?:\d{1,3}(?:\.\d{3})*|\d+),\d{2}/;
-  var reEntrada = new RegExp(
+  var reEntradaAntiga = new RegExp(
     "A importância de " + reMoeda.source + "\\s*\\([^)]+\\)\\s*como entrada",
     "i",
   );
+  var reEntradaValor = new RegExp("no valor de " + reMoeda.source + "\\s*\\([^)]+\\)", "i");
   var reMaisParcelas = new RegExp(
-    "Mais \\d+ \\([^)]+\\) parcelas de " + reMoeda.source + " \\([^)]+\\) cada",
+    "Mais \\d+ \\([^)]+\\) parcelas (?:no valor de |de )" + reMoeda.source + " \\([^)]+\\)(?: cada)?",
     "i",
   );
   var reCpf = /inscrito no CPF sob o n[º°oO.\s]*[\d.\-]+/i;
@@ -876,20 +928,25 @@ function aplicarSubstituicoesClausulaPagamentoPorParagrafo_(variaveis, doc) {
       var texto = par.getText();
       if (!texto) continue;
       var novo = texto;
-      if (entrada && entradaEx && /como entrada.*honorários advocatícios/i.test(texto)) {
-        novo = novo.replace(reEntrada, "A importância de " + entrada + " (" + entradaEx + ") como entrada");
-        if (cpf) novo = novo.replace(reCpf, "inscrito no CPF sob o nº " + cpf);
+      if (entrada && entradaEx && /como entrada.*honorários advocatícios|no valor de[\s\S]*honorários advocatícios/i.test(texto)) {
+        var fraseEntradaPar = fraseValorMinuta_(entrada, entradaEx);
+        novo = novo.replace(reEntradaAntiga, fraseEntradaPar);
+        novo = novo.replace(reEntradaValor, fraseEntradaPar);
+        if (cpf && !advogadoVariavelEhIdentificacaoCompleta_(cpf)) {
+          novo = novo.replace(reCpf, "inscrito no CPF sob o nº " + cpf);
+        }
         if (vencHon) novo = novo.replace(reVenc, "vencimento para o dia " + vencHon);
       }
-      if (qtd && qtdEx && parcela && parcelaEx && /Mais \d+ .*parcelas de/i.test(texto)) {
+      if (qtd && qtdEx && parcela && parcelaEx && /Mais \d+ .*parcelas (?:no valor de |de )/i.test(texto)) {
         novo = novo.replace(
           reMaisParcelas,
-          "Mais " + qtd + " (" + qtdEx + ") parcelas de " + parcela + " (" + parcelaEx + ") cada",
+          "Mais " + qtd + " (" + qtdEx + ") parcelas " + fraseValorMinuta_(parcela, parcelaEx),
         );
         if (dia) novo = novo.replace(reDia, "todo o dia " + dia + " dos meses subsequentes");
       }
       if (novo !== texto) {
         par.setText(novo);
+        aplicarNegritoMoedasNoParagrafo_(par);
         total++;
       }
     }
@@ -898,10 +955,26 @@ function aplicarSubstituicoesClausulaPagamentoPorParagrafo_(variaveis, doc) {
 }
 
 /** Valor da API ignorando placeholder “—”. */
+function chaveVariavelMoedaMinuta_(chave) {
+  return (
+    chave === "VALOR_ENTRADA" ||
+    chave === "VALOR_PARCELA" ||
+    chave === "VALOR_NEGOCIADO" ||
+    chave === "VALOR_DIVIDA_ORIGINAL"
+  );
+}
+
+/** CPF isolado (legado) vs identificação completa com OAB (texto fixo do sistema). */
+function advogadoVariavelEhIdentificacaoCompleta_(texto) {
+  var t = String(texto || "").trim();
+  return t.indexOf("OAB") >= 0 || t.indexOf("CPF:") >= 0;
+}
+
 function valorPreenchimentoVariavel_(variaveis, chave) {
   var v = variaveis[chave] != null ? String(variaveis[chave]) : "";
   v = v.replace(/\u2014/g, "—").trim();
   if (!v || v === "—" || v === "-") return "";
+  if (chaveVariavelMoedaMinuta_(chave)) return moedaMinutaCanonico_(v);
   return v;
 }
 
@@ -1162,7 +1235,9 @@ function aplicarSubstituicoesNoDocumento_(variaveis, doc) {
     if (!valorBruto) {
       continue;
     }
-    var valor = escaparSubstituicaoReplaceText_(valorBruto);
+    var valor = chaveVariavelMoedaMinuta_(chave)
+      ? substituicaoMoedaReplaceText_(valorBruto)
+      : escaparSubstituicaoReplaceText_(valorBruto);
     var pattern = "\\[" + escapeRegex_(chave) + "\\]";
     total += substituirMarcadorNoDocumento_(doc, pattern, valor);
   }
@@ -1174,6 +1249,96 @@ function aplicarSubstituicoesNoDocumento_(variaveis, doc) {
 
 function escaparSubstituicaoReplaceText_(texto) {
   return String(texto).replace(/\$/g, "$$$$");
+}
+
+/** Padrão das cláusulas (a)/(b): R$ 1.151,56 (com espaço após R$). */
+function moedaMinutaCanonico_(valor) {
+  var t = String(valor || "")
+    .replace(/\u00a0/g, " ")
+    .trim();
+  if (!t) return "";
+  t = t.replace(/^R\$\s*R\$/i, "R$");
+  t = t.replace(/^R\$\$/i, "R$");
+  if (/^R\$\s+/.test(t)) return t.replace(/\s+/g, " ").trim();
+  if (/^R\$/i.test(t)) return ("R$ " + t.slice(2).trim()).replace(/\s+/g, " ").trim();
+  return t;
+}
+
+function extensoMinutaComPonto_(extenso) {
+  var t = String(extenso || "").trim();
+  if (!t) return "";
+  return t.charAt(t.length - 1) === "." ? t : t + ".";
+}
+
+/** Igual ao item (b): no valor de R$ X.XXX,XX (extenso.) */
+function fraseValorMinuta_(moeda, extenso) {
+  var m = moedaMinutaCanonico_(moeda);
+  var ex = extensoMinutaComPonto_(extenso);
+  if (!m || !ex) return "";
+  return "no valor de " + m + " (" + ex + ")";
+}
+
+function substituicaoMoedaReplaceText_(valor) {
+  return escaparSubstituicaoReplaceText_(moedaMinutaCanonico_(valor));
+}
+
+/** Evita que $1 + «28/12/…» vire captura $12 no replaceText. */
+function sufixoAposGrupoReplaceText_(indiceGrupo, texto) {
+  return "$" + indiceGrupo + "\u200b" + String(texto || "");
+}
+
+var REGEX_MOEDA_EXIBICAO_ = /R\$+[\s\u00a0]*(?:\d{1,3}(?:\.\d{3})*|\d+),\d{2}/g;
+
+function normalizarMoedaExibidaNoDocumento_(doc) {
+  if (!doc) return;
+  var secoes = secoesSubstituicaoDocumento_(doc);
+  for (var s = 0; s < secoes.length; s++) {
+    var sec = secoes[s];
+    if (typeof sec.replaceText !== "function") continue;
+    sec.replaceText("R\\$\\$[\\s\u00a0]*", "R$");
+    sec.replaceText("R\\$[\\s\u00a0]*R\\$", "R$");
+    sec.replaceText("R\\$[\\s\u00a0]+(\\d)", "R$$$$1");
+  }
+}
+
+function aplicarNegritoValoresClausulaPagamento_(doc) {
+  if (!doc) return;
+  var secoes = secoesSubstituicaoDocumento_(doc);
+  for (var s = 0; s < secoes.length; s++) {
+    var pars = secoes[s].getParagraphs ? secoes[s].getParagraphs() : [];
+    for (var p = 0; p < pars.length; p++) {
+      var texto = pars[p].getText();
+      if (!texto) continue;
+      var itemEntrada =
+        /como entrada[\s\S]*honorários advocatícios|no valor de[\s\S]*honorários advocatícios/i.test(texto);
+      var itemParcelas = /Mais \d+[\s\S]*parcelas (?:no valor de |de )/i.test(texto);
+      if (!itemEntrada && !itemParcelas) continue;
+      aplicarNegritoMoedasNoParagrafo_(pars[p]);
+    }
+  }
+}
+
+function aplicarNegritoMoedasNoParagrafo_(par) {
+  if (!par || typeof par.editAsText !== "function") return;
+  var edit = par.editAsText();
+  var texto = edit.getText();
+  if (!texto) return;
+  var re = new RegExp(REGEX_MOEDA_EXIBICAO_.source, "g");
+  var m;
+  while ((m = re.exec(texto)) !== null) {
+    var trecho = m[0];
+    var canon = moedaMinutaCanonico_(trecho);
+    var start = m.index;
+    var end = start + trecho.length - 1;
+    if (canon !== trecho) {
+      edit.deleteText(start, end);
+      edit.insertText(start, canon);
+      texto = edit.getText();
+      end = start + canon.length - 1;
+      re.lastIndex = start + canon.length;
+    }
+    if (end >= start) edit.setBold(start, end, true);
+  }
 }
 
 function substituirMarcadorNoDocumento_(doc, pattern, replacement) {
@@ -1231,12 +1396,15 @@ var COLUNAS_ANEXO_ = [
   "Total",
 ];
 var COR_CABECALHO_TABELA_ = "#ffffff";
+/** Faixa da unidade/credor (primeira linha mesclada). */
+var COR_FAIXA_TITULO_UNIDADE_ANEXO_ = "#e4e8eb";
+var COR_TEXTO_CABECALHO_COLUNAS_ANEXO_ = "#5f6368";
 /** Faixa alternada nas linhas de dados (não no cabeçalho nem no Total). */
 var COR_LINHA_ZEBRA_ANEXO_ = "#edf1f4";
 var COR_RODAPE_TOTAL_ANEXO_ = "#ffffff";
 var COR_BORDA_LINHA_ANEXO_ = "#e4e6e8";
 var FONTE_TABELA_ANEXO_ = "Arial";
-var TAMANHO_FONTE_TABELA_ANEXO_PT_ = 7.5;
+var TAMANHO_FONTE_TABELA_ANEXO_PT_ = 5;
 /** Docs costuma não desenhar menos que ~0,75 pt; mantém linha fina visível. */
 var LARGURA_BORDA_HORIZONTAL_ANEXO_PT_ = 0.75;
 /** Modelo do escritório: sem grade; só o traço horizontal entre as linhas. */
@@ -1778,7 +1946,7 @@ function formatarTabelaAnexoComposicao_(tabela) {
     var linhaTitulo = tabela.getRow(rt);
     for (var ct = 0; ct < numColunas; ct++) {
       var cellTitulo = linhaTitulo.getCell(ct);
-      cellTitulo.setBackgroundColor(COR_CABECALHO_TABELA_);
+      cellTitulo.setBackgroundColor(COR_FAIXA_TITULO_UNIDADE_ANEXO_);
       negritoCelula_(cellTitulo, false);
       estiloFonteCelula_(cellTitulo);
       alinharParagrafoCelula_(cellTitulo, DocumentApp.HorizontalAlignment.CENTER);
@@ -1789,8 +1957,11 @@ function formatarTabelaAnexoComposicao_(tabela) {
   for (var c = 0; c < numColunas; c++) {
     var cab = linhaCabecalho.getCell(c);
     cab.setBackgroundColor(COR_CABECALHO_TABELA_);
-    negritoCelula_(cab, false);
+    negritoCelula_(cab, true);
     estiloFonteCelula_(cab);
+    try {
+      cab.editAsText().setForegroundColor(0, cab.editAsText().getText().length - 1, COR_TEXTO_CABECALHO_COLUNAS_ANEXO_);
+    } catch (eCor) {}
     var alinhCab =
       c >= INDICE_COLUNAS_MOEDA_ANEXO_
         ? DocumentApp.HorizontalAlignment.RIGHT
@@ -1827,13 +1998,14 @@ function formatarTabelaAnexoComposicao_(tabela) {
   }
 }
 
-/** Na tabela do Anexo I, só a linha Total fica em negrito. */
+/** Cabeçalho de colunas e linha Total em negrito; demais linhas normais. */
 function aplicarNegritoSomenteLinhaTotalAnexo_(tabela) {
   var numLinhas = tabela.getNumRows();
   if (numLinhas < 2) return;
+  var idxCab = indiceLinhaCabecalhoColunasAnexoDocumentApp_(tabela);
   for (var r = 0; r < numLinhas; r++) {
     var row = tabela.getRow(r);
-    var negrito = r === numLinhas - 1;
+    var negrito = r === idxCab || r === numLinhas - 1;
     for (var c = 0; c < row.getNumCells(); c++) {
       negritoCelula_(row.getCell(c), negrito);
     }
@@ -1901,7 +2073,7 @@ function rgbAnexo_(hex) {
   };
 }
 
-/** Grade só horizontal, Arial 7,5 e faixas — igual ao relatório de composição. */
+/** Grade só horizontal, Arial 5 pt e faixas — igual ao relatório de composição. */
 function aplicarEstiloVisualAnexoViaApi_(docId) {
   var estrutura = Docs.Documents.get(docId);
   var blocos = (estrutura.body && estrutura.body.content) || [];
@@ -1925,8 +2097,13 @@ function aplicarEstiloVisualAnexoViaApi_(docId) {
     var indiceDado = r - idxDado;
     var zebra =
       !titulo && !cabecalho && !total && indiceDado >= 0 && linhaDadosComFaixaAnexo_(indiceDado);
-    var fundo =
-      titulo || cabecalho || total ? COR_CABECALHO_TABELA_ : zebra ? COR_LINHA_ZEBRA_ANEXO_ : "#ffffff";
+    var fundo = titulo
+      ? COR_FAIXA_TITULO_UNIDADE_ANEXO_
+      : cabecalho || total
+        ? COR_CABECALHO_TABELA_
+        : zebra
+          ? COR_LINHA_ZEBRA_ANEXO_
+          : "#ffffff";
     var celulas = linhas[r].tableCells || [];
     for (var c = 0; c < celulas.length; c++) {
       pedidos.push({
@@ -1959,18 +2136,26 @@ function aplicarEstiloVisualAnexoViaApi_(docId) {
         var bloco = conteudo[p];
         if (!bloco.paragraph || bloco.startIndex == null || bloco.endIndex == null) continue;
         if (bloco.endIndex - bloco.startIndex <= 1) continue;
+        var estiloTexto = {
+          bold: cabecalho || total,
+          fontSize: { magnitude: TAMANHO_FONTE_TABELA_ANEXO_PT_, unit: "PT" },
+          weightedFontFamily: {
+            fontFamily: FONTE_TABELA_ANEXO_,
+            weight: cabecalho || total ? 700 : 400,
+          },
+        };
+        var camposEstiloTexto = "bold,fontSize,weightedFontFamily";
+        if (cabecalho) {
+          estiloTexto.foregroundColor = {
+            color: { rgbColor: rgbAnexo_(COR_TEXTO_CABECALHO_COLUNAS_ANEXO_) },
+          };
+          camposEstiloTexto += ",foregroundColor";
+        }
         pedidos.push({
           updateTextStyle: {
             range: { startIndex: bloco.startIndex, endIndex: bloco.endIndex - 1 },
-            textStyle: {
-              bold: total,
-              fontSize: { magnitude: TAMANHO_FONTE_TABELA_ANEXO_PT_, unit: "PT" },
-              weightedFontFamily: {
-                fontFamily: FONTE_TABELA_ANEXO_,
-                weight: total ? 700 : 400,
-              },
-            },
-            fields: "bold,fontSize,weightedFontFamily",
+            textStyle: estiloTexto,
+            fields: camposEstiloTexto,
           },
         });
       }
@@ -2307,7 +2492,7 @@ function substituirTextoLiteralNaSecao_(secao, busca, substituicao) {
   var pattern = escapeRegex_(busca);
   var antes = contarMarcadorNaSecao_(secao, pattern);
   if (typeof secao.replaceText === "function") {
-    secao.replaceText(pattern, substituicao);
+    secao.replaceText(pattern, escaparSubstituicaoReplaceText_(substituicao));
   }
   var depois = contarMarcadorNaSecao_(secao, pattern);
   return Math.max(0, antes - depois);

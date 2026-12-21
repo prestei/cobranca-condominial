@@ -24,7 +24,10 @@ export const MARCADORES_MINUTA = [
     token: "[DIA_VENCIMENTO_PARCELAS]",
     rotulo: "Dia do mês das parcelas (ex.: 20 — item b)",
   },
-  { token: "[ADVOGADO_CPF]", rotulo: "CPF do advogado (honorários — item a)" },
+  {
+    token: "[ADVOGADO_CPF]",
+    rotulo: "Advogado (texto fixo — honorários, item a)",
+  },
   { token: "[VENCIMENTO_BOLETO_HONORARIOS]", rotulo: "Vencimento do boleto de honorários (item a)" },
   { token: "[COMPOSICAO_DEBITOS]", rotulo: "Composição dos débitos (texto)" },
   {

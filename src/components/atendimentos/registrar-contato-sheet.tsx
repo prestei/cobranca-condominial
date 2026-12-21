@@ -213,21 +213,21 @@ export function RegistrarContatoSheet({
       }}
     >
       <SheetContent aria-labelledby={`${formId}-title`} aria-describedby={`${formId}-desc`}>
-        <SheetForm onSubmit={onSubmit}>
-          <SheetHeader>
-            <SheetHeaderLead>
-              <SheetHeaderIcon>
-                <Icon icon={ClipboardList} size="md" />
-              </SheetHeaderIcon>
-              <SheetHeaderText>
-                <SheetTitle id={`${formId}-title`}>Registrar contato</SheetTitle>
-                <SheetDescription id={`${formId}-desc`} title={descricaoContexto}>
-                  {descricaoContexto}
-                </SheetDescription>
-              </SheetHeaderText>
-            </SheetHeaderLead>
-            <SheetClose />
-          </SheetHeader>
+        <SheetHeader>
+          <SheetHeaderLead>
+            <SheetHeaderIcon>
+              <Icon icon={ClipboardList} size="md" />
+            </SheetHeaderIcon>
+            <SheetHeaderText>
+              <SheetTitle id={`${formId}-title`}>Registrar contato</SheetTitle>
+              <SheetDescription id={`${formId}-desc`} title={descricaoContexto}>
+                {descricaoContexto}
+              </SheetDescription>
+            </SheetHeaderText>
+          </SheetHeaderLead>
+          <SheetClose />
+        </SheetHeader>
+        <SheetForm id={formId} onSubmit={onSubmit}>
           <SheetBody>
             {!unidadeContextoFixo ? (
               <>

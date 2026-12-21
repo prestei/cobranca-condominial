@@ -8,7 +8,14 @@ import {
 import {
   montarMapaVariaveisMinuta,
   substituirMarcadoresMinuta,
+  tituloUnidadeCredor,
 } from "@/lib/minutas/preencher-variaveis";
+import { ADVOGADO_IDENTIFICACAO_MINUTA } from "@/lib/minutas/advogado-termo";
+import {
+  identificadorExternoParaCnpjCredorMinuta,
+  listarPendenciasVariaveisMinuta,
+  valorVariavelMinutaConsideradoVazio,
+} from "@/lib/minutas/pendencias-variaveis";
 import type { Cadastros, Debito, PropostaNegociacao } from "@/data/catalogo";
 
 function template(parcial: Partial<acordo_modelo_minuta> & Pick<acordo_modelo_minuta, "id">): acordo_modelo_minuta {
@@ -49,6 +56,34 @@ describe("exclusividade de condomínios", () => {
   });
 });
 
+describe("pendências de variáveis", () => {
+  test("IMPORT- e traço são vazios", () => {
+    assert.equal(valorVariavelMinutaConsideradoVazio("IMPORT-FLORATTA"), true);
+    assert.equal(valorVariavelMinutaConsideradoVazio("—"), true);
+    assert.equal(valorVariavelMinutaConsideradoVazio("12.345.678/0001-90"), false);
+  });
+
+  test("CNPJ credor omite identificador provisório de importação", () => {
+    assert.equal(identificadorExternoParaCnpjCredorMinuta("IMPORT-ALAMEDA"), "");
+    assert.equal(identificadorExternoParaCnpjCredorMinuta(""), "");
+    assert.equal(identificadorExternoParaCnpjCredorMinuta("64.591.904/0001-11"), "64.591.904/0001-11");
+  });
+
+  test("lista campos faltantes no mapa", () => {
+    const pendencias = listarPendenciasVariaveisMinuta({
+      CREDOR_CNPJ: "IMPORT-X",
+      CREDOR_ENDERECO: "",
+      DEVEDOR_NOME: "Maria",
+      DATA_ATUAL: "Feira de Santana-BA, 1 de janeiro de 2026",
+    });
+    const chaves = pendencias.map((item) => item.chave);
+    assert.ok(chaves.includes("CREDOR_CNPJ"));
+    assert.ok(chaves.includes("CREDOR_ENDERECO"));
+    assert.ok(!chaves.includes("DEVEDOR_NOME"));
+    assert.ok(!chaves.includes("DATA_ATUAL"));
+  });
+});
+
 describe("marcadores", () => {
   test("substitui tokens conhecidos", () => {
     const html = substituirMarcadoresMinuta("<p>[CREDOR_NOME] – [UNIDADE]</p>", {
@@ -57,6 +92,36 @@ describe("marcadores", () => {
     });
     assert.match(html, /Condomínio Teste/);
     assert.match(html, /101/);
+  });
+
+  test("UNIDADE_TITULO inclui rótulos UNIDADE e CONDOMÍNIO", () => {
+    assert.equal(
+      tituloUnidadeCredor("159 I I", "RECANTO DOS PÁSSAROS"),
+      "UNIDADE 159 I I - CONDOMÍNIO RECANTO DOS PÁSSAROS",
+    );
+  });
+
+  test("UNIDADE no mapa usa identificação e bloco", () => {
+    const proposta = {
+      id: 1,
+      condominioId: 1,
+      unidadeId: 10,
+      usuarioId: 1,
+      criadoEm: "2026-01-01",
+      status: "Aceita",
+      valorProposto: "100.00",
+      debitoIds: [],
+    } as unknown as PropostaNegociacao;
+    const cadastros = {
+      condominios: [{ id: 1, nome: "Alameda das Flores" }],
+      unidades: [{ id: 10, condominioId: 1, identificacao: "055", bloco: "A" }],
+      vinculos: [],
+      responsaveis: [],
+      debitos: [],
+    } as unknown as Cadastros;
+    const mapa = montarMapaVariaveisMinuta({ proposta, cadastros });
+    assert.equal(mapa.UNIDADE, "055 - A");
+    assert.equal(mapa.UNIDADE_TITULO, "UNIDADE 055 - A - CONDOMÍNIO Alameda das Flores");
   });
 
   test("DEVEDOR_NOME vem do responsável vinculado à unidade", () => {
@@ -180,13 +245,15 @@ describe("marcadores", () => {
       proposta,
       cadastros,
       vencimentoBoletoHonorarios: "2026-12-07",
-      advogadoCpf: "005.625.515-22",
     });
     assert.equal(vars.QTD_PARCELAS, "16");
     assert.equal(vars.QTD_PARCELAS_EXTENSO, "dezesseis");
-    assert.equal(vars.VALOR_PARCELA, "R$\u00a0141,65");
-    assert.equal(vars.VALOR_PARCELA_EXTENSO, "cento e quarenta e um reais e sessenta e cinco centavos");
-    assert.equal(vars.ADVOGADO_CPF, "005.625.515-22");
+    assert.equal(vars.VALOR_PARCELA, "R$ 141,65");
+    assert.equal(
+      vars.VALOR_PARCELA_EXTENSO,
+      "cento e quarenta e um reais e sessenta e cinco centavos.",
+    );
+    assert.equal(vars.ADVOGADO_CPF, ADVOGADO_IDENTIFICACAO_MINUTA);
     assert.equal(vars.VENCIMENTO_BOLETO_HONORARIOS, "07/12/2026");
   });
 

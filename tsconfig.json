@@ -383,6 +383,12 @@
       "@/lib/cep/*": [
         "./src/shared/lib/cep/*"
       ],
+      "@/lib/documento-input": [
+        "./src/shared/lib/documento-input"
+      ],
+      "@/lib/documento-input/*": [
+        "./src/shared/lib/documento-input/*"
+      ],
       "@/lib/telefone": [
         "./src/shared/lib/telefone"
       ],
