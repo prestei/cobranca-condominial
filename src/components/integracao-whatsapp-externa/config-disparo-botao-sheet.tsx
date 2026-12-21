@@ -95,18 +95,33 @@ function connectionIdApiTemplates(chaveConexao: string) {
   return chaveConexao;
 }
 
-function mapaMensagensConexao(
-  config: ConfigSalva,
-  chaveConexao: string,
-): Record<string, MensagemDisparoSalva> {
-  const porConexao = config?.mensagensPorConexao?.[chaveConexao];
-  if (porConexao) return porConexao;
-  if (config?.mensagensPorProcesso) return config.mensagensPorProcesso;
+function mapaMensagensTemConteudo(mapa: Record<string, MensagemDisparoSalva>) {
+  return Object.values(mapa).some((item) => item.mensagem.trim() || item.templateName.trim());
+}
+
+function mapaMensagensVazio(): Record<string, MensagemDisparoSalva> {
   const vazio: Record<string, MensagemDisparoSalva> = {};
   for (const item of CATALOGO_PROCESSOS_DISPARO_WHATSAPP) {
     vazio[item.id] = { mensagem: "", templateName: "", mensagemStatus: "rascunho" };
   }
   return vazio;
+}
+
+/** Alinha com `obterMensagemDisparoParaConexao` no servidor (fallback `__default__` → legado). */
+function mapaMensagensConexao(
+  config: ConfigSalva,
+  chaveConexao: string,
+): Record<string, MensagemDisparoSalva> {
+  const porConexao = config?.mensagensPorConexao?.[chaveConexao];
+  if (porConexao && mapaMensagensTemConteudo(porConexao)) return porConexao;
+  if (chaveConexao !== CHAVE_CONEXAO_PADRAO_DISPARO) {
+    const padrao = config?.mensagensPorConexao?.[CHAVE_CONEXAO_PADRAO_DISPARO];
+    if (padrao && mapaMensagensTemConteudo(padrao)) return padrao;
+  }
+  if (config?.mensagensPorProcesso && mapaMensagensTemConteudo(config.mensagensPorProcesso)) {
+    return config.mensagensPorProcesso;
+  }
+  return mapaMensagensVazio();
 }
 
 type ConfigSalva = {
@@ -297,6 +312,7 @@ export function ConfigDisparoWhatsappBotaoSheet({
   const [contasWhatsappConfig, setContasWhatsappConfig] = useState<ContaWhatsappConectada[]>([]);
   const [menuVariavelAberto, setMenuVariavelAberto] = useState(false);
   const menuVariavelRef = useRef<HTMLDivElement>(null);
+  const usuarioEditouMensagemRef = useRef(false);
   const [condominiosAtivos, setCondominiosAtivos] = useState<number[]>([]);
   const [conexoesPorCondominio, setConexoesPorCondominio] = useState<Record<string, string>>({});
 
@@ -335,6 +351,7 @@ export function ConfigDisparoWhatsappBotaoSheet({
 
     if (abrindoConfig) {
       setAba("mensagens");
+      usuarioEditouMensagemRef.current = false;
     }
     if (config) {
       setCondominiosAtivos([...config.condominiosAtivos]);
@@ -385,7 +402,9 @@ export function ConfigDisparoWhatsappBotaoSheet({
     }
     if (chaveConexaoEdicaoAnterior.current === chaveConexaoAtual) return;
     chaveConexaoEdicaoAnterior.current = chaveConexaoAtual;
-    setRascunhoMensagem(textoExibicaoProcesso(processoId, mapaSalvo));
+  if (!usuarioEditouMensagemRef.current) {
+      setRascunhoMensagem(textoExibicaoProcesso(processoId, mapaSalvo));
+    }
   }, [sheetConfigAberto, chaveConexaoAtual, processoId, mapaSalvo]);
 
   useEffect(() => {
@@ -411,7 +430,7 @@ export function ConfigDisparoWhatsappBotaoSheet({
       .then((lista) => {
         if (cancelado) return;
         const template = lista.find((item) => item.name === templateName);
-        if (template?.body.trim()) {
+        if (template?.body.trim() && !usuarioEditouMensagemRef.current) {
           setRascunhoMensagem(corpoMetaParaMensagemDisparo(template.body));
         }
       })
@@ -435,11 +454,20 @@ export function ConfigDisparoWhatsappBotaoSheet({
   const alteracaoCondominios =
     !conjuntosCondominiosIguais(condominiosAtivos, condominiosSalvos) ||
     !mapasConexoesIguais(conexoesPorCondominio, conexoesSalvas);
-  const temAlteracaoConfig = submeterMensagemParaMeta;
+  const temAlteracaoConfig =
+    textoMensagemAlterado ||
+    (textoProcessoAtual.trim() !== "" && statusPermiteEnvioMeta(mensagemStatusAtual));
   const temAlteracaoCondominios = alteracaoCondominios;
 
   function atualizarTextoProcesso(texto: string) {
+    usuarioEditouMensagemRef.current = true;
     setRascunhoMensagem(texto);
+  }
+
+  function conexaoEdicaoMensagemSalvar() {
+    if (conexaoEdicaoMensagem.trim()) return conexaoEdicaoMensagem.trim();
+    if (contasWhatsappConfig.length === 1) return contasWhatsappConfig[0].id;
+    return "";
   }
 
   const aplicarEdicaoTextarea = useCallback(
@@ -612,7 +640,7 @@ export function ConfigDisparoWhatsappBotaoSheet({
               };
               if (aba === "mensagens" && submeterMensagemParaMeta) {
                 payload.mensagem = textoProcessoAtual;
-                payload.conexaoEdicaoMensagem = conexaoEdicaoMensagem;
+                payload.conexaoEdicaoMensagem = conexaoEdicaoMensagemSalvar();
               }
               void onSalvar(payload)
                 .then(() => setSheetConfigAberto(false))
