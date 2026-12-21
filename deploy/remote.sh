@@ -66,9 +66,49 @@ Unit=cobranca-auto-deploy.service
 [Install]
 WantedBy=timers.target
 UNIT
+  tee /etc/systemd/system/cobranca-backup-banco.service > /dev/null <<UNIT
+[Unit]
+Description=Cobrança condominial — backup diário PostgreSQL (e-mail + Drive)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=cobranca
+Group=cobranca
+WorkingDirectory=${app_dir}
+EnvironmentFile=${app_dir}/.env
+Environment=TZ=America/Bahia
+ExecStart=${app_dir}/deploy/backup-banco.sh
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+
+  tee /etc/systemd/system/cobranca-backup-banco.timer > /dev/null <<UNIT
+[Unit]
+Description=Cobrança condominial — backup PostgreSQL todo dia às 19h (America/Bahia)
+
+[Timer]
+OnCalendar=*-*-* 19:00:00
+Timezone=America/Bahia
+Persistent=true
+AccuracySec=1min
+Unit=cobranca-backup-banco.service
+
+[Install]
+WantedBy=timers.target
+UNIT
+
   chmod 644 /etc/systemd/system/cobranca-app.service \
     /etc/systemd/system/cobranca-auto-deploy.service \
-    /etc/systemd/system/cobranca-auto-deploy.timer
+    /etc/systemd/system/cobranca-auto-deploy.timer \
+    /etc/systemd/system/cobranca-backup-banco.service \
+    /etc/systemd/system/cobranca-backup-banco.timer
+  chmod +x "${app_dir}/deploy/backup-banco.sh" 2>/dev/null || true
 }
 
 # --- bootstrap ---
@@ -718,6 +758,9 @@ if declare -f write_systemd_units >/dev/null 2>&1; then
   write_systemd_units
 fi
 
+chmod +x "${APP_DIR}/deploy/backup-banco.sh" 2>/dev/null || true
+systemctl enable --now cobranca-backup-banco.timer >/dev/null 2>&1 || true
+
 if [[ "$NEED_RESTART" -eq 1 ]]; then
   log_step "Reinicia serviço (única troca de processo)"
   systemctl daemon-reload || true
@@ -1024,7 +1067,11 @@ cmd_install_timer() {
   systemctl daemon-reload
   systemctl enable --now cobranca-auto-deploy.timer
   systemctl status cobranca-auto-deploy.timer --no-pager || true
+  chmod +x "${APP_DIR}/deploy/backup-banco.sh" 2>/dev/null || true
+  systemctl enable --now cobranca-backup-banco.timer
+  systemctl status cobranca-backup-banco.timer --no-pager || true
   echo "Auto-deploy instalado (timer a cada 2 min)."
+  echo "Backup PostgreSQL instalado (timer diário 19h America/Bahia)."
 }
 
 CMD="${1:-}"

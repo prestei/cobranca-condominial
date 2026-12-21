@@ -143,6 +143,9 @@
       "@/lib/auditoria/service": [
         "./src/server/services/audit/service"
       ],
+      "@/lib/backup/*": [
+        "./src/server/services/backup/*"
+      ],
       "@/lib/cargos/*": [
         "./src/server/services/roles/*"
       ],
