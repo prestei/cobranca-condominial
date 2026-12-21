@@ -68,8 +68,14 @@ Exemplo no **Termo de acordo extrajudicial e confissão de dívida**:
 | Entrada (item a) | `[VALOR_ENTRADA]` e `[VALOR_ENTRADA_EXTENSO]` |
 | Boleto honorários (item a) | `[ADVOGADO_CPF]`, `[VENCIMENTO_BOLETO_HONORARIOS]` |
 | Parcelas e valor (item b) | `[QTD_PARCELAS]`, `[QTD_PARCELAS_EXTENSO]`, `[VALOR_PARCELA]`, `[VALOR_PARCELA_EXTENSO]` |
-| Dia fixo das parcelas mensais (item b, ex. «todo o dia 20») | `dia [DIA_VENCIMENTO_PARCELAS]` |
+| Dia fixo das parcelas mensais (item b, ex. «todo dia 20») | `todo dia [DIA_VENCIMENTO_PARCELAS]` |
 | Período das competências na cláusula (ex. junho/2026 a setembro/2026) | `[PERIODO_DEBITOS]` |
+
+Frase sugerida do **item (b)** no modelo:
+
+`Mais [QTD_PARCELAS] ([QTD_PARCELAS_EXTENSO]) parcelas no valor de [VALOR_PARCELA] ([VALOR_PARCELA_EXTENSO]) CONDOMÍNIO CREDOR, a ser recebido por meio de boletos bancários, com o vencimento para todo dia [DIA_VENCIMENTO_PARCELAS] dos meses subsequentes.`
+
+(O valor numérico em negrito é aplicado pelo script após o preenchimento.)
 
 Cada marcador deve estar em **um único trecho contínuo** no Google Docs (sem quebrar formatação no meio do `[...]`), senão a substituição pode falhar.
 

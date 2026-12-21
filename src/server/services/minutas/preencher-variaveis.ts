@@ -142,7 +142,7 @@ function identificacaoUnidadeParaMinuta(unidade: { identificacao: string; bloco:
   return rotulo;
 }
 
-/** Dia do mês (1–31) para cláusula «todo o dia N dos meses subsequentes». */
+/** Dia do mês (1–31) para cláusula «todo dia N dos meses subsequentes» (item b). */
 function diaVencimentoParcelasMensal(primeiroVencimentoIso: string | undefined): string {
   const parte = primeiroVencimentoIso?.trim().split("T")[0] ?? "";
   const dia = parte.split("-")[2];

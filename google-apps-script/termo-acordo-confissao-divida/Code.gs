@@ -13,7 +13,7 @@
 
 var MENU_TITULO_ = "Termo de acordo e confissão da dívida";
 /** Identificador da lógica do anexo (mesclagem DocumentApp, sem batchUpdate de borda). */
-var SCRIPT_BUILD_MINUTA_ = "moeda-clausula-ab-negrito-2026-12-21";
+var SCRIPT_BUILD_MINUTA_ = "moeda-advogado-venc-2026-12-21";
 var DOC_MODELO_MINUTA_ID_ = "1gG6O_Z1FVy4hoC50hVZneqGBCpBSJ5OLZ11LOI1vMWo";
 
 function onOpen() {
@@ -576,6 +576,7 @@ function preencherDocumentoComPayload_(docId, payload) {
     metaAnexo = anexo.meta || null;
   }
   normalizarMoedaExibidaNoDocumento_(doc);
+  aplicarNormalizacaoAdvogadoItemADocumento_(doc, payload.variaveis);
   aplicarNegritoValoresClausulaPagamento_(doc);
   doc.saveAndClose();
   return { substituicoes: substituicoes, anexoInserido: anexoInserido, metaAnexo: metaAnexo };
@@ -599,7 +600,9 @@ function paresExemploParaMarcadoresPagamento_() {
     ["R$ 453,29", "[VALOR_ENTRADA]"],
     ["quatrocentos e cinquenta e três reais e vinte e nove centavos", "[VALOR_ENTRADA_EXTENSO]"],
     ["dia 20", "dia [DIA_VENCIMENTO_PARCELAS]"],
-    ["todo o dia 20", "todo o dia [DIA_VENCIMENTO_PARCELAS]"],
+    ["todo o dia 20", "todo dia [DIA_VENCIMENTO_PARCELAS]"],
+    ["todo dia 20", "todo dia [DIA_VENCIMENTO_PARCELAS]"],
+    ["todo dia 14", "todo dia [DIA_VENCIMENTO_PARCELAS]"],
   ];
 }
 
@@ -765,6 +768,7 @@ function pedidosLiteraisExemploAindaPresentes_(texto, variaveis) {
     if (marcador.indexOf("[QTD_PARCELAS]") >= 0) continue;
     var chave = mapaChave[marcador];
     var valor = chave ? valorPreenchimentoVariavel_(variaveis, chave) : "";
+    if (chave === "ADVOGADO_CPF") valor = valorSubstituicaoLiteralAdvogado_(exemplo, valor);
     if (!valor) continue;
     var variantes = buscasAlternativasTextoMoeda_(exemplo);
     for (var v = 0; v < variantes.length; v++) {
@@ -855,13 +859,8 @@ function aplicarSubstituicoesClausulaPagamentoRegex_(variaveis, doc) {
     if (vencHon) {
       total += substituirRegexNaSecao_(
         sec,
-        "(honorários advocatícios,[\\s\\S]{0,1200}?vencimento para o dia )\\d{2}/\\d{2}/\\d{4}",
-        sufixoAposGrupoReplaceText_(1, vencHon),
-      );
-      total += substituirRegexNaSecao_(
-        sec,
-        "(vencimento para o dia )\\d{2}/\\d{2}/\\d{4}\\.",
-        sufixoAposGrupoReplaceText_(1, vencHon + "."),
+        "vencimento para o dia \\d{2}/\\d{2}/\\d{4}",
+        "vencimento para o dia " + escaparSubstituicaoReplaceText_(vencHon),
       );
     }
     if (qtd && qtdEx && parcela && parcelaEx) {
@@ -880,11 +879,10 @@ function aplicarSubstituicoesClausulaPagamentoRegex_(variaveis, doc) {
       );
     }
     if (dia) {
-      total += substituirRegexNaSecao_(
-        sec,
-        "todo o dia \\d{1,2} dos meses subsequentes",
-        "todo o dia " + dia + " dos meses subsequentes",
-      );
+      var fraseDia = fraseTodoDiaMesesSubsequentes_(dia);
+      if (fraseDia) {
+        total += substituirRegexNaSecao_(sec, REGEX_TODO_DIA_MESES_SUBSEQUENTES_, fraseDia);
+      }
     }
   }
   return total;
@@ -917,7 +915,7 @@ function aplicarSubstituicoesClausulaPagamentoPorParagrafo_(variaveis, doc) {
   );
   var reCpf = /inscrito no CPF sob o n[º°oO.\s]*[\d.\-]+/i;
   var reVenc = /vencimento para o dia \d{2}\/\d{2}\/\d{4}/i;
-  var reDia = /todo o dia \d{1,2} dos meses subsequentes/i;
+  var reDia = /todo\s+o?\s+dia \d{1,2} dos meses subsequentes/i;
 
   var secoes = secoesSubstituicaoDocumento_(doc);
   var total = 0;
@@ -936,13 +934,14 @@ function aplicarSubstituicoesClausulaPagamentoPorParagrafo_(variaveis, doc) {
           novo = novo.replace(reCpf, "inscrito no CPF sob o nº " + cpf);
         }
         if (vencHon) novo = novo.replace(reVenc, "vencimento para o dia " + vencHon);
+        if (cpf) novo = normalizarAdvogadoItemA_(novo, cpf);
       }
       if (qtd && qtdEx && parcela && parcelaEx && /Mais \d+ .*parcelas (?:no valor de |de )/i.test(texto)) {
         novo = novo.replace(
           reMaisParcelas,
           "Mais " + qtd + " (" + qtdEx + ") parcelas " + fraseValorMinuta_(parcela, parcelaEx),
         );
-        if (dia) novo = novo.replace(reDia, "todo o dia " + dia + " dos meses subsequentes");
+        if (dia) novo = novo.replace(reDia, fraseTodoDiaMesesSubsequentes_(dia));
       }
       if (novo !== texto) {
         par.setText(novo);
@@ -968,6 +967,54 @@ function chaveVariavelMoedaMinuta_(chave) {
 function advogadoVariavelEhIdentificacaoCompleta_(texto) {
   var t = String(texto || "").trim();
   return t.indexOf("OAB") >= 0 || t.indexOf("CPF:") >= 0;
+}
+
+function cpfFormatadoDeIdentificacaoAdvogado_(texto) {
+  var m = String(texto || "").match(/(\d{3}\.\d{3}\.\d{3}-\d{2})/);
+  return m ? m[1] : "";
+}
+
+/**
+ * Evita trocar 005.625.515-22 pelo texto completo (repetição «… - CPF: …» em cascata).
+ */
+function valorSubstituicaoLiteralAdvogado_(exemplo, valorAdv) {
+  if (!valorAdv) return "";
+  if (!advogadoVariavelEhIdentificacaoCompleta_(valorAdv)) return valorAdv;
+  if (exemplo === "005.625.515-22" || /^[\d.\-]+$/.test(String(exemplo || "").trim())) {
+    return cpfFormatadoDeIdentificacaoAdvogado_(valorAdv) || exemplo;
+  }
+  return valorAdv;
+}
+
+/** Modelo legado: um único bloco «para o advogado … identificação». */
+function normalizarAdvogadoItemA_(texto, identificacao) {
+  if (!identificacao || !advogadoVariavelEhIdentificacaoCompleta_(identificacao)) return texto;
+  if (!/honorários advocatícios/i.test(texto) || !/para o advogado/i.test(texto)) return texto;
+  return texto.replace(
+    /para o advogado\s+[\s\S]*?(?=,\s*a ser recebido)/i,
+    "para o advogado " + identificacao,
+  );
+}
+
+function aplicarNormalizacaoAdvogadoItemADocumento_(doc, variaveis) {
+  if (!doc || !variaveis) return 0;
+  var id = valorPreenchimentoVariavel_(variaveis, "ADVOGADO_CPF");
+  if (!advogadoVariavelEhIdentificacaoCompleta_(id)) return 0;
+  var secoes = secoesSubstituicaoDocumento_(doc);
+  var total = 0;
+  for (var s = 0; s < secoes.length; s++) {
+    var pars = secoes[s].getParagraphs ? secoes[s].getParagraphs() : [];
+    for (var p = 0; p < pars.length; p++) {
+      var texto = pars[p].getText();
+      if (!texto) continue;
+      var novo = normalizarAdvogadoItemA_(texto, id);
+      if (novo !== texto) {
+        pars[p].setText(novo);
+        total++;
+      }
+    }
+  }
+  return total;
 }
 
 function valorPreenchimentoVariavel_(variaveis, chave) {
@@ -1171,6 +1218,7 @@ function aplicarSubstituicoesLiteraisExemplo_(variaveis, doc) {
       if (marcador.indexOf("[QTD_PARCELAS]") >= 0) continue;
       var chave = mapaChave[marcador];
       var valor = chave ? valorPreenchimentoVariavel_(variaveis, chave) : "";
+      if (chave === "ADVOGADO_CPF") valor = valorSubstituicaoLiteralAdvogado_(exemplo, valor);
       if (!valor) continue;
       total += substituirTextoLiteralNaSecao_(secoes[s], exemplo, valor);
     }
@@ -1244,6 +1292,7 @@ function aplicarSubstituicoesNoDocumento_(variaveis, doc) {
   total += aplicarSubstituicoesLiteraisExemplo_(variaveis, doc);
   total += aplicarSubstituicoesClausulaPagamentoRegex_(variaveis, doc);
   total += aplicarSubstituicoesClausulaPagamentoPorParagrafo_(variaveis, doc);
+  total += aplicarNormalizacaoAdvogadoItemADocumento_(doc, variaveis);
   return total;
 }
 
@@ -1251,16 +1300,17 @@ function escaparSubstituicaoReplaceText_(texto) {
   return String(texto).replace(/\$/g, "$$$$");
 }
 
-/** Padrão das cláusulas (a)/(b): R$ 1.151,56 (com espaço após R$). */
+/** Padrão das cláusulas (a)/(b): R$1.151,56 (sem espaço entre R$ e o valor). */
 function moedaMinutaCanonico_(valor) {
   var t = String(valor || "")
     .replace(/\u00a0/g, " ")
     .trim();
   if (!t) return "";
-  t = t.replace(/^R\$\s*R\$/i, "R$");
-  t = t.replace(/^R\$\$/i, "R$");
-  if (/^R\$\s+/.test(t)) return t.replace(/\s+/g, " ").trim();
-  if (/^R\$/i.test(t)) return ("R$ " + t.slice(2).trim()).replace(/\s+/g, " ").trim();
+  t = t.replace(/^R\$\s*R\$/gi, "R$");
+  t = t.replace(/^R\$\$/gi, "R$");
+  if (/^R\$/i.test(t)) {
+    return ("R$" + t.slice(2).replace(/^\s+/, "")).replace(/\s+/g, "").trim();
+  }
   return t;
 }
 
@@ -1277,6 +1327,15 @@ function fraseValorMinuta_(moeda, extenso) {
   if (!m || !ex) return "";
   return "no valor de " + m + " (" + ex + ")";
 }
+
+/** Item (b): «com o vencimento para todo dia N dos meses subsequentes». */
+function fraseTodoDiaMesesSubsequentes_(dia) {
+  var d = String(dia || "").trim();
+  if (!d) return "";
+  return "todo dia " + d + " dos meses subsequentes";
+}
+
+var REGEX_TODO_DIA_MESES_SUBSEQUENTES_ = "todo\\s+o?\\s+dia \\d{1,2} dos meses subsequentes";
 
 function substituicaoMoedaReplaceText_(valor) {
   return escaparSubstituicaoReplaceText_(moedaMinutaCanonico_(valor));
@@ -1295,9 +1354,9 @@ function normalizarMoedaExibidaNoDocumento_(doc) {
   for (var s = 0; s < secoes.length; s++) {
     var sec = secoes[s];
     if (typeof sec.replaceText !== "function") continue;
-    sec.replaceText("R\\$\\$[\\s\u00a0]*", "R$");
+    sec.replaceText("R\\$\\$+[\\s\u00a0]*", "R$");
     sec.replaceText("R\\$[\\s\u00a0]*R\\$", "R$");
-    sec.replaceText("R\\$[\\s\u00a0]+(\\d)", "R$$$$1");
+    sec.replaceText("R\\$[\\s\u00a0]+(\\d)", "R$$$1");
   }
 }
 

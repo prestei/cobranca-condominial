@@ -248,7 +248,7 @@ describe("marcadores", () => {
     });
     assert.equal(vars.QTD_PARCELAS, "16");
     assert.equal(vars.QTD_PARCELAS_EXTENSO, "dezesseis");
-    assert.equal(vars.VALOR_PARCELA, "R$ 141,65");
+    assert.equal(vars.VALOR_PARCELA, "R$141,65");
     assert.equal(
       vars.VALOR_PARCELA_EXTENSO,
       "cento e quarenta e um reais e sessenta e cinco centavos.",
