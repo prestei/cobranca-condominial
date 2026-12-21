@@ -75,6 +75,7 @@ type ConexaoContextValue = {
   recarregar: () => Promise<void>;
   conectar: () => Promise<void>;
   desconectar: (connectionId: string) => Promise<void>;
+  desconectandoId: string | null;
 };
 
 const ConexaoWhatsappContext = createContext<ConexaoContextValue | null>(null);
@@ -117,6 +118,7 @@ export function ConexaoWhatsappExternaProvider({
   const [carregando, setCarregando] = useState(true);
   const [payload, setPayload] = useState<ConexaoPayload | null>(null);
   const [conectando, setConectando] = useState(false);
+  const [desconectandoId, setDesconectandoId] = useState<string | null>(null);
   const [sdkPronto, setSdkPronto] = useState(false);
 
   const recarregar = useCallback(async () => {
@@ -168,7 +170,7 @@ export function ConexaoWhatsappExternaProvider({
 
   const desconectar = useCallback(
     async (connectionId: string) => {
-      setConectando(true);
+      setDesconectandoId(connectionId);
       try {
         const response = await fetch(`${API_CONEXAO}/desconectar`, {
           method: "POST",
@@ -190,7 +192,7 @@ export function ConexaoWhatsappExternaProvider({
           description: error instanceof Error ? error.message : "Não foi possível desconectar.",
         });
       } finally {
-        setConectando(false);
+        setDesconectandoId(null);
       }
     },
     [onConexaoAlterada, recarregar, toast],
@@ -223,6 +225,7 @@ export function ConexaoWhatsappExternaProvider({
       recarregar,
       conectar,
       desconectar,
+      desconectandoId,
     }),
     [
       carregando,
@@ -235,6 +238,7 @@ export function ConexaoWhatsappExternaProvider({
       recarregar,
       conectar,
       desconectar,
+      desconectandoId,
     ],
   );
 
@@ -251,6 +255,7 @@ export function ConexaoWhatsappExternaConteudo() {
     motivoConectarDesabilitado,
     setSdkPronto,
     desconectar,
+    desconectandoId,
   } = useConexaoWhatsappExterna();
 
   return (
@@ -316,10 +321,10 @@ export function ConexaoWhatsappExternaConteudo() {
                       type="button"
                       size="sm"
                       variant="outline"
-                      disabled={conectando}
+                      disabled={conectando || desconectandoId !== null}
                       onClick={() => void desconectar(conta.id)}
                     >
-                      {conectando ? (
+                      {desconectandoId === conta.id ? (
                         <Loader2 className="size-4 animate-spin" />
                       ) : (
                         <Link2Off className="size-4" />
@@ -349,7 +354,7 @@ type RodapeProps = {
 };
 
 export function ConexaoWhatsappExternaRodape({ onFechar, podeEditar }: RodapeProps) {
-  const { conectando, conectarAtivo, conectar } = useConexaoWhatsappExterna();
+  const { conectando, conectarAtivo, conectar, contas } = useConexaoWhatsappExterna();
 
   return (
     <SheetFooter>
@@ -363,7 +368,7 @@ export function ConexaoWhatsappExternaRodape({ onFechar, podeEditar }: RodapePro
         disabled={conectando || !conectarAtivo || !podeEditar}
       >
         {conectando ? <Loader2 className="size-4 animate-spin" /> : <Link2 className="size-4" />}
-        Conectar WhatsApp
+        {contas.length > 0 ? "Nova conexão" : "Conectar WhatsApp"}
       </Button>
     </SheetFooter>
   );
