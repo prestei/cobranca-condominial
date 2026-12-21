@@ -13,6 +13,7 @@ type Props = {
   rotuloDestino: string;
   disabled?: boolean;
   onSemTelefone?: () => void;
+  onRegistrarEnvio?: () => void | Promise<void>;
 };
 
 export function BotaoWhatsappManualDisparo({
@@ -21,6 +22,7 @@ export function BotaoWhatsappManualDisparo({
   rotuloDestino,
   disabled,
   onSemTelefone,
+  onRegistrarEnvio,
 }: Props) {
   const link = useMemo(() => {
     if (digitosTelefone(telefone).length < 10) return null;
@@ -42,6 +44,9 @@ export function BotaoWhatsappManualDisparo({
         className="inline-flex !size-9 shrink-0 cursor-pointer items-center justify-center rounded-md border-transparent bg-transparent p-0 text-primary-container hover:bg-surface-subtle hover:text-brass focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
         title={titulo}
         aria-label={aria}
+        onClick={() => {
+          void onRegistrarEnvio?.();
+        }}
       >
         <Icon icon={MessageCircle} size="sm" className="text-[#25D366]" aria-hidden />
       </a>

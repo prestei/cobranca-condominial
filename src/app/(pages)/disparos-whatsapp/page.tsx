@@ -541,6 +541,7 @@ export default function DisparosWhatsappPage() {
   const [condominiosAbertos, setCondominiosAbertos] = useState<Set<string>>(() => new Set());
   const [visao, setVisao] = useState<DisparoWhatsappVisaoId>("fila");
   const [historicoVersao, setHistoricoVersao] = useState(0);
+  const envioManualEmAndamentoRef = useRef<Set<number>>(new Set());
   const [corpoEditorMetaPorChaveConexao, setCorpoEditorMetaPorChaveConexao] = useState<
     Record<string, Record<string, string>>
   >({});
@@ -993,6 +994,42 @@ export default function DisparosWhatsappPage() {
       });
     } finally {
       setSalvandoAlteracoes(false);
+    }
+  }
+
+  async function registrarEnvioManual(item: ItemDisparo) {
+    if (!podeEditar) return;
+    if (envioManualEmAndamentoRef.current.has(item.id)) return;
+    envioManualEmAndamentoRef.current.add(item.id);
+    try {
+      const response = await fetch("/api/integracao-whatsapp/disparos/envio-manual", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: item.id,
+          telefone: telefoneExibido(item),
+        }),
+      });
+      const data = (await response.json()) as PainelDisparo & { error?: string };
+      if (!response.ok) throw new Error(data.error ?? "Falha ao registrar o envio manual.");
+      setPainel(data);
+      setHistoricoVersao((atual) => atual + 1);
+      setRascunhosTelefone((atual) => {
+        if (!(item.id in atual)) return atual;
+        const proximo = { ...atual };
+        delete proximo[item.id];
+        return proximo;
+      });
+    } catch (error) {
+      toast({
+        variant: "error",
+        title: "Envio manual",
+        description:
+          error instanceof Error ? error.message : "WhatsApp aberto, mas o registro na fila falhou.",
+      });
+    } finally {
+      envioManualEmAndamentoRef.current.delete(item.id);
     }
   }
 
@@ -1450,6 +1487,9 @@ export default function DisparosWhatsappPage() {
                                       mensagem={mensagemWhatsappManual}
                                       rotuloDestino={unidade}
                                       disabled={!mensagemWhatsappManual.trim()}
+                                      onRegistrarEnvio={
+                                        podeEditar ? () => registrarEnvioManual(item) : undefined
+                                      }
                                       onSemTelefone={() => {
                                         toast({
                                           variant: "error",

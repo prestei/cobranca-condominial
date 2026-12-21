@@ -8,7 +8,7 @@ export async function GET() {
   if (denied) return denied;
 
   try {
-    const painel = await obterPainelDisparoWhatsapp();
+    const painel = await obterPainelDisparoWhatsapp({ usuarioId: session.userId });
     return Response.json(painel);
   } catch (error) {
     console.error("[whatsapp-disparo] GET painel:", error);

@@ -11,6 +11,9 @@ export async function POST() {
   if (denied) return denied;
 
   const sync = await executarManutencaoDisparoWhatsapp();
-  const painel = await obterPainelDisparoWhatsapp({ agendarManutencao: false });
+  const painel = await obterPainelDisparoWhatsapp({
+    agendarManutencao: false,
+    usuarioId: session.userId,
+  });
   return Response.json({ sync, ...painel });
 }
