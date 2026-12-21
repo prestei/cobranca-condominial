@@ -190,6 +190,60 @@ describe("disparo-whatsapp envio manual", () => {
       /Rascunho para 101/,
     );
   });
+
+  it("prefere mensagem da conta real quando __default__ ainda tem texto legado", async () => {
+    const { mensagemTemplateAtualDisparoParaCondominio } = await import(
+      "@/shared/lib/mensagem-disparo-whatsapp-manual"
+    );
+    const processo = "cobranca_prazo";
+    const legado =
+      "Ela se refere a [taxas condominiais / parcelas de acordo / taxas condominiais e parcelas de acordo] dos meses de [MÊS/ANO].";
+    const config = {
+      mensagensPorConexao: {
+        __default__: {
+          [processo]: {
+            mensagem: `Texto antigo. ${legado}`,
+            templateName: "legado",
+            mensagemStatus: "aprovada" as const,
+          },
+        },
+        "conn-unica": {
+          [processo]: {
+            mensagem: "Olá, [SAUDAÇÃO]! Unidade [UNIDADE] sem parágrafo legado.",
+            templateName: "cobranca_atual",
+            mensagemStatus: "rascunho" as const,
+          },
+        },
+      },
+    };
+    const texto = mensagemTemplateAtualDisparoParaCondominio(config, 99);
+    assert.match(texto, /sem parágrafo legado/);
+    assert.doesNotMatch(texto, /taxas condominiais \/ parcelas de acordo/);
+  });
+
+  it("usa corpo Meta quando só há templateName salvo", async () => {
+    const { mensagemTemplateAtualDisparoParaCondominio } = await import(
+      "@/shared/lib/mensagem-disparo-whatsapp-manual"
+    );
+    const processo = "cobranca_prazo";
+    const config = {
+      mensagensPorConexao: {
+        "conn-a": {
+          [processo]: {
+            mensagem: "",
+            templateName: "cobranca_curta",
+            mensagemStatus: "aprovada" as const,
+          },
+        },
+      },
+    };
+    const texto = mensagemTemplateAtualDisparoParaCondominio(config, 1, {
+      corpoEditorPorTemplateName: {
+        cobranca_curta: "Versão curta [UNIDADE] — sem trecho legado.",
+      },
+    });
+    assert.equal(texto, "Versão curta [UNIDADE] — sem trecho legado.");
+  });
 });
 
 describe("disparo-whatsapp conversão de variáveis no texto", () => {

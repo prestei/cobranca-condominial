@@ -49,7 +49,14 @@ import { useToast } from "@/components/ui/toast";
 import { useAuth } from "@/context/auth-context";
 import { usePermissao } from "@/hooks/use-permissao";
 import { BotaoWhatsappManualDisparo } from "@/components/integracao-whatsapp-externa/botao-whatsapp-manual-disparo";
-import { montarTextoWhatsappManualDisparoItem } from "@/shared/lib/mensagem-disparo-whatsapp-manual";
+import {
+  chaveConexaoDisparoWhatsapp,
+  chavesConexaoDisparoWhatsappNaConfig,
+  connectionIdParaCondominioDisparo,
+  connectionIdQueryTemplatesApi,
+  montarTextoWhatsappManualDisparoItem,
+} from "@/shared/lib/mensagem-disparo-whatsapp-manual";
+import { corpoMetaParaMensagemDisparo } from "@/shared/constants/disparo-whatsapp-mensagem";
 import { digitosTelefone, formatarTelefone } from "@/lib/telefone";
 import { Skeleton, SkeletonDisparoWhatsapp } from "@/components/ui/skeleton";
 import {
@@ -534,6 +541,9 @@ export default function DisparosWhatsappPage() {
   const [condominiosAbertos, setCondominiosAbertos] = useState<Set<string>>(() => new Set());
   const [visao, setVisao] = useState<DisparoWhatsappVisaoId>("fila");
   const [historicoVersao, setHistoricoVersao] = useState(0);
+  const [corpoEditorMetaPorChaveConexao, setCorpoEditorMetaPorChaveConexao] = useState<
+    Record<string, Record<string, string>>
+  >({});
 
   const envioEmAndamento = painel?.lote?.status === "enviando";
   const itens = useMemo(
@@ -560,6 +570,53 @@ export default function DisparosWhatsappPage() {
         : null,
     [painel],
   );
+
+  const corpoEditorMetaParaCondominio = useCallback(
+    (condominioId: number) => {
+      if (!painel) return {};
+      const connectionId = connectionIdParaCondominioDisparo(painel.config, condominioId);
+      const chave = chaveConexaoDisparoWhatsapp(connectionId);
+      return corpoEditorMetaPorChaveConexao[chave] ?? {};
+    },
+    [painel, corpoEditorMetaPorChaveConexao],
+  );
+
+  useEffect(() => {
+    if (!painel?.integracaoConfigurada) {
+      setCorpoEditorMetaPorChaveConexao({});
+      return;
+    }
+    const chaves = chavesConexaoDisparoWhatsappNaConfig(painel.config);
+    let cancelado = false;
+    void (async () => {
+      const acumulado: Record<string, Record<string, string>> = {};
+      for (const chave of chaves) {
+        const connectionQuery = connectionIdQueryTemplatesApi(chave);
+        const url = connectionQuery
+          ? `/api/integracao-whatsapp/templates?connectionId=${encodeURIComponent(connectionQuery)}`
+          : "/api/integracao-whatsapp/templates";
+        try {
+          const response = await fetch(url, { credentials: "same-origin" });
+          if (!response.ok) continue;
+          const data = (await response.json()) as {
+            templates?: Array<{ name: string; body: string }>;
+          };
+          for (const template of data.templates ?? []) {
+            const body = template.body?.trim();
+            if (!body) continue;
+            acumulado[chave] ??= {};
+            acumulado[chave][template.name] = corpoMetaParaMensagemDisparo(body);
+          }
+        } catch {
+          /* ignora — envio manual ainda usa texto salvo */
+        }
+      }
+      if (!cancelado) setCorpoEditorMetaPorChaveConexao(acumulado);
+    })();
+    return () => {
+      cancelado = true;
+    };
+  }, [painel]);
 
   useEffect(() => {
     if (!chavesCondominios) {
@@ -1237,6 +1294,9 @@ export default function DisparosWhatsappPage() {
                               ? montarTextoWhatsappManualDisparoItem({
                                   config: painel.config,
                                   condominioId: item.condominioId,
+                                  corpoEditorPorTemplateName: corpoEditorMetaParaCondominio(
+                                    item.condominioId,
+                                  ),
                                   variaveisTemplate: item.variaveisTemplate,
                                   nomeColaborador: primeiroNomeColaborador,
                                   overrides: {
