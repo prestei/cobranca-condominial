@@ -148,13 +148,30 @@ function textoEditorDisparoPersistido(mensagem?: string) {
   return bruto;
 }
 
+const MARCADOR_TIPO_LANCAMENTO_LEGADO =
+  "[taxas condominiais / parcelas de acordo / taxas condominiais e parcelas de acordo]";
+
+/** Parágrafo antigo do modelo de cobrança, já removido do template em Configuração. */
+export function mensagemDisparoTemParagrafoLancamentoObsoleto(texto: string) {
+  const bruto = texto.trim();
+  if (!bruto) return false;
+  if (bruto.includes(MARCADOR_TIPO_LANCAMENTO_LEGADO)) return true;
+  return /Ela se refere a .+ dos meses de /i.test(bruto);
+}
+
+function textoPersistidoUtilDisparo(mensagem?: string) {
+  const salva = textoEditorDisparoPersistido(mensagem);
+  if (!salva || mensagemDisparoTemParagrafoLancamentoObsoleto(salva)) return "";
+  return salva;
+}
+
 /** Igual à aba Mensagens (`textoExibicaoProcesso`). */
 export function textoExibicaoMensagemDisparoProcesso(
   processoId: string,
   mapa: Record<string, MensagemDisparoPersistida>,
 ): string {
-  const salva = (mapa[processoId]?.mensagem ?? "").trim();
-  if (salva) return textoEditorDisparoPersistido(salva);
+  const salva = textoPersistidoUtilDisparo(mapa[processoId]?.mensagem);
+  if (salva) return salva;
   return mensagemModeloExibicaoDisparo(processoId).trim() || MENSAGENS_MODELO_POR_PROCESSO_DISPARO[processoId]?.trim() || "";
 }
 
@@ -171,24 +188,22 @@ export function textoMensagemDisparoFilaCondominio(
   const chave = chaveConexaoDisparoWhatsapp(connectionId);
   const mapa = mapaMensagensConexao(config, chave);
   const row = mapa[processoId];
-  const salva = row?.mensagem?.trim() ?? "";
-
-  if (salva) return textoEditorDisparoPersistido(salva);
-
   const templateName = row?.templateName?.trim();
   const doMeta = templateName ? opcoes?.corpoEditorPorTemplateName?.[templateName]?.trim() : "";
+  const salva = textoPersistidoUtilDisparo(row?.mensagem);
+  if (doMeta && (!salva || mensagemDisparoTemParagrafoLancamentoObsoleto(row?.mensagem ?? ""))) {
+    return doMeta;
+  }
+  if (salva) return salva;
   if (doMeta) return doMeta;
 
   const resolvida = obterMensagemDisparoResolvidaCliente(config, connectionId, processoId);
-  const textoResolvido = textoEditorDisparoPersistido(resolvida?.mensagem);
-  if (textoResolvido) return textoResolvido;
-
   const nomeMeta = resolvida?.templateName?.trim();
   const doMetaResolvido = nomeMeta ? opcoes?.corpoEditorPorTemplateName?.[nomeMeta]?.trim() : "";
+  const textoResolvido = textoPersistidoUtilDisparo(resolvida?.mensagem);
+  if (doMetaResolvido && !textoResolvido) return doMetaResolvido;
+  if (textoResolvido) return textoResolvido;
   if (doMetaResolvido) return doMetaResolvido;
-
-  const vinculadoMeta = Boolean(templateName || nomeMeta);
-  if (vinculadoMeta) return "";
 
   return textoExibicaoMensagemDisparoProcesso(processoId, mapa);
 }

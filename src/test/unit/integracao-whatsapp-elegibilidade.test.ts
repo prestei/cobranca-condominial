@@ -244,6 +244,38 @@ describe("disparo-whatsapp envio manual", () => {
     });
     assert.equal(texto, "Versão curta [UNIDADE] — sem trecho legado.");
   });
+
+  it("ignora parágrafo de lançamento obsoleto e usa o modelo atual", async () => {
+    const { mensagemTemplateAtualDisparoParaCondominio, montarTextoWhatsappManualDisparoItem } =
+      await import("@/shared/lib/mensagem-disparo-whatsapp-manual");
+    const processo = "cobranca_prazo";
+    const config = {
+      mensagensPorConexao: {
+        __default__: {
+          [processo]: {
+            mensagem:
+              "Olá, [SAUDAÇÃO]\n\nEstou entrando em contato sobre a unidade [UNIDADE]. Consultamos o sistema do condomínio e encontramos uma pendência financeira com mais de 60 dias de atraso. Ela se refere a [TIPO DE LANÇAMENTO] dos meses de [MÊS/ANO].\n\nSe esses valores já foram pagos, é só nos enviar os comprovantes.",
+            templateName: "cobranca_prazo",
+            mensagemStatus: "aprovada" as const,
+          },
+        },
+      },
+    };
+    const texto = mensagemTemplateAtualDisparoParaCondominio(config, 1);
+    assert.doesNotMatch(texto, /Ela se refere a/);
+    assert.match(texto, /pendência financeira com mais de 60 dias/);
+    const enviado = montarTextoWhatsappManualDisparoItem({
+      config,
+      condominioId: 1,
+      variaveisTemplate: {
+        tipo_lancamento: "07/2026",
+        mes_ano_vencimento: "07/2026",
+        unidade: "007",
+      },
+    });
+    assert.doesNotMatch(enviado, /Ela se refere a/);
+    assert.doesNotMatch(enviado, /07\/2026 dos meses de 07\/2026/);
+  });
 });
 
 describe("disparo-whatsapp conversão de variáveis no texto", () => {
@@ -308,7 +340,7 @@ describe("disparo-whatsapp conversão de variáveis no texto", () => {
     const max = unicos.at(-1) ?? 0;
     assert.equal(unicos.length, max);
     assert.ok(max <= ordemUsada.length);
-    assert.ok(ordemUsada.length >= 5);
+    assert.ok(ordemUsada.length >= 4);
   });
 
   it("traduz status de template Meta para rótulo na lista", () => {
@@ -324,7 +356,7 @@ describe("disparo-whatsapp conversão de variáveis no texto", () => {
     const { corpo, ordemUsada } = prepararCorpoMetaDisparo(MENSAGEM_MODELO_DISPARO_COBRANCA_PRAZO);
     const inferida = ordemVariaveisParaCorpoMetaAprovado(corpo);
     assert.deepEqual(inferida, ordemUsada);
-    assert.equal(inferida.length, 6);
+    assert.equal(inferida.length, 4);
   });
 });
 

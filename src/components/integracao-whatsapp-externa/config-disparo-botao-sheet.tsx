@@ -65,6 +65,10 @@ import {
   VARIAVEIS_INSERCAO_TEMPLATE_DISPARO_WHATSAPP,
   type MensagemStatusDisparoWhatsapp,
 } from "@/shared/constants/disparo-whatsapp-mensagem";
+import {
+  mensagemDisparoTemParagrafoLancamentoObsoleto,
+  textoExibicaoMensagemDisparoProcesso,
+} from "@/shared/lib/disparo-whatsapp-mensagem-resolucao";
 
 export type MensagemDisparoSalva = {
   mensagem: string;
@@ -162,17 +166,8 @@ function rotuloContaWhatsapp(conta: {
   return telefone ? `${nome} · ${telefone}` : nome;
 }
 
-function mensagemPersistida(processoId: string, mapa: Record<string, MensagemDisparoSalva>) {
-  return mapa[processoId]?.mensagem ?? "";
-}
-
 function textoExibicaoProcesso(processoId: string, mapa: Record<string, MensagemDisparoSalva>) {
-  const salva = mensagemPersistida(processoId, mapa).trim();
-  if (salva) {
-    if (/\{\{\d+\}\}/.test(salva)) return corpoMetaParaMensagemDisparo(salva);
-    return salva;
-  }
-  return mensagemModeloExibicaoDisparo(processoId);
+  return textoExibicaoMensagemDisparoProcesso(processoId, mapa);
 }
 
 function textoSalvoParaComparacao(processoId: string, mapa: Record<string, MensagemDisparoSalva>) {
@@ -410,7 +405,8 @@ export function ConfigDisparoWhatsappBotaoSheet({
   useEffect(() => {
     if (!sheetConfigAberto) return;
     const salva = mapaSalvo[processoId];
-    if (salva.mensagem.trim()) return;
+    const mensagemSalva = salva.mensagem.trim();
+    if (mensagemSalva && !mensagemDisparoTemParagrafoLancamentoObsoleto(mensagemSalva)) return;
     const templateName = salva.templateName.trim();
     if (!templateName) return;
 

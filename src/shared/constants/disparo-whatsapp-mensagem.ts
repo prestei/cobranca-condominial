@@ -89,7 +89,7 @@ export const MENSAGEM_MODELO_DISPARO_COBRANCA_PRAZO = `Olá, [SAUDAÇÃO]
 
 Aqui é [NOME DO COLABORADOR], do Daniel Jorge Advocacia, escritório responsável pelo jurídico do Condomínio [NOME DO CONDOMÍNIO].
 
-Estou entrando em contato sobre a unidade [UNIDADE]. Consultamos o sistema do condomínio e encontramos uma pendência financeira com mais de 60 dias de atraso. Ela se refere a [TIPO DE LANÇAMENTO] dos meses de [MÊS/ANO].
+Estou entrando em contato sobre a unidade [UNIDADE]. Consultamos o sistema do condomínio e encontramos uma pendência financeira com mais de 60 dias de atraso.
 
 Se esses valores já foram pagos, é só nos enviar os comprovantes por aqui. Vamos encaminhar para administradora conferir e, se estiver tudo certo, realizar a baixa no sistema. Se ainda estiverem em aberto, podemos conversar sobre a melhor forma de regularizar a situação.
 
