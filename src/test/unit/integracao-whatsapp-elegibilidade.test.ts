@@ -276,6 +276,40 @@ describe("disparo-whatsapp envio manual", () => {
     assert.doesNotMatch(enviado, /Ela se refere a/);
     assert.doesNotMatch(enviado, /07\/2026 dos meses de 07\/2026/);
   });
+
+  it("preserva parágrafos do template no texto e no link wa.me", async () => {
+    const { montarTextoWhatsappManualDisparoItem } = await import(
+      "@/shared/lib/mensagem-disparo-whatsapp-manual"
+    );
+    const { hrefWhatsApp } = await import("@/shared/lib/contato-responsavel");
+    const processo = "cobranca_prazo";
+    const config = {
+      mensagensPorConexao: {
+        "conn-a": {
+          [processo]: {
+            mensagem: MENSAGEM_MODELO_DISPARO_COBRANCA_PRAZO,
+            templateName: "cobranca",
+            mensagemStatus: "aprovada" as const,
+          },
+        },
+      },
+    };
+    const enviado = montarTextoWhatsappManualDisparoItem({
+      config,
+      condominioId: 1,
+      variaveisTemplate: {
+        saudacao: "boa tarde",
+        unidade: "007",
+        condominio: "CONDOMINIO MORADAS CLUB AZALEIAS",
+      },
+      nomeColaborador: "Prestei",
+    });
+    assert.match(enviado, /Olá, boa tarde\n\nAqui é Prestei/);
+    assert.match(enviado, /atraso\.\n\nSe esses valores já foram pagos/);
+    const link = hrefWhatsApp("71988887777", enviado);
+    assert.match(link ?? "", /%0D%0A%0D%0A/);
+    assert.doesNotMatch(decodeURIComponent(new URL(link ?? "https://wa.me/x").searchParams.get("text") ?? ""), /boa tarde Aqui é/);
+  });
 });
 
 describe("disparo-whatsapp conversão de variáveis no texto", () => {
@@ -324,6 +358,11 @@ describe("disparo-whatsapp conversão de variáveis no texto", () => {
     assert.match(texto, /202/);
     assert.match(texto, /Alpha Residence/);
     assert.match(texto, /11\/2025/);
+  });
+
+  it("converte \\n literal do corpo Meta em quebra real", () => {
+    const editor = corpoMetaParaMensagemDisparo("Olá, {{1}}\\n\\nUnidade {{2}}.");
+    assert.match(editor, /Olá, \[SAUDAÇÃO\]\n\nUnidade \[NOME DO COLABORADOR\]\./);
   });
 
   it("reverte parâmetros Meta para marcadores do editor", () => {

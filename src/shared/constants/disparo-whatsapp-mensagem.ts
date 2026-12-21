@@ -296,7 +296,12 @@ export function corpoMetaParaMensagemDisparo(
   texto: string,
   ordem: readonly string[] = ORDEM_VARIAVEIS_DISPARO_WHATSAPP,
 ): string {
-  let resultado = texto;
+  let resultado = texto
+    .replace(/\\r\\n/g, "\n")
+    .replace(/\\n/g, "\n")
+    .replace(/\r\n/g, "\n")
+    .replace(/\r/g, "\n")
+    .replace(/<br\s*\/?>/gi, "\n");
   for (let indice = 0; indice < ordem.length; indice++) {
     const chave = ordem[indice] as (typeof ORDEM_VARIAVEIS_DISPARO_WHATSAPP)[number];
     const marcador = TOKEN_EDITOR_VARIAVEL_DISPARO_WHATSAPP[chave];
@@ -413,7 +418,12 @@ export function textoMensagemDisparoWhatsappComVariaveis(
     nome_atendente: nomeAtendente,
   };
 
-  let resultado = texto;
+  let resultado = texto
+    .replace(/\\r\\n/g, "\n")
+    .replace(/\\n/g, "\n")
+    .replace(/\r\n/g, "\n")
+    .replace(/\r/g, "\n")
+    .replace(/<br\s*\/?>/gi, "\n");
   for (const chave of ORDEM_VARIAVEIS_DISPARO_WHATSAPP) {
     const marcador = TOKEN_EDITOR_VARIAVEL_DISPARO_WHATSAPP[chave];
     const valor = (vars[chave] ?? "").trim();
