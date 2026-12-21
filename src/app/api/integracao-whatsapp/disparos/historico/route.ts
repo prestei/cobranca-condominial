@@ -1,6 +1,8 @@
 import { isErrorResponse, requirePermissao, requireSession } from "@/lib/api/require-auth";
 import { listarHistoricoEnvioDisparoWhatsapp } from "@/lib/integracao-whatsapp/servico-disparo";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(request: Request) {
   const session = await requireSession();
   if (isErrorResponse(session)) return session;
@@ -12,7 +14,7 @@ export async function GET(request: Request) {
   const limit = Number.isFinite(limitRaw) && limitRaw > 0 ? limitRaw : undefined;
 
   try {
-    const itens = await listarHistoricoEnvioDisparoWhatsapp(limit);
+    const itens = await listarHistoricoEnvioDisparoWhatsapp(limit, session.userId);
     return Response.json({ itens });
   } catch (error) {
     console.error("[whatsapp-disparo] GET historico:", error);

@@ -24,6 +24,7 @@ import {
   type AnexoComposicaoDebitos,
 } from "@/lib/minutas/composicao-anexo-debitos";
 import { aplicarAnexoComposicaoNoDocx } from "@/lib/minutas/docx-anexo-injetar";
+import { converterDocxParaPdfLocal } from "@/lib/minutas/docx-para-pdf-local";
 import { listProposalDebtLinksByProposal } from "@/lib/db/repositories/negotiation-proposal-debt-repository";
 import {
   aplicarComplementoCadastroMinuta,
@@ -866,6 +867,7 @@ async function entregarMinutaComAnexoCorrigido(
     };
   }
 
+  const nomePdf = nomeArquivoMinuta(propostaId, "pdf", nomeBase);
   try {
     const json = await postMinutaGoogleScript({
       modo: "importarDocx",
@@ -875,26 +877,37 @@ async function entregarMinutaComAnexoCorrigido(
       linhasAnexoEsperadas: anexo.linhas.length,
     });
     const exportUrl = json.exportUrlPdf?.trim();
-    if (!exportUrl) {
-      throw new Error("Sem URL de PDF.");
+    if (exportUrl) {
+      const pdfResponse = await fetch(exportUrl, {
+        method: "GET",
+        redirect: "follow",
+        signal: AbortSignal.timeout(120_000),
+      });
+      if (pdfResponse.ok) {
+        const pdf = await pdfResponse.arrayBuffer();
+        if (pdf.byteLength >= 100) {
+          return {
+            bytes: pdf,
+            nomeArquivo: nomeArquivoMinuta(propostaId, "pdf", json.fileName ?? nomeBase),
+            contentType: MIME_MINUTA.pdf,
+          };
+        }
+      }
     }
-    const pdfResponse = await fetch(exportUrl, {
-      method: "GET",
-      redirect: "follow",
-      signal: AbortSignal.timeout(120_000),
-    });
-    if (!pdfResponse.ok) {
-      throw new Error("Falha ao exportar PDF.");
-    }
-    const pdf = await pdfResponse.arrayBuffer();
+  } catch {
+    // Tenta conversão local (LibreOffice) abaixo.
+  }
+
+  try {
+    const pdf = await converterDocxParaPdfLocal(docxCorrigido);
     return {
       bytes: pdf,
-      nomeArquivo: nomeArquivoMinuta(propostaId, "pdf", json.fileName ?? nomeBase),
+      nomeArquivo: nomePdf,
       contentType: MIME_MINUTA.pdf,
     };
   } catch {
     throw new MinutaServiceError(
-      "Não foi possível gerar o PDF com o Anexo corrigido. Use DOCX ou peça ao administrador para reimplantar o Apps Script (App da Web ativo e Drive API v2).",
+      "Não foi possível gerar o PDF com o Anexo corrigido. Use DOCX, instale o LibreOffice no servidor (soffice) ou reimplante o Code.gs do repositório no Apps Script (modo importarDocx e Drive API v2 ou v3).",
       502,
     );
   }

@@ -47,3 +47,9 @@ export type FilaCobrancaFiltros = {
   sort?: FilaOrdenacaoCampo;
   order?: "asc" | "desc";
 };
+
+/** Fila lateral do atendente/advogado: quem teve contato mais recente (disparo ou palitagem) sobe. */
+export const FILA_OPERACAO_ORDENACAO_PADRAO = {
+  sort: "ultimoAtendimento",
+  order: "desc",
+} as const satisfies Pick<FilaCobrancaFiltros, "sort" | "order">;

@@ -11,7 +11,7 @@ export async function POST(request: Request) {
   const denied = await requirePermissao(session, "disparos_whatsapp", "editar");
   if (denied) return denied;
 
-  let body: { id?: number; telefone?: string };
+  let body: { id?: number; telefone?: string; confirmado?: boolean };
   try {
     body = (await request.json()) as typeof body;
   } catch {
@@ -23,6 +23,7 @@ export async function POST(request: Request) {
     const painel = await registrarEnvioManualDisparoWhatsapp(itemId, {
       telefone: typeof body.telefone === "string" ? body.telefone : undefined,
       usuarioId: session.userId,
+      confirmado: body.confirmado === true,
       meta: requestMeta(request),
     });
     return Response.json(painel);
