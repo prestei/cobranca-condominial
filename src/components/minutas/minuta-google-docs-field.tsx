@@ -110,7 +110,7 @@ export function MinutaGoogleDocsField({
   if (modoManual) {
     return (
       <>
-        <FormField label="Link ou ID do Google Docs" htmlFor={`${idPrefix}-google-manual`} required={required}>
+        <FormField label="Link ou ID do documento" htmlFor={`${idPrefix}-google-manual`} required={required}>
           <Input
             id={`${idPrefix}-google-manual`}
             icon={Link2}
@@ -125,7 +125,7 @@ export function MinutaGoogleDocsField({
           className="text-body-sm text-primary underline-offset-2 hover:underline"
           onClick={() => setModoManual(false)}
         >
-          Escolher na lista do Google Drive
+          Escolher na lista dos Docs do Google
         </button>
       </>
     );
@@ -133,7 +133,7 @@ export function MinutaGoogleDocsField({
 
   return (
     <>
-      <FormField label="Buscar no Google Drive" htmlFor={buscaId}>
+      <FormField label="Buscar documento" htmlFor={buscaId}>
         <Input
           id={buscaId}
           icon={Search}
@@ -143,7 +143,7 @@ export function MinutaGoogleDocsField({
           autoComplete="off"
         />
       </FormField>
-      <FormField label="Documento no Google Docs" htmlFor={`${idPrefix}-google`} required={required}>
+      <FormField label="Documento" htmlFor={`${idPrefix}-google`} required={required}>
         <div className="flex flex-col gap-sm">
           <Select
             id={`${idPrefix}-google`}
@@ -174,7 +174,7 @@ export function MinutaGoogleDocsField({
       </FormField>
       {erroLista ?
         <SheetHelpText>{erroLista} Você pode colar o link manualmente abaixo.</SheetHelpText>
-      :     <SheetHelpText>Lista os Google Docs da conta do escritório (Drive do Apps Script).</SheetHelpText>}
+      :     <SheetHelpText>Lista os Docs do Google da conta do escritório.</SheetHelpText>}
       <button
         type="button"
         className="text-body-sm text-primary underline-offset-2 hover:underline"

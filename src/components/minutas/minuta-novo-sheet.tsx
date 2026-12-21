@@ -77,7 +77,7 @@ export function MinutaNovoSheet({ open, onOpenChange, onSaved }: MinutaNovoSheet
       if (!res.ok) throw new Error(data.error ?? "Não foi possível salvar.");
       toast({
         title: "Modelo cadastrado",
-        description: "O termo é editado diretamente no Google Docs.",
+        description: "O termo é editado diretamente nos Docs do Google.",
       });
       onOpenChange(false);
       onSaved?.();
@@ -105,10 +105,10 @@ export function MinutaNovoSheet({ open, onOpenChange, onSaved }: MinutaNovoSheet
                 <SheetTitle id={titleId}>Novo modelo</SheetTitle>
                 <SheetDescription
                   id={descId}
-                  title="Escolha o documento no Google Drive da conta do escritório. O texto do termo é editado somente no Google Docs."
+                  title="Escolha o documento nos Docs do Google da conta do escritório. O texto do termo é editado somente no próprio documento."
                 >
-                  Escolha o documento no Google Drive da conta do escritório. O texto do termo é editado somente no
-                  Google Docs.
+                  Escolha o documento nos Docs do Google da conta do escritório. O texto do termo é editado somente no
+                  próprio documento.
                 </SheetDescription>
               </SheetHeaderText>
             </SheetHeaderLead>

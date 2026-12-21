@@ -96,14 +96,14 @@ const USERS = [
 
 /** Modelo oficial do escritório (Google Docs). */
 const MINUTA_PADRAO_LINK_GOOGLE_DOCS =
-  "https://docs.google.com/document/d/1gG6O_Z1FVy4hoC50hVZneqGBCpBSJ5OLZ11LOI1vMWo/edit?tab=t.0#heading=h.29x31zblnvd1";
+  "https://docs.google.com/document/d/1WGNvfWvoK_hcJEnBDirHDbEXhEzzBS55fADYC8kNANE/edit";
 
 /**
  * URL do Aplicativo da Web (Apps Script `doPost`).
  * Deve ser a mesma de `MINUTA_GOOGLE_SCRIPT_WEB_APP_URL` no `.env` / VPS / secrets do deploy.
  */
 const MINUTA_GOOGLE_SCRIPT_WEB_APP_URL =
-  "https://script.google.com/macros/s/AKfycbypkehhOVFftIufx7J0zKxms9ddZDGbTXmfAvS4QvUg20Lf3JzwtXgdqBVIXZaEUNzXDg/exec";
+  "https://script.google.com/macros/s/AKfycbxX5wg3HMBQD7gyfQVVOx6rZZZd_b1wzzjUID-y--dOT-7Y6ONk0-dS1sUOA4QO0GY9Tw/exec";
 
 const MINUTA_PADRAO_GOOGLE_DOCUMENT_ID = extrairIdGoogleDocumento(MINUTA_PADRAO_LINK_GOOGLE_DOCS);
 if (!MINUTA_PADRAO_GOOGLE_DOCUMENT_ID) {

@@ -11,6 +11,8 @@ import {
   tituloUnidadeCredor,
 } from "@/lib/minutas/preencher-variaveis";
 import { ADVOGADO_IDENTIFICACAO_MINUTA } from "@/lib/minutas/advogado-termo";
+import { montarTituloBaseArquivoMinuta } from "@/lib/minutas/formatar-documento";
+import { tituloEhModeloMinutaListavel } from "@/lib/minutas/filtro-titulo-modelo";
 import {
   identificadorExternoParaCnpjCredorMinuta,
   listarPendenciasVariaveisMinuta,
@@ -31,6 +33,13 @@ function template(parcial: Partial<acordo_modelo_minuta> & Pick<acordo_modelo_mi
     criado_por_id: parcial.criado_por_id ?? null,
   };
 }
+
+describe("filtro de título na listagem do Drive", () => {
+  test("só modelos com nome começando em minuta", () => {
+    assert.equal(tituloEhModeloMinutaListavel("minuta-oficial"), true);
+    assert.equal(tituloEhModeloMinutaListavel("termo-acordo_1"), false);
+  });
+});
 
 describe("seleção de minuta por condomínio", () => {
   test("minuta específica vence a padrão", () => {
@@ -257,6 +266,42 @@ describe("marcadores", () => {
     assert.equal(vars.VENCIMENTO_BOLETO_HONORARIOS, "07/12/2026");
   });
 
+  test("valor da parcela na minuta segue o cronograma quando o acordo está aceito", () => {
+    const proposta = {
+      id: "p-cron",
+      condominioId: 1,
+      unidadeId: 1,
+      usuarioId: 1,
+      criadoEm: "2026-01-01",
+      status: "Aceita",
+      valorProposto: "390.46",
+      valorEntrada: "65.08",
+      observacoes: "",
+      debitoIds: [],
+      quantidadeParcelas: 2,
+      valoresDefinidosPorId: null,
+      valoresAprovadosPorId: null,
+    } as unknown as PropostaNegociacao;
+    const cadastros = {
+      debitos: [],
+      condominios: [],
+      unidades: [],
+      responsaveis: [],
+      vinculos: [],
+      usuarios: [],
+    } as unknown as Cadastros;
+    const vars = montarMapaVariaveisMinuta({
+      proposta,
+      cadastros,
+      parcelasCronograma: [
+        { numero: 1, valorPrevisto: "162.69" },
+        { numero: 2, valorPrevisto: "162.69" },
+      ],
+    });
+    assert.equal(vars.VALOR_PARCELA, "R$162,69");
+    assert.equal(vars.QTD_PARCELAS, "2");
+  });
+
   test("dia do mês das parcelas a partir do primeiro vencimento", () => {
     const proposta = {
       id: "p3",
@@ -294,5 +339,13 @@ describe("marcadores", () => {
     });
     assert.equal(vars.PRIMEIRO_VENCIMENTO, "20/02/2026");
     assert.equal(vars.DIA_VENCIMENTO_PARCELAS, "20");
+  });
+
+  test("título do arquivo: termo-acordo_condominio_unidade_data", () => {
+    const titulo = montarTituloBaseArquivoMinuta(
+      { CREDOR_NOME: "Condomínio Reserva Humaitá", UNIDADE: "132 - A" },
+      "2026-12-21",
+    );
+    assert.equal(titulo, "termo-acordo_condominio_reserva_humaita_132_a_2026-12-21");
   });
 });

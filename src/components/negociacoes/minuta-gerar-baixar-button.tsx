@@ -38,8 +38,18 @@ type Props = {
   children?: ReactNode;
 };
 
+/** Desacelera perto do fim — a geração costuma levar 1–3 min no servidor + Google Docs. */
 function progressoGeracaoTermo(elapsedMs: number) {
-  return Math.min(95, 95 * (1 - Math.exp(-elapsedMs / 1200)));
+  return Math.min(92, 92 * (1 - Math.exp(-elapsedMs / 55_000)));
+}
+
+function descricaoProgressoGeracaoTermo(pct: number, formato: FormatoTermo) {
+  const base = "Gerando no Google Docs e preparando o download";
+  const formatoRotulo = formato === "pdf" ? "PDF" : "DOCX";
+  if (pct < 15) {
+    return `${base} (${formatoRotulo})… pode levar de 1 a 3 minutos. Não feche a página.`;
+  }
+  return `${base}… ${pct}% (aguarde até concluir)`;
 }
 
 function rotuloFormato(formato: FormatoTermo) {
@@ -271,7 +281,7 @@ export function MinutaGerarBaixarButton({
     const toastId = toast({
       variant: "info",
       title: "Gerando termo",
-      description: `Preenchendo o termo no Google Docs… 0%`,
+      description: descricaoProgressoGeracaoTermo(0, formatoEscolhido),
       loading: true,
       progress: 0,
       duration: 0,
@@ -281,7 +291,10 @@ export function MinutaGerarBaixarButton({
     cancelAnimationFrame(progressoQuadroRef.current);
     const atualizarProgresso = () => {
       const pct = Math.round(progressoGeracaoTermo(performance.now() - inicio));
-      updateToast(toastId, { description: `Preenchendo o termo no Google Docs… ${pct}%`, progress: pct });
+      updateToast(toastId, {
+        description: descricaoProgressoGeracaoTermo(pct, formatoEscolhido),
+        progress: pct,
+      });
       progressoQuadroRef.current = requestAnimationFrame(atualizarProgresso);
     };
     progressoQuadroRef.current = requestAnimationFrame(atualizarProgresso);
@@ -299,6 +312,7 @@ export function MinutaGerarBaixarButton({
       }
       await solicitarDownload(formatoEscolhido, opcoesMinutaDownload);
       cancelAnimationFrame(progressoQuadroRef.current);
+      updateToast(toastId, { description: "Download pronto.", progress: 100 });
       dismiss(toastId);
     } catch (error) {
       cancelAnimationFrame(progressoQuadroRef.current);

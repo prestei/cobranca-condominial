@@ -14,6 +14,7 @@ import { WorkspaceShell } from "@/components/layout/workspace-shell";
 import { useAuth } from "@/context/auth-context";
 import { usePermissao } from "@/hooks/use-permissao";
 import { MinutaEditarSheet } from "@/components/minutas/minuta-editar-sheet";
+import { MinutasGuiaInterativo } from "@/components/minutas/minutas-guia-interativo";
 import { TIPOS_MINUTA_UI } from "@/shared/constants/minuta-marcadores";
 
 export type MinutaListItem = {
@@ -164,15 +165,24 @@ export function MinutasListPage({ inicial }: MinutasListPageProps) {
       <PageHeader
         icon={FileText}
         title="Minutas"
-        description="Documentos do Google Drive da conta do escritório. Configure qual termo usar nas negociações."
+        description="Docs do Google da conta do escritório. Configure qual termo usar nas negociações."
         actions={
-          <Button type="button" size="md" variant="secondary" disabled={loading} onClick={() => void carregar()}>
-            <Icon icon={RefreshCw} size="sm" className={loading ? "animate-spin" : undefined} />
-            Atualizar do Drive
+          <Button
+            type="button"
+            variant="ghost"
+            size="md"
+            className="!px-sm"
+            aria-label="Atualizar lista de documentos"
+            title="Atualizar lista de documentos"
+            disabled={loading}
+            onClick={() => void carregar()}
+          >
+            <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} aria-hidden />
           </Button>
         }
       />
-      <PageContent className="relative min-h-[calc(100dvh-12.5rem)]">
+      <PageContent className="relative flex min-h-[calc(100dvh-12.5rem)] flex-col gap-md">
+        <MinutasGuiaInterativo />
         {exibirSkeleton ?
           <SkeletonListPage rows={3} showMetrics={false} showFilters={false} label="Carregando minutas" />
         : erroListagem ?
@@ -191,12 +201,12 @@ export function MinutasListPage({ inicial }: MinutasListPageProps) {
         : minutas.length === 0 ?
           <EmptyState
             icon={<Icon icon={FileText} size="lg" />}
-            title="Nenhum documento no Google Drive"
-            description="Crie ou mova os modelos de termo na conta Google do escritório (Google Docs). Eles aparecem aqui automaticamente."
+            title="Nenhum documento encontrado"
+            description="Crie Docs do Google com o nome começando por minuta (ex.: minuta-oficial). Eles aparecem nesta lista quando estiverem na conta do escritório."
           />
         : <ul
             className="grid list-none gap-md p-0 min-[640px]:grid-cols-2 min-[1200px]:grid-cols-3"
-            aria-label="Documentos do Google Drive"
+            aria-label="Docs do Google"
           >
             {minutas.map((item) => (
               <li key={item.googleDocumentId}>
@@ -213,7 +223,7 @@ export function MinutasListPage({ inicial }: MinutasListPageProps) {
                   <p className="mt-md line-clamp-2 flex-1 text-body-sm leading-relaxed text-on-surface-variant">
                     {item.vinculada ?
                       "Usada nas negociações conforme tipo, padrão e condomínios configurados."
-                    : "Configure para usar este documento nas negociações. O texto é editado no Google Docs."}
+                    : "Configure para usar este documento nas negociações. O texto é editado nos Docs do Google."}
                   </p>
                   <div className="mt-md flex flex-wrap gap-sm border-t border-border-subtle/40 pt-md">
                     {item.urlGoogleDocs ?
@@ -269,7 +279,7 @@ export function MinutasListPage({ inicial }: MinutasListPageProps) {
           }
         }}
         title="Desvincular documento"
-        description="Remove a configuração no sistema. O arquivo continua no Google Drive."
+        description="Remove a configuração no sistema. O arquivo continua nos Docs do Google."
         confirmLabel="Desvincular"
         onConfirm={() => void confirmarExclusao()}
       />

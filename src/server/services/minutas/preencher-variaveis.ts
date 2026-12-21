@@ -165,16 +165,31 @@ function composicaoDebitos(proposta: PropostaNegociacao, cadastros: Cadastros): 
     .join("; ");
 }
 
+export type ParcelaMinutaCronograma = {
+  numero: number;
+  valorPrevisto: string;
+};
+
 export type ContextoPreenchimentoMinuta = {
   proposta: PropostaNegociacao;
   cadastros: Cadastros;
   primeiroVencimento?: string;
   /** Vencimento do boleto de honorários advocatícios (item a do termo), AAAA-MM-DD. */
   vencimentoBoletoHonorarios?: string;
+  /** Parcelas ativas do cronograma — prevalecem sobre o cálculo indicativo da proposta. */
+  parcelasCronograma?: ParcelaMinutaCronograma[];
 };
 
+function parcelasCronogramaAtivasOrdenadas(
+  parcelas?: ParcelaMinutaCronograma[],
+): ParcelaMinutaCronograma[] {
+  return (parcelas ?? [])
+    .filter((item) => item.valorPrevisto?.trim())
+    .sort((a, b) => a.numero - b.numero);
+}
+
 export function montarMapaVariaveisMinuta(ctx: ContextoPreenchimentoMinuta): Record<string, string> {
-  const { proposta, cadastros, primeiroVencimento, vencimentoBoletoHonorarios } = ctx;
+  const { proposta, cadastros, primeiroVencimento, vencimentoBoletoHonorarios, parcelasCronograma } = ctx;
   const condominio = cadastros.condominios.find((item) => item.id === proposta.condominioId);
   const unidade = cadastros.unidades.find((item) => item.id === proposta.unidadeId);
   const resumo = montarResumoCamposProposta(proposta, cadastros);
@@ -187,8 +202,8 @@ export function montarMapaVariaveisMinuta(ctx: ContextoPreenchimentoMinuta): Rec
   const valorOriginal = proposta.valorDividaOriginal || proposta.valorDividaAtualizada || valorNegociado;
   const entrada = proposta.valorEntrada?.trim() ? proposta.valorEntrada : "0.00";
   const qtdParcelas = proposta.quantidadeParcelas != null && proposta.quantidadeParcelas > 0 ? proposta.quantidadeParcelas : null;
-  const qtd = qtdParcelas != null ? String(qtdParcelas) : "—";
-  const qtdExtenso =
+  let qtd = qtdParcelas != null ? String(qtdParcelas) : "—";
+  let qtdExtenso =
     qtdParcelas != null && qtdParcelas > 0 ? inteiroPorExtenso(qtdParcelas) : "—";
   let valorParcela = "—";
   let valorParcelaExtenso = "—";
@@ -202,6 +217,21 @@ export function montarMapaVariaveisMinuta(ctx: ContextoPreenchimentoMinuta): Rec
     } catch {
       valorParcela = "—";
       valorParcelaExtenso = "—";
+    }
+  }
+
+  const cronograma = parcelasCronogramaAtivasOrdenadas(parcelasCronograma);
+  if (proposta.status === "Aceita" && cronograma.length > 0) {
+    const coerenteComProposta = qtdParcelas == null || cronograma.length === qtdParcelas;
+    if (coerenteComProposta) {
+      const primeira = cronograma[0]!;
+      valorParcela = formatarMoedaMinuta(primeira.valorPrevisto);
+      valorParcelaExtenso = valorMonetarioPorExtensoClausula(primeira.valorPrevisto);
+      const qtdEfetiva = qtdParcelas ?? cronograma.length;
+      if (qtdEfetiva > 0) {
+        qtd = String(qtdEfetiva);
+        qtdExtenso = inteiroPorExtenso(qtdEfetiva);
+      }
     }
   }
 

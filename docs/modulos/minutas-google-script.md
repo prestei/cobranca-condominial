@@ -24,7 +24,7 @@ Preencher no **Google Docs** os marcadores `[CREDOR_NOME]`, `[DEVEDOR_NOME]`, et
 8. **Gerar PDF pelo sistema (etapa 2 da negociação):** **Implantar** → **Nova implantação** → tipo **Aplicativo da Web** → função `doPost`, executar como **Eu**, acesso **Qualquer pessoa**. Copie a URL de execução para `MINUTA_GOOGLE_SCRIPT_WEB_APP_URL` no servidor (mesmo token `MINUTA_GOOGLE_SCRIPT_TOKEN`).
 9. Habilite o manifesto `appsscript.json` no editor e mantenha os escopos `drive` e `documents` (ver pasta `google-apps-script/termo-acordo-confissao-divida/`). Execute **`autorizarEscoposMinuta`** uma vez para conceder acesso ao modelo no Drive.
 10. Após alterar `Code.gs`, use **Gerenciar implantações** → **Nova versão** → **Implantar** (a URL `/exec` não muda). O `doPost` com `modo: "exportar"` (padrão) preenche uma cópia do modelo, compartilha com link de visualização e devolve `exportUrlDocx` / `exportUrlPdf` — o navegador baixa pelo endpoint nativo do Google Docs (`…/export?format=`), sem passar o arquivo pelo servidor.
-11. **Cadastro de minutas no sistema:** a ação `listarModelosGoogleDocs` (`doPost` / `doGet` com `acao=listarModelosGoogleDocs`) lista os Google Docs do Drive da conta que implantou o Apps Script. Sem uma nova versão implantada após atualizar o `Code.gs`, a tela Minutas não carrega a lista. Alternativa: projeto leve em `google-apps-script/listar-modelos-minuta/` (só listagem) implantado como outro aplicativo da Web; no servidor, `MINUTA_GOOGLE_DOCS_LIST_WEB_APP_URL` aponta para a URL `/exec` desse implantador (o token continua o mesmo).
+11. **Cadastro de minutas no sistema:** a ação `listarModelosGoogleDocs` (`doPost` / `doGet` com `acao=listarModelosGoogleDocs`) lista Google Docs cujo **nome começa com `minuta`** (ex.: `minuta-oficial`) na conta que implantou o Apps Script. Sem uma nova versão implantada após atualizar o `Code.gs`, a tela Minutas não carrega a lista. Alternativa: projeto leve em `google-apps-script/listar-modelos-minuta/` (só listagem) implantado como outro aplicativo da Web; no servidor, `MINUTA_GOOGLE_DOCS_LIST_WEB_APP_URL` aponta para a URL `/exec` desse implantador (o token continua o mesmo).
 
 ## Servidor
 
@@ -66,7 +66,7 @@ Exemplo no **Termo de acordo extrajudicial e confissão de dívida**:
 | Valor da dívida (R$) e, entre parênteses, por extenso | `[VALOR_NEGOCIADO]` e `[VALOR_NEGOCIADO_EXTENSO]` |
 | Tabela «Anexo I - Composição do débito» (apague a tabela de exemplo) | Somente `[ANEXO_COMPOSICAO_DEBITOS]` |
 | Entrada (item a) | `[VALOR_ENTRADA]` e `[VALOR_ENTRADA_EXTENSO]` |
-| Boleto honorários (item a) | `[ADVOGADO_CPF]`, `[VENCIMENTO_BOLETO_HONORARIOS]` |
+| Boleto honorários (item a) | `[ADVOGADO_CPF]`, `com vencimento para o dia [VENCIMENTO_BOLETO_HONORARIOS]` (não use `com $` antes do marcador) |
 | Parcelas e valor (item b) | `[QTD_PARCELAS]`, `[QTD_PARCELAS_EXTENSO]`, `[VALOR_PARCELA]`, `[VALOR_PARCELA_EXTENSO]` |
 | Dia fixo das parcelas mensais (item b, ex. «todo dia 20») | `todo dia [DIA_VENCIMENTO_PARCELAS]` |
 | Período das competências na cláusula (ex. junho/2026 a setembro/2026) | `[PERIODO_DEBITOS]` |

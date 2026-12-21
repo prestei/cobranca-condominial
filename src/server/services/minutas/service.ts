@@ -29,6 +29,7 @@ import {
   aplicarComplementoCadastroMinuta,
   type MinutaComplementoInput,
 } from "@/lib/minutas/complementar-cadastro-minuta";
+import { montarTituloBaseArquivoMinuta } from "@/lib/minutas/formatar-documento";
 import { montarMapaVariaveisMinuta } from "@/lib/minutas/preencher-variaveis";
 import {
   identificadorExternoParaCnpjCredorMinuta,
@@ -45,6 +46,7 @@ import {
   urlEditarGoogleDocumento,
   urlExportarGoogleDocumento,
 } from "@/lib/minutas/google-document";
+import { tituloEhModeloMinutaListavel } from "@/lib/minutas/filtro-titulo-modelo";
 import { idMinutaEhPadraoFabrica } from "@/lib/minutas/ids";
 import { removerCondominiosDeOutrasMinutas, selecionarMinutaParaCondominio } from "@/lib/minutas/resolver";
 import { tipoMinutaValido, type MinutaTemplate, rotuloTipoMinuta } from "@/lib/minutas/tipos";
@@ -207,7 +209,7 @@ export async function listarGoogleDocsModelosMinuta(
             ? urlEditarGoogleDocumento(id)
             : "";
       const atualizadoEm = typeof row.atualizadoEm === "string" ? row.atualizadoEm : "";
-      if (!id || !titulo) return null;
+      if (!id || !titulo || !tituloEhModeloMinutaListavel(titulo)) return null;
       return { id, titulo, editUrl, atualizadoEm };
     })
     .filter((item): item is GoogleDocsModeloMinuta => item !== null);
@@ -619,11 +621,15 @@ async function carregarVariaveisParaProposta(
   }
   const cadastros = await cadastrosParaMinutaProposta(proposta);
   const datasMinuta = await opcoesDatasMinutaEfetivas(proposta, options);
+  const parcelasCronograma = (await listAgreementInstallmentsByProposal(propostaId))
+    .filter((item) => !item.canceladoEm?.trim())
+    .map((item) => ({ numero: item.numero, valorPrevisto: item.valorPrevisto }));
   const variaveis = montarMapaVariaveisMinuta({
     proposta,
     cadastros,
     primeiroVencimento: datasMinuta.primeiroVencimento,
     vencimentoBoletoHonorarios: datasMinuta.vencimentoBoletoHonorarios,
+    parcelasCronograma,
   });
   const vinculosDebito = await listProposalDebtLinksByProposal(propostaId);
   const debitoIdsAnexo = resolverDebitoIdsVinculadosProposta(
@@ -733,12 +739,15 @@ function avisoScriptMinutaAnexoDesatualizado(
   linhasEsperadas: number,
 ): string | undefined {
   const build = json.build?.trim() ?? "";
-  if (build && !/anexo-tabela-completa-v29/i.test(build)) {
+  if (build && !/anexo-tabela-completa-v29|anexo-servidor/i.test(build)) {
     return "O Apps Script do termo está desatualizado (reimplante o Code.gs do repositório no Google). O Anexo I pode não listar todos os débitos.";
   }
   const payload = json.linhasAnexoPayload;
   const inseridas = json.linhasAnexoInseridas;
+  const anexoNoServidor =
+    /anexo-servidor/i.test(build) || (linhasEsperadas > 0 && json.anexoInserido === false && payload === linhasEsperadas);
   if (
+    !anexoNoServidor &&
     linhasEsperadas > 0 &&
     typeof payload === "number" &&
     typeof inseridas === "number" &&
@@ -860,6 +869,7 @@ async function entregarMinutaComAnexoCorrigido(
     const json = await postMinutaGoogleScript({
       modo: "importarDocx",
       propostaId,
+      tituloArquivo: nomeBase?.replace(/\.(pdf|docx)$/i, "") ?? undefined,
       contentBase64: Buffer.from(docxCorrigido).toString("base64"),
       linhasAnexoEsperadas: anexo.linhas.length,
     });
@@ -891,8 +901,10 @@ async function entregarMinutaComAnexoCorrigido(
 
 function nomeArquivoMinuta(propostaId: number, formato: MinutaDownloadFormato, tituloBase?: string): string {
   const ext = formato === "pdf" ? ".pdf" : ".docx";
-  const nome = tituloBase?.trim() || `termo-acordo-${propostaId}`;
-  return nome.toLowerCase().endsWith(ext) ? nome : `${nome}${ext}`;
+  const bruto = tituloBase?.trim() || `termo-acordo_proposta_${propostaId}`;
+  const semExt = bruto.replace(/\.(pdf|docx)$/i, "");
+  const nome = semExt + ext;
+  return nome;
 }
 
 type MinutaGeracaoArquivo = {
@@ -921,14 +933,19 @@ function corpoScriptMinuta(
   payload: Awaited<ReturnType<typeof carregarVariaveisParaProposta>>,
   extras?: { regenerar?: boolean; primeiroVencimento?: string; vencimentoBoletoHonorarios?: string },
 ): Record<string, unknown> {
+  const linhasAnexo = payload.anexoComposicaoDebitos.linhas.length;
   const corpo: Record<string, unknown> = {
     propostaId,
     googleDocumentId: payload.googleDocumentId,
     variaveis: payload.variaveis,
     anexoComposicaoDebitos: payload.anexoComposicaoDebitos,
     tituloModelo: payload.tituloModelo,
+    dataArquivoIso: hojeIsoOperacional(),
+    tituloArquivo: montarTituloBaseArquivoMinuta(payload.variaveis, hojeIsoOperacional()),
     // Sempre nova cópia ao gerar/baixar: evita termo no Drive sem recomposição completa do Anexo I.
     regenerar: true,
+    // Anexo I completo é montado no servidor (DOCX); evita tabela pesada no Apps Script.
+    anexoSomenteNoServidor: linhasAnexo > 0,
   };
   if (extras?.regenerar === false) corpo.regenerar = false;
   if (extras?.primeiroVencimento?.trim()) corpo.primeiroVencimento = extras.primeiroVencimento.trim();
@@ -1177,9 +1194,11 @@ export async function baixarArquivoMinutaJaGerada(
     if (bytes.byteLength < 100) {
       throw new MinutaServiceError("Arquivo da minuta veio vazio do Google Docs.", 502);
     }
+    const payload = await carregarVariaveisParaProposta(propostaId);
+    const titulo = montarTituloBaseArquivoMinuta(payload.variaveis, hojeIsoOperacional());
     return {
       bytes,
-      nomeArquivo: nomeArquivoMinuta(propostaId, formato),
+      nomeArquivo: nomeArquivoMinuta(propostaId, formato, titulo),
       contentType: MIME_MINUTA[formato],
     };
   });

@@ -196,7 +196,7 @@ export function MinutaEditarSheet({
       if (!res.ok) throw new Error(data.error ?? "Não foi possível salvar.");
       toast({
         title: vinculada ? "Configuração salva" : "Documento configurado",
-        description: "O texto do termo é editado no Google Docs.",
+        description: "O texto do termo é editado nos Docs do Google.",
       });
       onOpenChange(false);
       onSaved?.();
@@ -224,9 +224,9 @@ export function MinutaEditarSheet({
                 <SheetTitle id={titleId}>{tituloSheet}</SheetTitle>
                 <SheetDescription
                   id={descId}
-                  title="Este documento já está no Google Drive. Aqui você define como o sistema usa o termo nas negociações."
+                  title="Este documento já está nos Docs do Google. Aqui você define como o sistema usa o termo nas negociações."
                 >
-                  Este documento já está no Google Drive. Aqui você define como o sistema usa o termo nas negociações.
+                  Este documento já está nos Docs do Google. Aqui você define como o sistema usa o termo nas negociações.
                 </SheetDescription>
               </SheetHeaderText>
             </SheetHeaderLead>
@@ -236,7 +236,7 @@ export function MinutaEditarSheet({
             {carregando ?
               <p className="text-body-sm text-on-surface-variant">Carregando…</p>
             : <>
-                <FormField label="Documento no Google Drive" htmlFor={`${formId}-titulo`}>
+                <FormField label="Documento nos Docs do Google" htmlFor={`${formId}-titulo`}>
                   <Input id={`${formId}-titulo`} icon={FileText} value={titulo} readOnly />
                 </FormField>
                 {urlDocs ?
@@ -248,7 +248,7 @@ export function MinutaEditarSheet({
                     onClick={() => window.open(urlDocs, "_blank", "noopener,noreferrer")}
                   >
                     <Icon icon={ExternalLink} size="sm" />
-                    Abrir no Google Docs
+                    Abrir documento
                   </Button>
                 : null}
                 {!padraoFabrica ?

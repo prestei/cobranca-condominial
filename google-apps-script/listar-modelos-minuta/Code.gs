@@ -47,6 +47,10 @@ function doPost(e) {
   }
 }
 
+function tituloEhModeloMinutaListavel_(titulo) {
+  return /^minuta/i.test(String(titulo || "").trim());
+}
+
 function listarModelosGoogleDocs_(corpo) {
   var limite = Number(corpo.limite);
   if (isNaN(limite) || limite < 1) limite = 100;
@@ -60,7 +64,7 @@ function listarModelosGoogleDocs_(corpo) {
   while (it.hasNext() && documentos.length < limite) {
     var f = it.next();
     var titulo = f.getName();
-    if (/^Termo acordo /i.test(titulo)) continue;
+    if (!tituloEhModeloMinutaListavel_(titulo)) continue;
     if (busca && titulo.toLowerCase().indexOf(busca) < 0) continue;
     var id = f.getId();
     documentos.push({
