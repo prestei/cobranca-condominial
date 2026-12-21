@@ -49,7 +49,10 @@ import { useToast } from "@/components/ui/toast";
 import { useAuth } from "@/context/auth-context";
 import { usePermissao } from "@/hooks/use-permissao";
 import { BotaoWhatsappManualDisparo } from "@/components/integracao-whatsapp-externa/botao-whatsapp-manual-disparo";
-import { montarTextoWhatsappManualDisparoItem } from "@/shared/lib/mensagem-disparo-whatsapp-manual";
+import {
+  hidratarMensagensDisparoSemCorpo,
+  montarTextoWhatsappManualDisparoItem,
+} from "@/shared/lib/mensagem-disparo-whatsapp-manual";
 import { digitosTelefone, formatarTelefone } from "@/lib/telefone";
 import { Skeleton, SkeletonDisparoWhatsapp } from "@/components/ui/skeleton";
 import {
@@ -475,6 +478,7 @@ type PainelDisparo = {
       string,
       Record<string, { mensagem: string; templateName: string; mensagemStatus: string }>
     >;
+    variaveisOrdemPorConexao?: Record<string, string[]>;
   };
   integracaoConfigurada: boolean;
   lote: {
@@ -636,7 +640,16 @@ export default function DisparosWhatsappPage() {
       if (!resDisparos.ok) {
         throw new Error(data.error ?? "Não foi possível carregar os disparos.");
       }
-      setPainel(data);
+      const configHidratada = await hidratarMensagensDisparoSemCorpo(data.config);
+      setPainel({
+        ...data,
+        config: {
+          ...data.config,
+          mensagensPorConexao:
+            (configHidratada.mensagensPorConexao as PainelDisparo["config"]["mensagensPorConexao"]) ??
+            data.config.mensagensPorConexao,
+        },
+      });
       setRascunhosTelefone({});
       setRascunhosEmail({});
       setRascunhosResponsavelId({});

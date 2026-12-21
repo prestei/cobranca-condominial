@@ -4,7 +4,7 @@ import {
   listarTemplatesIntegracaoWhatsapp,
 } from "@/lib/integracao-whatsapp/client";
 
-export async function GET() {
+export async function GET(request: Request) {
   const session = await requireSession();
   if (isErrorResponse(session)) return session;
   const denied = await requirePermissao(session, "disparos_whatsapp", "ler");

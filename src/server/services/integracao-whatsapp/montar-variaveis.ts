@@ -17,12 +17,14 @@ function mesAnoCompetenciaDisparo(referencia: string, dataVencimento: string) {
   return formatarMesAnoVencimento(dataVencimento);
 }
 
-function rotuloTipoLancamento(descricaoDebito: string) {
+export function rotuloTipoLancamento(descricaoDebito: string) {
   const grupo = grupoDebito(descricaoDebito);
   if (grupo === "Acordo") return "parcelas de acordo";
   if (grupo === "Cota ordinária" || grupo === "Taxa extra") return "taxas condominiais";
   const texto = descricaoDebito.trim();
-  return texto || "taxas condominiais";
+  // Referência MM/AAAA não é tipo de lançamento; o mês entra em [MÊS/ANO].
+  if (!texto || /^\d{1,2}\/\d{4}$/.test(texto)) return "taxas condominiais";
+  return texto;
 }
 
 export function montarVariaveisDisparo(params: {
