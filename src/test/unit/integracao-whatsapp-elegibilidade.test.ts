@@ -139,6 +139,29 @@ describe("disparo-whatsapp inclusão na fila", () => {
 });
 
 describe("disparo-whatsapp envio manual", () => {
+  it("normaliza external_id do assistente para cruzamento com o item", async () => {
+    const { normalizarResultadoEnvioAssistenteDisparoWhatsapp } = await import(
+      "@/lib/integracao-whatsapp/servico-disparo"
+    );
+    const camel = normalizarResultadoEnvioAssistenteDisparoWhatsapp({
+      externalId: "42",
+      ok: true,
+    });
+    assert.deepEqual(camel, { externalId: "42", ok: true, error: undefined });
+    const snake = normalizarResultadoEnvioAssistenteDisparoWhatsapp({
+      external_id: 99,
+      success: true,
+    });
+    assert.deepEqual(snake, { externalId: "99", ok: true, error: undefined });
+    const falha = normalizarResultadoEnvioAssistenteDisparoWhatsapp({
+      external_id: "7",
+      ok: false,
+      error: "meta_rejected",
+    });
+    assert.equal(falha?.ok, false);
+    assert.equal(falha?.error, "meta_rejected");
+  });
+
   it("identifica payload de registro manual no disparo", async () => {
     const { payloadIndicaEnvioManualDisparoWhatsapp } = await import(
       "@/lib/integracao-whatsapp/servico-disparo"
