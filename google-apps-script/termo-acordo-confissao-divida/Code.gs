@@ -541,6 +541,57 @@ function atualizarVariaveisDocumentoMinuta_(docId, corpo) {
  * Publica DOCX já corrigido no servidor (tabela do Anexo com todas as linhas) como Google Doc para exportar PDF.
  * Corpo: contentBase64 — DOCX binário em base64.
  */
+function importarDocxComoGoogleDoc_(tituloArquivo, blob) {
+  if (typeof Drive !== "undefined" && Drive.Files && Drive.Files.insert) {
+    var recursoV2 = {
+      title: tituloArquivo,
+      mimeType: MimeType.GOOGLE_DOCS,
+    };
+    return Drive.Files.insert(recursoV2, blob);
+  }
+  var boundary = "minuta_docx_upload_" + new Date().getTime();
+  var delimiter = "\r\n--" + boundary + "\r\n";
+  var closeDelim = "\r\n--" + boundary + "--";
+  var metadata = JSON.stringify({
+    name: tituloArquivo,
+    mimeType: MimeType.GOOGLE_DOCS,
+  });
+  var metaPart = "Content-Type: application/json; charset=UTF-8\r\n\r\n" + metadata;
+  var blobPart =
+    "Content-Type: " +
+    blob.getContentType() +
+    "\r\nContent-Transfer-Encoding: base64\r\n\r\n" +
+    Utilities.base64Encode(blob.getBytes());
+  var multipartRequestBody = delimiter + metaPart + delimiter + blobPart + closeDelim;
+  var response = UrlFetchApp.fetch(
+    "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart",
+    {
+      method: "post",
+      contentType: "multipart/related; boundary=" + boundary,
+      payload: multipartRequestBody,
+      muteHttpExceptions: true,
+    },
+  );
+  var status = response.getResponseCode();
+  var body = response.getContentText();
+  var json;
+  try {
+    json = JSON.parse(body);
+  } catch (parseErr) {
+    json = null;
+  }
+  if (status < 200 || status >= 300 || !json || !json.id) {
+    var trecho = body ? String(body).replace(/\s+/g, " ").trim().slice(0, 200) : "";
+    throw new Error(
+      "Não foi possível importar o DOCX corrigido no Drive (HTTP " +
+        status +
+        ")." +
+        (trecho ? " " + trecho : ""),
+    );
+  }
+  return { id: json.id };
+}
+
 function importarDocxCorrigidoParaExport_(propostaId, corpo) {
   var b64 = String(corpo.contentBase64 || "").trim();
   if (!b64) {
@@ -549,18 +600,7 @@ function importarDocxCorrigidoParaExport_(propostaId, corpo) {
   var tituloArquivo = tituloArquivoMinuta_(propostaId, corpo);
   var bytes = Utilities.base64Decode(b64);
   var blob = Utilities.newBlob(bytes, MIME_DOCX_MINUTA_, tituloArquivo + ".docx");
-  var recurso = {
-    title: tituloArquivo,
-    mimeType: MimeType.GOOGLE_DOCS,
-  };
-  var arquivo;
-  if (typeof Drive !== "undefined" && Drive.Files && Drive.Files.insert) {
-    arquivo = Drive.Files.insert(recurso, blob);
-  } else {
-    throw new Error(
-      "Ative o serviço avançado Drive API no projeto do Apps Script (v2) para exportar PDF com anexo corrigido.",
-    );
-  }
+  var arquivo = importarDocxComoGoogleDoc_(tituloArquivo, blob);
   var file = DriveApp.getFileById(arquivo.id);
   file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
   return respostaExportacaoMinuta_(arquivo.id, tituloArquivo, false, {
