@@ -82,6 +82,8 @@ model condominio {
   id                 Int      @id @default(autoincrement())
   nome               String? @db.VarChar(255)
   identificador_externo         String? @db.VarChar(255)
+  /// CNPJ do condomínio credor nas minutas ([CREDOR_CNPJ]).
+  cnpj_credor                   String? @db.VarChar(32)
   situacao             String   @default("Ativo") @db.VarChar(32)
   advogados_json        String? @db.Text
   administradora      String? @db.VarChar(255)

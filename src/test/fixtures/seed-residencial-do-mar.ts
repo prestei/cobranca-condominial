@@ -9,6 +9,7 @@ export const CONDOMINIO_RESIDENCIAL_DO_MAR: Condominio = {
   id: 3,
   nome: "Residencial do Mar",
   identificadorExterno: "GESTAO-RDM",
+  cnpjCredor: "",
   status: "Ativo",
   advogados: ["Dra. Thamires"],
   administradora: "Gestão Condominial",

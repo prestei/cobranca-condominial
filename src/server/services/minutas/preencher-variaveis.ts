@@ -28,7 +28,10 @@ import { contatoResponsavelDaUnidade } from "@/shared/lib/contato-responsavel";
 import { rotuloIdentificacaoUnidade } from "@/shared/lib/fila-helpers";
 import { formatarMoedaMinuta } from "@/lib/minutas/formatar-documento";
 import { ADVOGADO_IDENTIFICACAO_MINUTA } from "@/lib/minutas/advogado-termo";
-import { identificadorExternoParaCnpjCredorMinuta } from "@/lib/minutas/pendencias-variaveis";
+import {
+  cnpjCredorCondominioParaMinuta,
+  identificadorExternoParaCnpjCredorMinuta,
+} from "@/lib/minutas/pendencias-variaveis";
 import {
   inteiroPorExtenso,
   valorMonetarioPorExtenso,
@@ -240,7 +243,7 @@ export function montarMapaVariaveisMinuta(ctx: ContextoPreenchimentoMinuta): Rec
 
   return {
     CREDOR_NOME: nomeCredor,
-    CREDOR_CNPJ: identificadorExternoParaCnpjCredorMinuta(condominio?.identificadorExterno),
+    CREDOR_CNPJ: cnpjCredorCondominioParaMinuta(condominio),
     CREDOR_ENDERECO: enderecoCondominio(condominio),
     DEVEDOR_NOME:
       contato.nome.trim() ||

@@ -36,6 +36,7 @@ function parseCondominioBody(body: unknown): CondominioInput | null {
   return {
     nome,
     identificadorExterno,
+    cnpjCredor: str("cnpjCredor"),
     status,
     advogados,
     administradora: str("administradora"),

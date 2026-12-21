@@ -15,6 +15,18 @@ export function identificadorExternoParaCnpjCredorMinuta(identificadorExterno: s
   return t;
 }
 
+type CondominioCnpjCredorMinuta = {
+  cnpjCredor?: string;
+  identificadorExterno?: string;
+};
+
+/** CNPJ credor no termo: prioriza o campo dedicado; mantém fallback no identificador externo legado. */
+export function cnpjCredorCondominioParaMinuta(condominio: CondominioCnpjCredorMinuta | undefined | null): string {
+  const dedicado = identificadorExternoParaCnpjCredorMinuta(condominio?.cnpjCredor);
+  if (dedicado) return dedicado;
+  return identificadorExternoParaCnpjCredorMinuta(condominio?.identificadorExterno);
+}
+
 /**
  * Chaves omitidas na checagem (sempre preenchidas ou tratadas fora dos marcadores).
  * Endereço do credor = [CREDOR_ENDERECO] (cadastro do condomínio). [DEVEDOR_ENDERECO] é residência do devedor

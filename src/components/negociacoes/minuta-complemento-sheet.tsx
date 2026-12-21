@@ -41,7 +41,7 @@ export type MinutaPendenciasResposta = {
     unidadeId: number;
     responsavelId: number | null;
     condominio: {
-      identificadorExterno: string;
+      cnpjCredor: string;
       logradouro: string;
       numero: string;
       complemento: string;
@@ -99,7 +99,7 @@ export function MinutaComplementoSheet({
   const [dados, setDados] = useState<MinutaPendenciasResposta | null>(dadosIniciais);
   const [salvando, setSalvando] = useState(false);
 
-  const [identificadorExterno, setIdentificadorExterno] = useState("");
+  const [cnpjCredor, setCnpjCredor] = useState("");
   const [logradouro, setLogradouro] = useState("");
   const [numero, setNumero] = useState("");
   const [complemento, setComplemento] = useState("");
@@ -130,7 +130,7 @@ export function MinutaComplementoSheet({
     ultimoCepBuscado.current = enderecoJaInformado && digitos.length === 8 ? digitos : "";
     setBuscandoCep(false);
     setCepErro("");
-    setIdentificadorExterno(formatarCnpjInput(condominio.identificadorExterno));
+    setCnpjCredor(formatarCnpjInput(condominio.cnpjCredor));
     setLogradouro(condominio.logradouro);
     setNumero(condominio.numero);
     setComplemento(condominio.complemento);
@@ -232,7 +232,7 @@ export function MinutaComplementoSheet({
       const body: Record<string, unknown> = {};
       if (mostraCredorCnpj || mostraCredorEndereco) {
         body.condominio = {
-          ...(mostraCredorCnpj ? { identificadorExterno: identificadorExterno.trim() } : {}),
+          ...(mostraCredorCnpj ? { cnpjCredor: cnpjCredor.trim() } : {}),
           ...(mostraCredorEndereco
             ? {
                 logradouro: logradouro.trim(),
@@ -330,8 +330,8 @@ export function MinutaComplementoSheet({
                 {mostraCredorCnpj ? (
                   <FormField label="CNPJ do condomínio (credor)" required>
                     <Input
-                      value={identificadorExterno}
-                      onChange={(event) => setIdentificadorExterno(formatarCnpjInput(event.target.value))}
+                      value={cnpjCredor}
+                      onChange={(event) => setCnpjCredor(formatarCnpjInput(event.target.value))}
                       inputMode="numeric"
                       autoComplete="off"
                       maxLength={18}

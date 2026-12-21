@@ -16,7 +16,7 @@ function parseComplementoBody(body: unknown): MinutaComplementoInput | null {
     const c = record.condominio as Record<string, unknown>;
     const cs = (key: string) => (typeof c[key] === "string" ? (c[key] as string) : undefined);
     condominio = {
-      identificadorExterno: cs("identificadorExterno"),
+      cnpjCredor: cs("cnpjCredor") ?? cs("identificadorExterno"),
       logradouro: cs("logradouro"),
       numero: cs("numero"),
       complemento: cs("complemento"),

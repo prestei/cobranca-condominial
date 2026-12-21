@@ -34,6 +34,7 @@ import { montarTituloBaseArquivoMinuta } from "@/lib/minutas/formatar-documento"
 import { montarMapaVariaveisMinuta } from "@/lib/minutas/preencher-variaveis";
 import {
   filtrarPendenciasParcelamentoSemCronograma,
+  cnpjCredorCondominioParaMinuta,
   identificadorExternoParaCnpjCredorMinuta,
   listarPendenciasVariaveisMinuta,
   type MinutaVariavelPendente,
@@ -1386,7 +1387,7 @@ export type MinutaPendenciasContexto = {
   unidadeId: number;
   responsavelId: number | null;
   condominio: {
-    identificadorExterno: string;
+    cnpjCredor: string;
     logradouro: string;
     numero: string;
     complemento: string;
@@ -1437,7 +1438,7 @@ export async function obterPendenciasMinutaProposta(
       unidadeId: proposta.unidadeId,
       responsavelId: contato.responsavelId,
       condominio: {
-        identificadorExterno: identificadorExternoParaCnpjCredorMinuta(condominio?.identificadorExterno),
+        cnpjCredor: cnpjCredorCondominioParaMinuta(condominio),
         logradouro: condominio?.logradouro?.trim() ?? "",
         numero: condominio?.numero?.trim() ?? "",
         complemento: condominio?.complemento?.trim() ?? "",

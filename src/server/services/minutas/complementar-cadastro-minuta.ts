@@ -12,6 +12,8 @@ import { MinutaServiceError } from "@/lib/minutas/service-listar";
 import { vincularResponsavel, type VinculoInput } from "@/lib/unidades/service";
 
 export type MinutaComplementoCondominioInput = {
+  cnpjCredor?: string;
+  /** @deprecated Use cnpjCredor. Mantido para requisições antigas do sheet de complemento. */
   identificadorExterno?: string;
   logradouro?: string;
   numero?: string;
@@ -53,7 +55,7 @@ function mesclarCondominio(atual: Condominio, patch: MinutaComplementoCondominio
   const pick = (novo: string | undefined, antigo: string) => (novo !== undefined ? novo.trim() : antigo);
   return {
     ...atual,
-    identificadorExterno: pick(patch.identificadorExterno, atual.identificadorExterno),
+    cnpjCredor: pick(patch.cnpjCredor ?? patch.identificadorExterno, atual.cnpjCredor),
     logradouro: pick(patch.logradouro, atual.logradouro),
     numero: pick(patch.numero, atual.numero),
     complemento: pick(patch.complemento, atual.complemento),
@@ -94,6 +96,7 @@ export async function aplicarComplementoCadastroMinuta(
       {
         nome: mesclado.nome,
         identificadorExterno: mesclado.identificadorExterno,
+        cnpjCredor: mesclado.cnpjCredor,
         status: mesclado.status,
         advogados: mesclado.advogados,
         administradora: mesclado.administradora,

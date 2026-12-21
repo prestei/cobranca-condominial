@@ -99,6 +99,7 @@ import {
 } from "@/data/catalogo";
 import { issuedAmountForMonth, mergeIssuedAmount, parseIssuedAmountInput } from "@/lib/condominios/issued-amounts";
 import { buscarCep, CEP_TIMEOUT_MS, digitosCep, formatarCep } from "@/lib/cep";
+import { formatarCnpjInput } from "@/lib/documento-input";
 import { garantirCondominiosPersistidosNoServidor } from "@/lib/condominios/issued-amounts";
 import {
   DEFAULT_DELINQUENCY_TRACKING_DAYS,
@@ -168,6 +169,7 @@ function DetalheCampo({ label, value }: { label: string; value: string }) {
 const formularioVazio: Omit<Condominio, "id"> = {
   nome: "",
   identificadorExterno: "",
+  cnpjCredor: "",
   status: "Ativo",
   advogados: [],
   administradora: "",
@@ -232,7 +234,12 @@ export default function CondominiosPage() {
   const [issuedAmountMonth, setIssuedAmountMonth] = useState(() => hojeIso().slice(0, 7));
   const [issuedAmountInput, setIssuedAmountInput] = useState("");
   const [errors, setErrors] = useState<
-    Partial<Record<"nome" | "advogados" | "identificadorExterno" | "delinquencyTrackingDays" | "issuedAmount", string>>
+    Partial<
+      Record<
+        "nome" | "advogados" | "identificadorExterno" | "cnpjCredor" | "delinquencyTrackingDays" | "issuedAmount",
+        string
+      >
+    >
   >({});
   const [buscandoCep, setBuscandoCep] = useState(false);
   const [cepErro, setCepErro] = useState("");
@@ -507,6 +514,7 @@ export default function CondominiosPage() {
     setForm({
       nome: item.nome,
       identificadorExterno: item.identificadorExterno,
+      cnpjCredor: item.cnpjCredor,
       status: item.status,
       advogados: [...item.advogados],
       administradora: item.administradora,
@@ -649,8 +657,12 @@ export default function CondominiosPage() {
     if (!pode("condominios", editingId === null ? "criar" : "editar")) return;
     const nome = form.nome.trim();
     const identificadorExterno = form.identificadorExterno.trim();
+    const cnpjCredor = form.cnpjCredor.trim();
     const nextErrors: Partial<
-      Record<"nome" | "advogados" | "identificadorExterno" | "delinquencyTrackingDays" | "issuedAmount", string>
+      Record<
+        "nome" | "advogados" | "identificadorExterno" | "cnpjCredor" | "delinquencyTrackingDays" | "issuedAmount",
+        string
+      >
     > = {};
 
     if (!nome) {
@@ -673,6 +685,13 @@ export default function CondominiosPage() {
       }
     }
 
+    if (cnpjCredor) {
+      const digitos = cnpjCredor.replace(/\D/g, "");
+      if (digitos.length !== 14) {
+        nextErrors.cnpjCredor = "Informe um CNPJ válido com 14 dígitos.";
+      }
+    }
+
     const prazoInput =
       form.delinquencyTrackingDays == null ? "" : String(form.delinquencyTrackingDays);
     const prazoParsed = parseDelinquencyTrackingDaysInput(prazoInput);
@@ -690,13 +709,18 @@ export default function CondominiosPage() {
         setErrors(nextErrors);
         if (Object.keys(nextErrors).length > 0) return;
       }
+      if (step === 1 && nextErrors.cnpjCredor) {
+        setErrors(nextErrors);
+        return;
+      }
       setStep(step + 1);
       return;
     }
 
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) {
-      setStep(0);
+      if (nextErrors.cnpjCredor) setStep(1);
+      else setStep(0);
       return;
     }
 
@@ -704,6 +728,7 @@ export default function CondominiosPage() {
       ...form,
       nome,
       identificadorExterno,
+      cnpjCredor,
       advogados: [...form.advogados],
       administradora: form.administradora.trim(),
       cep: form.cep.trim(),
@@ -1455,6 +1480,31 @@ export default function CondominiosPage() {
                         </Select>
                       </FormField>
                     </div>
+                    <FormField
+                      label="CNPJ do condomínio (credor)"
+                      htmlFor={`${formId}-cnpj-credor`}
+                      error={errors.cnpjCredor}
+                    >
+                      <Input
+                        id={`${formId}-cnpj-credor`}
+                        icon={Hash}
+                        inputMode="numeric"
+                        autoComplete="off"
+                        maxLength={18}
+                        placeholder="00.000.000/0000-00"
+                        value={form.cnpjCredor}
+                        invalid={Boolean(errors.cnpjCredor)}
+                        onChange={(event) =>
+                          setForm((current) => ({
+                            ...current,
+                            cnpjCredor: formatarCnpjInput(event.target.value),
+                          }))
+                        }
+                      />
+                      <SheetHelpText>
+                        Usado automaticamente na geração de minutas no marcador [CREDOR_CNPJ].
+                      </SheetHelpText>
+                    </FormField>
                 </>
               ) : (
                 <FormField label="Observação" htmlFor={`${formId}-observacao`}>
@@ -1535,6 +1585,7 @@ export default function CondominiosPage() {
                     <DetalheCampo label="Cidade" value={detalhe.cidade} />
                     <DetalheCampo label="Estado" value={detalhe.estado} />
                   </div>
+                  <DetalheCampo label="CNPJ credor (minutas)" value={detalhe.cnpjCredor} />
                 </div>
                 <div className="border-t border-border-subtle pt-lg">
                   <DetalheCampo label="Observação" value={detalhe.observacao} />

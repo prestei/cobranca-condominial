@@ -15,6 +15,7 @@ import { montarTituloBaseArquivoMinuta } from "@/lib/minutas/formatar-documento"
 import { tituloEhModeloMinutaListavel } from "@/lib/minutas/filtro-titulo-modelo";
 import {
   filtrarPendenciasParcelamentoSemCronograma,
+  cnpjCredorCondominioParaMinuta,
   identificadorExternoParaCnpjCredorMinuta,
   listarPendenciasVariaveisMinuta,
   valorVariavelMinutaConsideradoVazio,
@@ -77,6 +78,20 @@ describe("pendências de variáveis", () => {
     assert.equal(identificadorExternoParaCnpjCredorMinuta("IMPORT-ALAMEDA"), "");
     assert.equal(identificadorExternoParaCnpjCredorMinuta(""), "");
     assert.equal(identificadorExternoParaCnpjCredorMinuta("64.591.904/0001-11"), "64.591.904/0001-11");
+  });
+
+  test("CNPJ credor prioriza campo dedicado do condomínio", () => {
+    assert.equal(
+      cnpjCredorCondominioParaMinuta({
+        cnpjCredor: "12.345.678/0001-90",
+        identificadorExterno: "IMPORT-X",
+      }),
+      "12.345.678/0001-90",
+    );
+    assert.equal(
+      cnpjCredorCondominioParaMinuta({ cnpjCredor: "", identificadorExterno: "64.591.904/0001-11" }),
+      "64.591.904/0001-11",
+    );
   });
 
   test("lista campos faltantes no mapa", () => {

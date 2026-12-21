@@ -523,6 +523,7 @@ export async function criarCondominioProvisionamento(
     id: nextId,
     nome,
     identificadorExterno,
+    cnpjCredor: "",
     status: statusValidado,
     advogados: [...input.advogados],
     administradora: input.administradora.trim(),

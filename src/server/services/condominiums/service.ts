@@ -59,6 +59,14 @@ async function validarEntrada(input: CondominioInput, editingId: number | null):
   await validarAdvogados(input.advogados);
 
   const identificadorExterno = input.identificadorExterno.trim();
+  const cnpjCredor = input.cnpjCredor.trim();
+  if (cnpjCredor) {
+    const digitos = cnpjCredor.replace(/\D/g, "");
+    if (digitos.length !== 14) {
+      throw new CondominioServiceError("Informe um CNPJ válido com 14 dígitos.", 400);
+    }
+  }
+
   if (identificadorExterno) {
     const duplicado = await condominiumExternalIdExists(identificadorExterno, editingId);
     if (duplicado) {
@@ -79,6 +87,7 @@ async function validarEntrada(input: CondominioInput, editingId: number | null):
   return {
     nome,
     identificadorExterno,
+    cnpjCredor,
     status,
     advogados: [...input.advogados],
     administradora: input.administradora.trim(),
