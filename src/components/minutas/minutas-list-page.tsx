@@ -15,6 +15,7 @@ import { WorkspaceShell } from "@/components/layout/workspace-shell";
 import { useAuth } from "@/context/auth-context";
 import { usePermissao } from "@/hooks/use-permissao";
 import { MinutaEditarSheet } from "@/components/minutas/minuta-editar-sheet";
+import { ClicksignIntegracaoCard } from "@/components/minutas/clicksign-integracao-card";
 import { MinutaNovoSheet } from "@/components/minutas/minuta-novo-sheet";
 import { TIPOS_MINUTA_UI } from "@/shared/constants/minuta-marcadores";
 
@@ -161,6 +162,11 @@ export function MinutasListPage({ inicial }: MinutasListPageProps) {
         }
       />
       <PageContent className="relative min-h-[calc(100dvh-12.5rem)]">
+        <ClicksignIntegracaoCard
+          podeLer={podeLer}
+          podeEditar={podeEditar}
+          sessaoPronta={!sessaoCarregando}
+        />
         {exibirSkeleton ?
           <SkeletonListPage rows={3} showMetrics={false} showFilters={false} label="Carregando minutas" />
         : erroListagem ?
