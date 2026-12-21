@@ -32,6 +32,7 @@ import {
 import { montarTituloBaseArquivoMinuta } from "@/lib/minutas/formatar-documento";
 import { montarMapaVariaveisMinuta } from "@/lib/minutas/preencher-variaveis";
 import {
+  filtrarPendenciasParcelamentoSemCronograma,
   identificadorExternoParaCnpjCredorMinuta,
   listarPendenciasVariaveisMinuta,
   type MinutaVariavelPendente,
@@ -1408,7 +1409,13 @@ export async function obterPendenciasMinutaProposta(
     ? cadastros.responsaveis.find((item) => item.id === contato.responsavelId)
     : undefined;
   const datasMinuta = await opcoesDatasMinutaEfetivas(proposta, options);
-  const pendencias = listarPendenciasVariaveisMinuta(payload.variaveis);
+  const parcelas = await listAgreementInstallmentsByProposal(proposta.id);
+  const pagamentos = (await listAgreementPayments()).filter((item) => item.propostaId === proposta.id);
+  const resumoAcordo = calcularResumoAcordo(proposta, parcelas, pagamentos);
+  let pendencias = listarPendenciasVariaveisMinuta(payload.variaveis);
+  if (exibirAvisoMinutaSemParcelasCronograma(proposta, resumoAcordo)) {
+    pendencias = filtrarPendenciasParcelamentoSemCronograma(pendencias);
+  }
   return {
     pendencias,
     contexto: {

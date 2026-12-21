@@ -221,6 +221,8 @@ export function MinutaComplementoSheet({
   const mostraVencimentoHonorarios = pendenciaAtiva(pendencias, "VENCIMENTO_BOLETO_HONORARIOS");
   const mostraSecaoCredor = mostraCredorCnpj || mostraCredorEndereco;
   const mostraSecaoDatas = mostraPrimeiroVencimento || mostraVencimentoHonorarios;
+  const pendenciasSomenteLeitura = pendencias.filter((item) => !item.editavel);
+  const temCamposEditaveisNoSheet = mostraSecaoCredor || mostraDevedor || mostraSecaoDatas;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -442,12 +444,41 @@ export function MinutaComplementoSheet({
                 ) : null}
               </SecaoFormulario>
             ) : null}
+
+            {pendenciasSomenteLeitura.length > 0 ? (
+              <SecaoFormulario titulo="Ajuste fora desta tela">
+                <p className="text-body-sm text-on-surface-variant">
+                  Os itens abaixo não podem ser preenchidos aqui. Corrija no cadastro ou na proposta e tente
+                  baixar de novo.
+                </p>
+                <ul className="flex flex-col gap-sm">
+                  {pendenciasSomenteLeitura.map((item) => (
+                    <li
+                      key={item.chave}
+                      className="rounded-md border border-border-subtle bg-surface-card px-sm py-xs text-body-sm"
+                    >
+                      <p className="font-medium text-on-surface">{item.rotulo}</p>
+                      {item.orientacao ? (
+                        <p className="mt-xs text-on-surface-variant">{item.orientacao}</p>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              </SecaoFormulario>
+            ) : null}
+
+            {pendencias.length > 0 && !temCamposEditaveisNoSheet && pendenciasSomenteLeitura.length === 0 ? (
+              <p className="text-body-sm text-on-surface-variant" role="status">
+                Há pendências no termo, mas nenhum campo disponível nesta tela. Feche e atualize os dados da
+                proposta.
+              </p>
+            ) : null}
           </SheetBody>
 
           <SheetFooterForm
             onClose={() => onOpenChange(false)}
             saveLabel={salvando ? "Salvando…" : "Salvar e baixar"}
-            saveDisabled={salvando}
+            saveDisabled={salvando || (pendencias.length > 0 && !temCamposEditaveisNoSheet)}
           />
         </SheetForm>
       </SheetContent>

@@ -14,6 +14,7 @@ import { ADVOGADO_IDENTIFICACAO_MINUTA } from "@/lib/minutas/advogado-termo";
 import { montarTituloBaseArquivoMinuta } from "@/lib/minutas/formatar-documento";
 import { tituloEhModeloMinutaListavel } from "@/lib/minutas/filtro-titulo-modelo";
 import {
+  filtrarPendenciasParcelamentoSemCronograma,
   identificadorExternoParaCnpjCredorMinuta,
   listarPendenciasVariaveisMinuta,
   valorVariavelMinutaConsideradoVazio,
@@ -90,6 +91,20 @@ describe("pendências de variáveis", () => {
     assert.ok(chaves.includes("CREDOR_ENDERECO"));
     assert.ok(!chaves.includes("DEVEDOR_NOME"));
     assert.ok(!chaves.includes("DATA_ATUAL"));
+  });
+
+  test("cronograma sem parcelas não bloqueia por qtd/valor de parcela", () => {
+    const brutas = listarPendenciasVariaveisMinuta({
+      CREDOR_CNPJ: "12.345.678/0001-90",
+      QTD_PARCELAS: "",
+      VALOR_PARCELA: "",
+      DEVEDOR_NOME: "",
+    });
+    const filtradas = filtrarPendenciasParcelamentoSemCronograma(brutas);
+    const chaves = filtradas.map((item) => item.chave);
+    assert.ok(!chaves.includes("QTD_PARCELAS"));
+    assert.ok(!chaves.includes("VALOR_PARCELA"));
+    assert.ok(chaves.includes("DEVEDOR_NOME"));
   });
 });
 

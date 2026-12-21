@@ -86,3 +86,17 @@ export function listarPendenciasVariaveisMinuta(variaveis: Record<string, string
 export function pendenciasMinutaBloqueiamDownload(pendencias: MinutaVariavelPendente[]): boolean {
   return pendencias.length > 0;
 }
+
+/** Marcadores de parcelamento vazios quando o cronograma ainda não tem parcelas (fluxo permitido com aviso). */
+export const CHAVES_PENDENCIA_PARCELAMENTO_SEM_CRONOGRAMA = new Set([
+  "QTD_PARCELAS",
+  "QTD_PARCELAS_EXTENSO",
+  "VALOR_PARCELA",
+  "VALOR_PARCELA_EXTENSO",
+]);
+
+export function filtrarPendenciasParcelamentoSemCronograma(
+  pendencias: MinutaVariavelPendente[],
+): MinutaVariavelPendente[] {
+  return pendencias.filter((item) => !CHAVES_PENDENCIA_PARCELAMENTO_SEM_CRONOGRAMA.has(item.chave));
+}
