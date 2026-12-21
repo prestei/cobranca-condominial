@@ -37,14 +37,17 @@ export type LinhaRelatorioContatoUnidade = {
 };
 
 const REGEX_CONDOMINIO_CABECALHO = /^[A-Z0-9]+\s+(.+?)\s*\(\d+\)\s*$/i;
-const REGEX_UNIDADE_INICIO = /^(\d{2,6})\s+(\d{1,4})\b/;
+/** Bloco + apto (`001 01`), código pontuado (`130.1`) ou unidade simples (`001`). */
+const REGEX_UNIDADE_BLOCO_APTO = /^(\d{2,6})\s+(\d{1,4})\b/;
+const REGEX_UNIDADE_PONTUADA = /^(\d{1,6}\.\d{1,4})\b/;
+const REGEX_UNIDADE_SIMPLES = /^(\d{2,6})\b/;
 const REGEX_EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
 const REGEX_CPF_FORMATADO = /\b(\d{3}[.\s]?\d{3}[.\s]?\d{3}[-\s]?\d{2})\b/;
 const REGEX_CNPJ_FORMATADO = /\b(\d{2}[.\s]?\d{3}[.\s]?\d{3}[/\s]?\d{4}[-\s]?\d{2})\b/;
 const REGEX_TELEFONE =
   /(?:\+?55\s*)?(?:\(?0?\d{2}\)?\s*)?\d{4,5}[-\s]?\d{4}|\(\d{2,3}\)\s*\d{4,5}-\d{4}/g;
 const REGEX_TIPO =
-  /\b(Propriet[aá]rio|Dependente|Residente|Empregado|Imobili[aá]ria)\b/i;
+  /\b(Propriet[aá]ri[oaó]|Dependente|Residente|Empregado|Imobili[aá]ria)\b/i;
 
 function documentoProvisorioContato(nome: string, unidade: string): string {
   const digest = createHash("sha256").update(`${nome}|${unidade}`).digest("hex").slice(0, 12);
@@ -241,14 +244,57 @@ export function mapTipoVinculoPdf(tipo: string): string {
   return "Inquilino";
 }
 
+/** A coluna Tipo vem depois do nome; usa a última ocorrência para não confundir com o nome. */
+function encontrarTipoRelatorioNaLinha(linha: string): RegExpMatchArray | null {
+  const re = new RegExp(REGEX_TIPO.source, "gi");
+  let ultimo: RegExpMatchArray | null = null;
+  for (const match of linha.matchAll(re)) {
+    ultimo = match;
+  }
+  return ultimo;
+}
+
+function extrairUnidadeDoInicioNome(nome: string): {
+  unidade: string;
+  bloco: string;
+  nome: string;
+} | null {
+  const blocoApto = nome.match(REGEX_UNIDADE_BLOCO_APTO);
+  if (blocoApto) {
+    return {
+      bloco: blocoApto[1]!,
+      unidade: `${blocoApto[1]} ${blocoApto[2]}`,
+      nome: colapsarEspacos(nome.slice(blocoApto[0].length)),
+    };
+  }
+  const pontuada = nome.match(REGEX_UNIDADE_PONTUADA);
+  if (pontuada) {
+    return {
+      bloco: "",
+      unidade: pontuada[1]!,
+      nome: colapsarEspacos(nome.slice(pontuada[0].length)),
+    };
+  }
+  const simples = nome.match(REGEX_UNIDADE_SIMPLES);
+  if (simples) {
+    return {
+      bloco: "",
+      unidade: simples[1]!,
+      nome: colapsarEspacos(nome.slice(simples[0].length)),
+    };
+  }
+  return null;
+}
+
 function extrairCamposDaLinhaComTipo(linha: string, unidadeFallback: string): {
   unidade: string;
   bloco: string;
+  unidadeNova: boolean;
   nome: string;
   tipoPdf: string;
   resto: string;
 } | null {
-  const matchTipo = linha.match(REGEX_TIPO);
+  const matchTipo = encontrarTipoRelatorioNaLinha(linha);
   if (!matchTipo?.[1]) return null;
   const tipoPdf = matchTipo[1];
   const antes = linha.slice(0, matchTipo.index ?? 0);
@@ -256,17 +302,20 @@ function extrairCamposDaLinhaComTipo(linha: string, unidadeFallback: string): {
 
   let unidade = unidadeFallback;
   let bloco = "";
+  let unidadeNova = false;
   let nome = colapsarEspacos(antes);
-  const unidadeMatch = nome.match(REGEX_UNIDADE_INICIO);
-  if (unidadeMatch) {
-    bloco = unidadeMatch[1]!;
-    unidade = `${unidadeMatch[1]} ${unidadeMatch[2]}`;
-    nome = colapsarEspacos(nome.slice(unidadeMatch[0].length));
+  const unidadeNoNome = extrairUnidadeDoInicioNome(nome);
+  if (unidadeNoNome) {
+    bloco = unidadeNoNome.bloco;
+    unidade = unidadeNoNome.unidade;
+    nome = unidadeNoNome.nome;
+    unidadeNova = true;
   }
 
   return {
     unidade,
     bloco,
+    unidadeNova,
     nome,
     tipoPdf,
     resto: depois,
@@ -287,11 +336,12 @@ export function interpretarTextoRelatorioContatosUnidades(
   const registros: LinhaRelatorioContatoUnidade[] = [];
   const blocos = texto.split("\f");
   let linhaRelatorio = 0;
+  let unidadeAtual = "";
+  let blocoAtual = "";
 
   for (let indicePagina = 0; indicePagina < blocos.length; indicePagina += 1) {
     const pagina = indicePagina + 1;
     const linhas = blocos[indicePagina]!.split(/\r?\n/);
-    let unidadeAtual = "";
 
     for (let i = 0; i < linhas.length; i += 1) {
       const linha = linhas[i] ?? "";
@@ -300,14 +350,17 @@ export function interpretarTextoRelatorioContatosUnidades(
       const campos = extrairCamposDaLinhaComTipo(linha, unidadeAtual);
       if (!campos || !campos.nome) continue;
 
-      if (campos.unidade) unidadeAtual = campos.unidade;
+      if (campos.unidadeNova) {
+        unidadeAtual = campos.unidade;
+        blocoAtual = campos.bloco;
+      }
       if (!unidadeAtual) continue;
 
       linhaRelatorio += 1;
 
       let telefoneLinha = "";
       const prox = linhas[i + 1] ?? "";
-      if (prox.trim() && !REGEX_TIPO.test(prox) && !linhaIgnoravel(prox)) {
+      if (prox.trim() && !encontrarTipoRelatorioNaLinha(prox) && !linhaIgnoravel(prox)) {
         if (extrairTelefoneRelatorio(prox)) {
           telefoneLinha = prox.trim();
           i += 1;
@@ -330,7 +383,7 @@ export function interpretarTextoRelatorioContatosUnidades(
         linhaRelatorio,
         condominioNome,
         unidade: unidadeAtual,
-        bloco: campos.bloco || unidadeAtual.split(" ")[0] || "",
+        bloco: blocoAtual,
         nome: campos.nome,
         cpfCnpj,
         telefone,
