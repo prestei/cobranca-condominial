@@ -17,7 +17,11 @@ import {
   resolveDelinquencyTrackingDays,
 } from "@/lib/inadimplencia/delinquency-tracking";
 import { aplicarCondominiosDisparoWhatsappAtivos } from "@/lib/integracao-whatsapp/condominio-disparo-whatsapp";
-import { listarCandidatosDisparoWhatsapp } from "@/lib/integracao-whatsapp/elegibilidade";
+import {
+  listarCandidatosDisparoWhatsapp,
+  resolverIncluidoDisparoSincronizado,
+  resolverTelefoneDisparoSincronizado,
+} from "@/lib/integracao-whatsapp/elegibilidade";
 import { montarComponentsMeta } from "@/lib/integracao-whatsapp/montar-variaveis";
 import {
   enviarMensagensIntegracaoWhatsapp,
@@ -898,8 +902,6 @@ export async function sincronizarCandidatosDisparoWhatsapp() {
   for (const candidato of candidatos) {
     if (jaEnviados.has(candidato.idempotencyKey)) continue;
 
-    const telefoneIncluivel = candidato.telefone.length >= 10;
-
     const existente = await prisma.whatsapp_disparo_item.findUnique({
       where: { chave_idempotencia: candidato.idempotencyKey },
     });
@@ -907,22 +909,19 @@ export async function sincronizarCandidatosDisparoWhatsapp() {
     if (existente) {
       if (existente.situacao === "enviado") continue;
       const reentrada = existente.situacao === "excluido" || existente.situacao === "falha";
-      // Em revisão, preserva WhatsApp já editado na fila; só completa se estiver vazio.
-      const telefoneItem = digitosTelefone(existente.telefone);
-      const telefone =
-        reentrada
-          ? telefoneItem.length >= 10
-            ? telefoneItem
-            : candidato.telefone
-          : telefoneItem.length < 10
-            ? candidato.telefone
-            : telefoneItem;
-      const temTelefone = telefone.length >= 10;
-      // Por padrão inclui quem tem WhatsApp. Se o telefone acabou de ficar disponível,
-      // marca como incluído (não preserva o false legado de quando ainda não havia número).
-      const telefoneRecemDisponivel = telefoneItem.length < 10 && temTelefone;
-      const incluido =
-        temTelefone && (reentrada || telefoneRecemDisponivel || existente.incluido);
+      const telefoneItemAntes = existente.telefone ?? "";
+      const telefone = resolverTelefoneDisparoSincronizado(
+        cadastros,
+        candidato,
+        telefoneItemAntes,
+        reentrada,
+      );
+      const incluido = resolverIncluidoDisparoSincronizado({
+        situacaoExistente: existente.situacao,
+        incluidoExistente: existente.incluido,
+        telefoneItemAntes,
+        telefoneResolvido: telefone,
+      });
       await prisma.whatsapp_disparo_item.update({
         where: { id: existente.id },
         data: {
@@ -945,13 +944,16 @@ export async function sincronizarCandidatosDisparoWhatsapp() {
       continue;
     }
 
+    const telefoneNovo = resolverTelefoneDisparoSincronizado(cadastros, candidato, "", false);
+    const incluidoNovo = digitosTelefone(telefoneNovo).length >= 10;
+
     await prisma.whatsapp_disparo_item.create({
       data: {
         lote_id: lote.id,
         unidade_id: candidato.unidadeId,
         debito_id: candidato.debitoId,
-        telefone: candidato.telefone,
-        incluido: telefoneIncluivel,
+        telefone: telefoneNovo,
+        incluido: incluidoNovo,
         situacao: "pendente_revisao",
         chave_idempotencia: candidato.idempotencyKey,
         nome_titular: candidato.titularName,

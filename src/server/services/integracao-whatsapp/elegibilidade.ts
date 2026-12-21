@@ -101,4 +101,50 @@ export function listarCandidatosDisparoWhatsapp(
   return [...porUnidade.values()].sort((a, b) => b.elapsedDays - a.elapsedDays);
 }
 
+/** Melhor número disponível para o disparo (item salvo → candidato → cadastro). */
+export function resolverTelefoneDisparoSincronizado(
+  cadastros: Cadastros,
+  candidato: Pick<CandidatoDisparoWhatsapp, "unidadeId" | "telefone">,
+  telefoneItemSalvo: string,
+  reentradaNaFila: boolean,
+) {
+  const doItem = digitosTelefone(telefoneItemSalvo);
+  const doCandidato = digitosTelefone(candidato.telefone);
+  const doCadastro = digitosTelefone(
+    numeroWhatsAppPreferido(contatoResponsavelDaUnidade(cadastros, candidato.unidadeId)),
+  );
+
+  if (reentradaNaFila) {
+    if (doItem.length >= 10) return doItem;
+    if (doCandidato.length >= 10) return doCandidato;
+    return doCadastro;
+  }
+  if (doItem.length >= 10) return doItem;
+  if (doCandidato.length >= 10) return doCandidato;
+  return doCadastro;
+}
+
+/** Elegível com WhatsApp entra marcado; preserva só desmarque manual com número já na fila. */
+export function resolverIncluidoDisparoSincronizado(params: {
+  situacaoExistente: string;
+  incluidoExistente: boolean;
+  telefoneItemAntes: string;
+  telefoneResolvido: string;
+}) {
+  const temTelefone = digitosTelefone(params.telefoneResolvido).length >= 10;
+  if (!temTelefone) return false;
+
+  const reentrada =
+    params.situacaoExistente === "excluido" || params.situacaoExistente === "falha";
+  const telefoneItem = digitosTelefone(params.telefoneItemAntes);
+  const telefoneRecemDisponivel = telefoneItem.length < 10 && temTelefone;
+  if (reentrada || telefoneRecemDisponivel || params.incluidoExistente) return true;
+
+  const desmarcadoManualmente =
+    params.situacaoExistente === "pendente_revisao" &&
+    !params.incluidoExistente &&
+    telefoneItem.length >= 10;
+  return !desmarcadoManualmente;
+}
+
 export type { Condominio, Debito, Unidade };

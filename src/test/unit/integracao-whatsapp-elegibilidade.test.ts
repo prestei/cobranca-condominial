@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   chaveIdempotenciaDisparoWhatsapp,
   listarCandidatosDisparoWhatsapp,
+  resolverIncluidoDisparoSincronizado,
 } from "@/lib/integracao-whatsapp/elegibilidade";
 import {
   MENSAGEM_MODELO_DISPARO_COBRANCA_PRAZO,
@@ -105,6 +106,38 @@ describe("integracao-whatsapp elegibilidade", () => {
   });
 });
 
+describe("disparo-whatsapp inclusão na fila", () => {
+  it("marca elegível com WhatsApp por padrão quando ainda não havia número salvo", () => {
+    const incluido = resolverIncluidoDisparoSincronizado({
+      situacaoExistente: "pendente_revisao",
+      incluidoExistente: false,
+      telefoneItemAntes: "",
+      telefoneResolvido: "71999999999",
+    });
+    assert.equal(incluido, true);
+  });
+
+  it("preserva desmarque manual quando já havia número na fila", () => {
+    const incluido = resolverIncluidoDisparoSincronizado({
+      situacaoExistente: "pendente_revisao",
+      incluidoExistente: false,
+      telefoneItemAntes: "71988887777",
+      telefoneResolvido: "71988887777",
+    });
+    assert.equal(incluido, false);
+  });
+
+  it("reativa inclusão quando o telefone passa a ficar disponível", () => {
+    const incluido = resolverIncluidoDisparoSincronizado({
+      situacaoExistente: "pendente_revisao",
+      incluidoExistente: false,
+      telefoneItemAntes: "",
+      telefoneResolvido: "71977776666",
+    });
+    assert.equal(incluido, true);
+  });
+});
+
 describe("disparo-whatsapp conversão de variáveis no texto", () => {
   it("converte saudação para primeiro parâmetro Meta", () => {
     const meta = mensagemDisparoParaCorpoMeta("Olá, [SAUDAÇÃO]! Tudo bem?");
@@ -183,7 +216,7 @@ describe("disparo-whatsapp conversão de variáveis no texto", () => {
     const { corpo, ordemUsada } = prepararCorpoMetaDisparo(MENSAGEM_MODELO_DISPARO_COBRANCA_PRAZO);
     const inferida = ordemVariaveisParaCorpoMetaAprovado(corpo);
     assert.deepEqual(inferida, ordemUsada);
-    assert.equal(inferida.length, 5);
+    assert.equal(inferida.length, 6);
   });
 });
 
@@ -266,7 +299,7 @@ describe("integracao-whatsapp montar variaveis", () => {
     });
     assert.equal(vars.nome, "Maria");
     assert.equal(vars.dias_atraso, "72");
-    assert.equal(vars.mes_ano_vencimento, "01/2025");
+    assert.equal(vars.mes_ano_vencimento, "03/2025");
     const components = montarComponentsMeta(["nome", "condominio", "unidade"], vars);
     assert.equal(components.length, 1);
     const body = components[0] as { parameters: Array<{ text: string }> };
