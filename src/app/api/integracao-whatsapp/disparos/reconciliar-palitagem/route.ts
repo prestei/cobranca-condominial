@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db/prisma";
 import {
   reconciliarPalitagemDisparoUnidade,
   reconciliarPalitagensDisparoEnviadosRecentes,
+  registrarEnvioDisparoRetroativoUnidade,
 } from "@/lib/integracao-whatsapp/servico-disparo";
 
 export async function POST(request: Request) {
@@ -11,7 +12,13 @@ export async function POST(request: Request) {
   const denied = await requirePermissao(session, "disparos_whatsapp", "editar");
   if (denied) return denied;
 
-  let body: { unidadeIds?: number[]; identificacoes?: string[]; recentes?: boolean };
+  let body: {
+    unidadeIds?: number[];
+    identificacoes?: string[];
+    condominioId?: number;
+    recentes?: boolean;
+    retroativo?: boolean;
+  };
   try {
     body = (await request.json()) as typeof body;
   } catch {
@@ -27,11 +34,16 @@ export async function POST(request: Request) {
   for (const raw of body.unidadeIds ?? []) {
     if (Number.isInteger(raw) && raw > 0) ids.add(raw);
   }
+  const condominioId =
+    Number.isInteger(body.condominioId) && body.condominioId! > 0 ? body.condominioId : undefined;
   for (const rotulo of body.identificacoes ?? []) {
     const texto = String(rotulo).trim();
     if (!texto) continue;
     const row = await prisma.unidade.findFirst({
-      where: { identificacao: texto },
+      where: {
+        identificacao: texto,
+        ...(condominioId != null ? { condominio_id: condominioId } : {}),
+      },
       select: { id: true },
     });
     if (row) ids.add(row.id);
@@ -44,8 +56,19 @@ export async function POST(request: Request) {
     );
   }
 
-  const resultados: { unidadeId: number; registrou: boolean }[] = [];
+  const resultados: { unidadeId: number; registrou: boolean; motivo?: string }[] = [];
   for (const unidadeId of ids) {
+    if (body.retroativo === true) {
+      const ret = await registrarEnvioDisparoRetroativoUnidade(unidadeId, {
+        usuarioId: session.userId,
+      });
+      resultados.push({
+        unidadeId,
+        registrou: ret.ok,
+        motivo: ret.motivo,
+      });
+      continue;
+    }
     const registrou = await reconciliarPalitagemDisparoUnidade(unidadeId);
     resultados.push({ unidadeId, registrou });
   }
