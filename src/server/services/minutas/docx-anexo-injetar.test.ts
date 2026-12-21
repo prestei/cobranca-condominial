@@ -55,6 +55,21 @@ describe("docx-anexo-injetar", () => {
     assert.equal(matriz.at(-1)?.[9], "2.413,59");
   });
 
+  test("insere a tabela quando o modelo só tem o marcador com espaços", () => {
+    const xmlAntigo = `<?xml version="1.0"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>
+    <w:p><w:r><w:t>Anexo I-Composição do débito:</w:t></w:r></w:p>
+    <w:p><w:r><w:t>[ANEXO COMPOSICAO DEBITOS]</w:t></w:r></w:p>
+    <w:p><w:r><w:t>CLÁUSULA 2</w:t></w:r></w:p>
+  </w:body>
+</w:document>`;
+    const xmlNovo = substituirTabelaAnexoNoDocumentXml(xmlAntigo, anexoExemplo);
+    assert.match(xmlNovo, /03\/05\/22/);
+    assert.match(xmlNovo, /2\.413,59/);
+    assert.doesNotMatch(xmlNovo, /ANEXO COMPOSICAO DEBITOS/);
+  });
+
   test("substitui tabela antiga do anexo no document.xml", () => {
     const xmlAntigo = `<?xml version="1.0"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">

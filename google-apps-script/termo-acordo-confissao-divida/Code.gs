@@ -13,7 +13,7 @@
 
 var MENU_TITULO_ = "Termo de acordo e confissão da dívida";
 /** Identificador da lógica do anexo (mesclagem DocumentApp, sem batchUpdate de borda). */
-var SCRIPT_BUILD_MINUTA_ = "frase-venc-honorarios-2026-12-21c";
+var SCRIPT_BUILD_MINUTA_ = "frase-venc-honorarios-2026-12-21e";
 var DOC_MODELO_MINUTA_ID_ = "1WGNvfWvoK_hcJEnBDirHDbEXhEzzBS55fADYC8kNANE";
 
 function onOpen() {
@@ -378,7 +378,7 @@ function montarPayloadPreenchimento_(corpo) {
       tituloModelo: corpo.tituloModelo || "",
       googleDocumentId: corpo.googleDocumentId || "",
       variaveis: corpo.variaveis,
-      anexoComposicaoDebitos: anexoSomenteNoServidorMinuta_(corpo) ? null : corpo.anexoComposicaoDebitos || null,
+      anexoComposicaoDebitos: corpo.anexoComposicaoDebitos || null,
     };
   }
   var propostaId = String(corpo.propostaId || "").trim();
@@ -523,12 +523,12 @@ function atualizarVariaveisDocumentoMinuta_(docId, corpo) {
   substituicoes += aplicarSubstituicoesViaDocsApi_(docId, payload.variaveis);
   doc = DocumentApp.openById(docId);
   substituicoes += preencherNomesBlocoAssinatura_(doc, payload.variaveis);
-  if (payload.anexoComposicaoDebitos && !anexoSomenteNoServidorMinuta_(corpo)) {
+  if (payload.anexoComposicaoDebitos) {
     var anexoAtualizado = inserirAnexoComposicaoDebitosNoDoc_(payload.anexoComposicaoDebitos, doc);
     doc = anexoAtualizado.doc;
   }
   normalizarMoedaExibidaNoDocumento_(doc);
-  corrigirArtefatoCapturaVencimentoDocumento_(doc);
+  corrigirArtefatoCapturaVencimentoDocumento_(doc, payload.variaveis);
   aplicarNormalizacaoAdvogadoItemADocumento_(doc, payload.variaveis);
   aplicarNegritoValoresClausulaPagamento_(doc);
   normalizarFraseVencimentoHonorariosDocumento_(doc, payload.variaveis);
@@ -639,7 +639,7 @@ function preencherDocumentoComPayload_(docId, payload) {
     metaAnexo = anexo.meta || null;
   }
   normalizarMoedaExibidaNoDocumento_(doc);
-  corrigirArtefatoCapturaVencimentoDocumento_(doc);
+  corrigirArtefatoCapturaVencimentoDocumento_(doc, payload.variaveis);
   aplicarNormalizacaoAdvogadoItemADocumento_(doc, payload.variaveis);
   aplicarNegritoValoresClausulaPagamento_(doc);
   normalizarFraseVencimentoHonorariosDocumento_(doc, payload.variaveis);
@@ -1505,29 +1505,20 @@ function normalizarMoedaExibidaNoDocumento_(doc) {
     if (typeof sec.replaceText !== "function") continue;
     sec.replaceText("R\\$\\$+[\\s\u00a0]*", "R$");
     sec.replaceText("R\\$[\\s\u00a0]*R\\$", "R$");
-    // Sem grupo de captura: evita artefato «$1» grudado em datas (ex.: com $27/12/…).
-    sec.replaceText("R\\$[\\s\u00a0]+(?=\\d)", "R$");
   }
 }
 
-/** Corrige «com $27/12/…» e artefatos de replaceText no item (a). */
-function corrigirArtefatoCapturaVencimentoDocumento_(doc) {
+/**
+ * Corrige «com $27/12/…» no item (a).
+ * Não usa replaceText com $1: no Google Docs o grupo de captura vira o texto literal «$1».
+ */
+function corrigirArtefatoCapturaVencimentoDocumento_(doc, variaveis) {
   if (!doc) return;
-  var secoes = secoesSubstituicaoDocumento_(doc);
-  for (var s = 0; s < secoes.length; s++) {
-    var sec = secoes[s];
-    if (typeof sec.replaceText !== "function") continue;
-    sec.replaceText(
-      "vencimento para o dia \\$1(\\d{2}/\\d{2}/\\d{4})",
-      "vencimento para o dia $1",
-    );
-    sec.replaceText("com \\$1(\\d{2}/\\d{2}/\\d{4})", "com vencimento para o dia $1");
-    sec.replaceText("com \\$(\\d{2}/\\d{2}/\\d{4})", "com vencimento para o dia $1");
-    sec.replaceText(
-      "bancário, com \\$(\\d{2}/\\d{2}/\\d{4})",
-      "bancário, com vencimento para o dia $1",
-    );
-  }
+  var vencHon = variaveis
+    ? valorPreenchimentoVariavel_(variaveis, "VENCIMENTO_BOLETO_HONORARIOS")
+    : "";
+  if (!vencHon) return;
+  normalizarFraseVencimentoHonorariosDocumento_(doc, variaveis);
 }
 
 function normalizarComVencimentoHonorariosNoParagrafo_(texto, vencHon) {
@@ -1536,6 +1527,8 @@ function normalizarComVencimentoHonorariosNoParagrafo_(texto, vencHon) {
   var t = String(texto || "");
   var data = String(vencHon || "").trim();
   if (data && t.indexOf(frase) >= 0) return t;
+  t = t.replace(/vencimento\s+para\s+o\s+dia\s*\$1\b/gi, "vencimento para o dia " + data);
+  t = t.replace(/com\s*\$1\b/gi, frase);
   t = t.replace(/com\s*\$(\d{2}\/\d{2}\/\d{4})/gi, frase);
   t = t.replace(
     /(boleto bancário,\s*)com\s*(?:vencimento\s+para\s+o\s+dia\s*)?\$?(\d{2}\/\d{2}\/\d{4})/gi,
@@ -1563,7 +1556,7 @@ function normalizarFraseVencimentoHonorariosDocumento_(doc, variaveis) {
     for (var p = 0; p < pars.length; p++) {
       var texto = pars[p].getText();
       if (!texto || !/honorários advocatícios/i.test(texto)) continue;
-      if (!/boleto bancário/i.test(texto) && !/com\s*\$/i.test(texto)) continue;
+      if (!/boleto bancário/i.test(texto) && !/com\s*\$/i.test(texto) && !/\$1\b/.test(texto)) continue;
       var novo = normalizarComVencimentoHonorariosNoParagrafo_(texto, vencHon);
       if (novo !== texto) {
         pars[p].setText(novo);
@@ -1800,7 +1793,7 @@ function removerMarcadorAnexoDoDocumento_(found) {
   var element = found.getElement();
   var texto = element.editAsText();
   var inicio = found.getStartOffset();
-  var fim = inicio + MARCADOR_ANEXO_COMPOSICAO_.length - 1;
+  var fim = found.getEndOffsetInclusive();
   texto.deleteText(inicio, fim);
 }
 
@@ -2033,6 +2026,7 @@ function montarMatrizAnexoComposicao_(anexo) {
 
 function localizarParagrafoInsercaoAnexo_(body) {
   var found = body.findText(escapeRegex_(MARCADOR_ANEXO_COMPOSICAO_));
+  if (!found) found = body.findText(escapeRegex_("[ANEXO COMPOSICAO DEBITOS]"));
   if (found) {
     var parMarcador = found.getElement().getParent();
     if (parMarcador.getType() === DocumentApp.ElementType.PARAGRAPH) {

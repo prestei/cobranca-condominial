@@ -277,6 +277,16 @@ function tabelaXmlPareceAnexo(tabelaXml: string): boolean {
   return texto.includes("Venc.") && texto.includes("Total");
 }
 
+const MARCADORES_ANEXO_DOCX = ["[ANEXO_COMPOSICAO_DEBITOS]", "[ANEXO COMPOSICAO DEBITOS]"];
+
+function removerMarcadoresAnexoDoXml(xml: string): string {
+  let atualizado = xml;
+  for (const marcador of MARCADORES_ANEXO_DOCX) {
+    atualizado = atualizado.replaceAll(marcador, "");
+  }
+  return atualizado;
+}
+
 /** Substitui a tabela do Anexo I no document.xml (ou insere após o título do anexo). */
 export function substituirTabelaAnexoNoDocumentXml(xml: string, anexo: AnexoComposicaoDebitos): string {
   const novaTabela = gerarOoxmlTabelaAnexo(anexo);
@@ -292,16 +302,15 @@ export function substituirTabelaAnexoNoDocumentXml(xml: string, anexo: AnexoComp
       const restante = xml.slice(globalIdx);
       const fechamento = restante.match(/^<w:tbl\b[^>]*>[\s\S]*?<\/w:tbl>/);
       if (fechamento) {
-        return xml.slice(0, globalIdx) + novaTabela + xml.slice(globalIdx + fechamento[0].length);
+        return removerMarcadoresAnexoDoXml(
+          xml.slice(0, globalIdx) + novaTabela + xml.slice(globalIdx + fechamento[0].length),
+        );
       }
     }
-    return `${xml.slice(0, inicioBusca)}${novaTabela}${xml.slice(inicioBusca)}`;
+    return removerMarcadoresAnexoDoXml(`${xml.slice(0, inicioBusca)}${novaTabela}${xml.slice(inicioBusca)}`);
   }
 
-  const marcadorToken = "[ANEXO_COMPOSICAO_DEBITOS]";
-  if (xml.includes(marcadorToken)) {
-    xml = xml.replaceAll(marcadorToken, "");
-  }
+  xml = removerMarcadoresAnexoDoXml(xml);
 
   let substituiu = false;
   const atualizado = xml.replace(REGEX_TABELA_ANEXO, (trecho) => {
