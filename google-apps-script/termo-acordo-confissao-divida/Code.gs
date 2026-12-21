@@ -13,7 +13,7 @@
 
 var MENU_TITULO_ = "Termo de acordo e confissão da dívida";
 /** Identificador da lógica do anexo (mesclagem DocumentApp, sem batchUpdate de borda). */
-var SCRIPT_BUILD_MINUTA_ = "frase-venc-honorarios-2026-12-21g";
+var SCRIPT_BUILD_MINUTA_ = "frase-venc-honorarios-2026-12-21h";
 var DOC_MODELO_MINUTA_ID_ = "1WGNvfWvoK_hcJEnBDirHDbEXhEzzBS55fADYC8kNANE";
 
 function onOpen() {
@@ -549,25 +549,58 @@ function importarDocxCorrigidoParaExport_(propostaId, corpo) {
   var tituloArquivo = tituloArquivoMinuta_(propostaId, corpo);
   var bytes = Utilities.base64Decode(b64);
   var blob = Utilities.newBlob(bytes, MIME_DOCX_MINUTA_, tituloArquivo + ".docx");
-  var recurso = {
-    title: tituloArquivo,
-    mimeType: MimeType.GOOGLE_DOCS,
-  };
-  var arquivo;
-  if (typeof Drive !== "undefined" && Drive.Files && Drive.Files.insert) {
-    arquivo = Drive.Files.insert(recurso, blob);
-  } else {
+  var arquivo = inserirDocxComoGoogleDocs_(blob, tituloArquivo);
+  var fileId = arquivo && (arquivo.id || arquivo.fileId);
+  if (!fileId) {
     throw new Error(
       "Ative o serviço avançado Drive API no projeto do Apps Script (v2) para exportar PDF com anexo corrigido.",
     );
   }
-  var file = DriveApp.getFileById(arquivo.id);
+  var file = DriveApp.getFileById(fileId);
   file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-  return respostaExportacaoMinuta_(arquivo.id, tituloArquivo, false, {
+  return respostaExportacaoMinuta_(fileId, tituloArquivo, false, {
     linhasPayload: corpo.linhasAnexoEsperadas || 0,
     linhasInseridas: corpo.linhasAnexoEsperadas || 0,
     inserido: true,
   });
+}
+
+/** Drive API v2 (`insert`) ou v3 (`create`) — converte o DOCX corrigido em Google Doc. */
+function inserirDocxComoGoogleDocs_(blob, tituloArquivo) {
+  if (typeof Drive === "undefined" || !Drive.Files) {
+    throw new Error(
+      "Ative o serviço avançado Drive API no projeto do Apps Script (v2) para exportar PDF com anexo corrigido.",
+    );
+  }
+  var arquivo = null;
+  var ultimoErro = "";
+  if (typeof Drive.Files.insert === "function") {
+    try {
+      arquivo = Drive.Files.insert(
+        { title: tituloArquivo, mimeType: MimeType.GOOGLE_DOCS },
+        blob,
+        { convert: true },
+      );
+    } catch (errV2) {
+      ultimoErro = errV2 && errV2.message ? errV2.message : String(errV2);
+      arquivo = null;
+    }
+  }
+  if ((!arquivo || !(arquivo.id || arquivo.fileId)) && typeof Drive.Files.create === "function") {
+    try {
+      arquivo = Drive.Files.create({ name: tituloArquivo, mimeType: MimeType.GOOGLE_DOCS }, blob);
+    } catch (errV3) {
+      ultimoErro = errV3 && errV3.message ? errV3.message : String(errV3);
+      arquivo = null;
+    }
+  }
+  if (!arquivo || !(arquivo.id || arquivo.fileId)) {
+    throw new Error(
+      (ultimoErro ? ultimoErro + " " : "") +
+        "Ative o serviço avançado Drive API no projeto do Apps Script (v2) para exportar PDF com anexo corrigido.",
+    );
+  }
+  return arquivo;
 }
 
 function prepararMinutaPropostaExport_(propostaId, googleDocumentId, corpo) {
