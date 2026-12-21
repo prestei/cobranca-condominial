@@ -1,6 +1,23 @@
-/** Dígitos do telefone BR (máx. 11: DDD + celular). */
+/** Dígitos do telefone BR (máx. 11: DDD + número). Aceita E.164 com DDI 55. */
 export function digitosTelefone(valor: string) {
-  return valor.replace(/\D/g, "").slice(0, 11);
+  let digitos = valor.replace(/\D/g, "");
+  if (digitos.startsWith("55") && digitos.length >= 12) {
+    const semDdi = digitos.slice(2);
+    if (semDdi.length >= 10 && semDdi.length <= 11) {
+      digitos = semDdi;
+    }
+  }
+  while (digitos.length > 11 && digitos.startsWith("0")) {
+    digitos = digitos.slice(1);
+  }
+  // Celular antigo (DDD + 8 dígitos começando em 6–9) ou E.164 da Meta sem o 9 extra.
+  if (digitos.length === 10) {
+    const primeiroAssinante = digitos[2];
+    if (primeiroAssinante >= "6" && primeiroAssinante <= "9") {
+      digitos = `${digitos.slice(0, 2)}9${digitos.slice(2)}`;
+    }
+  }
+  return digitos.slice(0, 11);
 }
 
 /**

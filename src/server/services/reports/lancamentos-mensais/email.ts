@@ -8,6 +8,7 @@ export type EnvioEmailAnexoInput = {
   texto: string;
   nomeArquivo: string;
   anexo: Buffer;
+  contentType?: string;
 };
 
 export type ResultadoEnvioEmail = {
@@ -56,7 +57,9 @@ export async function enviarEmailComAnexo(input: EnvioEmailAnexoInput): Promise<
         {
           filename: input.nomeArquivo,
           content: input.anexo,
-          contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          contentType:
+            input.contentType ??
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         },
       ],
     });
