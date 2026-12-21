@@ -60,6 +60,9 @@ import {
 } from "@/shared/constants/disparo-whatsapp-mensagem";
 import { digitosTelefone } from "@/lib/telefone";
 import { AtendimentoServiceError, criarAtendimento } from "@/lib/atendimentos/service";
+import { getCadastrosEscopo, openAssignmentForUnit } from "@/lib/db/service-context";
+import { permissoesDoUsuarioId } from "@/lib/permissions/access";
+import { temPermissao } from "@/lib/permissions/check";
 
 export type LoteDisparoStatus = "em_revisao" | "enviando" | "concluido" | "cancelado";
 export type ItemDisparoStatus = "pendente_revisao" | "enviado" | "falha" | "excluido";
@@ -1409,7 +1412,25 @@ export async function atualizarItensDisparoWhatsapp(
   return obterPainelDisparoWhatsapp({ agendarManutencao: false, usuarioId });
 }
 
-async function registrarPalitagemEnvioManualDisparoWhatsapp(
+function usuarioVeCarteiraGeralDisparo(userId: number, cadastros: Cadastros) {
+  const perm = permissoesDoUsuarioId(userId, cadastros);
+  return temPermissao(perm, "usuarios", "criar");
+}
+
+/** Gestor/admin aprova o lote; palitagem fica no RE da carteira vigente para refletir no painel do atendente. */
+async function resolverUsuarioPalitagemDisparoWhatsapp(
+  unidadeId: number,
+  usuarioAprovadorId: number,
+): Promise<number> {
+  const cadastros = await getCadastrosEscopo();
+  if (usuarioVeCarteiraGeralDisparo(usuarioAprovadorId, cadastros)) {
+    const vigente = await openAssignmentForUnit(unidadeId);
+    if (vigente?.atendenteId) return vigente.atendenteId;
+  }
+  return usuarioAprovadorId;
+}
+
+async function registrarPalitagemEnvioDisparoWhatsapp(
   usuarioId: number,
   item: {
     unidade_id: number;
@@ -1417,6 +1438,7 @@ async function registrarPalitagemEnvioManualDisparoWhatsapp(
     rotulo_unidade: string | null;
     referencia_debito: string | null;
   },
+  origem: "manual" | "automatico",
   meta?: { ip?: string; userAgent?: string },
 ) {
   const unidade = await prisma.unidade.findUnique({
@@ -1430,8 +1452,12 @@ async function registrarPalitagemEnvioManualDisparoWhatsapp(
   const rotulo = item.rotulo_unidade?.trim() || "unidade";
   const condominio = item.nome_condominio?.trim() ?? "";
   const referencia = item.referencia_debito?.trim() ?? "";
+  const intro =
+    origem === "manual"
+      ? "WhatsApp manual a partir do disparo de cobrança."
+      : "WhatsApp automático (disparo de cobrança via template Meta).";
   const descricao = [
-    "WhatsApp manual a partir do disparo de cobrança.",
+    intro,
     condominio ? `Condomínio ${condominio}.` : "",
     `Unidade ${rotulo}.`,
     referencia ? `Referência ${referencia}.` : "",
@@ -1439,9 +1465,14 @@ async function registrarPalitagemEnvioManualDisparoWhatsapp(
     .filter(Boolean)
     .join(" ");
 
+  const autorPalitagem =
+    origem === "automatico"
+      ? await resolverUsuarioPalitagemDisparoWhatsapp(item.unidade_id, usuarioId)
+      : usuarioId;
+
   try {
     await criarAtendimento(
-      usuarioId,
+      autorPalitagem,
       {
         condominioId: unidade.condominio_id,
         unidadeId: item.unidade_id,
@@ -1457,7 +1488,7 @@ async function registrarPalitagemEnvioManualDisparoWhatsapp(
   } catch (error) {
     if (error instanceof AtendimentoServiceError && error.status === 409) return;
     console.warn(
-      "[whatsapp-disparo] Não foi possível registrar palitagem do envio manual:",
+      `[whatsapp-disparo] Não foi possível registrar palitagem do envio ${origem}:`,
       error instanceof Error ? error.message : error,
     );
   }
@@ -1507,7 +1538,7 @@ export async function registrarEnvioManualDisparoWhatsapp(
   });
   await registrarHistoricoEnvioDisparoWhatsapp(atualizado, "enviado", null, agora);
   if (opcoes?.usuarioId != null) {
-    await registrarPalitagemEnvioManualDisparoWhatsapp(opcoes.usuarioId, atualizado, opcoes.meta);
+    await registrarPalitagemEnvioDisparoWhatsapp(opcoes.usuarioId, atualizado, "manual", opcoes.meta);
   }
 
   const restantes = await prisma.whatsapp_disparo_item.count({
@@ -1715,6 +1746,9 @@ async function enviarPacoteDisparoWhatsapp(loteId: number, usuario_id: number) {
       },
     });
     await registrarHistoricoEnvioDisparoWhatsapp(item, ok ? "enviado" : "falha", erroEnvio, agora);
+    if (ok) {
+      await registrarPalitagemEnvioDisparoWhatsapp(usuario_id, item, "automatico");
+    }
   }
 
   const restantes = await prisma.whatsapp_disparo_item.count({

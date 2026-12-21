@@ -1523,8 +1523,8 @@ export default function DisparosWhatsappPage() {
           title="Confirmar envio"
           description={
             selecionados <= 25
-              ? `Serão enviadas ${selecionados} mensagem(ns). Esta ação não registra palitagem automaticamente.`
-              : `O envio usa grupos de até 25 mensagens, com 5 minutos entre grupos. Agora sai o primeiro grupo (${primeiroPacote}). As demais continuam sozinhas. Esta ação não registra palitagem automaticamente.`
+              ? `Serão enviadas ${selecionados} mensagem(ns). Cada envio bem-sucedido registra uma tentativa de cobrança no painel de atendimento da unidade.`
+              : `O envio usa grupos de até 25 mensagens, com 5 minutos entre grupos. Agora sai o primeiro grupo (${primeiroPacote}). As demais continuam sozinhas. Cada envio bem-sucedido registra uma tentativa de cobrança no painel de atendimento.`
           }
           confirmLabel="Enviar"
           onConfirm={() => void enviarSelecionados()}

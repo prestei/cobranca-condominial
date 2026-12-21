@@ -59,7 +59,7 @@ function FilaCobrancasOperacaoPanel({
   const { toast } = useToast();
   const { user } = useAuth();
   const cadastros = useCadastros();
-  const { refetch, sincronizarAposNegociacao } = useCadastrosStatus();
+  const { refetch, refetchModulos, sincronizarAposNegociacao } = useCadastrosStatus();
   const { visao, copy } = useVisaoAtendimentosOperacao();
   const { permissoes, pode } = usePermissao();
   const podeImportar = pode("importacoes", "criar");
@@ -179,6 +179,15 @@ function FilaCobrancasOperacaoPanel({
   useEffect(() => {
     void recarregar();
   }, [recarregar, user?.userId]);
+
+  useEffect(() => {
+    if (!user?.userId) return;
+    const id = window.setInterval(() => {
+      void recarregar({ silencioso: true });
+      void refetchModulos(["atendimentos"]);
+    }, 45_000);
+    return () => window.clearInterval(id);
+  }, [recarregar, refetchModulos, user?.userId]);
 
   function limparFiltros() {
     setAppliedRecorteFila("todos");

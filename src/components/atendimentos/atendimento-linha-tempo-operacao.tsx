@@ -66,10 +66,10 @@ export function AtendimentoLinhaTempoOperacao({ unidadeId, refreshNonce = 0, aca
   const areaRef = useRef<HTMLDivElement>(null);
   const pedidoRef = useRef(0);
 
-  const carregar = useCallback(async () => {
+  const carregar = useCallback(async (opcoes?: { silencioso?: boolean }) => {
     if (unidadeId === null) return;
     const pedido = ++pedidoRef.current;
-    setCarregando(true);
+    if (!opcoes?.silencioso) setCarregando(true);
     setErro(null);
     try {
       const response = await fetch(`/api/unidades/${unidadeId}/historico`, { credentials: "same-origin" });
@@ -112,6 +112,12 @@ export function AtendimentoLinhaTempoOperacao({ unidadeId, refreshNonce = 0, aca
     }
     void carregar();
   }, [carregar, refreshNonce, unidadeId]);
+
+  useEffect(() => {
+    if (unidadeId === null) return;
+    const id = window.setInterval(() => void carregar({ silencioso: true }), 45_000);
+    return () => window.clearInterval(id);
+  }, [carregar, unidadeId]);
 
   useEffect(() => {
     const el = areaRef.current;
