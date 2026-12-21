@@ -167,12 +167,14 @@ export function extrairDocumentoFiscalContato(texto: string): string | null {
 function limparEnderecoContato(texto: string, documentoDigitos: string | null): string {
   let resto = texto;
   resto = resto.replace(REGEX_EMAIL, " ");
-  resto = removerTrechosTelefone(resto);
-  resto = resto.replace(REGEX_CNPJ_FORMATADO, " ");
-  resto = resto.replace(REGEX_CPF_FORMATADO, " ");
   if (documentoDigitos && documentoDigitos.length >= 11) {
     resto = resto.replace(new RegExp(documentoDigitos, "g"), " ");
   }
+  resto = resto.replace(REGEX_CNPJ_FORMATADO, " ");
+  resto = resto.replace(REGEX_CPF_FORMATADO, " ");
+  resto = removerTrechosTelefone(resto);
+  resto = resto.replace(/\s+\d+,\d{2}\s*$/g, " ");
+  resto = resto.replace(/\s+0\s*$/g, " ");
   return colapsarEspacos(resto);
 }
 
@@ -322,6 +324,47 @@ function extrairCamposDaLinhaComTipo(linha: string, unidadeFallback: string): {
   };
 }
 
+function restoPareceLinhaContato(resto: string): boolean {
+  const t = colapsarEspacos(resto);
+  if (!t) return true;
+  if (/^registro\b/i.test(t)) return false;
+  if (/^\d{5}-?\d{3}\b/.test(t)) return false;
+  if (/^BA\s*-/i.test(t)) return false;
+  return true;
+}
+
+function linhaPareceNovoContatoRelatorio(linha: string, unidadeFallback: string): boolean {
+  const campos = extrairCamposDaLinhaComTipo(linha, unidadeFallback);
+  return Boolean(campos?.nome && restoPareceLinhaContato(campos.resto));
+}
+
+function indentacaoLinha(linha: string): number {
+  return linha.match(/^\s*/)?.[0].length ?? 0;
+}
+
+function fragmentoNomeContinuacao(linha: string): string {
+  const trimmed = linha.trim();
+  if (!trimmed) return "";
+  if (indentacaoLinha(linha) > 40) return "";
+  if (/^registro\b/i.test(trimmed) || /^\d{5}-?\d{3}\b/.test(trimmed) || /^BA\s*-/i.test(trimmed)) {
+    return "";
+  }
+  if (/^[\d(+]/.test(trimmed) && extrairTelefoneRelatorio(trimmed)) return "";
+  const esquerda = trimmed.split(/\s{2,}/)[0] ?? trimmed;
+  const semEndereco = esquerda.replace(/\s+registro\b.*$/i, "").trim();
+  if (!/[A-Za-zÀ-ÿ]/.test(semEndereco)) return "";
+  return colapsarEspacos(semEndereco);
+}
+
+function linhaPareceContinuacaoEndereco(linha: string): boolean {
+  const trimmed = linha.trim();
+  if (!trimmed) return false;
+  if (/^registro\b/i.test(trimmed) || /^\d{5}-?\d{3}\b/.test(trimmed) || /^BA\s*-/i.test(trimmed)) {
+    return true;
+  }
+  return indentacaoLinha(linha) > 40;
+}
+
 export function interpretarTextoRelatorioContatosUnidades(
   texto: string,
   paginas = 1,
@@ -348,7 +391,7 @@ export function interpretarTextoRelatorioContatosUnidades(
       if (linhaIgnoravel(linha)) continue;
 
       const campos = extrairCamposDaLinhaComTipo(linha, unidadeAtual);
-      if (!campos || !campos.nome) continue;
+      if (!campos || !campos.nome || !restoPareceLinhaContato(campos.resto)) continue;
 
       if (campos.unidadeNova) {
         unidadeAtual = campos.unidade;
@@ -358,23 +401,43 @@ export function interpretarTextoRelatorioContatosUnidades(
 
       linhaRelatorio += 1;
 
+      let nome = campos.nome;
       let telefoneLinha = "";
-      const prox = linhas[i + 1] ?? "";
-      if (prox.trim() && !encontrarTipoRelatorioNaLinha(prox) && !linhaIgnoravel(prox)) {
-        if (extrairTelefoneRelatorio(prox)) {
-          telefoneLinha = prox.trim();
+      let blocoTexto = campos.resto;
+      while (i + 1 < linhas.length) {
+        const prox = linhas[i + 1] ?? "";
+        if (!prox.trim()) break;
+        if (linhaIgnoravel(prox) || linhaPareceNovoContatoRelatorio(prox, unidadeAtual)) break;
+
+        const fragmentoNome = fragmentoNomeContinuacao(prox);
+        const telefoneProx = extrairTelefoneRelatorio(prox);
+        if (fragmentoNome) {
+          nome = colapsarEspacos(`${nome} ${fragmentoNome}`);
+          blocoTexto = `${blocoTexto} ${prox.trim()}`;
           i += 1;
+          continue;
         }
+        if (telefoneProx) {
+          if (!telefoneLinha) telefoneLinha = prox.trim();
+          blocoTexto = `${blocoTexto} ${prox.trim()}`;
+          i += 1;
+          continue;
+        }
+        if (linhaPareceContinuacaoEndereco(prox)) {
+          blocoTexto = `${blocoTexto} ${prox.trim()}`;
+          i += 1;
+          continue;
+        }
+        break;
       }
 
-      const blocoTexto = `${campos.resto} ${telefoneLinha}`;
       const documentoExtraido = extrairDocumentoFiscalContato(blocoTexto);
       const emailMatch = blocoTexto.match(REGEX_EMAIL);
       const fonteTelefone = telefoneLinha.trim()
         ? telefoneLinha
-        : limparEnderecoContato(campos.resto, documentoExtraido);
+        : limparEnderecoContato(blocoTexto, documentoExtraido);
       const telefone = extrairTelefoneRelatorio(fonteTelefone);
-      const cpfCnpj = documentoExtraido ?? documentoProvisorioContato(campos.nome, unidadeAtual);
+      const cpfCnpj = documentoExtraido ?? documentoProvisorioContato(nome, unidadeAtual);
       const email = emailMatch?.[0] ?? "";
       const endereco = limparEnderecoContato(campos.resto, documentoExtraido);
 
@@ -384,7 +447,7 @@ export function interpretarTextoRelatorioContatosUnidades(
         condominioNome,
         unidade: unidadeAtual,
         bloco: blocoAtual,
-        nome: campos.nome,
+        nome,
         cpfCnpj,
         telefone,
         email,
