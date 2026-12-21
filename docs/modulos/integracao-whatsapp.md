@@ -58,6 +58,7 @@ Código no assistente: `src/server/integrations/external/`
 2. **Assistente:** API v1 acima (Bearer, sem sessão do app).
 3. **Cobrança:** proxy com sessão `src/server/services/integracao-whatsapp-externa/` → `/api/integracao-whatsapp-externa/conexao/*` → assistente v1.
 4. Tokens ficam no usuário `WHATSAPP_INTEGRATION_USER_ID` — não é necessário logar no painel do assistente.
+5. **Seed (`prisma/seed.ts`):** grava em `configuracao_app` a chave `conexao_whatsapp_padrao` com a conta oficial de fábrica (**Acordos condominiais Fsa**, `+55 75 9965-1216`). Constantes em `src/server/services/integracao-whatsapp-externa/seeds.ts`.
 
 ## Fluxo operacional
 

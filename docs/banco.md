@@ -557,6 +557,8 @@ Configurações persistidas do aplicativo (ex.: distribuição automática). Mig
 
 Chave `disparo_whatsapp` (JSON canônico em camelCase): mensagens, template Meta, `languageCode`, `variaveisOrdem`, `mensagensPorProcesso`, campos legado `mensagem`/`templateName`/`processoMensagemAtivo`. A lista de condomínios ativos no disparo é a fonte **`condominium.disparo_whatsapp_ativo`** (espelhada em `condominiosAtivos` ao carregar a config). — ver [integracao-whatsapp.md](modulos/integracao-whatsapp.md).
 
+Chave `conexao_whatsapp_padrao` (JSON): metadados da conta oficial de fábrica (`verifiedName`, `displayPhone`, `telefoneE164`) — gravada por `prisma/seed.ts`; tokens Meta ficam no **whatsapp-assistant**.
+
 ## whatsapp_disparo_lote
 
 Migration `20261207230000_whatsapp_disparo`.

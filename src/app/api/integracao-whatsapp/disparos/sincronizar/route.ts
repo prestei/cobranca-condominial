@@ -1,5 +1,8 @@
 import { isErrorResponse, requirePermissao, requireSession } from "@/lib/api/require-auth";
-import { obterPainelDisparoWhatsapp, sincronizarCandidatosDisparoWhatsapp } from "@/lib/integracao-whatsapp/servico-disparo";
+import {
+  executarManutencaoDisparoWhatsapp,
+  obterPainelDisparoWhatsapp,
+} from "@/lib/integracao-whatsapp/servico-disparo";
 
 export async function POST() {
   const session = await requireSession();
@@ -7,7 +10,7 @@ export async function POST() {
   const denied = await requirePermissao(session, "disparos_whatsapp", "editar");
   if (denied) return denied;
 
-  const sync = await sincronizarCandidatosDisparoWhatsapp();
-  const painel = await obterPainelDisparoWhatsapp();
+  const sync = await executarManutencaoDisparoWhatsapp();
+  const painel = await obterPainelDisparoWhatsapp({ agendarManutencao: false });
   return Response.json({ sync, ...painel });
 }

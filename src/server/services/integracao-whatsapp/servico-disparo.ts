@@ -665,7 +665,24 @@ export async function listarHistoricoEnvioDisparoWhatsapp(
     .map((linha) => linha.payload);
 }
 
-export async function obterPainelDisparoWhatsapp() {
+let manutencaoIntegracaoDisparoEmAndamento: Promise<void> | null = null;
+
+function agendarManutencaoIntegracaoDisparoWhatsapp() {
+  if (manutencaoIntegracaoDisparoEmAndamento) return;
+  manutencaoIntegracaoDisparoEmAndamento = executarManutencaoIntegracaoDisparoWhatsapp()
+    .catch((error) => {
+      console.warn(
+        "[whatsapp-disparo] Manutenção de integração em segundo plano:",
+        error instanceof Error ? error.message : error,
+      );
+    })
+    .finally(() => {
+      manutencaoIntegracaoDisparoEmAndamento = null;
+    });
+}
+
+/** Chamadas externas (Meta) e envio de pacotes — não bloqueiam o GET do painel. */
+async function executarManutencaoIntegracaoDisparoWhatsapp() {
   let config = await carregarConfigDisparoWhatsappDoPostgres();
   try {
     config = await alinharVariaveisOrdemComTemplateMetaDisparo(config);
@@ -684,14 +701,6 @@ export async function obterPainelDisparoWhatsapp() {
     );
   }
   try {
-    await sincronizarCandidatosDisparoWhatsapp();
-  } catch (error) {
-    console.warn(
-      "[whatsapp-disparo] Falha ao sincronizar candidatos:",
-      error instanceof Error ? error.message : error,
-    );
-  }
-  try {
     await executarPacotesDisparoWhatsappPendentes();
   } catch (error) {
     console.warn(
@@ -699,6 +708,23 @@ export async function obterPainelDisparoWhatsapp() {
       error instanceof Error ? error.message : error,
     );
   }
+}
+
+/** Sincronização completa (Meta, candidatos e pacotes) — uso no botão Atualizar candidatos. */
+export async function executarManutencaoDisparoWhatsapp() {
+  await executarManutencaoIntegracaoDisparoWhatsapp();
+  try {
+    return await sincronizarCandidatosDisparoWhatsapp();
+  } catch (error) {
+    console.warn(
+      "[whatsapp-disparo] Falha ao sincronizar candidatos:",
+      error instanceof Error ? error.message : error,
+    );
+    return { atualizados: 0 };
+  }
+}
+
+async function montarPainelDisparoWhatsapp(config: DisparoWhatsappConfig) {
   const lote = await prisma.whatsapp_disparo_lote.findFirst({
     where: { situacao: { in: ["em_revisao", "enviando"] } },
     orderBy: { gerado_em: "desc" },
@@ -750,6 +776,28 @@ export async function obterPainelDisparoWhatsapp() {
         }
       : null,
   };
+}
+
+export type ObterPainelDisparoWhatsappOpcoes = {
+  /** Quando true (padrão), dispara manutenção pesada sem bloquear a resposta do painel. */
+  agendarManutencao?: boolean;
+};
+
+export async function obterPainelDisparoWhatsapp(opcoes?: ObterPainelDisparoWhatsappOpcoes) {
+  const agendar = opcoes?.agendarManutencao ?? true;
+  if (agendar) {
+    agendarManutencaoIntegracaoDisparoWhatsapp();
+    try {
+      await sincronizarCandidatosDisparoWhatsapp();
+    } catch (error) {
+      console.warn(
+        "[whatsapp-disparo] Falha ao sincronizar candidatos:",
+        error instanceof Error ? error.message : error,
+      );
+    }
+  }
+  const config = await carregarConfigDisparoWhatsappDoPostgres();
+  return montarPainelDisparoWhatsapp(config);
 }
 
 async function obterOuCriarLoteEmRevisao() {
@@ -1325,7 +1373,7 @@ export async function atualizarItensDisparoWhatsapp(
     }
   }
 
-  return obterPainelDisparoWhatsapp();
+  return obterPainelDisparoWhatsapp({ agendarManutencao: false });
 }
 
 export async function cancelarLoteDisparoWhatsapp() {

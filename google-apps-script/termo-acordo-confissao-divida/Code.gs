@@ -13,7 +13,7 @@
 
 var MENU_TITULO_ = "Termo de acordo e confissão da dívida";
 /** Identificador da lógica do anexo (mesclagem DocumentApp, sem batchUpdate de borda). */
-var SCRIPT_BUILD_MINUTA_ = "frase-venc-honorarios-2026-12-21f";
+var SCRIPT_BUILD_MINUTA_ = "frase-venc-honorarios-2026-12-21g";
 var DOC_MODELO_MINUTA_ID_ = "1WGNvfWvoK_hcJEnBDirHDbEXhEzzBS55fADYC8kNANE";
 
 function onOpen() {
@@ -651,6 +651,10 @@ function preencherDocumentoComPayload_(docId, payload) {
 function paresExemploParaMarcadoresPagamento_() {
   return [
     [
+      "DANIEL CÂMERA JORGE OAB-BA 23-242, brasileiro, inscrito no CPF sob o n° [ADVOGADO_CPF]",
+      "[ADVOGADO_CPF]",
+    ],
+    [
       "DANIEL CÂMERA JORGE (OAB/BA 23.242) - CPF: 005.625.515-22",
       "[ADVOGADO_CPF]",
     ],
@@ -660,10 +664,18 @@ function paresExemploParaMarcadoresPagamento_() {
     ["Mais 16 (dezesseis) parcelas", "Mais [QTD_PARCELAS] ([QTD_PARCELAS_EXTENSO]) parcelas"],
     ["R$141,65", "[VALOR_PARCELA]"],
     ["R$ 141,65", "[VALOR_PARCELA]"],
+    ["R$$\u00a0217,21", "[VALOR_PARCELA]"],
+    ["R$$ 217,21", "[VALOR_PARCELA]"],
+    ["R$$217,21", "[VALOR_PARCELA]"],
     ["cento e quarenta e um reais e sessenta e cinco centavos", "[VALOR_PARCELA_EXTENSO]"],
+    ["duzentos e dezessete reais e vinte e um centavos", "[VALOR_PARCELA_EXTENSO]"],
     ["R$453,29", "[VALOR_ENTRADA]"],
     ["R$ 453,29", "[VALOR_ENTRADA]"],
+    ["R$$\u00a086,88", "[VALOR_ENTRADA]"],
+    ["R$$ 86,88", "[VALOR_ENTRADA]"],
+    ["R$$86,88", "[VALOR_ENTRADA]"],
     ["quatrocentos e cinquenta e três reais e vinte e nove centavos", "[VALOR_ENTRADA_EXTENSO]"],
+    ["oitenta e seis reais e oitenta e oito centavos", "[VALOR_ENTRADA_EXTENSO]"],
     ["dia 20", "dia [DIA_VENCIMENTO_PARCELAS]"],
     ["todo o dia 20", "todo dia [DIA_VENCIMENTO_PARCELAS]"],
     ["todo dia 20", "todo dia [DIA_VENCIMENTO_PARCELAS]"],
@@ -2620,6 +2632,19 @@ function templateizarModeloTermoPorId_(docId) {
   Logger.log("Tabelas removidas: " + tabelasRemovidas);
 
   var pares = [
+    ["001 - ALAMEDA DAS FLORES", "[UNIDADE_TITULO]"],
+    ["IMPORT-ALAMEDA-DAS-FLORES", "[CREDOR_CNPJ]"],
+    ["IMPORT-MARIENE-GUIMARAES-RIOS-COSTA", "[DEVEDOR_DOCUMENTO]"],
+    ["MARIENE GUIMARAES RIOS COSTA", "[DEVEDOR_NOME]"],
+    ["ALAMEDA DAS FLORES", "[CREDOR_NOME]"],
+    ["R$$\u00a0521,30", "[VALOR_NEGOCIADO]"],
+    ["R$$ 521,30", "[VALOR_NEGOCIADO]"],
+    ["R$$521,30", "[VALOR_NEGOCIADO]"],
+    ["quinhentos e vinte e um reais e trinta centavos", "[VALOR_NEGOCIADO_EXTENSO]"],
+    ["Mais 2 (dois) parcelas", "Mais [QTD_PARCELAS] ([QTD_PARCELAS_EXTENSO]) parcelas"],
+    ["2 (dois)", "[QTD_PARCELAS] ([QTD_PARCELAS_EXTENSO])"],
+    ["setembro/2026", "[PERIODO_DEBITOS]"],
+    ["Feira de Santana-BA, 20 de dezembro de 2026", "[DATA_ATUAL]"],
     ["UNIDADE 132 - CONDOMÍNIO RESERVA HUMAITÁ", "[UNIDADE_TITULO]"],
     ["TAINA BARBOSA DO NASCIMENTO", "[DEVEDOR_NOME]"],
     ["Tainá Barbosa do Nascimento", "[DEVEDOR_NOME]"],
@@ -2674,6 +2699,9 @@ function templateizarModeloTermoPorId_(docId) {
       "residente e domiciliad[ao] na [\\s\\S]*?CEP 44\\.073-100",
       "residente e domiciliada na [DEVEDOR_ENDERECO]",
     );
+    total += substituirRegexNaSecao_(secoes[s], "R\\$\\$+[\\s\u00a0]*521,30", "[VALOR_NEGOCIADO]");
+    total += substituirRegexNaSecao_(secoes[s], "R\\$\\$+[\\s\u00a0]*86,88", "[VALOR_ENTRADA]");
+    total += substituirRegexNaSecao_(secoes[s], "R\\$\\$+[\\s\u00a0]*217,21", "[VALOR_PARCELA]");
   }
 
   inserirMarcadorAnexoSeFaltar_(body);

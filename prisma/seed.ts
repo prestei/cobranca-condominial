@@ -16,6 +16,10 @@ import {
   CHAVE_APP_SETTING_DISTRIBUICAO_AUTOMATICA,
   CONFIG_DISTRIBUICAO_AUTOMATICA_PADRAO,
 } from "../src/server/services/distribution/automatic-config";
+import {
+  CHAVE_APP_SETTING_CONEXAO_WHATSAPP_PADRAO,
+  conexaoWhatsappPadraoFabrica,
+} from "../src/server/services/integracao-whatsapp-externa/seeds";
 
 const prisma = new PrismaClient();
 
@@ -168,6 +172,18 @@ async function main() {
     },
   });
 
+  const conexaoWhatsappPadrao = conexaoWhatsappPadraoFabrica();
+  await prisma.configuracao_app.upsert({
+    where: { chave: CHAVE_APP_SETTING_CONEXAO_WHATSAPP_PADRAO },
+    create: {
+      chave: CHAVE_APP_SETTING_CONEXAO_WHATSAPP_PADRAO,
+      valor: conexaoWhatsappPadrao,
+    },
+    update: {
+      valor: conexaoWhatsappPadrao,
+    },
+  });
+
   await prisma.acordo_modelo_minuta.upsert({
     where: { id: MINUTA_PADRAO_FABRICA_ID },
     create: {
@@ -188,7 +204,7 @@ async function main() {
 
   await alinharSequences();
   console.log(
-    `Seed OK: ${ROLES.length} cargos, ${USERS.length} colaboradores, minuta padrão (Google Docs).`,
+    `Seed OK: ${ROLES.length} cargos, ${USERS.length} colaboradores, minuta padrão (Google Docs), WhatsApp padrão (${conexaoWhatsappPadrao.displayPhone}).`,
   );
   console.log(`Minuta Apps Script (env): MINUTA_GOOGLE_SCRIPT_WEB_APP_URL=${MINUTA_GOOGLE_SCRIPT_WEB_APP_URL}`);
 }
