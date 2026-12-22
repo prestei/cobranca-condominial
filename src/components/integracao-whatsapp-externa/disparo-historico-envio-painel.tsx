@@ -32,7 +32,10 @@ import {
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
 import { formatarTelefone } from "@/lib/telefone";
-import { dataHoraPartesOperacional } from "@/shared/lib/fuso-operacional";
+import {
+  dataHoraPartesOperacional,
+  instanteDeIsoOperacional,
+} from "@/shared/lib/fuso-operacional";
 
 type ItemHistoricoDisparo = {
   id: number;
@@ -65,7 +68,7 @@ function identificacaoUnidadeHistorico(item: ItemHistoricoDisparo) {
 
 function instanteEnviadoEmHistorico(iso: string | null | undefined): number {
   if (!iso?.trim()) return 0;
-  const instant = Date.parse(iso);
+  const instant = instanteDeIsoOperacional(iso);
   return Number.isNaN(instant) ? 0 : instant;
 }
 
@@ -81,8 +84,15 @@ function formatarEnviadoEmHistorico(iso: string | null | undefined): string {
 function compararHistoricoMaisRecentePrimeiro(a: ItemHistoricoDisparo, b: ItemHistoricoDisparo) {
   const ta = instanteEnviadoEmHistorico(a.enviadoEm);
   const tb = instanteEnviadoEmHistorico(b.enviadoEm);
+  if (ta === 0 && tb === 0) return b.id - a.id;
+  if (ta === 0) return 1;
+  if (tb === 0) return -1;
   if (tb !== ta) return tb - ta;
   return b.id - a.id;
+}
+
+function ordenarHistoricoMaisRecentePrimeiro(itens: ItemHistoricoDisparo[]): ItemHistoricoDisparo[] {
+  return [...itens].sort(compararHistoricoMaisRecentePrimeiro);
 }
 
 function agruparHistoricoPorCondominio(itens: ItemHistoricoDisparo[]): GrupoHistoricoCondominio[] {
@@ -205,7 +215,7 @@ export function DisparoHistoricoEnvioPainel({
       if (!response.ok) {
         throw new Error(data.error ?? "Não foi possível carregar o histórico.");
       }
-      setItens(data.itens ?? []);
+      setItens(ordenarHistoricoMaisRecentePrimeiro(data.itens ?? []));
       setCarregouUmaVez(true);
     } catch (error) {
       const mensagem = error instanceof Error ? error.message : "Falha ao carregar.";

@@ -56,24 +56,44 @@ export function hojeIsoOperacional(): string {
 }
 
 const ISO_COM_FUSO = /[zZ]$|[+-]\d{2}:\d{2}$/;
+/** ISO com segundos (e ms) sem fuso — típico de `Date`/Postgres em UTC, não de formulário operacional. */
+const ISO_COM_SEGUNDOS_SEM_FUSO = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}/;
+
+/** Instantâneo Unix (ms) para ordenar/comparar timestamps vindos da API ou do banco. */
+export function instanteDeIsoOperacional(iso: string): number {
+  return instanteDeIsoParaExibicao(iso);
+}
+
+function instanteDeIsoParaExibicao(iso: string): number {
+  const trimmed = iso.trim();
+  if (!trimmed) return Number.NaN;
+  if (ISO_COM_FUSO.test(trimmed)) return Date.parse(trimmed);
+  if (ISO_COM_SEGUNDOS_SEM_FUSO.test(trimmed)) {
+    let normalizado = trimmed.replace(" ", "T");
+    if (/[+-]\d{2}$/.test(normalizado)) {
+      normalizado = normalizado.replace(/[+-]\d{2}$/, "");
+    }
+    if (!/[zZ]$/.test(normalizado)) normalizado = `${normalizado}Z`;
+    return Date.parse(normalizado);
+  }
+  return isoOperacionalParaInstant(trimmed).getTime();
+}
 
 /**
  * Exibe `dd/mm/aaaa` ou `dd/mm/aaaa HH:mm`.
- * Strings com `Z`/offset são convertidas do UTC; demais tratadas como já no fuso operacional.
+ * Strings com `Z`/offset são convertidas do UTC; com segundos sem fuso também (UTC).
+ * Demais (`YYYY-MM-DDTHH:mm`) tratadas como já no fuso operacional.
  */
 export function formatarDataOperacional(value: string): string {
   if (!value) return "—";
   const trimmed = value.trim();
-  const [datePart, timePart] = trimmed.split("T");
-
-  if (timePart && ISO_COM_FUSO.test(trimmed)) {
-    const instant = Date.parse(trimmed);
-    if (!Number.isNaN(instant)) {
-      const convertido = instantParaIsoDataHoraOperacional(new Date(instant), "min");
-      return formatarDataOperacional(convertido);
-    }
+  const instant = instanteDeIsoParaExibicao(trimmed);
+  if (!Number.isNaN(instant) && (ISO_COM_FUSO.test(trimmed) || ISO_COM_SEGUNDOS_SEM_FUSO.test(trimmed))) {
+    const convertido = instantParaIsoDataHoraOperacional(new Date(instant), "min");
+    return formatarDataOperacional(convertido);
   }
 
+  const [datePart, timePart] = trimmed.split("T");
   const [year, month, day] = (datePart ?? "").split("-");
   if (!year || !month || !day) return value;
   const data = `${day}/${month}/${year}`;
@@ -92,7 +112,7 @@ export function isoOperacionalParaInstant(iso: string): Date {
 
 /** Partes de data/hora de um ISO (UTC ou operacional) no fuso operacional. */
 export function dataHoraPartesOperacional(iso: string, timeZone = FUSO_OPERACIONAL) {
-  const instant = ISO_COM_FUSO.test(iso.trim()) ? Date.parse(iso) : isoOperacionalParaInstant(iso).getTime();
+  const instant = instanteDeIsoParaExibicao(iso);
   if (Number.isNaN(instant)) return null;
   const p = partesEmFuso(new Date(instant), true, timeZone);
   return {
