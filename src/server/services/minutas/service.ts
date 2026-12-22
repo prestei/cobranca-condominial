@@ -1160,18 +1160,45 @@ async function exportarMinutaPdfViaGoogleDocs(
           ? error.message
           : String(error);
     const buildScript = error instanceof MinutaScriptCallError ? error.build : undefined;
-    void registrarLogSistema({
-      nivel: "aviso",
-      origem: "minutas/pdf",
-      mensagem: `Apps Script não converteu o DOCX (proposta ${propostaId}); tentando PDF local`,
-      detalhe: `${detalhe}${buildScript ? ` | build=${buildScript}` : ""}`,
-    });
+    const detalheBuild = `${detalhe}${buildScript ? ` | build=${buildScript}` : ""}`;
+    const tentarLegado = deveTentarPdfLegadoAppsScript(detalhe);
+    if (tentarLegado) {
+      void registrarLogSistema({
+        nivel: "aviso",
+        origem: "minutas/pdf",
+        mensagem: `Apps Script importardocx falhou (proposta ${propostaId}); tentando exportação legada no Drive`,
+        detalhe: detalheBuild,
+      });
+      try {
+        return await exportarMinutaPdfLegadoAppsScript(propostaId, {
+          tituloArquivo: opcoes.tituloArquivo,
+          variaveis: opcoes.variaveis,
+          googleDocumentId: opcoes.googleDocumentId,
+          anexoComposicaoDebitos: opcoes.anexoComposicaoDebitos,
+        });
+      } catch (legado) {
+        const msgLegado = legado instanceof Error ? legado.message : String(legado);
+        void registrarLogSistema({
+          nivel: "aviso",
+          origem: "minutas/pdf",
+          mensagem: `PDF legado no Drive falhou (proposta ${propostaId}); tentando LibreOffice`,
+          detalhe: msgLegado,
+        });
+      }
+    } else {
+      void registrarLogSistema({
+        nivel: "aviso",
+        origem: "minutas/pdf",
+        mensagem: `Apps Script não converteu o DOCX (proposta ${propostaId}); tentando PDF local`,
+        detalhe: detalheBuild,
+      });
+    }
     try {
       return await converterDocxParaPdfLocal(docx);
     } catch (local) {
       const msgLocal = local instanceof Error ? local.message : String(local);
       lancarErroPdfMinutaUsuario(
-        `PDF a partir do DOCX falhou (proposta ${propostaId}): ${detalhe}${buildScript ? ` | build=${buildScript}` : ""} | local: ${msgLocal}`,
+        `PDF a partir do DOCX falhou (proposta ${propostaId}): ${detalheBuild} | local: ${msgLocal}`,
       );
     }
   }
