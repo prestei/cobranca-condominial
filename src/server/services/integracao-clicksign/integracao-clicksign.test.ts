@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { linkAssinaturaPublicoClicksign, normalizarAccessTokenClicksign } from "@/lib/integracao-clicksign";
 import {
+  comunicacaoEventosSignatarioApenasLink,
   comunicacaoEventosSignatarioClicksign,
   cpfDocumentacaoClicksign,
   mascararTokenClicksign,
@@ -26,6 +27,14 @@ describe("integracao-clicksign", () => {
     const uuid = "e35cf7fa-7114-4d05-9974-11492b98e720";
     assert.equal(normalizarAccessTokenClicksign(`Token: ${uuid}`), uuid);
     assert.equal(normalizarAccessTokenClicksign(`Access Token: ${uuid}`), uuid);
+  });
+
+  test("communicate_events apenas link: nenhum envio automático", () => {
+    assert.deepEqual(comunicacaoEventosSignatarioApenasLink(), {
+      signature_request: "none",
+      signature_reminder: "none",
+      document_signed: "none",
+    });
   });
 
   test("communicate_events: sem convite; document_signed sempre explícito", () => {

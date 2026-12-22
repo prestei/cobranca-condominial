@@ -4,10 +4,10 @@ import {
   ChevronDown,
   Copy,
   Download,
+  ExternalLink,
   FileText,
   FileType,
-  Link2,
-  TriangleAlert,
+  FileWarning,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -75,6 +75,12 @@ type Props = {
   disabled?: boolean;
   /** Botões exibidos na mesma linha do download (ex.: confirmar etapa). */
   children?: ReactNode;
+  /** Cabeçalho destacado da etapa «Envio dos documentos» (passo atual do pipeline). */
+  cabecalhoEtapaEnvio?: {
+    indice: number;
+    titulo: string;
+    descricao: string;
+  };
 };
 
 /** Desacelera perto do fim — a geração costuma levar 1–3 min no servidor + Google Docs. */
@@ -133,6 +139,7 @@ export function MinutaGerarBaixarButton({
   className,
   disabled,
   children,
+  cabecalhoEtapaEnvio,
 }: Props) {
   const { toast, dismiss, updateToast } = useToast();
   const { cadastros, refetchReferencias } = useCadastrosStatus();
@@ -163,6 +170,8 @@ export function MinutaGerarBaixarButton({
   const botaoRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const clicksignEmAndamentoRef = useRef(false);
+  const autoClicksignDisparadoRef = useRef(false);
+  const pendenciasMinutaJaBloquearamRef = useRef(false);
   const progressoQuadroRef = useRef(0);
   const isClient = useSyncExternalStore(
     () => () => undefined,
@@ -173,6 +182,17 @@ export function MinutaGerarBaixarButton({
   useEffect(() => {
     setDocumentId(minutaGoogleDocumentId?.trim() ?? "");
   }, [minutaGoogleDocumentId]);
+
+  useEffect(() => {
+    autoClicksignDisparadoRef.current = false;
+    pendenciasMinutaJaBloquearamRef.current = false;
+  }, [propostaId]);
+
+  useEffect(() => {
+    if (contagemPendenciasMinuta != null && contagemPendenciasMinuta > 0) {
+      pendenciasMinutaJaBloquearamRef.current = true;
+    }
+  }, [contagemPendenciasMinuta]);
 
   useEffect(() => {
     if (!podeGerar) return;
@@ -564,12 +584,13 @@ export function MinutaGerarBaixarButton({
       return true;
     } catch (error) {
       dismiss(toastId);
+      autoClicksignDisparadoRef.current = false;
       const abortado = error instanceof DOMException && error.name === "AbortError";
       toast({
         variant: "error",
         title: "Clicksign",
         description: abortado
-          ? "Passou de 4 minutos sem resposta. Aguarde ~1 minuto (limite da Clicksign) e tente gerar o link uma vez."
+          ? "Passou de 4 minutos sem resposta. Aguarde ~1 minuto (limite da Clicksign) e atualize a página."
           : error instanceof Error
             ? error.message
             : "Não foi possível enviar à Clicksign.",
@@ -590,6 +611,40 @@ export function MinutaGerarBaixarButton({
     setFormatoPendente("pdf");
     await gerarTermoComPendencias("pdf", "clicksign");
   }
+
+  useEffect(() => {
+    if (!cabecalhoEtapaEnvio || autoClicksignDisparadoRef.current || pendenciasMinutaJaBloquearamRef.current) {
+      return;
+    }
+    if (
+      !podeGerar ||
+      !clicksignConectada ||
+      disabled ||
+      gerando ||
+      enviandoClicksign ||
+      sheetComplementoAberto ||
+      contagemPendenciasMinuta !== 0
+    ) {
+      return;
+    }
+    const jaTemLinks =
+      Boolean(assinaturaClicksign?.linkDevedor?.trim()) &&
+      Boolean(assinaturaClicksign?.linkEscritorio?.trim());
+    if (jaTemLinks) return;
+
+    autoClicksignDisparadoRef.current = true;
+    void solicitarEnvioClicksign();
+  }, [
+    assinaturaClicksign,
+    cabecalhoEtapaEnvio,
+    clicksignConectada,
+    contagemPendenciasMinuta,
+    disabled,
+    enviandoClicksign,
+    gerando,
+    podeGerar,
+    sheetComplementoAberto,
+  ]);
 
   async function gerarEBaixar(formatoEscolhido: FormatoTermo) {
     if (gerando || disabled) return;
@@ -688,12 +743,40 @@ export function MinutaGerarBaixarButton({
     }
   }
 
-  async function abrirSheetContatoAntesWhatsapp() {
-    setDestinoAposComplemento("whatsapp");
+  async function abrirSheetPendenciasMinuta(destino: DestinoMinutaGerada = "download") {
+    if (disabled || gerando || enviandoClicksign) return;
+    setDestinoAposComplemento(destino);
     setFormatoPendente("pdf");
+    setExigirContatoWhatsapp(false);
+    try {
+      const pendencias = await carregarPendenciasMinuta(opcoesMinutaDownload);
+      setPendenciasMinuta(pendencias);
+      setContagemPendenciasMinuta(pendencias.pendencias.length);
+      setContatoMinutaServidor(pendencias.contexto.contato ?? null);
+      if (pendencias.pendencias.length === 0) {
+        toast({
+          variant: "info",
+          title: "Termo",
+          description: "Os dados do termo já estão completos.",
+        });
+        return;
+      }
+      setSheetComplementoAberto(true);
+    } catch (error) {
+      toast({
+        variant: "error",
+        title: "Termo",
+        description: error instanceof Error ? error.message : "Não foi possível carregar os dados do termo.",
+      });
+    }
+  }
+
+  async function abrirSheetContatoAntesWhatsapp() {
     setExigirContatoWhatsapp(true);
     try {
       const pendencias = await carregarPendenciasMinuta(opcoesMinutaDownload);
+      setDestinoAposComplemento("whatsapp");
+      setFormatoPendente("pdf");
       setPendenciasMinuta(pendencias);
       setContagemPendenciasMinuta(pendencias.pendencias.length);
       setContatoMinutaServidor(pendencias.contexto.contato ?? null);
@@ -779,6 +862,9 @@ export function MinutaGerarBaixarButton({
       } else {
         await solicitarDownload(formato, opcoes);
         dismiss(toastId);
+        if (cabecalhoEtapaEnvio && clicksignConectada) {
+          await enviarMinutaClicksign(opcoes);
+        }
       }
     } catch (error) {
       if (toastId) dismiss(toastId);
@@ -800,18 +886,8 @@ export function MinutaGerarBaixarButton({
   const exibirAvisoPendenciasMinuta =
     contagemPendenciasMinuta != null && contagemPendenciasMinuta > 0;
 
-  return (
-    <div className={`flex min-w-0 flex-col gap-xs ${className ?? ""}`}>
-      {exibirAvisoPendenciasMinuta ? (
-        <p
-          className="flex min-w-0 items-center gap-xs text-body-sm leading-snug text-status-critical"
-          role="status"
-        >
-          <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
-          <span>Faltam dados para gerar a minuta. Ao baixar, informe o que falta.</span>
-        </p>
-      ) : null}
-      <div className="flex flex-wrap items-center gap-sm">
+  const barraFerramentas = (
+    <div className="flex min-w-0 flex-wrap items-center gap-sm">
       <MinutaComplementoSheet
         open={sheetComplementoAberto}
         onOpenChange={(aberto) => {
@@ -827,45 +903,47 @@ export function MinutaGerarBaixarButton({
         destinoComplemento={destinoAposComplemento}
         onComplementado={(opcoes, contexto) => void aposComplementoMinuta(opcoes, contexto)}
       />
-      <Button
-        ref={botaoRef}
-        type="button"
-        size="sm"
-        variant="outline"
-        disabled={disabled || gerando || enviandoClicksign}
-        aria-haspopup="menu"
-        aria-expanded={menuAberto}
-        aria-controls={menuAberto ? menuId : undefined}
-        onClick={() => setMenuAberto((atual) => !atual)}
-        onKeyDown={(event) => {
-          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-            event.preventDefault();
-            setMenuAberto(true);
-          } else if (event.key === "Escape" && menuAberto) {
-            event.preventDefault();
-            setMenuAberto(false);
+      {exibirAvisoPendenciasMinuta ? (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={disabled || gerando || enviandoClicksign}
+          onClick={() =>
+            void abrirSheetPendenciasMinuta(cabecalhoEtapaEnvio ? "clicksign" : "download")
           }
-        }}
-      >
-        <Download className="size-4" aria-hidden />
-        {rotuloBaixar}
-        <ChevronDown className="size-4" aria-hidden />
-      </Button>
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        disabled={disabled || gerando || enviandoClicksign || !clicksignConectada}
-        title={
-          clicksignConectada
-            ? "Gera o PDF da minuta (demorado) e depois cria o envelope na Clicksign (rápido). Com PDF em cache, só a Clicksign roda de novo."
-            : "Configure a Clicksign em Minutas → Configurar assinatura"
-        }
-        onClick={() => void solicitarEnvioClicksign()}
-      >
-        <Icon icon={Link2} size="sm" aria-hidden />
-        {enviandoClicksign ? "Clicksign…" : "Gerar link Clicksign"}
-      </Button>
+        >
+          <Icon icon={FileWarning} size="sm" aria-hidden />
+          Preencher dados do termo
+        </Button>
+      ) : (
+        <Button
+          ref={botaoRef}
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={disabled || gerando || enviandoClicksign || contagemPendenciasMinuta === null}
+          aria-haspopup="menu"
+          aria-expanded={menuAberto}
+          aria-controls={menuAberto ? menuId : undefined}
+          onClick={() => setMenuAberto((atual) => !atual)}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+              event.preventDefault();
+              setMenuAberto(true);
+            } else if (event.key === "Escape" && menuAberto) {
+              event.preventDefault();
+              setMenuAberto(false);
+            }
+          }}
+        >
+          <Download className="size-4" aria-hidden />
+          {contagemPendenciasMinuta === null && podeGerar
+            ? "Verificando…"
+            : rotuloBaixar}
+          <ChevronDown className="size-4" aria-hidden />
+        </Button>
+      )}
       {EXIBIR_ENVIO_MINUTA_WHATSAPP ? (
         <>
           <Button
@@ -894,7 +972,7 @@ export function MinutaGerarBaixarButton({
         </>
       ) : null}
       {children}
-      {menuAberto && isClient
+      {menuAberto && isClient && !exibirAvisoPendenciasMinuta
         ? createPortal(
             <div
               ref={menuRef}
@@ -922,85 +1000,167 @@ export function MinutaGerarBaixarButton({
             document.body,
           )
         : null}
-      </div>
-      {assinaturaClicksign ? (
-        <div className="mt-xs flex flex-col gap-sm">
-          <p className="text-label-sm font-semibold text-on-surface">Links de assinatura (Clicksign)</p>
-          {(
-            [
-              { rotulo: "Condômino (devedor)", url: assinaturaClicksign.linkDevedor, wa: true },
-              { rotulo: "Escritório", url: assinaturaClicksign.linkEscritorio, wa: false },
-            ] as const
-          ).map((item) => {
-            const mensagemWhatsapp =
-              item.wa
-                ? mensagemLinkAssinaturaClicksignWhatsApp({
-                    nomeTitular: contatoUnidade.nome,
-                    condominio: condominioRotulo,
-                    unidade: unidadeRotulo,
-                    linkAssinatura: item.url,
-                  })
-                : "";
-            const linkWa =
-              item.wa
-                ? hrefWhatsAppEnviarTexto(
-                    digitosTelefone(telefoneWhatsapp).length >= 10 ? telefoneWhatsapp : undefined,
-                    mensagemWhatsapp,
-                  )
-                : null;
-            return (
-              <div
-                key={item.rotulo}
-                className="flex min-w-0 flex-wrap items-center justify-between gap-sm rounded-md border border-border-subtle bg-surface-card px-md py-sm shadow-card"
-              >
-                <div className="flex min-w-0 items-center gap-md">
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary-container/10 text-primary-container">
-                    <Icon icon={FileText} size="sm" aria-hidden />
-                  </span>
-                  <span className="text-body-sm font-semibold text-on-surface">{item.rotulo}</span>
+    </div>
+  );
+
+  const linksAssinatura = assinaturaClicksign ? (
+    <section
+      aria-label="Links de assinatura na Clicksign"
+      className={[
+        "flex min-w-0 flex-col gap-sm",
+        cabecalhoEtapaEnvio ? "" : "mt-sm",
+      ].join(" ")}
+    >
+      <p className="text-label-sm font-semibold text-on-surface">Links de assinatura (Clicksign)</p>
+      <div className="flex flex-col gap-sm">
+        {(
+          [
+            { rotulo: "Condômino (devedor)", url: assinaturaClicksign.linkDevedor, wa: true },
+            { rotulo: "Escritório", url: assinaturaClicksign.linkEscritorio, wa: false },
+          ] as const
+        ).map((item) => {
+          const mensagemWhatsapp = item.wa
+            ? mensagemLinkAssinaturaClicksignWhatsApp({
+                nomeTitular: contatoUnidade.nome,
+                condominio: condominioRotulo,
+                unidade: unidadeRotulo,
+                linkAssinatura: item.url,
+              })
+            : "";
+          const linkWa = item.wa
+            ? hrefWhatsAppEnviarTexto(
+                digitosTelefone(telefoneWhatsapp).length >= 10 ? telefoneWhatsapp : undefined,
+                mensagemWhatsapp,
+              )
+            : null;
+          return (
+            <div
+              key={item.rotulo}
+              className="flex min-w-0 flex-col gap-sm rounded-md border border-border-subtle bg-surface-card px-md py-sm shadow-card min-[720px]:flex-row min-[720px]:items-center min-[720px]:justify-between"
+            >
+              <div className="flex min-w-0 items-start gap-md min-[720px]:items-center">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary-container/10 text-primary-container">
+                  <Icon icon={FileText} size="sm" aria-hidden />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-body-sm font-semibold text-on-surface">{item.rotulo}</p>
+                  <p className="truncate text-body-sm text-on-surface-variant" title={item.url}>
+                    {item.url}
+                  </p>
                 </div>
-                <div className="flex shrink-0 flex-wrap items-center justify-end gap-xs">
-                  {linkWa ? (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      className="h-8 gap-xs rounded-full border border-[#25D366]/25 bg-[#25D366]/10 px-md text-body-sm font-medium text-[#1a7a4c] hover:bg-[#25D366]/15"
-                      title={
-                        digitosTelefone(telefoneWhatsapp).length >= 10
-                          ? "Abrir conversa com o número do responsável"
-                          : "Abrir o WhatsApp para você escolher o contato"
-                      }
-                      onClick={() => window.open(linkWa, "_blank", "noopener,noreferrer")}
-                    >
-                      <Icon icon={WhatsAppIcon} size="sm" className="text-[#25D366]" aria-hidden />
-                      Enviar para o condômino
-                    </Button>
-                  ) : null}
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center justify-end gap-xs">
+                {linkWa ? (
                   <Button
                     type="button"
                     size="sm"
-                    variant="surface"
-                    className="h-8 gap-xs rounded-full px-md"
-                    onClick={() =>
-                      void copiarTexto(item.url).then((ok) =>
-                        toast({
-                          variant: ok ? "success" : "error",
-                          title: "Copiar link",
-                          description: ok ? "Link copiado." : "Não foi possível copiar.",
-                        }),
-                      )
+                    variant="ghost"
+                    className="h-8 gap-xs rounded-full border border-[#25D366]/25 bg-[#25D366]/10 px-md text-body-sm font-medium text-[#1a7a4c] hover:bg-[#25D366]/15"
+                    title={
+                      digitosTelefone(telefoneWhatsapp).length >= 10
+                        ? "Abrir conversa com o número do responsável"
+                        : "Abrir o WhatsApp para você escolher o contato"
                     }
+                    onClick={() => window.open(linkWa, "_blank", "noopener,noreferrer")}
                   >
-                    <Copy className="size-3.5 shrink-0" aria-hidden />
-                    Copiar
+                    <Icon icon={WhatsAppIcon} size="sm" className="text-[#25D366]" aria-hidden />
+                    WhatsApp
                   </Button>
-                </div>
+                ) : null}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="surface"
+                  className="h-8 gap-xs rounded-full px-md"
+                  onClick={() =>
+                    void copiarTexto(item.url).then((ok) =>
+                      toast({
+                        variant: ok ? "success" : "error",
+                        title: "Copiar link",
+                        description: ok ? "Link copiado." : "Não foi possível copiar.",
+                      }),
+                    )
+                  }
+                >
+                  <Copy className="size-3.5 shrink-0" aria-hidden />
+                  Copiar
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="surface"
+                  className="h-8 gap-xs rounded-full px-md"
+                  onClick={() => window.open(item.url, "_blank", "noopener,noreferrer")}
+                >
+                  <ExternalLink className="size-3.5 shrink-0" aria-hidden />
+                  Abrir
+                </Button>
               </div>
-            );
-          })}
-        </div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  ) : null;
+
+  const mensagensStatus = (
+    <>
+      {enviandoClicksign && !assinaturaClicksign ? (
+        <p className="text-body-sm text-on-surface-variant" role="status">
+          Criando envelope e links na Clicksign…
+        </p>
       ) : null}
+      {!clicksignConectada && cabecalhoEtapaEnvio && contagemPendenciasMinuta === 0 && !assinaturaClicksign ? (
+        <p className="text-body-sm text-on-surface-variant" role="status">
+          Configure a Clicksign em Minutas → Configurar assinatura para gerar os links automaticamente.
+        </p>
+      ) : null}
+    </>
+  );
+
+  const corpoCartao = (
+    <>
+      {linksAssinatura}
+      {mensagensStatus}
+    </>
+  );
+
+  return (
+    <div className={`flex min-w-0 flex-col gap-sm ${className ?? ""}`}>
+      {cabecalhoEtapaEnvio ? (
+        <div className="overflow-hidden rounded-lg border border-border-subtle bg-surface-card shadow-card">
+          <div className="relative bg-primary-fixed/35 px-md py-md min-[640px]:px-lg min-[640px]:py-lg">
+            <Icon
+              icon={FileText}
+              size="lg"
+              className="pointer-events-none absolute right-md top-1/2 size-16 -translate-y-1/2 text-primary-container/15 min-[640px]:right-lg min-[640px]:size-20"
+              aria-hidden
+            />
+            <div className="relative z-10 flex min-w-0 flex-col gap-md pr-14 min-[640px]:pr-24">
+              <div className="flex min-w-0 flex-col gap-xs">
+                <div className="flex min-w-0 flex-wrap items-center gap-sm">
+                  <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary-container text-label-sm font-bold text-on-primary">
+                    {cabecalhoEtapaEnvio.indice}
+                  </span>
+                  <h3 className="text-body-md font-semibold text-on-surface">{cabecalhoEtapaEnvio.titulo}</h3>
+                </div>
+                <p className="text-body-sm text-on-surface-variant">{cabecalhoEtapaEnvio.descricao}</p>
+              </div>
+              {barraFerramentas}
+            </div>
+          </div>
+          {linksAssinatura ||
+          enviandoClicksign ||
+          (!clicksignConectada && contagemPendenciasMinuta === 0 && !assinaturaClicksign) ? (
+            <div className="flex flex-col gap-sm p-md min-[640px]:p-lg">{corpoCartao}</div>
+          ) : null}
+        </div>
+      ) : (
+        <div className="rounded-lg border border-border-subtle bg-surface-card p-md">
+          {barraFerramentas}
+          {corpoCartao}
+        </div>
+      )}
     </div>
   );
 }

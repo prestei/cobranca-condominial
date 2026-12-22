@@ -21,6 +21,7 @@ import {
 } from "@/lib/integracao-clicksign/pdf-temp-proposta";
 import { temPermissao } from "@/lib/permissions/check";
 import { pendenciasMinutaBloqueiamDownload } from "@/lib/minutas/variaveis";
+import { registrarErroSistema } from "@/server/lib/log-sistema";
 import type {
   ClicksignAmbiente,
   IntegracaoClicksignErroCodigo,
@@ -189,7 +190,7 @@ async function assertRespostaClicksign(response: Response, contexto: string): Pr
   if (response.ok) return;
   if (response.status === 429) {
     throw new IntegracaoClicksignError(
-      "A Clicksign limitou temporariamente as requisições (muitas tentativas seguidas). Aguarde cerca de 1 minuto e clique em Gerar link Clicksign novamente.",
+      "A Clicksign limitou temporariamente as requisições (muitas tentativas seguidas). Aguarde cerca de 1 minuto e atualize a página.",
       429,
       "clicksign_rate_limit",
     );
@@ -514,6 +515,15 @@ export function comunicacaoEventosSignatarioClicksign(dados: Pick<DadosSignatari
   };
 }
 
+/** Sem convite, lembrete nem aviso — o link é repassado manualmente pelo escritório. */
+export function comunicacaoEventosSignatarioApenasLink() {
+  return {
+    signature_request: "none" as const,
+    signature_reminder: "none" as const,
+    document_signed: "none" as const,
+  };
+}
+
 export type DadosSignatarioClicksign = {
   nome: string;
   email: string;
@@ -625,7 +635,7 @@ async function adicionarSignatario(
     name: dados.nome,
     refusable: false,
     group: grupo,
-    communicate_events: comunicacaoEventosSignatarioClicksign(dados),
+    communicate_events: comunicacaoEventosSignatarioApenasLink(),
   };
   if (dados.email) attributes.email = dados.email;
   if (dados.phoneNumber) attributes.phone_number = dados.phoneNumber;
@@ -676,20 +686,21 @@ export async function obterAssinaturaClicksignMinutaProposta(
   return { integracao, assinatura: { ...assinatura, reutilizado: true } };
 }
 
-export async function enviarMinutaParaAssinaturaClicksign(
+/** Cria envelope + documento na Clicksign e monta os links; não dispara convite ao signatário. */
+export async function criarEnvelopeMinutaClicksignComLinks(
   userId: number,
   propostaId: number,
   options?: MinutaVariaveisOpcoes & { regenerar?: boolean },
 ): Promise<MinutaAssinaturaClicksignResultado> {
   const perm = await permissionsForUserId(userId);
   if (!temPermissao(perm, "negociacoes", "ler") && !temPermissao(perm, "atendimentos", "ler")) {
-    throw new MinutaServiceError("Sem permissão para enviar o termo à assinatura.", 403);
+    throw new MinutaServiceError("Sem permissão para gerar links de assinatura.", 403);
   }
 
   const proposta = await findNegotiationProposalById(propostaId);
   if (!proposta) throw new MinutaServiceError("Proposta não encontrada.", 404);
   if (proposta.status !== "Aceita") {
-    throw new MinutaServiceError("Envie o termo à Clicksign depois de confirmar o acordo.", 400);
+    throw new MinutaServiceError("Gere os links na Clicksign depois de confirmar o acordo.", 400);
   }
 
   const config = await obterAccessTokenClicksignInterno();
@@ -709,7 +720,7 @@ export async function enviarMinutaParaAssinaturaClicksign(
   const pendencias = await obterPendenciasMinutaProposta(userId, propostaId, options);
   if (pendenciasMinutaBloqueiamDownload(pendencias.pendencias)) {
     throw new IntegracaoClicksignError(
-      "Complete os dados pendentes do termo antes de enviar à Clicksign.",
+      "Complete os dados pendentes do termo antes de criar o envelope na Clicksign.",
       400,
       "clicksign_minuta_pendencias",
     );
@@ -838,6 +849,36 @@ export async function enviarMinutaParaAssinaturaClicksign(
     reutilizado: false,
     pdfReutilizado,
   };
+}
+
+export async function enviarMinutaParaAssinaturaClicksign(
+  userId: number,
+  propostaId: number,
+  options?: MinutaVariaveisOpcoes & { regenerar?: boolean },
+): Promise<MinutaAssinaturaClicksignResultado> {
+  return criarEnvelopeMinutaClicksignComLinks(userId, propostaId, options);
+}
+
+/** Cria envelope e links quando não há pendências; não envia convite — falhas esperadas não propagam erro. */
+export async function tentarCriarEnvelopeMinutaClicksignAutomatico(
+  userId: number,
+  propostaId: number,
+  options?: MinutaVariaveisOpcoes,
+): Promise<MinutaAssinaturaClicksignResultado | null> {
+  try {
+    return await criarEnvelopeMinutaClicksignComLinks(userId, propostaId, options);
+  } catch (error) {
+    if (error instanceof IntegracaoClicksignError) {
+      if (error.code === "clicksign_nao_conectado" || error.code === "clicksign_minuta_pendencias") {
+        return null;
+      }
+    }
+    if (error instanceof MinutaServiceError && (error.status === 400 || error.status === 403)) {
+      return null;
+    }
+    registrarErroSistema("integracao-clicksign/auto-envelope", error, `proposta=${propostaId}`);
+    return null;
+  }
 }
 
 /** Parser exposto para testes. */

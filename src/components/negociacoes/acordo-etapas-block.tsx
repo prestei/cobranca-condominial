@@ -186,6 +186,7 @@ export function AcordoEtapasBlock({ proposta, resumoAcordo, podeRegistrar, onCha
       <ol className="flex flex-col gap-sm">
         {progresso.steps.map((step, index) => {
           const atual = progresso.pendingStep === step.key;
+          const cartaoEnvioDocumentos = step.key === "documents_sent" && proposta.status === "Aceita";
           const autor = step.completedById
             ? identificadorColaboradorPorId(step.completedById, cadastros)
             : "";
@@ -193,28 +194,33 @@ export function AcordoEtapasBlock({ proposta, resumoAcordo, podeRegistrar, onCha
             <li
               key={step.key}
               className={[
-                "flex gap-sm rounded-md px-sm py-sm",
-                atual ? "bg-badge-secondary-subtle" : "",
+                cartaoEnvioDocumentos ? "block px-0 py-sm" : "flex gap-sm rounded-md px-sm py-sm",
               ].join(" ")}
             >
-              <span
-                className={[
-                  "mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full",
-                  step.completed
-                    ? "bg-badge-success-subtle text-badge-success-emphasis"
-                    : atual
-                      ? "bg-badge-secondary-subtle text-badge-secondary-emphasis ring-1 ring-badge-secondary-emphasis/25"
-                      : "bg-surface-subtle text-on-surface-variant",
-                ].join(" ")}
-                aria-hidden
-              >
-                {step.completed ? <Icon icon={Check} size="sm" /> : <Icon icon={Circle} size="sm" />}
-              </span>
+              {!cartaoEnvioDocumentos ? (
+                <span
+                  className={[
+                    "mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full",
+                    step.completed
+                      ? "bg-badge-success-subtle text-badge-success-emphasis"
+                      : atual
+                        ? "bg-badge-secondary-subtle text-badge-secondary-emphasis"
+                        : "bg-surface-subtle text-on-surface-variant",
+                  ].join(" ")}
+                  aria-hidden
+                >
+                  {step.completed ? <Icon icon={Check} size="sm" /> : <Icon icon={Circle} size="sm" />}
+                </span>
+              ) : null}
               <div className="min-w-0 flex-1">
-                <p className="text-body-sm font-medium text-on-surface">
-                  {index + 1}. {step.label}
-                </p>
-                <p className="text-body-sm text-on-surface-variant">{step.description}</p>
+                {!cartaoEnvioDocumentos ? (
+                  <>
+                    <p className="text-body-sm font-medium text-on-surface">
+                      {index + 1}. {step.label}
+                    </p>
+                    <p className="text-body-sm text-on-surface-variant">{step.description}</p>
+                  </>
+                ) : null}
                 {step.completed && step.completedAt ? (
                   <p className="mt-xs text-body-sm tabular-nums text-on-surface-variant">
                     Concluída em {formatarData(step.completedAt)}
@@ -226,10 +232,10 @@ export function AcordoEtapasBlock({ proposta, resumoAcordo, podeRegistrar, onCha
                     Confirme o acordo nesta proposta para avançar.
                   </p>
                 ) : null}
-                {step.key === "documents_sent" && proposta.status === "Aceita" ? (
-                  <div className="mt-sm flex min-w-0 flex-col gap-sm">
+                {cartaoEnvioDocumentos ? (
+                  <div className={cartaoEnvioDocumentos && !atual ? "mt-sm" : ""}>
                     {avisoMinutaSemParcelas ? (
-                      <Alert variant="warning" title="Cronograma sem parcelas">
+                      <Alert variant="warning" title="Cronograma sem parcelas" className="mb-sm">
                         {MENSAGEM_AVISO_MINUTA_SEM_PARCELAS}
                       </Alert>
                     ) : null}
@@ -239,6 +245,11 @@ export function AcordoEtapasBlock({ proposta, resumoAcordo, podeRegistrar, onCha
                       condominioId={proposta.condominioId}
                       minutaGoogleDocumentId={proposta.minutaGoogleDocumentId}
                       disabled={salvando != null}
+                      cabecalhoEtapaEnvio={
+                        atual
+                          ? { indice: index + 1, titulo: step.label, descricao: step.description }
+                          : undefined
+                      }
                     >
                       {atual && podeRegistrar ? (
                         <Button
@@ -247,6 +258,7 @@ export function AcordoEtapasBlock({ proposta, resumoAcordo, podeRegistrar, onCha
                           disabled={salvando != null}
                           onClick={() => void concluir(step.key)}
                         >
+                          <Icon icon={Check} size="sm" aria-hidden />
                           {salvando === step.key ? "Salvando…" : ACAO_ETAPA[step.key]}
                         </Button>
                       ) : null}

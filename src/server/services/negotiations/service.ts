@@ -37,6 +37,7 @@ import {
 } from "@/lib/negociacoes/alcada";
 import { montarDetalheProposta, type PropostaNegociacaoDetalhe } from "@/lib/negociacoes/detalhe";
 import { limparCacheMinutaProposta } from "@/lib/minutas/service";
+import { tentarCriarEnvelopeMinutaClicksignAutomatico } from "@/lib/integracao-clicksign/servico";
 import { unidadeIdsEscopoListagemNegociacoes } from "@/lib/negociacoes/escopo-atendente-autor";
 import {
   CronogramaAcordoError,
@@ -702,6 +703,11 @@ export async function atualizarStatusPropostaNegociacao(
 
   if (status === "Aceita") {
     await emitirNotificacaoEtapaAcordoPendente(salvo).catch(() => undefined);
+    const primeiroVencimentoAuto =
+      (input.primeiroVencimento ?? "").trim() || primeiroVencimentoPadraoAcordo(salvo);
+    void tentarCriarEnvelopeMinutaClicksignAutomatico(userId, salvo.id, {
+      primeiroVencimento: primeiroVencimentoAuto,
+    });
   } else if (status === "Recusada" || status === "Cancelada") {
     await emitirNotificacaoPropostaAtualizada(salvo, "status").catch(() => undefined);
   }
