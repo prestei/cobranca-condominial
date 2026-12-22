@@ -61,8 +61,11 @@ export const formControlClassName =
   "h-input w-full rounded-md border bg-surface-card pl-[calc(var(--spacing-md)-5px)] text-body-md text-on-surface transition-colors duration-150 placeholder:text-on-surface-variant focus-visible:border-brass focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brass/20 disabled:cursor-not-allowed disabled:opacity-60";
 
 /** Base sem padding esquerdo — use com `paddingCampo` ou `paddingComIcone`. */
-const formControlBaseClassName =
+export const formControlBaseClassName =
   "h-input w-full rounded-md border bg-surface-card text-body-md text-on-surface transition-colors duration-150 placeholder:text-on-surface-variant focus-visible:border-brass focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brass/20 disabled:cursor-not-allowed disabled:opacity-60";
+
+const textareaControlClassName =
+  "w-full rounded-md border bg-surface-card text-body-md text-on-surface transition-colors duration-150 placeholder:text-on-surface-variant focus-visible:border-brass focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brass/20 disabled:cursor-not-allowed disabled:opacity-60";
 
 const paddingCampo = "pl-[calc(var(--spacing-md)-5px)]";
 
@@ -139,7 +142,7 @@ export function Textarea({ className, invalid, icon, rows = 3, ...props }: Texta
   const campo = (
     <textarea
       rows={rows}
-      className={`${formControlBaseClassName} min-h-[calc(var(--spacing-input)*2)] resize-y py-sm pr-md ${icon ? `${paddingComIcone} pt-[calc(var(--spacing-sm)+0.125rem)]` : paddingCampo} ${controlStateClass(invalid)} ${className ?? ""}`}
+      className={`${textareaControlClassName} min-h-input resize-y py-sm pr-md ${icon ? `${paddingComIcone} pt-[calc(var(--spacing-sm)+0.125rem)]` : paddingCampo} ${controlStateClass(invalid)} ${className ?? ""}`}
       aria-invalid={invalid || undefined}
       {...props}
     />

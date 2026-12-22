@@ -233,12 +233,11 @@ export function AcordoEtapasBlock({ proposta, resumoAcordo, podeRegistrar, onCha
                         {MENSAGEM_AVISO_MINUTA_SEM_PARCELAS}
                       </Alert>
                     ) : null}
-                    <div className="flex flex-wrap items-center gap-sm">
-                      <MinutaGerarBaixarButton
-                        propostaId={proposta.id}
-                        minutaGoogleDocumentId={proposta.minutaGoogleDocumentId}
-                        disabled={salvando != null}
-                      />
+                    <MinutaGerarBaixarButton
+                      propostaId={proposta.id}
+                      minutaGoogleDocumentId={proposta.minutaGoogleDocumentId}
+                      disabled={salvando != null}
+                    >
                       {atual && podeRegistrar ? (
                         <Button
                           type="button"
@@ -249,7 +248,7 @@ export function AcordoEtapasBlock({ proposta, resumoAcordo, podeRegistrar, onCha
                           {salvando === step.key ? "Salvando…" : ACAO_ETAPA[step.key]}
                         </Button>
                       ) : null}
-                    </div>
+                    </MinutaGerarBaixarButton>
                   </div>
                 ) : null}
                 {atual && isAgreementPipelineManualStep(step.key) && step.key !== "documents_sent" && podeRegistrar ? (

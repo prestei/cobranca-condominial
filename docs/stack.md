@@ -78,9 +78,22 @@ O Next.js compila e entrega a aplicação React. O TypeScript verifica o código
 
 ## Produção (VPS)
 
-Deploy (Node + systemd + Caddy + PostgreSQL, **sem Docker**): ver [`deploy/README.md`](../deploy/README.md).
+Deploy: **sem Docker** — Node 22, systemd (`cobranca-app`), Caddy, PostgreSQL local na VPS. Pasta `deploy/` tem só **`vps.py`** (entrypoint) e **`remote.sh`** (lógica na VPS; use sempre `vps.py remote …`).
 
-VPS limpa (só IP + senha SSH): `npm run vps:subir`. Atualizar: `npm run vps:push`. Auto-deploy: GitHub Actions em push `main` (secrets `VPS_*`) e/ou timer `cobranca-auto-deploy` na VPS.
+| Comando | Uso |
+|---------|-----|
+| `npm run vps:subir` | **VPS zerada** → instala stack, clone, build, migrate, seed, HTTPS |
+| `npm run vps:push` | Atualizar código + build na VPS |
+| `npm run vps:env` | Reenviar `.env` da raiz para a VPS |
+| `python3 deploy/vps.py status` | Saúde do serviço remoto |
+
+Na VPS: `python3 deploy/vps.py remote deploy` (também `bootstrap`, `git-sync`, `sync-env`). Build em `.next-candidate`; cutover só com healthcheck. Auto-deploy: GitHub Actions em `main` e/ou timer `cobranca-auto-deploy` (units geradas no bootstrap). Windows: `pip install paramiko` para SSH.
+
+### VPS nova (só IP, senha e domínio)
+
+Passo a passo em linguagem simples: **[subir-vps.md](subir-vps.md)**.
+
+Resumo: DNS → `.env` na raiz → `python3 deploy/vps.py subir IP SENHA dominio.com.br` (ou `npm run vps:subir`).
 
 ## PostgreSQL (desenvolvimento)
 
@@ -103,8 +116,8 @@ npx prisma migrate deploy   # CI / produção
 - Config app: `app_setting` (ex.: `distribuicao_automatica` em `src/lib/distribuicao/service.ts`; `alertas_prazo_inadimplencia` em `src/lib/notificacoes/alertas-prazo-inadimplencia-service.ts`; `disparo_whatsapp` em `src/server/services/integracao-whatsapp/config.ts`).
 - Integração WhatsApp (opcional): `WHATSAPP_ASSISTANT_API_URL`, `WHATSAPP_ASSISTANT_INTEGRATION_SECRET` — ver [integracao-whatsapp.md](modulos/integracao-whatsapp.md).
 - Não há mais `catalogo_snapshot`, `pool.ts`, `operacional-pg.ts` nem drivers raw `pg` no `src/`.
-- Deploy: Node + systemd + Caddy — ver [`deploy/README.md`](../deploy/README.md). Sem Docker.
-- Anti-perda na importação: só upsert do escopo confirmado — nada apaga linhas existentes no banco; deploy (`ci-remote-deploy.sh`) só substitui `.next` após build OK e restaura o artefato anterior em falha de build ou healthcheck.
+- Deploy: `deploy/vps.py` + Caddy/systemd — sem Docker. O deploy remoto só promove `.next` após build OK e restaura o artefato anterior se o healthcheck falhar.
+- Anti-perda na importação: só upsert do escopo confirmado — nada apaga linhas existentes no banco.
 
 Rotas: `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/session`. Cadastro de unidades: `GET|POST /api/unidades`, `GET|PATCH|DELETE /api/unidades/[id]`, vínculos em `/api/unidades/[id]/vinculos`. Proteção de rotas em `src/proxy.ts` (convenção Proxy do Next.js 16). Tela de entrada: `/login`.
 

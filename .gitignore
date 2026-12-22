@@ -1,16 +1,29 @@
 .data/
 data/legal-documents/
+data/lancamentos-mensais/
 
 node_modules/
 .next/
+.deploy-cache/
+.next-deploy-backup/
+.next-candidate/
+.deploy-modules-staging/
+node_modules.runtime/
+node_modules.previous/
+.next-cache-keep/
 .env
 .env.local
 .env.*.local
+deploy/.env
+deploy/.env.*
+deploy/secrets/*.env
 *.tsbuildinfo
 __pycache__/
 *.pyc
 deploy/runtime/upstream
 deploy/runtime/active-slot
+deploy/runtime/backups/
+deploy/sync/
 
 # Artefatos temporários de sync CDP (use google-apps-script/termo-acordo-confissao-divida/cdp/)
 /.cdp-*

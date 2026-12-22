@@ -1,6 +1,6 @@
 # Deploy
 
-Um único arquivo Python: **`deploy/vps.py`**.
+Entrypoint local: **`deploy/vps.py`**. Na VPS, `remote` executa **`deploy/remote.sh`**.
 
 ## No seu PC
 
@@ -25,6 +25,22 @@ python3 deploy/vps.py remote deploy
 python3 deploy/vps.py remote git-sync
 ```
 
-O passo `remote` executa o bash embutido no mesmo `vps.py` (bootstrap, migrate, build, units systemd em `/etc/systemd/system/`).
+O passo `remote` executa `deploy/remote.sh` (bootstrap, migrate, build em `.next-candidate` com app no ar, cutover só se build e healthcheck ok, units systemd em `/etc/systemd/system/`).
 
 Seed do banco: `npx prisma db seed` (ver `prisma/seed.ts`).
+
+### Planilha semanal (lançamentos mensais)
+
+Na home, o sistema gera e disponibiliza a planilha de negociações. O envio automático por e-mail (toda segunda, 8h, fuso `America/Bahia`) usa:
+
+- `LANCAMENTOS_MENSAIS_EMAIL_TO` — destinatários (vírgula ou ponto-e-vírgula)
+- `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` — envio SMTP
+- `CRON_SECRET` — opcional, para `POST /api/internal/cron/lancamentos-mensais` (`Authorization: Bearer …` ou `?forcar=1` para gerar e enviar na hora)
+
+### Backup diário do PostgreSQL (19h, America/Bahia)
+
+Todo dia às **19h** o timer `cobranca-backup-banco.timer` executa `deploy/backup-banco.sh` (`pg_dump` → gzip → e-mail + Google Drive + cópia em `deploy/runtime/backups/`).
+
+1. **E-mail:** `BACKUP_BANCO_EMAIL_TO` (padrão `contato@prestei.com`) e `SMTP_*` (Gmail: `smtp.gmail.com`, porta 587; use **senha de app** se a conta tiver 2FA).
+2. **Google Drive:** crie um projeto Apps Script em `google-apps-script/backup-banco-dump/`, execute `configurarTokenBackup` e `autorizarEscoposBackup`, implante como **aplicativo da Web** (somente POST) na conta `danieljorgeadv@gmail.com` e defina `BACKUP_GOOGLE_SCRIPT_WEB_APP_URL` (+ token igual ao do servidor).
+3. **Teste manual na VPS:** `sudo systemctl start cobranca-backup-banco.service` ou `POST /api/internal/cron/backup-banco?forcar=1` com `Authorization: Bearer $CRON_SECRET`.

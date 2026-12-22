@@ -46,7 +46,18 @@ import {
   inadimplenciaRelatorioUnitIconClassName,
 } from "@/components/ui/list-group-accordion";
 import { useToast } from "@/components/ui/toast";
+import { useAuth } from "@/context/auth-context";
 import { usePermissao } from "@/hooks/use-permissao";
+import { BotaoWhatsappManualDisparo } from "@/components/integracao-whatsapp-externa/botao-whatsapp-manual-disparo";
+import {
+  chaveConexaoDisparoWhatsapp,
+  chavesConexaoDisparoWhatsappNaConfig,
+  connectionIdParaCondominioDisparo,
+  connectionIdQueryTemplatesApi,
+  montarTextoWhatsappManualDisparoItem,
+} from "@/shared/lib/mensagem-disparo-whatsapp-manual";
+import { corpoMetaParaMensagemDisparo } from "@/shared/constants/disparo-whatsapp-mensagem";
+import { hrefWhatsApp } from "@/lib/contato-responsavel";
 import { digitosTelefone, formatarTelefone } from "@/lib/telefone";
 import { Skeleton, SkeletonDisparoWhatsapp } from "@/components/ui/skeleton";
 import {
@@ -54,6 +65,11 @@ import {
   type ConfigDisparoWhatsappForm,
   type MensagemDisparoSalva,
 } from "@/components/integracao-whatsapp-externa/config-disparo-botao-sheet";
+import { DisparoHistoricoEnvioPainel } from "@/components/integracao-whatsapp-externa/disparo-historico-envio-painel";
+import {
+  DisparoWhatsappVisaoTabs,
+  type DisparoWhatsappVisaoId,
+} from "@/components/integracao-whatsapp-externa/disparo-whatsapp-visao-tabs";
 import {
   CATALOGO_PROCESSOS_DISPARO_WHATSAPP,
   PROCESSO_DISPARO_USADO_NA_FILA,
@@ -91,6 +107,7 @@ type VinculoDisparo = {
 type ItemDisparo = {
   id: number;
   unidadeId: number;
+  condominioId: number;
   incluido: boolean;
   status: string;
   telefone: string;
@@ -103,6 +120,7 @@ type ItemDisparo = {
   diasAtraso: number;
   referenciaDebito: string;
   erro: string | null;
+  variaveisTemplate?: Record<string, string>;
 };
 
 function rotuloTipoVinculoDisparo(tipo: string) {
@@ -461,6 +479,10 @@ type PainelDisparo = {
       string,
       { mensagem: string; templateName: string; mensagemStatus: string }
     >;
+    mensagensPorConexao?: Record<
+      string,
+      Record<string, { mensagem: string; templateName: string; mensagemStatus: string }>
+    >;
   };
   integracaoConfigurada: boolean;
   lote: {
@@ -500,7 +522,12 @@ function normalizarMensagensConfigPainel(config: PainelDisparo["config"]): Recor
 
 export default function DisparosWhatsappPage() {
   const { toast } = useToast();
+  const { user } = useAuth();
   const { pode } = usePermissao();
+  const primeiroNomeColaborador = useMemo(
+    () => user?.nome?.trim().split(/\s+/)[0] ?? "",
+    [user?.nome],
+  );
   const podeEditar = pode("disparos_whatsapp", "editar");
 
   const [carregando, setCarregando] = useState(true);
@@ -513,6 +540,18 @@ export default function DisparosWhatsappPage() {
   const [celulaAtiva, setCelulaAtiva] = useState<string | null>(null);
   const [salvandoAlteracoes, setSalvandoAlteracoes] = useState(false);
   const [condominiosAbertos, setCondominiosAbertos] = useState<Set<string>>(() => new Set());
+  const [visao, setVisao] = useState<DisparoWhatsappVisaoId>("fila");
+  const [historicoVersao, setHistoricoVersao] = useState(0);
+  const envioManualEmAndamentoRef = useRef<Set<number>>(new Set());
+  const [envioManualDialog, setEnvioManualDialog] = useState<{
+    item: ItemDisparo;
+    fase: "abrir" | "confirmar";
+    mensagem: string;
+    rotuloDestino: string;
+  } | null>(null);
+  const [corpoEditorMetaPorChaveConexao, setCorpoEditorMetaPorChaveConexao] = useState<
+    Record<string, Record<string, string>>
+  >({});
 
   const envioEmAndamento = painel?.lote?.status === "enviando";
   const itens = useMemo(
@@ -526,6 +565,66 @@ export default function DisparosWhatsappPage() {
   );
   const selecionados = itens.filter((item) => item.incluido).length;
   const primeiroPacote = Math.min(selecionados, 25);
+
+  const configSheetDisparo = useMemo(
+    () =>
+      painel
+        ? {
+            condominiosAtivos: painel.config.condominiosAtivos ?? [],
+            conexoesPorCondominio: painel.config.conexoesPorCondominio ?? {},
+            mensagensPorProcesso: normalizarMensagensConfigPainel(painel.config),
+            mensagensPorConexao: painel.config.mensagensPorConexao ?? {},
+          }
+        : null,
+    [painel],
+  );
+
+  const corpoEditorMetaParaCondominio = useCallback(
+    (condominioId: number) => {
+      if (!painel) return {};
+      const connectionId = connectionIdParaCondominioDisparo(painel.config, condominioId);
+      const chave = chaveConexaoDisparoWhatsapp(connectionId);
+      return corpoEditorMetaPorChaveConexao[chave] ?? {};
+    },
+    [painel, corpoEditorMetaPorChaveConexao],
+  );
+
+  useEffect(() => {
+    if (!painel?.integracaoConfigurada) {
+      setCorpoEditorMetaPorChaveConexao({});
+      return;
+    }
+    const chaves = chavesConexaoDisparoWhatsappNaConfig(painel.config);
+    let cancelado = false;
+    void (async () => {
+      const acumulado: Record<string, Record<string, string>> = {};
+      for (const chave of chaves) {
+        const connectionQuery = connectionIdQueryTemplatesApi(chave);
+        const url = connectionQuery
+          ? `/api/integracao-whatsapp/templates?connectionId=${encodeURIComponent(connectionQuery)}`
+          : "/api/integracao-whatsapp/templates";
+        try {
+          const response = await fetch(url, { credentials: "same-origin" });
+          if (!response.ok) continue;
+          const data = (await response.json()) as {
+            templates?: Array<{ name: string; body: string }>;
+          };
+          for (const template of data.templates ?? []) {
+            const body = template.body?.trim();
+            if (!body) continue;
+            acumulado[chave] ??= {};
+            acumulado[chave][template.name] = corpoMetaParaMensagemDisparo(body);
+          }
+        } catch {
+          /* ignora — envio manual ainda usa texto salvo */
+        }
+      }
+      if (!cancelado) setCorpoEditorMetaPorChaveConexao(acumulado);
+    })();
+    return () => {
+      cancelado = true;
+    };
+  }, [painel]);
 
   useEffect(() => {
     if (!chavesCondominios) {
@@ -649,7 +748,7 @@ export default function DisparosWhatsappPage() {
         title: tituloToast,
         description:
           statusSalvo === "em_aprovacao"
-            ? "A mensagem ficará bloqueada para edição até a Meta aprovar."
+            ? "A Meta pode levar até 24 horas. Você ainda pode editar o texto e enviar um novo modelo."
             : statusSalvo === "aprovada"
               ? "O texto já pode ser usado nos disparos da fila."
               : statusSalvo === "recusada"
@@ -905,6 +1004,72 @@ export default function DisparosWhatsappPage() {
     }
   }
 
+  function iniciarFluxoEnvioManual(item: ItemDisparo, mensagem: string, rotuloDestino: string) {
+    if (!podeEditar) return;
+    if (!mensagem.trim()) {
+      toast({
+        variant: "error",
+        title: "WhatsApp",
+        description: "Não há texto de template para este condomínio. Configure em Configuração → Mensagens.",
+      });
+      return;
+    }
+    if (digitosTelefoneEfetivos(item).length < 10) {
+      toast({
+        variant: "error",
+        title: "WhatsApp",
+        description: "Informe um número válido antes de abrir o envio manual.",
+      });
+      return;
+    }
+    setEnvioManualDialog({ item, fase: "abrir", mensagem, rotuloDestino });
+  }
+
+  function abrirJanelaWhatsappEnvioManual() {
+    if (!envioManualDialog) return;
+    const link = hrefWhatsApp(telefoneExibido(envioManualDialog.item), envioManualDialog.mensagem);
+    if (!link) return;
+    window.open(link, "_blank", "noopener,noreferrer");
+    setEnvioManualDialog((atual) => (atual ? { ...atual, fase: "confirmar" } : null));
+  }
+
+  async function registrarEnvioManual(item: ItemDisparo) {
+    if (!podeEditar) return;
+    if (envioManualEmAndamentoRef.current.has(item.id)) return;
+    envioManualEmAndamentoRef.current.add(item.id);
+    try {
+      const response = await fetch("/api/integracao-whatsapp/disparos/envio-manual", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: item.id,
+          telefone: telefoneExibido(item),
+          confirmado: true,
+        }),
+      });
+      const data = (await response.json()) as PainelDisparo & { error?: string };
+      if (!response.ok) throw new Error(data.error ?? "Falha ao registrar o envio manual.");
+      setPainel(data);
+      setHistoricoVersao((atual) => atual + 1);
+      setRascunhosTelefone((atual) => {
+        if (!(item.id in atual)) return atual;
+        const proximo = { ...atual };
+        delete proximo[item.id];
+        return proximo;
+      });
+    } catch (error) {
+      toast({
+        variant: "error",
+        title: "Envio manual",
+        description:
+          error instanceof Error ? error.message : "Não foi possível registrar o envio no atendimento.",
+      });
+    } finally {
+      envioManualEmAndamentoRef.current.delete(item.id);
+    }
+  }
+
   async function enviarSelecionados() {
     setConfirmarEnvio(false);
     setAcao("enviar");
@@ -925,6 +1090,7 @@ export default function DisparosWhatsappPage() {
             : `${data.enviados ?? 0} enviada(s), ${data.falhas ?? 0} falha(s).`,
       });
       await carregar();
+      setHistoricoVersao((atual) => atual + 1);
     } catch (error) {
       toast({
         variant: "error",
@@ -946,12 +1112,29 @@ export default function DisparosWhatsappPage() {
           actions={
             <div className="flex flex-wrap items-center gap-sm" aria-hidden="true">
               <Skeleton className="size-10 rounded-md" />
+              <Skeleton className="h-10 w-44 rounded-md" />
               <Skeleton className="h-10 w-36 rounded-md" />
             </div>
           }
         />
         <PageContent className="flex flex-col gap-lg">
-          <SkeletonDisparoWhatsapp label="Carregando disparos" />
+          <div className="flex flex-col gap-sm border-b border-border-subtle min-[768px]:flex-row min-[768px]:items-end min-[768px]:justify-between">
+            <DisparoWhatsappVisaoTabs
+              className="min-w-0 w-full flex-1"
+              value={visao}
+              onValueChange={setVisao}
+            />
+          </div>
+          {visao === "fila" ? (
+            <SkeletonDisparoWhatsapp label="Carregando disparos" />
+          ) : (
+            <DisparoHistoricoEnvioPainel
+              ativo
+              atualizarVersao={historicoVersao}
+              podeEditar={podeEditar}
+              onReversaoEnvioManual={() => void carregar()}
+            />
+          )}
         </PageContent>
       </WorkspaceShell>
     );
@@ -964,7 +1147,7 @@ export default function DisparosWhatsappPage() {
       description={
         painel?.config.ativo
           ? "Confira se há débitos vencidos após o prazo do condomínio e unidades em cobrança ativa."
-          : "Ative condomínios em Configuração."
+          : "Ative condomínios em Condomínios no disparo."
       }
     />
   );
@@ -993,15 +1176,7 @@ export default function DisparosWhatsappPage() {
             ) : null}
             <ConfigDisparoWhatsappBotaoSheet
               podeEditar={podeEditar}
-              config={
-                painel
-                  ? {
-                      condominiosAtivos: painel.config.condominiosAtivos ?? [],
-                      conexoesPorCondominio: painel.config.conexoesPorCondominio ?? {},
-                      mensagensPorProcesso: normalizarMensagensConfigPainel(painel.config),
-                    }
-                  : null
-              }
+              config={configSheetDisparo}
               salvando={acao === "config"}
               onSalvar={salvarConfig}
               onConexaoAlterada={() => {
@@ -1012,6 +1187,25 @@ export default function DisparosWhatsappPage() {
         }
       />
       <PageContent className="flex flex-col gap-lg">
+        <div className="flex flex-col gap-sm border-b border-border-subtle min-[768px]:flex-row min-[768px]:items-end min-[768px]:justify-between">
+          <DisparoWhatsappVisaoTabs
+            className="min-w-0 w-full flex-1"
+            value={visao}
+            onValueChange={setVisao}
+          />
+        </div>
+
+        {visao === "historico" ? (
+          <DisparoHistoricoEnvioPainel
+            ativo
+            atualizarVersao={historicoVersao}
+            podeEditar={podeEditar}
+            onReversaoEnvioManual={() => void carregar()}
+          />
+        ) : null}
+
+        {visao === "fila" ? (
+        <>
         <div className="flex flex-wrap items-center justify-between gap-md rounded-xl border border-border-subtle bg-surface-subtle px-md py-sm">
           <div className="flex flex-wrap items-center gap-sm">
             {podeEditar && itens.length > 0 ? (
@@ -1166,6 +1360,7 @@ export default function DisparosWhatsappPage() {
                             <TableHead>Atraso</TableHead>
                             <TableHead>Débito</TableHead>
                             <TableHead>Status</TableHead>
+                            <TableHead align="center">Manual</TableHead>
                           </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -1177,6 +1372,26 @@ export default function DisparosWhatsappPage() {
                               inquilinos.find((vinculo) => vinculo.responsavelId === responsavelIdAtual) ??
                               inquilinos[0] ??
                               null;
+                            const nomeCondomino =
+                              vinculoAtual?.nome?.trim() || item.nomeTitular.trim();
+                            const mensagemWhatsappManual = painel
+                              ? montarTextoWhatsappManualDisparoItem({
+                                  config: painel.config,
+                                  condominioId: item.condominioId,
+                                  corpoEditorPorTemplateName: corpoEditorMetaParaCondominio(
+                                    item.condominioId,
+                                  ),
+                                  variaveisTemplate: item.variaveisTemplate,
+                                  nomeColaborador: primeiroNomeColaborador,
+                                  overrides: {
+                                    nome: nomeCondomino.split(/\s+/)[0] || "condômino",
+                                    unidade,
+                                    condominio: item.nomeCondominio.trim(),
+                                    referencia_debito: item.referenciaDebito.trim(),
+                                    dias_atraso: String(item.diasAtraso),
+                                  },
+                                })
+                              : "";
                             return (
                               <TableRow key={item.id} className={inadimplenciaDebitoRowClassName}>
                                 <TableCell align="center">
@@ -1312,6 +1527,35 @@ export default function DisparosWhatsappPage() {
                                     {rotuloStatusItemDisparoWhatsapp(item.status)}
                                   </Badge>
                                 </TableCell>
+                                <TableCell align="center">
+                                  <div className="flex justify-center">
+                                    <BotaoWhatsappManualDisparo
+                                      telefone={telefoneExibido(item)}
+                                      mensagem={mensagemWhatsappManual}
+                                      rotuloDestino={unidade}
+                                      disabled={!mensagemWhatsappManual.trim()}
+                                      onSolicitarEnvio={
+                                        podeEditar
+                                          ? () =>
+                                              iniciarFluxoEnvioManual(
+                                                item,
+                                                mensagemWhatsappManual,
+                                                unidade,
+                                              )
+                                          : undefined
+                                      }
+                                      onSemTelefone={() => {
+                                        toast({
+                                          variant: "error",
+                                          title: "WhatsApp",
+                                          description: mensagemWhatsappManual.trim()
+                                            ? "Informe um número válido antes de abrir o envio manual."
+                                            : "Não há texto de template para este condomínio. Configure em Configuração → Mensagens.",
+                                        });
+                                      }}
+                                    />
+                                  </div>
+                                </TableCell>
                               </TableRow>
                             );
                           })}
@@ -1324,6 +1568,8 @@ export default function DisparosWhatsappPage() {
             })}
           </div>
         )}
+        </>
+        ) : null}
 
         <ConfirmDialog
           open={confirmarEnvio}
@@ -1331,15 +1577,43 @@ export default function DisparosWhatsappPage() {
           title="Confirmar envio"
           description={
             selecionados <= 25
-              ? `Serão enviadas ${selecionados} mensagem(ns). Esta ação não registra palitagem automaticamente.`
-              : `O envio usa grupos de até 25 mensagens, com 5 minutos entre grupos. Agora sai o primeiro grupo (${primeiroPacote}). As demais continuam sozinhas. Esta ação não registra palitagem automaticamente.`
+              ? `Serão enviadas ${selecionados} mensagem(ns). Cada envio bem-sucedido registra uma tentativa de cobrança no painel de atendimento da unidade.`
+              : `O envio usa grupos de até 25 mensagens, com 5 minutos entre grupos. Agora sai o primeiro grupo (${primeiroPacote}). As demais continuam sozinhas. Cada envio bem-sucedido registra uma tentativa de cobrança no painel de atendimento.`
           }
           confirmLabel="Enviar"
           onConfirm={() => void enviarSelecionados()}
         />
+
+        <ConfirmDialog
+          open={envioManualDialog !== null}
+          onOpenChange={(open) => {
+            if (!open) setEnvioManualDialog(null);
+          }}
+          title={
+            envioManualDialog?.fase === "confirmar"
+              ? "Registrar disparo no atendimento?"
+              : "Envio manual pelo WhatsApp"
+          }
+          description={
+            envioManualDialog?.fase === "confirmar"
+              ? `Confirme somente se a mensagem foi enviada para a unidade ${envioManualDialog.rotuloDestino}. Caso contrário, o painel de atendimento não deve registrar tentativa de disparo.`
+              : `Abriremos o WhatsApp para a unidade ${envioManualDialog?.rotuloDestino ?? ""}. Depois de enviar a mensagem, confirme para registrar a tentativa no painel de atendimento.`
+          }
+          confirmLabel={
+            envioManualDialog?.fase === "confirmar" ? "Sim, mensagem enviada" : "Abrir WhatsApp"
+          }
+          cancelLabel={envioManualDialog?.fase === "confirmar" ? "Não enviei" : "Cancelar"}
+          onConfirm={() => {
+            if (envioManualDialog?.fase === "confirmar") {
+              void registrarEnvioManual(envioManualDialog.item).finally(() => setEnvioManualDialog(null));
+              return;
+            }
+            abrirJanelaWhatsappEnvioManual();
+          }}
+        />
       </PageContent>
 
-      {podeEditar && alteracoesPendentes.length > 0 ? (
+      {visao === "fila" && podeEditar && alteracoesPendentes.length > 0 ? (
         <div
           className="pointer-events-none fixed bottom-[4.25rem] left-1/2 z-[70] w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 min-[480px]:bottom-[3.25rem]"
           role="region"

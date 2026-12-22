@@ -1,6 +1,6 @@
 import {
   SITUACAO_COBRANCA_PADRAO,
-  escopoCondominios,
+  type Condominio,
   type Unidade,
 } from "@/data/catalogo";
 import {
@@ -14,9 +14,17 @@ import {
   resolverCondominioIdContato,
   resolverUnidadeIdContato,
 } from "@/lib/importacoes/contatos-unidades/importar-matriz";
+import {
+  criarCondominioProvisionamento,
+  resolverAdvogadosProvisionamento,
+  resolverEnderecoPadraoCondominioProvisionamento,
+} from "@/lib/importacoes/inadimplencia/provisionar-cadastros-debitos";
+import { OBSERVACAO_CONDOMINIO_PROVISIONADO_CONTATOS } from "@/lib/importacoes/inadimplencia/provisionamento-previa";
+import { CondominioServiceError } from "@/lib/condominios/service";
 import { criarUnidade, UnidadeServiceError } from "@/lib/unidades/service";
 
 export type ResultadoProvisionamentoUnidadesContatos = {
+  condominiosCriados: Condominio[];
   unidadesCriadas: Unidade[];
 };
 
@@ -74,6 +82,84 @@ function extrairRefsUnidadesMatrizContatos(matriz: string[][]): RefUnidadeContat
     refs.push({ condominioNome, identificacao, bloco });
   }
   return refs;
+}
+
+function extrairNomesCondominioMatrizContatos(matriz: string[][]): string[] {
+  const refs = extrairRefsUnidadesMatrizContatos(matriz);
+  const vistos = new Set<string>();
+  const nomes: string[] = [];
+  for (const ref of refs) {
+    const nome = ref.condominioNome.trim();
+    if (!nome) continue;
+    const chave = nome.toLocaleLowerCase("pt-BR");
+    if (vistos.has(chave)) continue;
+    vistos.add(chave);
+    nomes.push(nome);
+  }
+  return nomes;
+}
+
+function condominiosCatalogo(leitura: ContextoLeituraImportacao) {
+  return leitura.cadastros.condominios.map((item) => ({
+    id: item.id,
+    nome: item.nome,
+  }));
+}
+
+async function provisionarCondominiosImportacaoContatos(
+  matriz: string[][],
+  userId: number,
+  origem: string,
+  meta: { ip?: string; userAgent?: string } | undefined,
+  leitura: ContextoLeituraImportacao,
+  persistirNoBanco: boolean,
+): Promise<Condominio[]> {
+  const nomes = extrairNomesCondominioMatrizContatos(matriz);
+  if (nomes.length === 0) return [];
+
+  const advogadosPadrao = resolverAdvogadosProvisionamento(userId, leitura);
+  if (advogadosPadrao.length === 0) return [];
+
+  const administradora = origem.trim() || "Importação";
+  const criados: Condominio[] = [];
+  let enderecoPadrao: { cidade: string; estado: string } | null = null;
+
+  for (const nomeRelatorio of nomes) {
+    if (resolverCondominioIdContato(nomeRelatorio, condominiosCatalogo(leitura))) {
+      continue;
+    }
+    const nome = nomeRelatorio.trim();
+    if (!nome) continue;
+    if (!enderecoPadrao) {
+      enderecoPadrao = resolverEnderecoPadraoCondominioProvisionamento(userId, leitura);
+    }
+    try {
+      const condominio = await criarCondominioProvisionamento(
+        userId,
+        {
+          nome,
+          identificadorExterno: "",
+          status: "Ativo",
+          advogados: advogadosPadrao,
+          administradora,
+          observacao: OBSERVACAO_CONDOMINIO_PROVISIONADO_CONTATOS,
+          cidade: enderecoPadrao.cidade,
+          estado: enderecoPadrao.estado,
+        },
+        meta,
+        persistirNoBanco,
+        leitura,
+      );
+      criados.push(condominio);
+    } catch (error) {
+      if (error instanceof CondominioServiceError && (error.status === 409 || error.status === 400)) {
+        continue;
+      }
+      throw error;
+    }
+  }
+
+  return criados;
 }
 
 async function criarUnidadeProvisionamentoContato(
@@ -139,16 +225,17 @@ async function criarUnidadeProvisionamentoContato(
 }
 
 /**
- * Garante unidades referenciadas no relatório de contatos antes do parse.
+ * Garante condomínios e unidades referenciados no relatório de contatos antes do parse.
  * Prévia: só na leitura da request. Confirmação: grava no banco.
  */
 export async function provisionarUnidadesImportacaoContatos(
   matriz: string[][],
   userId: number,
   meta?: { ip?: string; userAgent?: string },
-  opcoes: { leitura: ContextoLeituraImportacao; persistirNoBanco?: boolean } = {} as {
+  opcoes: { leitura: ContextoLeituraImportacao; persistirNoBanco?: boolean; origem?: string } = {} as {
     leitura: ContextoLeituraImportacao;
     persistirNoBanco?: boolean;
+    origem?: string;
   },
 ): Promise<ResultadoProvisionamentoUnidadesContatos> {
   const leitura = opcoes.leitura;
@@ -156,15 +243,19 @@ export async function provisionarUnidadesImportacaoContatos(
     throw new Error("Provisionamento de contatos exige ContextoLeituraImportacao.");
   }
   const persistirNoBanco = opcoes.persistirNoBanco === true;
+  const origem = opcoes.origem ?? "";
   const refs = extrairRefsUnidadesMatrizContatos(matriz);
-  if (refs.length === 0) return { unidadesCriadas: [] };
+  if (refs.length === 0) return { condominiosCriados: [], unidadesCriadas: [] };
 
-  const condominios = escopoCondominios(leitura.cadastros, userId).map((item) => ({
-    id: item.id,
-    nome: item.nome,
-  }));
-  // Existência no catálogo completo (não na carteira): unidade fora da RE ainda assim
-  // não deve ser recriada; o parse usa o mesmo catálogo após o provisionamento.
+  const condominiosCriados = await provisionarCondominiosImportacaoContatos(
+    matriz,
+    userId,
+    origem,
+    meta,
+    leitura,
+    persistirNoBanco,
+  );
+
   const unidadesCatalogo = () =>
     leitura.cadastros.unidades.map((item) => ({
       id: item.id,
@@ -175,7 +266,7 @@ export async function provisionarUnidadesImportacaoContatos(
   const unidadesCriadas: Unidade[] = [];
 
   for (const ref of refs) {
-    const condominioId = resolverCondominioIdContato(ref.condominioNome, condominios);
+    const condominioId = resolverCondominioIdContato(ref.condominioNome, condominiosCatalogo(leitura));
     if (!condominioId) continue;
 
     if (resolverUnidadeIdContato(condominioId, ref.identificacao, ref.bloco, unidadesCatalogo())) {
@@ -203,5 +294,5 @@ export async function provisionarUnidadesImportacaoContatos(
     }
   }
 
-  return { unidadesCriadas };
+  return { condominiosCriados, unidadesCriadas };
 }

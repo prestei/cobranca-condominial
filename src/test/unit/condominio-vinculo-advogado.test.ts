@@ -17,6 +17,7 @@ const condominioLegado: Condominio = {
   id: 1,
   nome: "Teste",
   identificadorExterno: "X",
+  cnpjCredor: "",
   status: "Ativo",
   advogados: ["Dr. João"],
   administradora: "",

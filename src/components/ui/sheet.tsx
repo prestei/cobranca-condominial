@@ -70,7 +70,7 @@ export function SheetContent({ children, className, size = "default", ...props }
           ? "max-w-[52rem]"
           : "max-w-sheet";
   const layoutClassName =
-    `m-0 ml-auto flex h-full max-h-none w-full ${maxWidthClass} min-h-0 flex-col rounded-tl-xl rounded-bl-xl border border-border-subtle border-r-0 bg-surface-card p-0 shadow-modal transition-[max-width] duration-300 ease-in-out [&::backdrop]:bg-overlay`;
+    `m-0 ml-auto flex h-dvh max-h-dvh w-full ${maxWidthClass} min-h-0 flex-col rounded-tl-xl rounded-bl-xl border border-border-subtle border-r-0 bg-surface-card p-0 shadow-modal transition-[max-width] duration-300 ease-in-out [&::backdrop]:bg-overlay`;
   const { open, onOpenChange } = useSheetContext();
   const ref = useRef<HTMLDialogElement>(null);
   const ignoreCloseRef = useRef(false);
@@ -154,7 +154,7 @@ export function SheetContent({ children, className, size = "default", ...props }
       className={`${layoutClassName} ${className ?? ""}`}
       {...props}
     >
-      {children}
+      <div className="flex min-h-0 flex-1 flex-col">{children}</div>
     </dialog>,
     document.body,
   );

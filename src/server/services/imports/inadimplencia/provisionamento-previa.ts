@@ -2,6 +2,9 @@
 export const OBSERVACAO_CONDOMINIO_PROVISIONADO =
   "Cadastro criado automaticamente na importação de inadimplência.";
 
+export const OBSERVACAO_CONDOMINIO_PROVISIONADO_CONTATOS =
+  "Cadastro criado automaticamente na importação de contatos das unidades.";
+
 export const OBSERVACAO_RESPONSAVEL_PROVISIONADO =
   "Cadastro criado automaticamente na importação de inadimplência (sem CPF/CNPJ no arquivo).";
 
@@ -22,6 +25,8 @@ export function cadastroDemonstracaoProtegido(item: {
 
 export function condominioProvisionadoNaPrevia(item: { identificadorExterno: string; observacao: string }): boolean {
   if (cadastroDemonstracaoProtegido(item)) return false;
+  // Contatos das unidades usam o mesmo prefixo IMPORT-, mas a confirmação já é cadastro real.
+  if (item.observacao.trim() === OBSERVACAO_CONDOMINIO_PROVISIONADO_CONTATOS) return false;
   const idExt = item.identificadorExterno.trim().toLocaleUpperCase("pt-BR");
   if (idExt.startsWith("IMPORT-")) return true;
   return item.observacao.trim() === OBSERVACAO_CONDOMINIO_PROVISIONADO;
@@ -32,6 +37,7 @@ export function responsavelProvisionadoNaPrevia(item: { cpfCnpj: string; observa
     return false;
   }
   const doc = item.cpfCnpj.trim().toLocaleUpperCase("pt-BR");
+  if (doc.startsWith("IMPORT-CONT-")) return false;
   if (doc.startsWith("IMPORT-")) return true;
   return item.observacoes.trim() === OBSERVACAO_RESPONSAVEL_PROVISIONADO;
 }

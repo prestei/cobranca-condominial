@@ -84,6 +84,7 @@ export function mapCondominiumToCondominio(row: condominio): Condominio {
     id: row.id,
     nome: row.nome ?? "",
     identificadorExterno: row.identificador_externo ?? "",
+    cnpjCredor: row.cnpj_credor ?? "",
     status: row.situacao === "Inativo" ? "Inativo" : "Ativo",
     advogados,
     administradora: row.administradora ?? "",

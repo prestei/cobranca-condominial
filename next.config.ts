@@ -12,6 +12,8 @@ function allowedDevOriginsFromEnv(): string[] | undefined {
 }
 
 const nextConfig: NextConfig = {
+  // Deploy na VPS: build em pasta separada (NEXT_DIST_DIR) enquanto produção segue em .next
+  distDir: process.env.NEXT_DIST_DIR?.trim() || ".next",
   allowedDevOrigins: allowedDevOriginsFromEnv(),
   // Débito TypeScript pré-existente no repositório; não bloqueia o artefato de produção.
   // Remover quando a suíte tipada estiver limpa.
@@ -20,6 +22,11 @@ const nextConfig: NextConfig = {
   },
   // `pg` e afins só no servidor (proxy Node + APIs) — não empacotar no bundle do browser.
   serverExternalPackages: ["@prisma/client", "prisma", "pdfjs-dist"],
+  // Só afeta `next build` (workers de compile/prerender). `next start` em produção não usa isso.
+  experimental: {
+    cpus: 1,
+    webpackMemoryOptimizations: true,
+  },
 };
 
 export default nextConfig;

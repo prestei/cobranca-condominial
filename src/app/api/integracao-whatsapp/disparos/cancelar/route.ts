@@ -8,6 +8,9 @@ export async function POST() {
   if (denied) return denied;
 
   await cancelarLoteDisparoWhatsapp();
-  const painel = await obterPainelDisparoWhatsapp();
+  const painel = await obterPainelDisparoWhatsapp({
+    agendarManutencao: false,
+    usuarioId: session.userId,
+  });
   return Response.json(painel);
 }

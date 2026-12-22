@@ -17,6 +17,26 @@ import { atendimentoComRetornoAberto } from "@/lib/fila/fila-helpers";
 import { unidadeElegivelFilaAtendimento } from "@/lib/fila/fila-helpers";
 import { debitoInadimplenciaAtiva } from "@/lib/debitos/operational-situation";
 import { loadFullOperationalCadastros } from "@/lib/db/cadastros-scope";
+import { reconciliarPalitagensDisparoEnviadosRecentes } from "@/lib/integracao-whatsapp/servico-disparo";
+
+let ultimaReconciliacaoDisparoNaFilaEm = 0;
+const INTERVALO_RECONCILIACAO_DISPARO_NA_FILA_MS = 45_000;
+
+async function reconciliarDisparoParaFilaSeDevido() {
+  const agora = Date.now();
+  if (agora - ultimaReconciliacaoDisparoNaFilaEm < INTERVALO_RECONCILIACAO_DISPARO_NA_FILA_MS) {
+    return;
+  }
+  ultimaReconciliacaoDisparoNaFilaEm = agora;
+  try {
+    await reconciliarPalitagensDisparoEnviadosRecentes();
+  } catch (error) {
+    console.warn(
+      "[fila-cobranca] Falha ao reconciliar palitagens de disparo:",
+      error instanceof Error ? error.message : error,
+    );
+  }
+}
 import { codigoReDoUsuario } from "@/lib/colaboradores/re";
 import { permissoesDoUsuarioId } from "@/lib/permissions/access";
 import { temPermissao, usuarioRestritoCarteiraVigente } from "@/lib/permissions/check";
@@ -233,6 +253,7 @@ function ordenarFila(cadastros: Cadastros, lista: FilaCobrancaItem[], filtros?: 
 }
 
 export async function listarFilaCobranca(userId: number, filtros?: FilaCobrancaFiltros): Promise<FilaCobrancaItem[]> {
+  await reconciliarDisparoParaFilaSeDevido();
   const cadastros = await loadFullOperationalCadastros();
   const unidades = unidadesBase(cadastros, userId);
   const base = unidades.map((u) => montarItem(cadastros, u));

@@ -20,6 +20,7 @@ export async function PATCH(request: Request) {
     conexoesPorCondominio?: Record<string, string>;
     processoMensagemAtivo?: string;
     processoEdicaoMensagem?: string;
+    conexaoEdicaoMensagem?: string;
   };
   try {
     body = (await request.json()) as typeof body;

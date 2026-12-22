@@ -29,6 +29,8 @@ export type Condominio = {
   id: number;
   nome: string;
   identificadorExterno: string;
+  /** CNPJ do condomínio credor para minutas ([CREDOR_CNPJ]). */
+  cnpjCredor: string;
   status: StatusCondominio;
   advogados: string[];
   administradora: string;

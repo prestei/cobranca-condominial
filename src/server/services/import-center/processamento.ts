@@ -97,7 +97,7 @@ export async function processarArquivoImportacao<TPayload, TContexto>(
   }
 
   const interpretadas = parseadasSessao ?? adapter.interpretarMatriz(matriz, contexto);
-  const resultadoMotor = aplicarMotorValidacaoImportacao(interpretadas, {
+  const resultadoMotor = await aplicarMotorValidacaoImportacao(interpretadas, {
     modulo: adapter.modulo,
     matriz,
     contexto,
@@ -108,7 +108,7 @@ export async function processarArquivoImportacao<TPayload, TContexto>(
   }
 
   const validadas = resultadoMotor.linhas;
-  let linhasInternas = linhasSessao ?? pipelineConferencia(validadas, adapter, contexto);
+  let linhasInternas = linhasSessao ?? (await pipelineConferencia(validadas, adapter, contexto));
   if (!linhasSessao && adapter.aposConferencia) {
     linhasInternas = adapter.aposConferencia(linhasInternas, contexto);
   }

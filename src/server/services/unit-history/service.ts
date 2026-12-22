@@ -16,6 +16,7 @@ import {
 } from "@/data/catalogo";
 import { getCadastros } from "@/data/catalogo-store";
 import { loadFullOperationalCadastros } from "@/lib/db/cadastros-scope";
+import { reconciliarPalitagemDisparoUnidade } from "@/lib/integracao-whatsapp/servico-disparo";
 import { calcularResumoAcordo, type ResumoAcordo } from "@/lib/acordos/resumo";
 import { codigoReDoUsuario } from "@/lib/colaboradores/re";
 import { listDebtOperationalSituationChangesByDebtIds } from "@/lib/db/repositories/debt-operational-situation-repository";
@@ -486,7 +487,17 @@ export async function obterHistoricoUnidade(
   unidadeId: number,
   cadastros?: Cadastros,
 ): Promise<HistoricoUnidadeResposta> {
-  const base = cadastros ?? (await loadFullOperationalCadastros());
+  let reconciliouDisparo = false;
+  try {
+    reconciliouDisparo = await reconciliarPalitagemDisparoUnidade(unidadeId);
+  } catch (error) {
+    console.warn(
+      `[historico-unidade] Falha ao reconciliar palitagem de disparo da unidade ${unidadeId}:`,
+      error instanceof Error ? error.message : error,
+    );
+  }
+  const base =
+    cadastros && !reconciliouDisparo ? cadastros : await loadFullOperationalCadastros();
   const unidade = base.unidades.find((item) => item.id === unidadeId);
   if (!unidade) {
     throw new HistoricoUnidadeServiceError("Unidade não encontrada.", 404);

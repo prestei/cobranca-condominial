@@ -10,6 +10,13 @@ function formatarMesAnoVencimento(dataVencimento: string) {
   return `${mes}/${ano}`;
 }
 
+/** Competência do débito (referência administrativa); senão, mês/ano do vencimento. */
+function mesAnoCompetenciaDisparo(referencia: string, dataVencimento: string) {
+  const ref = referencia.trim();
+  if (/^\d{1,2}\/\d{4}$/.test(ref)) return ref;
+  return formatarMesAnoVencimento(dataVencimento);
+}
+
 function rotuloTipoLancamento(descricaoDebito: string) {
   const grupo = grupoDebito(descricaoDebito);
   if (grupo === "Acordo") return "parcelas de acordo";
@@ -36,7 +43,7 @@ export function montarVariaveisDisparo(params: {
     dias_atraso: String(Math.max(0, params.diasAtraso)),
     referencia_debito: params.referenciaDebito.trim(),
     descricao_debito: params.descricaoDebito.trim(),
-    mes_ano_vencimento: formatarMesAnoVencimento(params.dataVencimento),
+    mes_ano_vencimento: mesAnoCompetenciaDisparo(params.referenciaDebito, params.dataVencimento),
     tipo_lancamento: rotuloTipoLancamento(params.descricaoDebito),
   };
 }

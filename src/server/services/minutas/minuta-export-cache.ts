@@ -32,9 +32,10 @@ export function montarLinksExportMinuta(
   formato: MinutaDownloadFormato,
   tituloBase?: string,
 ): MinutaExportLinks {
-  const titulo = tituloBase?.trim() || `termo-acordo-${propostaId}`;
+  const bruto = tituloBase?.trim() || `termo-acordo_proposta_${propostaId}`;
   const ext = formato === "pdf" ? ".pdf" : ".docx";
-  const fileName = titulo.toLowerCase().endsWith(ext) ? titulo : `${titulo}${ext}`;
+  const semExt = bruto.replace(/\.(pdf|docx)$/i, "");
+  const fileName = `${semExt}${ext}`;
   return {
     documentId,
     exportUrl: urlExportarGoogleDocumento(documentId, formato),

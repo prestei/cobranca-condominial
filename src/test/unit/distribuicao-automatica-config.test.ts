@@ -14,9 +14,10 @@ describe("interpretarConfigDistribuicaoAutomatica", () => {
     assert.equal(config.ativada, false);
   });
 
-  test("sem registro = desligada (fail-safe)", () => {
+  test("sem registro usa padrão de fábrica (distribuição ativa, carga)", () => {
     const config = interpretarConfigDistribuicaoAutomatica(null);
-    assert.equal(config.ativada, false);
+    assert.equal(config.ativada, true);
+    assert.equal(config.estrategia, "carga");
   });
 
   test("registro só com estrategia permanece desligado até ativar explicitamente", () => {

@@ -37,6 +37,7 @@ function parseCondominioBody(body: unknown): CondominioInput | null {
     ...(Number.isFinite(id) ? { id } : {}),
     nome,
     identificadorExterno,
+    cnpjCredor: str("cnpjCredor"),
     status,
     advogados,
     administradora: str("administradora"),

@@ -31,7 +31,7 @@ const applyInner = readFileSync(resolve(cdpDir, "cdp-apply.expr"), "utf8")
   .replace(/\}\)\(\)\s*$/, "");
 const allExpr = `(function(){try{window.__gasB64='';${chunks
   .map((part) => `(function(){window.__gasB64=(window.__gasB64||'')+${JSON.stringify(part)};})()`)
-  .join("")};${applyInner};}catch(e){return String(e);}})()`;
+  .join(";")};${applyInner};}catch(e){return String(e);}})()`;
 
 writeFileSync(resolve(cdpDir, "b64-chunks.json"), JSON.stringify({ build, chunks: chunks.length, totalB64: b64.length }), "utf8");
 writeFileSync(resolve(cdpDir, "cdp-sync-all.expr"), allExpr, "utf8");

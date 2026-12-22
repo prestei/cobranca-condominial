@@ -1,5 +1,3 @@
-import { escopoCondominios } from "@/data/catalogo";
-import { loadFullOperationalCadastros } from "@/lib/db/cadastros-scope";
 import { isErrorResponse, requireSession } from "@/lib/api/require-auth";
 import { requirePermissaoAcaoImportacao } from "@/lib/importacoes/permissoes";
 import { mensagemErroSchemaDesatualizado } from "@/lib/db/repositories/prisma-errors";
@@ -44,16 +42,8 @@ export async function POST(request: Request) {
 
   try {
     const preview = await previewImportacaoDebitos(session.userId, input);
-    // Condomínio/unidade/responsável podem ter sido provisionados na prévia — sincroniza o cliente.
-    const cadastros = await loadFullOperationalCadastros();
-    const condominios = escopoCondominios(cadastros, session.userId);
-    const scopeIds = new Set(condominios.map((item) => item.id));
-    const unidades = cadastros.unidades.filter((item) => scopeIds.has(item.condominioId));
-    const unidadeIds = new Set(unidades.map((item) => item.id));
-    const vinculos = cadastros.vinculos.filter((item) => unidadeIds.has(item.unidadeId));
-    const responsavelIds = new Set(vinculos.map((item) => item.responsavelId));
-    const responsaveis = cadastros.responsaveis.filter((item) => responsavelIds.has(item.id));
-    return Response.json({ preview, condominios, unidades, responsaveis, vinculos });
+    // Cliente recarrega cadastros via refetch — não serializa o catálogo operacional inteiro.
+    return Response.json({ preview, cadastrosAtualizados: true });
   } catch (error) {
     if (error instanceof ImportacaoDebitosError) {
       return Response.json({ error: error.message }, { status: error.status });

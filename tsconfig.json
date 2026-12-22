@@ -143,6 +143,9 @@
       "@/lib/auditoria/service": [
         "./src/server/services/audit/service"
       ],
+      "@/lib/backup/*": [
+        "./src/server/services/backup/*"
+      ],
       "@/lib/cargos/*": [
         "./src/server/services/roles/*"
       ],
@@ -371,11 +374,23 @@
       "@/lib/moeda-input/*": [
         "./src/shared/lib/moeda-input/*"
       ],
+      "@/lib/data-input": [
+        "./src/shared/lib/data-input"
+      ],
+      "@/lib/data-input/*": [
+        "./src/shared/lib/data-input/*"
+      ],
       "@/lib/cep": [
         "./src/shared/lib/cep"
       ],
       "@/lib/cep/*": [
         "./src/shared/lib/cep/*"
+      ],
+      "@/lib/documento-input": [
+        "./src/shared/lib/documento-input"
+      ],
+      "@/lib/documento-input/*": [
+        "./src/shared/lib/documento-input/*"
       ],
       "@/lib/telefone": [
         "./src/shared/lib/telefone"

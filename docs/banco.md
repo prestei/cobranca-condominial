@@ -557,6 +557,8 @@ Configurações persistidas do aplicativo (ex.: distribuição automática). Mig
 
 Chave `disparo_whatsapp` (JSON canônico em camelCase): mensagens, template Meta, `languageCode`, `variaveisOrdem`, `mensagensPorProcesso`, campos legado `mensagem`/`templateName`/`processoMensagemAtivo`. A lista de condomínios ativos no disparo é a fonte **`condominium.disparo_whatsapp_ativo`** (espelhada em `condominiosAtivos` ao carregar a config). — ver [integracao-whatsapp.md](modulos/integracao-whatsapp.md).
 
+Chave `conexao_whatsapp_padrao` (JSON): metadados da conta oficial de fábrica (`verifiedName`, `displayPhone`, `telefoneE164`) — gravada por `prisma/seed.ts`; tokens Meta ficam no **whatsapp-assistant**.
+
 ## whatsapp_disparo_lote
 
 Migration `20261207230000_whatsapp_disparo`.
@@ -568,6 +570,23 @@ Migration `20261207230000_whatsapp_disparo`.
 | gerado_em | TIMESTAMPTZ | Criação do lote |
 | aprovado_por_usuario_id | INT | FK user (quem aprovou envio) |
 | aprovado_em | TIMESTAMPTZ | Momento da aprovação |
+
+## whatsapp_disparo_envio_registro
+
+Migration `20261219220000_whatsapp_disparo_envio_registro`. Snapshot de cada tentativa/enfileiramento de disparo (aba **Histórico de envio**).
+
+| Coluna | Tipo | Descrição |
+| --- | --- | --- |
+| id | INT | PK |
+| chave_idempotencia | VARCHAR(255) | Idempotência do destino |
+| item_id | INT | FK opcional ao item da fila |
+| lote_id | INT | FK lote |
+| unidade_id, debito_id | INT | Origem |
+| telefone | VARCHAR(32) | Destino no momento do registro |
+| situacao | VARCHAR(32) | `enfileirado`, `aguardando_pacote`, `enviado`, `falha` |
+| erro | TEXT | Detalhe quando falha |
+| registrado_em | TIMESTAMPTZ | Momento do registro |
+| nome_titular, nome_condominio, rotulo_unidade, dias_atraso, referencia_debito | | Snapshot para a UI |
 
 ## whatsapp_disparo_item
 

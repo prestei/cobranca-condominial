@@ -30,7 +30,7 @@ export async function PATCH(request: Request) {
   }
 
   try {
-    const painel = await atualizarItensDisparoWhatsapp(body.itens);
+    const painel = await atualizarItensDisparoWhatsapp(body.itens, session.userId);
     return Response.json(painel);
   } catch (error) {
     if (error instanceof IntegracaoWhatsappServiceError) {

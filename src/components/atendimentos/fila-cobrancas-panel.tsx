@@ -30,7 +30,12 @@ import {
   podeSolicitarJuridicoNaFila,
   temPermissao,
 } from "@/lib/permissions/check";
-import type { FilaCobrancaItem, FilaCobrancaResumo, FilaOrdenacaoCampo } from "@/shared/types/fila";
+import {
+  FILA_OPERACAO_ORDENACAO_PADRAO,
+  type FilaCobrancaItem,
+  type FilaCobrancaResumo,
+  type FilaOrdenacaoCampo,
+} from "@/shared/types/fila";
 import { rotuloIdentificacaoUnidade } from "@/shared/lib/fila-helpers";
 
 /** Atalhos legados da fila (`?retorno=`). */
@@ -59,7 +64,7 @@ function FilaCobrancasOperacaoPanel({
   const { toast } = useToast();
   const { user } = useAuth();
   const cadastros = useCadastros();
-  const { refetch, sincronizarAposNegociacao } = useCadastrosStatus();
+  const { refetch, refetchModulos, sincronizarAposNegociacao } = useCadastrosStatus();
   const { visao, copy } = useVisaoAtendimentosOperacao();
   const { permissoes, pode } = usePermissao();
   const podeImportar = pode("importacoes", "criar");
@@ -79,8 +84,10 @@ function FilaCobrancasOperacaoPanel({
 
   const [appliedRecorteFila, setAppliedRecorteFila] = useState<RecorteFilaAtendente>("todos");
 
-  const [sortKey, setSortKey] = useState<FilaOrdenacaoCampo | null>(null);
-  const [sortDirection, setSortDirection] = useState<Exclude<TableSortDirection, "none">>("asc");
+  const [sortKey, setSortKey] = useState<FilaOrdenacaoCampo | null>(FILA_OPERACAO_ORDENACAO_PADRAO.sort);
+  const [sortDirection, setSortDirection] = useState<Exclude<TableSortDirection, "none">>(
+    FILA_OPERACAO_ORDENACAO_PADRAO.order,
+  );
 
   const [historicoUnidadeId, setHistoricoUnidadeId] = useState<number | null>(null);
   const [historicoRotulo, setHistoricoRotulo] = useState<{ unidade: string; condominio: string } | null>(null);
@@ -180,6 +187,30 @@ function FilaCobrancasOperacaoPanel({
     void recarregar();
   }, [recarregar, user?.userId]);
 
+  useEffect(() => {
+    if (!user?.userId) return;
+    const id = window.setInterval(() => {
+      void recarregar({ silencioso: true });
+      void refetchModulos(["atendimentos"]);
+    }, 45_000);
+    return () => window.clearInterval(id);
+  }, [recarregar, refetchModulos, user?.userId]);
+
+  useEffect(() => {
+    if (!user?.userId) return;
+    const atualizarAoVoltar = () => {
+      if (document.visibilityState !== "visible") return;
+      void recarregar({ silencioso: true });
+      void refetchModulos(["atendimentos"]);
+    };
+    window.addEventListener("focus", atualizarAoVoltar);
+    document.addEventListener("visibilitychange", atualizarAoVoltar);
+    return () => {
+      window.removeEventListener("focus", atualizarAoVoltar);
+      document.removeEventListener("visibilitychange", atualizarAoVoltar);
+    };
+  }, [recarregar, refetchModulos, user?.userId]);
+
   function limparFiltros() {
     setAppliedRecorteFila("todos");
   }
@@ -272,7 +303,10 @@ function FilaCobrancasOperacaoPanel({
         onEncaminharJuridico={podeJuridicoFila ? abrirJuridico : undefined}
         onConcluirRetorno={podeEditarAtendimento ? solicitarConcluirRetorno : undefined}
         onRegistrarCompleto={podeRegistrarPalitagemNaFila(permissoes) ? registrarAtendimento : undefined}
-        onSalvoAtendimento={() => void recarregar({ silencioso: true })}
+        onSalvoAtendimento={() => {
+          void recarregar({ silencioso: true });
+          void refetchModulos(["atendimentos"]);
+        }}
       />
 
       <HistoricoUnidadeSheet

@@ -1,5 +1,4 @@
 import { isErrorResponse, requireSession } from "@/lib/api/require-auth";
-import { loadFullOperationalCadastros } from "@/lib/db/cadastros-scope";
 import { parseCorpoPreviewConfirmarImportacao } from "@/lib/importacoes/entrada-arquivo";
 import { requirePermissaoAcaoImportacao } from "@/lib/importacoes/permissoes";
 import { ImportacaoResponsaveisError, confirmarImportacaoResponsaveis } from "@/lib/importacoes/module-facades";
@@ -25,8 +24,7 @@ export async function POST(request: Request) {
 
   try {
     const resultado = await confirmarImportacaoResponsaveis(session.userId, input, requestMeta(request));
-    const { responsaveis, vinculos } = (await loadFullOperationalCadastros());
-    return Response.json({ resultado, responsaveis, vinculos });
+    return Response.json({ resultado, cadastrosAtualizados: true });
   } catch (error) {
     if (error instanceof ImportacaoResponsaveisError) {
       return Response.json({ error: error.message }, { status: error.status });

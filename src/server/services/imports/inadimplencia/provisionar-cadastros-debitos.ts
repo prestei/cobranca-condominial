@@ -80,23 +80,6 @@ function mesclarVinculoNaLeitura(leitura: ContextoLeituraImportacao, vinculo: Vi
   else lista.push(vinculo);
 }
 
-function gerarIdentificadorExternoCondominio(nome: string, leitura: ContextoLeituraImportacao): string {
-  const norm = normalizarCabecalhoPlanilha(nome)
-    .toUpperCase()
-    .replace(/[^A-Z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 48);
-  const base = norm || "CONDOMINIO";
-  const existentes = new Set(
-    leitura.cadastros.condominios.map((item) => item.identificadorExterno.trim().toLocaleUpperCase("pt-BR")),
-  );
-  let candidato = `IMPORT-${base}`;
-  if (!existentes.has(candidato)) return candidato;
-  let sufixo = 2;
-  while (existentes.has(`${candidato}-${sufixo}`)) sufixo += 1;
-  return `${candidato}-${sufixo}`;
-}
-
 /** Documento provisório (não é CPF/CNPJ) para responsáveis criados só pelo nome do relatório. */
 function gerarDocumentoProvisorioResponsavel(nome: string, leitura: ContextoLeituraImportacao): string {
   const slug = normalizarCabecalhoPlanilha(nome)
@@ -127,7 +110,7 @@ function nomeResponsavelEquivalente(a: string, b: string): boolean {
 }
 
 /** Prefere o próprio usuário quando ele é opção válida de advogado; senão o primeiro colaborador Advogado cadastrado. */
-function resolverAdvogadosProvisionamento(userId: number, leitura: ContextoLeituraImportacao): string[] {
+export function resolverAdvogadosProvisionamento(userId: number, leitura: ContextoLeituraImportacao): string[] {
   const cadastros = leitura.cadastros;
   const usuariosAdv = nomesAdvogadosUsuarios(cadastros);
   if (usuariosAdv.length > 0) {
@@ -486,7 +469,7 @@ function unidadeIdentificacaoDuplicada(
   );
 }
 
-async function criarCondominioProvisionamento(
+export async function criarCondominioProvisionamento(
   userId: number,
   input: CondominioProvisionamentoInput,
   meta: { ip?: string; userAgent?: string } | undefined,
@@ -540,6 +523,7 @@ async function criarCondominioProvisionamento(
     id: nextId,
     nome,
     identificadorExterno,
+    cnpjCredor: "",
     status: statusValidado,
     advogados: [...input.advogados],
     administradora: input.administradora.trim(),
@@ -698,7 +682,7 @@ export async function provisionarCadastrosImportacaoDebitos(
           userId,
           {
             nome,
-            identificadorExterno: gerarIdentificadorExternoCondominio(nome, leitura),
+            identificadorExterno: "",
             status: "Ativo",
             advogados: advogadosPadrao,
             administradora,

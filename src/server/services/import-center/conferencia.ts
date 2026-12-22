@@ -1,3 +1,4 @@
+import { cederEventLoop, LOTE_CEDER_EVENT_LOOP_IMPORTACAO } from "@/lib/importacao-centro/ceder-event-loop";
 import type { InconsistenciaValidacao } from "@/lib/importacao-centro/motor-validacao/types";
 import { montarResumoAprovacaoImportacao } from "@/lib/importacao-centro/resumo-aprovacao";
 import type { ContextoLeituraImportacao } from "@/lib/importacao-centro/contexto-leitura-importacao";
@@ -54,21 +55,30 @@ export function linhasParseadasParaConferencia<TPayload>(
   return resultado;
 }
 
-export function conferirLinhasComBase<TPayload, TContexto>(
+export async function conferirLinhasComBase<TPayload, TContexto>(
   linhas: LinhaConferencia<TPayload>[],
   adapter: Pick<AdaptadorImportacao<TPayload, TContexto>, "classificarContraBase">,
   contexto: TContexto,
-): LinhaConferencia<TPayload>[] {
-  return linhas.map((item) => {
-    if (item.situacao !== "novo" || !item.payload) return item;
-    const classificacao = adapter.classificarContraBase(item.payload, contexto);
-    return {
-      ...item,
-      ...classificacao,
-      payload: item.payload,
-      validacao: item.validacao,
-    };
-  });
+): Promise<LinhaConferencia<TPayload>[]> {
+  const resultado: LinhaConferencia<TPayload>[] = [];
+  for (let i = 0; i < linhas.length; i += 1) {
+    const item = linhas[i]!;
+    if (item.situacao !== "novo" || !item.payload) {
+      resultado.push(item);
+    } else {
+      const classificacao = adapter.classificarContraBase(item.payload, contexto);
+      resultado.push({
+        ...item,
+        ...classificacao,
+        payload: item.payload,
+        validacao: item.validacao,
+      });
+    }
+    if (i > 0 && i % LOTE_CEDER_EVENT_LOOP_IMPORTACAO === 0) {
+      await cederEventLoop();
+    }
+  }
+  return resultado;
 }
 
 export function montarContadores(linhas: LinhaConferencia[]): ContadoresImportacao {
@@ -128,9 +138,6 @@ export function montarPreview<TPayload, TContexto>(
       validacao: item.validacao,
     })),
     amostraValida,
-    registrosValidados: params.linhas
-      .map((item) => item.validacao)
-      .filter((item): item is NonNullable<typeof item> => Boolean(item)),
   };
 
   return {
@@ -142,10 +149,10 @@ export function montarPreview<TPayload, TContexto>(
   };
 }
 
-export function pipelineConferencia<TPayload, TContexto>(
+export async function pipelineConferencia<TPayload, TContexto>(
   parseadas: LinhaParseada<TPayload>[],
   adapter: AdaptadorImportacao<TPayload, TContexto>,
   contexto: TContexto,
-): LinhaConferencia<TPayload>[] {
+): Promise<LinhaConferencia<TPayload>[]> {
   return conferirLinhasComBase(linhasParseadasParaConferencia(parseadas), adapter, contexto);
 }

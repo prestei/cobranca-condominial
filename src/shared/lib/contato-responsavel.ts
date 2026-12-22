@@ -67,13 +67,31 @@ function digitosInternacionaisBr(valor: string) {
   return digitos.length <= 11 ? `55${digitos}` : digitos;
 }
 
+/** Converte `\n` literais, `<br>` e CRLF em quebras reais, sem achatar parágrafos. */
+export function preservarQuebrasLinhaMensagemWhatsapp(texto: string) {
+  return texto
+    .replace(/\\r\\n/g, "\n")
+    .replace(/\\n/g, "\n")
+    .replace(/\r\n/g, "\n")
+    .replace(/\r/g, "\n")
+    .replace(/\u2028|\u2029/g, "\n")
+    .replace(/<br\s*\/?>/gi, "\n");
+}
+
+function textoParaQueryWhatsApp(mensagem: string) {
+  const texto = preservarQuebrasLinhaMensagemWhatsapp(mensagem).trim();
+  if (!texto) return "";
+  // wa.me / WhatsApp Desktop honram %0D%0A com mais consistência que %0A sozinho.
+  return encodeURIComponent(texto.replace(/\n/g, "\r\n"));
+}
+
 export function hrefWhatsApp(whatsappOuTelefone: string, mensagem?: string) {
   const internacional = digitosInternacionaisBr(whatsappOuTelefone);
   if (!internacional) return null;
   const base = `https://wa.me/${internacional}`;
-  const texto = mensagem?.trim();
-  if (!texto) return base;
-  return `${base}?text=${encodeURIComponent(texto)}`;
+  const query = mensagem ? textoParaQueryWhatsApp(mensagem) : "";
+  if (!query) return base;
+  return `${base}?text=${query}`;
 }
 
 export function hrefMailto(email: string, assunto?: string, corpo?: string) {

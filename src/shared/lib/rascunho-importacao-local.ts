@@ -32,6 +32,7 @@ export function salvarRascunhoImportacaoLocal(
 ): void {
   if (typeof localStorage === "undefined" || userId <= 0) return;
   if (rascunho.step !== 1 || !rascunho.preview || !rascunho.processoId.trim()) return;
+  if (rascunho.preview.linhas.length > 2_000) return;
   try {
     const payload: RascunhoImportacaoLocal = {
       v: 1,

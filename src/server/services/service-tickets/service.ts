@@ -13,7 +13,7 @@ import { classificarAtendimentoOperacional, periodoUltimos7Dias } from "@/lib/da
 import type { AtendimentoFiltros, AtendimentoInput } from "@/shared/types/service-ticket";
 
 export type { AtendimentoFiltros, AtendimentoInput } from "@/shared/types/service-ticket";
-import { getCadastrosEscopo, scopeUnitIds } from "@/lib/db/service-context";
+import { getCadastrosEscopo, invalidateServiceContextCache, scopeUnitIds } from "@/lib/db/service-context";
 import { writeAuditLog } from "@/lib/db/repositories/audit-repository";
 import {
   createServiceTicket,
@@ -23,7 +23,7 @@ import {
   updateServiceTicket,
 } from "@/lib/db/repositories/service-ticket-repository";
 import { openAssignmentForUnit, requireUnitInScope } from "@/lib/db/service-context";
-import { listUnitLinksByUnit } from "@/lib/db/repositories/unit-repository";
+import { findUnitById, listUnitLinksByUnit } from "@/lib/db/repositories/unit-repository";
 import { emitirNotificacaoRetornoAgendado } from "@/lib/notificacoes/service";
 import { permissoesDoUsuarioId } from "@/lib/permissions/access";
 import { temPermissao, usuarioRestritoCarteiraVigente } from "@/lib/permissions/check";
@@ -268,6 +268,61 @@ export async function criarAtendimento(
     userAgent: meta?.userAgent,
   });
   await emitirNotificacaoRetornoAgendado(criado);
+  return criado;
+}
+
+/**
+ * Palitagem gerada pelo disparo WhatsApp (automático ou manual confirmado).
+ * Não exige escopo/carteira do autor no momento do registro — a unidade já foi validada na fila de disparo.
+ */
+export async function criarAtendimentoRegistroDisparoWhatsapp(
+  userId: number,
+  input: AtendimentoInput,
+  opcoes?: { dataHora?: string; meta?: { ip?: string; userAgent?: string } },
+): Promise<Atendimento> {
+  if (!Number.isFinite(userId) || userId <= 0) {
+    throw new AtendimentoServiceError("Autor do registro de disparo inválido.", 400);
+  }
+  const dados = await validarEntrada(input);
+  const unidade = await findUnitById(input.unidadeId);
+  if (!unidade) {
+    throw new AtendimentoServiceError("Unidade não encontrada.", 404);
+  }
+  if (unidade.condominioId !== input.condominioId) {
+    throw new AtendimentoServiceError("A unidade não pertence ao condomínio selecionado.", 400);
+  }
+
+  const registro: Atendimento = {
+    id: crypto.randomUUID(),
+    unidadeId: String(input.unidadeId),
+    responsavelId: dados.responsavelId,
+    usuarioId: userId,
+    dataHora: opcoes?.dataHora?.trim() || agoraIso(),
+    canal: dados.canal,
+    respondeu: dados.respondeu,
+    motivo: dados.motivo,
+    assunto: dados.assunto,
+    descricao: dados.descricao,
+    status: dados.status,
+    dataProximaAcao: dados.dataProximaAcao,
+    proximaAcao: dados.proximaAcao,
+    retornoConcluidoEm: "",
+    retornoConcluidoPorId: null,
+  };
+
+  const criado = await createServiceTicket(registro);
+  await writeAuditLog({
+    entity: "service_ticket",
+    recordId: criado.id,
+    action: "INSERT",
+    previousData: "",
+    newData: serializarAtendimentoAuditoria(criado),
+    changedFields: "unidade_id, canal, status, respondeu, origem_disparo_whatsapp",
+    userId,
+    ip: opcoes?.meta?.ip,
+    userAgent: opcoes?.meta?.userAgent,
+  });
+  invalidateServiceContextCache();
   return criado;
 }
 

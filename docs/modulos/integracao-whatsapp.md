@@ -39,7 +39,8 @@ Prefixo: **`/api/integrations/v1/whatsapp`**
 | Método | Path (sufixo) | Uso |
 |--------|------|-----|
 | GET | `/health` | Conexão oficial ativa |
-| GET | `/templates` | Lista templates (aprovados e pendentes) |
+| GET | `/templates` | Lista templates; por padrão **sincroniza** `PENDING` com a Meta (`?sync=false` para só ler o banco) |
+| POST | `/templates/sync` | Força sincronização de status na Meta e devolve a lista atualizada |
 | POST | `/templates` | Envia corpo de mensagem para aprovação na Meta (`name`, `body`, `language`) |
 | POST | `/messages` | Envio em lote (`items[]`) |
 | GET | `/signup-config` | App/Config ID Meta para cadastro incorporado |
@@ -57,13 +58,14 @@ Código no assistente: `src/server/integrations/external/`
 2. **Assistente:** API v1 acima (Bearer, sem sessão do app).
 3. **Cobrança:** proxy com sessão `src/server/services/integracao-whatsapp-externa/` → `/api/integracao-whatsapp-externa/conexao/*` → assistente v1.
 4. Tokens ficam no usuário `WHATSAPP_INTEGRATION_USER_ID` — não é necessário logar no painel do assistente.
+5. **Seed (`prisma/seed.ts`):** grava em `configuracao_app` a chave `conexao_whatsapp_padrao` com a conta oficial de fábrica (**Acordos condominiais Fsa**, `+55 75 9965-1216`). Constantes em `src/server/services/integracao-whatsapp-externa/seeds.ts`.
 
 ## Fluxo operacional
 
 1. Tudo manual no painel: sincronização de candidatos pelo botão **Atualizar** ou ao abrir `/disparos-whatsapp` (GET), quando `disparo_whatsapp.ativo` em `app_setting` (ligado quando há ao menos um condomínio com `condominium.disparo_whatsapp_ativo` — aba **Condomínio ativo**). Sem job em background.
 2. Candidato: débito em aberto da unidade na fila de cobrança com prazo de inadimplência atingido ou ultrapassado (prazo do condomínio, padrão 60 dias). Na sincronização, unidades ainda em **Sem cobrança** com débito acima do prazo são promovidas para **Em cobrança** (mesmo gatilho da importação/débito manual).
 3. A administradora revisa a fila, desmarca ou corrige telefone. Condôminos sem número aparecem desmarcados até informar um WhatsApp válido.
-4. **Configuração → Mensagens:** processo `cobranca_prazo` (usado na fila), com selo de status (**Rascunho**, **Em aprovação**, **Aprovada**, **Recusada**). Use **Enviar para aprovação** mesmo sem alterar o texto sugerido (primeiro envio). Se o texto não bater com template **aprovado**, o cobrança chama `POST /templates` no assistente; fica **em aprovação** e **bloqueada** até a Meta responder (sincronização ao abrir `/disparos-whatsapp`). Recusa da Meta libera edição e novo envio.
+4. **Configuração → Mensagens:** processo `cobranca_prazo` (usado na fila). Com **vários números** conectados, escolha o WhatsApp no topo da aba — cada `connection_id` tem template, variáveis e status (`mensagensPorConexao` no `app_setting`). **Enviar para aprovação** submete à Meta daquele número (`PATCH` com `mensagem` + `conexaoEdicaoMensagem`). No envio, o template usado é o do número vinculado ao condomínio (`conexoesPorCondominio`).
 5. **Enviar selecionados** exige mensagem **aprovada**; dispara pacotes de **até 25** mensagens ao assistente, com **5 minutos** entre pacotes (o próximo pacote segue ao atualizar/abrir o painel, após o intervalo). Template Meta e variáveis `nome`, `condominio`, `unidade`.
 6. Idempotência: chave `whatsapp_disparo:{unidade}:{debito}:{diasPrazo}:prazo` — não reenvia após status `enviado`.
 
@@ -83,6 +85,7 @@ Gateway: `/api/integrations/v1/whatsapp/*` — `src/app/api/integrations/v1/what
 | Método | Path | Permissão |
 |--------|------|-----------|
 | GET | `/api/integracao-whatsapp/disparos` | `disparos_whatsapp.ler` |
+| GET | `/api/integracao-whatsapp/disparos/historico` | `disparos_whatsapp.ler` — últimos envios (`enviado` / `falha`) |
 | PATCH | `/api/integracao-whatsapp/disparos/config` | `disparos_whatsapp.editar` |
 | PATCH | `/api/integracao-whatsapp/disparos/itens` | `disparos_whatsapp.editar` |
 | POST | `/api/integracao-whatsapp/disparos/sincronizar` | `disparos_whatsapp.editar` |
@@ -99,7 +102,7 @@ Gateway: `/api/integrations/v1/whatsapp/*` — `src/app/api/integrations/v1/what
 
 - Disparos: `src/server/services/integracao-whatsapp/`
 - Conexão externa (assistente): `src/server/services/integracao-whatsapp-externa/`, UI `src/components/integracao-whatsapp-externa/`
-- Tabelas: `whatsapp_disparo_lote`, `whatsapp_disparo_item` (Prisma `WhatsappDisparoLote` / `WhatsappDisparoItem`)
+- Tabelas: `whatsapp_disparo_lote`, `whatsapp_disparo_item`, `whatsapp_disparo_envio_registro` (histórico imutável por tentativa — não é apagado ao sincronizar a fila)
 
 ## Erros conhecidos
 

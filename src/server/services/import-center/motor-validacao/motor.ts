@@ -14,6 +14,7 @@ import { finalizarRegistroValidado, registroValidadoParaLinhaParseada } from "@/
 import { obterValidadorModuloImportacao } from "@/lib/importacao-centro/motor-validacao/registry";
 import type { InconsistenciaValidacao, RegistroValidadoImportacao, ValidadorModuloImportacao } from "@/lib/importacao-centro/motor-validacao/types";
 import { criarValidadorGenericoImportacao } from "@/lib/importacao-centro/motor-validacao/validador-generico";
+import { cederEventLoop, LOTE_CEDER_EVENT_LOOP_IMPORTACAO } from "@/lib/importacao-centro/ceder-event-loop";
 export type ResultadoMotorValidacaoImportacao<TPayload> = {
   linhas: LinhaParseada<TPayload>[];
   registros: RegistroValidadoImportacao<TPayload>[];
@@ -40,7 +41,7 @@ function regrasBaseDoMotor(validador: ValidadorModuloImportacao, moduloRegistrad
  * Não grava em tabelas de negócio — apenas enriquece linhas parseadas.
  * Nenhum registro segue sem `validacao`.
  */
-export function aplicarMotorValidacaoImportacao<TPayload, TContexto>(
+export async function aplicarMotorValidacaoImportacao<TPayload, TContexto>(
   parseadas: LinhaParseada<TPayload>[],
   params: {
     modulo: string;
@@ -99,8 +100,11 @@ export function aplicarMotorValidacaoImportacao<TPayload, TContexto>(
     });
   };
 
-  for (const item of parseadas) {
-    aplicarLinha(item);
+  for (let i = 0; i < parseadas.length; i += 1) {
+    aplicarLinha(parseadas[i]!);
+    if (i > 0 && i % LOTE_CEDER_EVENT_LOOP_IMPORTACAO === 0) {
+      await cederEventLoop();
+    }
   }
 
   if (parseadas.length === 0) {

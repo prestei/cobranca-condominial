@@ -10,7 +10,7 @@ export const CHAVE_APP_SETTING_DISTRIBUICAO_AUTOMATICA = "distribuicao_automatic
 const ESTRATEGIAS_VALIDAS: DistribuicaoAutomaticaEstrategia[] = ["carga", "rodizio", "condominio", "volume"];
 
 export const CONFIG_DISTRIBUICAO_AUTOMATICA_PADRAO: DistribuicaoAutomaticaConfig = {
-  ativada: false,
+  ativada: true,
   estrategia: "carga",
 };
 

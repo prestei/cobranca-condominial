@@ -199,6 +199,7 @@ export const adaptadorImportacaoContatosUnidades: AdaptadorImportacao<
     await provisionarUnidadesImportacaoContatos(matriz, meta.userId, meta.execucao, {
       leitura: meta.leitura,
       persistirNoBanco: meta.modo === "confirmacao",
+      origem: meta.origem,
     });
   },
 

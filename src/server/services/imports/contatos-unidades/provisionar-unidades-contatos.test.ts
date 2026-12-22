@@ -17,24 +17,25 @@ const fixturePdf = path.join(
 const CONDOMINIO_CADASTRO = "Condomínio Residencial Floratta";
 const CONDOMINIO_ID = 17;
 
-function leituraComFloratta(): ContextoLeituraImportacao {
+function leituraComFloratta(opcoes?: { semCondominio?: boolean }): ContextoLeituraImportacao {
   const condominio: Condominio = {
     id: CONDOMINIO_ID,
     nome: CONDOMINIO_CADASTRO,
     identificadorExterno: "FLORATTA",
     status: "Ativo",
-    advogados: [],
+    advogados: ["Dra. Jullyane"],
     administradora: "",
     observacao: "",
-    cidade: "",
-    estado: "",
+    cidade: "Feira de Santana",
+    estado: "BA",
   };
   const cadastros = {
-    condominios: [condominio],
+    condominios: opcoes?.semCondominio ? [] : [condominio],
     unidades: [],
     responsaveis: [],
     vinculos: [],
     usuarios: [],
+    cargos: [],
     debitos: [],
     importacoes: [],
     auditoria: [],
@@ -136,6 +137,37 @@ test("contatos — prepararContexto usa catálogo completo após provisionar (n�
     contexto.unidades,
   );
   const errosUnidade = linhas.filter((l) => l.erro?.includes("Unidade não encontrada"));
+  assert.equal(errosUnidade.length, 0);
+  assert.ok(importaveis.length >= 600, `importáveis=${importaveis.length}`);
+});
+
+test("contatos — provisiona condomínio ausente e libera importação", async () => {
+  const buffer = readFileSync(fixturePdf);
+  const pdf = await interpretarPdfContatosUnidades(buffer);
+  assert.ok(pdf);
+
+  const leitura = leituraComFloratta({ semCondominio: true });
+  const { condominiosCriados, unidadesCriadas } = await provisionarUnidadesImportacaoContatos(
+    pdf.matriz,
+    1,
+    undefined,
+    { leitura, persistirNoBanco: false, origem: "Exportação da carteira" },
+  );
+  assert.equal(condominiosCriados.length, 1);
+  assert.match(condominiosCriados[0]!.nome, /floratta/i);
+  assert.ok(unidadesCriadas.length > 50, `unidades=${unidadesCriadas.length}`);
+
+  const condominios = leitura.cadastros.condominios.map((item) => ({ id: item.id, nome: item.nome }));
+  const unidades = leitura.cadastros.unidades.map((item) => ({
+    id: item.id,
+    condominioId: item.condominioId,
+    identificacao: item.identificacao,
+    bloco: item.bloco ?? "",
+  }));
+  const { importaveis, linhas } = interpretarMatrizContatosUnidades(pdf.matriz, condominios, unidades);
+  const errosCondominio = linhas.filter((l) => l.erro?.includes("Condomínio"));
+  const errosUnidade = linhas.filter((l) => l.erro?.includes("Unidade não encontrada"));
+  assert.equal(errosCondominio.length, 0);
   assert.equal(errosUnidade.length, 0);
   assert.ok(importaveis.length >= 600, `importáveis=${importaveis.length}`);
 });

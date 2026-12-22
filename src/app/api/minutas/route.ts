@@ -2,19 +2,27 @@ import { isErrorResponse, requirePermissao, requireSession } from "@/lib/api/req
 import { requestMeta } from "@/lib/cargos/service";
 import {
   criarMinuta,
-  listarMinutas,
+  listarMinutasDoGoogleDrive,
   MinutaServiceError,
   parseMinutaInputFromRecord,
 } from "@/lib/minutas/service";
 
-export async function GET() {
+export async function GET(request: Request) {
   const session = await requireSession();
   if (isErrorResponse(session)) return session;
   const denied = await requirePermissao(session, "minutas", "ler");
   if (denied) return denied;
 
+  const { searchParams } = new URL(request.url);
+  const busca = searchParams.get("busca")?.trim() ?? "";
+  const limiteParam = searchParams.get("limite");
+  const limite = limiteParam ? Number(limiteParam) : undefined;
+
   try {
-    const minutas = await listarMinutas(session.userId);
+    const minutas = await listarMinutasDoGoogleDrive(session.userId, {
+      busca: busca || undefined,
+      limite: limite != null && !Number.isNaN(limite) ? limite : undefined,
+    });
     return Response.json({ minutas });
   } catch (error) {
     if (error instanceof MinutaServiceError) {

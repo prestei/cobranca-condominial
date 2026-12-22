@@ -122,16 +122,22 @@ export async function consultarSaudeIntegracaoWhatsapp() {
   return request<WhatsappAssistantHealth>(`${ASSISTENTE_WHATSAPP_API_V1}/health`);
 }
 
-export async function listarTemplatesIntegracaoWhatsapp() {
-  return request<WhatsappAssistantTemplate[]>(`${ASSISTENTE_WHATSAPP_API_V1}/templates`);
+export async function listarTemplatesIntegracaoWhatsapp(options?: { connectionId?: string }) {
+  const connectionId = options?.connectionId?.trim();
+  const query = connectionId ? `?connection_id=${encodeURIComponent(connectionId)}` : "";
+  return request<WhatsappAssistantTemplate[]>(`${ASSISTENTE_WHATSAPP_API_V1}/templates${query}`);
 }
 
-export async function solicitarAprovacaoTemplateIntegracaoWhatsapp(payload: {
-  name: string;
-  body: string;
-  language?: string;
-  category?: string;
-}) {
+export async function solicitarAprovacaoTemplateIntegracaoWhatsapp(
+  payload: {
+    name: string;
+    body: string;
+    language?: string;
+    category?: string;
+  },
+  options?: { connectionId?: string },
+) {
+  const connectionId = options?.connectionId?.trim();
   return request<WhatsappAssistantTemplate>(`${ASSISTENTE_WHATSAPP_API_V1}/templates`, {
     method: "POST",
     body: JSON.stringify({
@@ -139,6 +145,7 @@ export async function solicitarAprovacaoTemplateIntegracaoWhatsapp(payload: {
       body: payload.body,
       language: payload.language ?? "pt_BR",
       category: payload.category ?? "UTILITY",
+      ...(connectionId ? { connection_id: connectionId } : {}),
     }),
   });
 }

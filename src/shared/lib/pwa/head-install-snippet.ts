@@ -16,8 +16,15 @@ export const PWA_HEAD_INSTALL_SCRIPT = `
     window.dispatchEvent(new Event("pwa-install-cleared"));
   });
 
+  function shouldRegisterServiceWorker() {
+    if (!("serviceWorker" in navigator)) return false;
+    // Em desenvolvimento, o SW cacheia chunks em /_next/static e quebra a hidratação.
+    var env = document.documentElement && document.documentElement.getAttribute("data-app-env");
+    return env === "production";
+  }
+
   function registerServiceWorker() {
-    if (!("serviceWorker" in navigator)) return;
+    if (!shouldRegisterServiceWorker()) return;
     navigator.serviceWorker
       .register("/sw.js", { scope: "/", updateViaCache: "none" })
       .catch(function () {});

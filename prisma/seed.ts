@@ -12,6 +12,14 @@ import {
 } from "../src/server/services/permissions/seeds";
 import { extrairIdGoogleDocumento } from "../src/server/services/minutas/google-document";
 import { MINUTA_PADRAO_FABRICA_ID } from "../src/server/services/minutas/ids";
+import {
+  CHAVE_APP_SETTING_DISTRIBUICAO_AUTOMATICA,
+  CONFIG_DISTRIBUICAO_AUTOMATICA_PADRAO,
+} from "../src/server/services/distribution/automatic-config";
+import {
+  CHAVE_APP_SETTING_CONEXAO_WHATSAPP_PADRAO,
+  conexaoWhatsappPadraoFabrica,
+} from "../src/server/services/integracao-whatsapp-externa/seeds";
 
 const prisma = new PrismaClient();
 
@@ -92,14 +100,14 @@ const USERS = [
 
 /** Modelo oficial do escritório (Google Docs). */
 const MINUTA_PADRAO_LINK_GOOGLE_DOCS =
-  "https://docs.google.com/document/d/1gG6O_Z1FVy4hoC50hVZneqGBCpBSJ5OLZ11LOI1vMWo/edit?tab=t.0#heading=h.29x31zblnvd1";
+  "https://docs.google.com/document/d/1WGNvfWvoK_hcJEnBDirHDbEXhEzzBS55fADYC8kNANE/edit";
 
 /**
  * URL do Aplicativo da Web (Apps Script `doPost`).
  * Deve ser a mesma de `MINUTA_GOOGLE_SCRIPT_WEB_APP_URL` no `.env` / VPS / secrets do deploy.
  */
 const MINUTA_GOOGLE_SCRIPT_WEB_APP_URL =
-  "https://script.google.com/macros/s/AKfycbypkehhOVFftIufx7J0zKxms9ddZDGbTXmfAvS4QvUg20Lf3JzwtXgdqBVIXZaEUNzXDg/exec";
+  "https://script.google.com/macros/s/AKfycbxX5wg3HMBQD7gyfQVVOx6rZZZd_b1wzzjUID-y--dOT-7Y6ONk0-dS1sUOA4QO0GY9Tw/exec";
 
 const MINUTA_PADRAO_GOOGLE_DOCUMENT_ID = extrairIdGoogleDocumento(MINUTA_PADRAO_LINK_GOOGLE_DOCS);
 if (!MINUTA_PADRAO_GOOGLE_DOCUMENT_ID) {
@@ -153,6 +161,29 @@ async function main() {
     });
   }
 
+  await prisma.configuracao_app.upsert({
+    where: { chave: CHAVE_APP_SETTING_DISTRIBUICAO_AUTOMATICA },
+    create: {
+      chave: CHAVE_APP_SETTING_DISTRIBUICAO_AUTOMATICA,
+      valor: CONFIG_DISTRIBUICAO_AUTOMATICA_PADRAO,
+    },
+    update: {
+      valor: CONFIG_DISTRIBUICAO_AUTOMATICA_PADRAO,
+    },
+  });
+
+  const conexaoWhatsappPadrao = conexaoWhatsappPadraoFabrica();
+  await prisma.configuracao_app.upsert({
+    where: { chave: CHAVE_APP_SETTING_CONEXAO_WHATSAPP_PADRAO },
+    create: {
+      chave: CHAVE_APP_SETTING_CONEXAO_WHATSAPP_PADRAO,
+      valor: conexaoWhatsappPadrao,
+    },
+    update: {
+      valor: conexaoWhatsappPadrao,
+    },
+  });
+
   await prisma.acordo_modelo_minuta.upsert({
     where: { id: MINUTA_PADRAO_FABRICA_ID },
     create: {
@@ -173,7 +204,7 @@ async function main() {
 
   await alinharSequences();
   console.log(
-    `Seed OK: ${ROLES.length} cargos, ${USERS.length} colaboradores, minuta padrão (Google Docs).`,
+    `Seed OK: ${ROLES.length} cargos, ${USERS.length} colaboradores, minuta padrão (Google Docs), WhatsApp padrão (${conexaoWhatsappPadrao.displayPhone}).`,
   );
   console.log(`Minuta Apps Script (env): MINUTA_GOOGLE_SCRIPT_WEB_APP_URL=${MINUTA_GOOGLE_SCRIPT_WEB_APP_URL}`);
 }

@@ -14,7 +14,7 @@ npm run dev
 
 Um único **`.env`** na raiz: desenvolvimento local e deploy (`npm run vps:push` envia esse arquivo para a VPS). Modelo: `.env.example`. Ver [`docs/stack.md`](docs/stack.md).
 
-Comandos do `package.json`: **`dev`**, **`build`**, **`start`**, **`test`**, **`vps:subir`**, **`vps:push`**. Deploy: um arquivo [`deploy/vps.py`](deploy/README.md). Banco: `npx prisma …`.
+Comandos do `package.json`: **`dev`**, **`build`**, **`start`**, **`test`**, **`vps:subir`**, **`vps:push`**, **`vps:env`**. Deploy: [`deploy/vps.py`](deploy/vps.py) (na VPS: `python3 deploy/vps.py remote deploy`). Detalhes em [`docs/stack.md`](docs/stack.md#produção-vps). Banco: `npx prisma …`.
 
 ## Testes
 

@@ -45,7 +45,12 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="pt-BR" className={openSans.variable} suppressHydrationWarning>
+    <html
+      lang="pt-BR"
+      className={openSans.variable}
+      data-app-env={process.env.NODE_ENV}
+      suppressHydrationWarning
+    >
       <body
         className="bg-background font-sans text-on-background"
         suppressHydrationWarning

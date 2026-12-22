@@ -13,6 +13,7 @@ function condominioToCreateData(item: Condominio) {
     id: item.id,
     nome: item.nome,
     identificador_externo: texto(item.identificadorExterno),
+    cnpj_credor: texto(item.cnpjCredor),
     situacao: item.status === "Inativo" ? "Inativo" : "Ativo",
     advogados_json: JSON.stringify(item.advogados ?? []),
     administradora: texto(item.administradora),
@@ -70,6 +71,7 @@ export async function updateCondominium(item: Condominio): Promise<Condominio> {
     data: {
       nome: base.nome,
       identificador_externo: base.identificador_externo,
+      cnpj_credor: base.cnpj_credor,
       situacao: base.situacao,
       advogados_json: base.advogados_json,
       administradora: base.administradora,

@@ -3,12 +3,17 @@ import assert from "node:assert/strict";
 import {
   chaveIdempotenciaDisparoWhatsapp,
   listarCandidatosDisparoWhatsapp,
+  resolverIncluidoDisparoSincronizado,
 } from "@/lib/integracao-whatsapp/elegibilidade";
 import {
   MENSAGEM_MODELO_DISPARO_COBRANCA_PRAZO,
   mensagemDisparoParaCorpoMeta,
   corpoMetaParaMensagemDisparo,
   prepararCorpoMetaDisparo,
+  ordemVariaveisParaCorpoMetaAprovado,
+  rotuloStatusTemplateMetaWhatsapp,
+  rotuloTemplateMetaWhatsappNaLista,
+  textoMensagemDisparoWhatsappComVariaveis,
   textoPreviewMensagemDisparoWhatsapp,
   saudacaoHorarioDisparoWhatsapp,
   envolverFormatacaoWhatsappEditor,
@@ -101,6 +106,243 @@ describe("integracao-whatsapp elegibilidade", () => {
   });
 });
 
+describe("disparo-whatsapp inclusão na fila", () => {
+  it("marca elegível com WhatsApp por padrão quando ainda não havia número salvo", () => {
+    const incluido = resolverIncluidoDisparoSincronizado({
+      situacaoExistente: "pendente_revisao",
+      incluidoExistente: false,
+      telefoneItemAntes: "",
+      telefoneResolvido: "71999999999",
+    });
+    assert.equal(incluido, true);
+  });
+
+  it("preserva desmarque manual quando já havia número na fila", () => {
+    const incluido = resolverIncluidoDisparoSincronizado({
+      situacaoExistente: "pendente_revisao",
+      incluidoExistente: false,
+      telefoneItemAntes: "71988887777",
+      telefoneResolvido: "71988887777",
+    });
+    assert.equal(incluido, false);
+  });
+
+  it("reativa inclusão quando o telefone passa a ficar disponível", () => {
+    const incluido = resolverIncluidoDisparoSincronizado({
+      situacaoExistente: "pendente_revisao",
+      incluidoExistente: false,
+      telefoneItemAntes: "",
+      telefoneResolvido: "71977776666",
+    });
+    assert.equal(incluido, true);
+  });
+});
+
+describe("disparo-whatsapp envio manual", () => {
+  it("normaliza external_id do assistente para cruzamento com o item", async () => {
+    const { normalizarResultadoEnvioAssistenteDisparoWhatsapp } = await import(
+      "@/lib/integracao-whatsapp/servico-disparo"
+    );
+    const camel = normalizarResultadoEnvioAssistenteDisparoWhatsapp({
+      externalId: "42",
+      ok: true,
+    });
+    assert.deepEqual(camel, { externalId: "42", ok: true, error: undefined });
+    const snake = normalizarResultadoEnvioAssistenteDisparoWhatsapp({
+      external_id: 99,
+      success: true,
+    });
+    assert.deepEqual(snake, { externalId: "99", ok: true, error: undefined });
+    const falha = normalizarResultadoEnvioAssistenteDisparoWhatsapp({
+      external_id: "7",
+      ok: false,
+      error: "meta_rejected",
+    });
+    assert.equal(falha?.ok, false);
+    assert.equal(falha?.error, "meta_rejected");
+  });
+
+  it("identifica payload de registro manual no disparo", async () => {
+    const { payloadIndicaEnvioManualDisparoWhatsapp } = await import(
+      "@/lib/integracao-whatsapp/servico-disparo"
+    );
+    assert.equal(payloadIndicaEnvioManualDisparoWhatsapp({ canal: "manual" }), true);
+    assert.equal(payloadIndicaEnvioManualDisparoWhatsapp({ canal: "meta" }), false);
+    assert.equal(payloadIndicaEnvioManualDisparoWhatsapp(null), false);
+  });
+  it("usa template atual da conexão do condomínio mesmo em rascunho", async () => {
+    const { mensagemTemplateAtualDisparoParaCondominio, montarTextoWhatsappManualDisparoItem } =
+      await import("@/shared/lib/mensagem-disparo-whatsapp-manual");
+    const processo = "cobranca_prazo";
+    const config = {
+      conexoesPorCondominio: { "42": "conn-b" },
+      mensagensPorConexao: {
+        __default__: {
+          [processo]: {
+            mensagem: "Modelo legado",
+            templateName: "legado",
+            mensagemStatus: "aprovada" as const,
+          },
+        },
+        "conn-b": {
+          [processo]: {
+            mensagem: "Olá [NOME DO COLABORADOR], unidade [UNIDADE].",
+            templateName: "cobranca_prazo_conn_b",
+            mensagemStatus: "aprovada" as const,
+          },
+        },
+      },
+    };
+    const texto = mensagemTemplateAtualDisparoParaCondominio(config, 42);
+    assert.match(texto, /Olá/);
+    assert.doesNotMatch(texto, /Modelo legado/);
+
+    const rascunho = {
+      ...config,
+      mensagensPorConexao: {
+        ...config.mensagensPorConexao,
+        "conn-b": {
+          [processo]: {
+            mensagem: "Rascunho para [UNIDADE]",
+            templateName: "x",
+            mensagemStatus: "rascunho" as const,
+          },
+        },
+      },
+    };
+    assert.equal(mensagemTemplateAtualDisparoParaCondominio(rascunho, 42), "Rascunho para [UNIDADE]");
+    assert.match(
+      montarTextoWhatsappManualDisparoItem({
+        config: rascunho,
+        condominioId: 42,
+        variaveisTemplate: { unidade: "101" },
+        nomeColaborador: "Ana",
+      }),
+      /Rascunho para 101/,
+    );
+  });
+
+  it("prefere mensagem da conta real quando __default__ ainda tem texto legado", async () => {
+    const { mensagemTemplateAtualDisparoParaCondominio } = await import(
+      "@/shared/lib/mensagem-disparo-whatsapp-manual"
+    );
+    const processo = "cobranca_prazo";
+    const legado =
+      "Ela se refere a [taxas condominiais / parcelas de acordo / taxas condominiais e parcelas de acordo] dos meses de [MÊS/ANO].";
+    const config = {
+      mensagensPorConexao: {
+        __default__: {
+          [processo]: {
+            mensagem: `Texto antigo. ${legado}`,
+            templateName: "legado",
+            mensagemStatus: "aprovada" as const,
+          },
+        },
+        "conn-unica": {
+          [processo]: {
+            mensagem: "Olá, [SAUDAÇÃO]! Unidade [UNIDADE] sem parágrafo legado.",
+            templateName: "cobranca_atual",
+            mensagemStatus: "rascunho" as const,
+          },
+        },
+      },
+    };
+    const texto = mensagemTemplateAtualDisparoParaCondominio(config, 99);
+    assert.match(texto, /sem parágrafo legado/);
+    assert.doesNotMatch(texto, /taxas condominiais \/ parcelas de acordo/);
+  });
+
+  it("usa corpo Meta quando só há templateName salvo", async () => {
+    const { mensagemTemplateAtualDisparoParaCondominio } = await import(
+      "@/shared/lib/mensagem-disparo-whatsapp-manual"
+    );
+    const processo = "cobranca_prazo";
+    const config = {
+      mensagensPorConexao: {
+        "conn-a": {
+          [processo]: {
+            mensagem: "",
+            templateName: "cobranca_curta",
+            mensagemStatus: "aprovada" as const,
+          },
+        },
+      },
+    };
+    const texto = mensagemTemplateAtualDisparoParaCondominio(config, 1, {
+      corpoEditorPorTemplateName: {
+        cobranca_curta: "Versão curta [UNIDADE] — sem trecho legado.",
+      },
+    });
+    assert.equal(texto, "Versão curta [UNIDADE] — sem trecho legado.");
+  });
+
+  it("ignora parágrafo de lançamento obsoleto e usa o modelo atual", async () => {
+    const { mensagemTemplateAtualDisparoParaCondominio, montarTextoWhatsappManualDisparoItem } =
+      await import("@/shared/lib/mensagem-disparo-whatsapp-manual");
+    const processo = "cobranca_prazo";
+    const config = {
+      mensagensPorConexao: {
+        __default__: {
+          [processo]: {
+            mensagem:
+              "Olá, [SAUDAÇÃO]\n\nEstou entrando em contato sobre a unidade [UNIDADE]. Consultamos o sistema do condomínio e encontramos uma pendência financeira com mais de 60 dias de atraso. Ela se refere a [TIPO DE LANÇAMENTO] dos meses de [MÊS/ANO].\n\nSe esses valores já foram pagos, é só nos enviar os comprovantes.",
+            templateName: "cobranca_prazo",
+            mensagemStatus: "aprovada" as const,
+          },
+        },
+      },
+    };
+    const texto = mensagemTemplateAtualDisparoParaCondominio(config, 1);
+    assert.doesNotMatch(texto, /Ela se refere a/);
+    assert.match(texto, /pendência financeira com mais de 60 dias/);
+    const enviado = montarTextoWhatsappManualDisparoItem({
+      config,
+      condominioId: 1,
+      variaveisTemplate: {
+        tipo_lancamento: "07/2026",
+        mes_ano_vencimento: "07/2026",
+        unidade: "007",
+      },
+    });
+    assert.doesNotMatch(enviado, /Ela se refere a/);
+    assert.doesNotMatch(enviado, /07\/2026 dos meses de 07\/2026/);
+  });
+
+  it("preserva parágrafos do template no texto e no link wa.me", async () => {
+    const { montarTextoWhatsappManualDisparoItem } = await import(
+      "@/shared/lib/mensagem-disparo-whatsapp-manual"
+    );
+    const { hrefWhatsApp } = await import("@/shared/lib/contato-responsavel");
+    const processo = "cobranca_prazo";
+    const config = {
+      mensagensPorConexao: {
+        "conn-a": {
+          [processo]: {
+            mensagem: MENSAGEM_MODELO_DISPARO_COBRANCA_PRAZO,
+            templateName: "cobranca",
+            mensagemStatus: "aprovada" as const,
+          },
+        },
+      },
+    };
+    const enviado = montarTextoWhatsappManualDisparoItem({
+      config,
+      condominioId: 1,
+      variaveisTemplate: {
+        saudacao: "boa tarde",
+        unidade: "007",
+        condominio: "CONDOMINIO MORADAS CLUB AZALEIAS",
+      },
+      nomeColaborador: "Prestei",
+    });
+    assert.match(enviado, /Olá, boa tarde\n\nAqui é Prestei/);
+    assert.match(enviado, /atraso\.\n\nSe esses valores já foram pagos/);
+    const link = hrefWhatsApp("71988887777", enviado);
+    assert.match(link ?? "", /%0D%0A%0D%0A/);
+    assert.doesNotMatch(decodeURIComponent(new URL(link ?? "https://wa.me/x").searchParams.get("text") ?? ""), /boa tarde Aqui é/);
+  });
+});
+
 describe("disparo-whatsapp conversão de variáveis no texto", () => {
   it("converte saudação para primeiro parâmetro Meta", () => {
     const meta = mensagemDisparoParaCorpoMeta("Olá, [SAUDAÇÃO]! Tudo bem?");
@@ -131,6 +373,29 @@ describe("disparo-whatsapp conversão de variáveis no texto", () => {
     assert.match(preview, /Residencial Horizonte/);
   });
 
+  it("substitui marcadores pelos valores reais do item", () => {
+    const editor = "Olá, [SAUDAÇÃO]! Unidade [UNIDADE] — [NOME DO CONDOMÍNIO], ref. [REFERÊNCIA DO DÉBITO].";
+    const texto = textoMensagemDisparoWhatsappComVariaveis(
+      editor,
+      {
+        saudacao: "boa tarde",
+        unidade: "202",
+        condominio: "Alpha Residence",
+        referencia_debito: "11/2025",
+      },
+      { nomeColaborador: "Paulo" },
+    );
+    assert.match(texto, /boa tarde/);
+    assert.match(texto, /202/);
+    assert.match(texto, /Alpha Residence/);
+    assert.match(texto, /11\/2025/);
+  });
+
+  it("converte \\n literal do corpo Meta em quebra real", () => {
+    const editor = corpoMetaParaMensagemDisparo("Olá, {{1}}\\n\\nUnidade {{2}}.");
+    assert.match(editor, /Olá, \[SAUDAÇÃO\]\n\nUnidade \[NOME DO COLABORADOR\]\./);
+  });
+
   it("reverte parâmetros Meta para marcadores do editor", () => {
     const original = "[NOME DO CONDOMÍNIO] — unidade [UNIDADE], ref. [REFERÊNCIA DO DÉBITO].";
     const { corpo, ordemUsada } = prepararCorpoMetaDisparo(original);
@@ -141,14 +406,48 @@ describe("disparo-whatsapp conversão de variáveis no texto", () => {
   it("renumera variáveis do modelo padrão sem lacunas para a Meta", () => {
     const { corpo, ordemUsada } = prepararCorpoMetaDisparo(MENSAGEM_MODELO_DISPARO_COBRANCA_PRAZO);
     const indices = [...corpo.matchAll(/\{\{(\d+)\}\}/g)].map((match) => Number(match[1]));
-    const max = Math.max(...indices);
-    assert.equal(indices.length, max);
+    const unicos = [...new Set(indices)].sort((a, b) => a - b);
+    const max = unicos.at(-1) ?? 0;
+    assert.equal(unicos.length, max);
     assert.ok(max <= ordemUsada.length);
-    assert.ok(ordemUsada.length >= 5);
+    assert.ok(ordemUsada.length >= 4);
+  });
+
+  it("traduz status de template Meta para rótulo na lista", () => {
+    assert.equal(rotuloStatusTemplateMetaWhatsapp("APPROVED"), "Aprovado");
+    assert.equal(rotuloStatusTemplateMetaWhatsapp("PENDING"), "Em aprovação");
+    assert.equal(
+      rotuloTemplateMetaWhatsappNaLista({ name: "cobranca_prazo_test", status: "APPROVED" }),
+      "cobranca_prazo_test · Aprovado",
+    );
+  });
+
+  it("infere ordem de envio a partir do corpo Meta aprovado (template padrão)", () => {
+    const { corpo, ordemUsada } = prepararCorpoMetaDisparo(MENSAGEM_MODELO_DISPARO_COBRANCA_PRAZO);
+    const inferida = ordemVariaveisParaCorpoMetaAprovado(corpo);
+    assert.deepEqual(inferida, ordemUsada);
+    assert.equal(inferida.length, 4);
   });
 });
 
 describe("config disparo whatsapp app_setting", () => {
+  it("preserva variaveisOrdem curta (template Meta) sem expandir para lista completa", () => {
+    const base = configPadraoDisparoWhatsapp();
+    const config = normalizarDisparoWhatsappConfig({
+      ...base,
+      ativo: true,
+      condominiosAtivos: [1],
+      variaveisOrdem: ["saudacao", "nome_atendente", "condominio", "unidade", "mes_ano_vencimento"],
+    });
+    assert.deepEqual(config.variaveisOrdem, [
+      "saudacao",
+      "nome_atendente",
+      "condominio",
+      "unidade",
+      "mes_ano_vencimento",
+    ]);
+  });
+
   it("normaliza condominiosAtivos e ativo antes de gravar", () => {
     const base = configPadraoDisparoWhatsapp();
     const config = normalizarDisparoWhatsappConfig({
@@ -210,7 +509,7 @@ describe("integracao-whatsapp montar variaveis", () => {
     });
     assert.equal(vars.nome, "Maria");
     assert.equal(vars.dias_atraso, "72");
-    assert.equal(vars.mes_ano_vencimento, "01/2025");
+    assert.equal(vars.mes_ano_vencimento, "03/2025");
     const components = montarComponentsMeta(["nome", "condominio", "unidade"], vars);
     assert.equal(components.length, 1);
     const body = components[0] as { parameters: Array<{ text: string }> };
