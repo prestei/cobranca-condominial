@@ -192,38 +192,6 @@ async function baixarModeloDocxViaExportacaoDrive(documentId: string): Promise<A
   }
 }
 
-export type GoogleDocsModeloMinutaEnv = {
-  id: string;
-  titulo: string;
-  editUrl: string;
-  atualizadoEm: string;
-};
-
-/**
- * Modelos declarados no servidor (sem Apps Script).
- * Formato: `idDoGoogleDocs|minuta-oficial` — vários separados por vírgula ou ponto e vírgula.
- */
-export function listarGoogleDocsModelosMinutaNoEnv(): GoogleDocsModeloMinutaEnv[] {
-  const raw = process.env.MINUTA_GOOGLE_DOCS_MODELOS?.trim();
-  if (!raw) return [];
-  const documentos: GoogleDocsModeloMinutaEnv[] = [];
-  for (const parte of raw.split(/[,;\n]+/)) {
-    const chunk = parte.trim();
-    if (!chunk) continue;
-    const [idBruto, tituloBruto] = chunk.split("|").map((s) => s.trim());
-    const id = extrairIdGoogleDocumento(idBruto ?? "") ?? idBruto?.trim() ?? "";
-    const titulo = tituloBruto || "";
-    if (!id || !titulo || !tituloEhModeloMinutaListavel(titulo)) continue;
-    documentos.push({
-      id,
-      titulo,
-      editUrl: urlEditarGoogleDocumento(id),
-      atualizadoEm: "",
-    });
-  }
-  return documentos;
-}
-
 /**
  * Baixa o modelo DOCX do Google Docs para o servidor preencher (docxtemplater).
  * Usa o export nativo do Docs — o arquivo precisa permitir leitura por link.

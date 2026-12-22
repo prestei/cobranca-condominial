@@ -49,7 +49,6 @@ import {
   GoogleDocumentoMinutaErro,
   urlEditarGoogleDocumento,
   tituloEhModeloMinutaListavel,
-  listarGoogleDocsModelosMinutaNoEnv,
   idMinutaEhPadraoFabrica,
   removerCondominiosDeOutrasMinutas,
   selecionarMinutaParaCondominio,
@@ -238,9 +237,6 @@ export async function listarGoogleDocsModelosMinuta(
   const limite = options?.limite;
 
   const porId = new Map<string, GoogleDocsModeloMinuta>();
-  for (const doc of listarGoogleDocsModelosMinutaNoEnv()) {
-    porId.set(doc.id, doc);
-  }
 
   const payload = {
     ...(options?.busca?.trim() ? { busca: options.busca.trim() } : {}),

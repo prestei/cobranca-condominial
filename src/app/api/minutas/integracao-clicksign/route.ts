@@ -5,12 +5,7 @@ import {
   obterStatusIntegracaoClicksign,
   removerIntegracaoClicksign,
   salvarIntegracaoClicksign,
-  type ClicksignAmbiente,
 } from "@/lib/minutas/integracao-clicksign";
-
-function parseAmbiente(valor: unknown): ClicksignAmbiente | null {
-  return valor === "producao" || valor === "sandbox" ? valor : null;
-}
 
 export async function GET() {
   const session = await requireSession();
@@ -44,17 +39,12 @@ export async function PUT(request: Request) {
   }
 
   const record = body && typeof body === "object" ? (body as Record<string, unknown>) : null;
-  const ambiente = parseAmbiente(record?.ambiente);
-  if (!ambiente) {
-    return Response.json({ error: "Informe o ambiente (sandbox ou producao)." }, { status: 400 });
-  }
-
   const accessToken = typeof record?.accessToken === "string" ? record.accessToken : undefined;
   const validar = record?.validar !== false;
 
   try {
     const integracao = await salvarIntegracaoClicksign(session.userId, {
-      ambiente,
+      ambiente: "producao",
       accessToken,
       validar,
     });

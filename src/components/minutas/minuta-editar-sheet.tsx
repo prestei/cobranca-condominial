@@ -1,10 +1,10 @@
 "use client";
 
 import { type FormEvent, useEffect, useId, useMemo, useRef, useState } from "react";
-import { ExternalLink, FileText } from "lucide-react";
-import { FormField, Input, Switch } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
+import { Building2, FileText, Star } from "lucide-react";
+import { FormField } from "@/components/ui/input";
 import { Icon } from "@/components/ui/icon";
+import { IconChoiceGroup, type IconChoiceOption } from "@/components/ui/icon-choice-group";
 import {
   Sheet,
   SheetBody,
@@ -25,6 +25,21 @@ import { useCadastros } from "@/context/cadastros-context";
 import { useGarantirDadosOperacionais } from "@/hooks/use-garantir-dados-operacionais";
 import { condominioAtivo } from "@/data/catalogo";
 import { TIPOS_MINUTA_UI } from "@/shared/constants/minuta-marcadores";
+
+const OPCOES_USO_MINUTA: IconChoiceOption[] = [
+  {
+    value: "padrao",
+    label: "Minuta padrão — vale para todos os condomínios",
+    shortLabel: "Padrão",
+    icon: Star,
+  },
+  {
+    value: "especifica",
+    label: "Minuta específica — escolha os condomínios",
+    shortLabel: "Específica",
+    icon: Building2,
+  },
+];
 
 type Minuta = {
   id: string;
@@ -87,6 +102,11 @@ export function MinutaEditarSheet({
     padraoFabrica ? "Minuta padrão"
     : vinculada ? "Editar configuração"
     : "Configurar uso no sistema";
+
+  const descricaoSheet =
+    padraoFabrica ? "Termo padrão do escritório nas negociações."
+    : vinculada ? "Defina se é padrão ou quais condomínios usam este documento."
+    : "Defina se é minuta padrão ou selecione os condomínios.";
 
   useEffect(() => {
     if (!open) return;
@@ -222,11 +242,8 @@ export function MinutaEditarSheet({
               </SheetHeaderIcon>
               <SheetHeaderText>
                 <SheetTitle id={titleId}>{tituloSheet}</SheetTitle>
-                <SheetDescription
-                  id={descId}
-                  title="Este documento já está nos Docs do Google. Aqui você define como o sistema usa o termo nas negociações."
-                >
-                  Este documento já está nos Docs do Google. Aqui você define como o sistema usa o termo nas negociações.
+                <SheetDescription id={descId} title={descricaoSheet}>
+                  {descricaoSheet}
                 </SheetDescription>
               </SheetHeaderText>
             </SheetHeaderLead>
@@ -236,58 +253,58 @@ export function MinutaEditarSheet({
             {carregando ?
               <p className="text-body-sm text-on-surface-variant">Carregando…</p>
             : <>
-                <FormField label="Documento nos Docs do Google" htmlFor={`${formId}-titulo`}>
-                  <Input id={`${formId}-titulo`} icon={FileText} value={titulo} readOnly />
+                <FormField label="Uso na carteira" htmlFor={`${formId}-uso-minuta`}>
+                  <IconChoiceGroup
+                    id={`${formId}-uso-minuta`}
+                    name={`${formId}-uso-minuta`}
+                    layout="segmented"
+                    size="lg"
+                    value={padrao ? "padrao" : "especifica"}
+                    options={OPCOES_USO_MINUTA}
+                    ariaLabel="Uso da minuta na carteira"
+                    className={padraoFabrica ? "pointer-events-none" : ""}
+                    onChange={(valor) => {
+                      if (padraoFabrica || typeof valor !== "string") return;
+                      if (valor === "padrao") {
+                        if (existePadrao && !padrao) return;
+                        setPadrao(true);
+                        setCondominioIds([]);
+                        return;
+                      }
+                      setPadrao(false);
+                    }}
+                  />
+                  {padraoFabrica ?
+                    <SheetHelpText>
+                      Esta é a minuta padrão do escritório e vale para todos os condomínios, salvo minuta específica.
+                    </SheetHelpText>
+                  : existePadrao && !padrao ?
+                    <SheetHelpText>Já existe outra minuta padrão. Use minuta específica neste documento.</SheetHelpText>
+                  : padrao ?
+                    <SheetHelpText>Usada em todos os condomínios quando não houver minuta específica vinculada.</SheetHelpText>
+                  : (
+                    <SheetHelpText>Marque os condomínios abaixo que devem usar este termo.</SheetHelpText>
+                  )}
                 </FormField>
-                {urlDocs ?
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className="self-start"
-                    onClick={() => window.open(urlDocs, "_blank", "noopener,noreferrer")}
-                  >
-                    <Icon icon={ExternalLink} size="sm" />
-                    Abrir documento
-                  </Button>
-                : null}
-                {!padraoFabrica ?
+                {!padrao && !padraoFabrica ?
                   <>
-                    <FormField label="Minuta padrão da carteira">
-                      <Switch
-                        checked={padrao}
-                        onChange={(event) => setPadrao(event.target.checked)}
-                        disabled={existePadrao && !padrao}
-                        aria-label="Definir como minuta padrão"
-                      />
-                      {existePadrao && !padrao ?
-                        <SheetHelpText>Já existe outra minuta padrão.</SheetHelpText>
-                      : null}
+                    <FormField label="Condomínios">
+                      <div className="flex max-h-48 flex-col gap-sm overflow-y-auto rounded-md border border-border-subtle p-md">
+                        {condominiosAtivos.length === 0 ?
+                          <p className="text-body-sm text-on-surface-variant">Nenhum condomínio ativo na carteira.</p>
+                        : condominiosAtivos.map((cond) => (
+                            <label key={cond.id} className="flex cursor-pointer items-center gap-sm text-body-sm">
+                              <input
+                                type="checkbox"
+                                checked={condominioIds.includes(cond.id)}
+                                onChange={() => toggleCondominio(cond.id)}
+                                className="size-4 rounded border-border"
+                              />
+                              {cond.nome}
+                            </label>
+                          ))}
+                      </div>
                     </FormField>
-                    {!padrao ?
-                      <>
-                        <FormField label="Condomínios">
-                          <div className="flex max-h-48 flex-col gap-sm overflow-y-auto rounded-md border border-border-subtle p-md">
-                            {condominiosAtivos.length === 0 ?
-                              <p className="text-body-sm text-on-surface-variant">Nenhum condomínio ativo na carteira.</p>
-                            : condominiosAtivos.map((cond) => (
-                                <label key={cond.id} className="flex cursor-pointer items-center gap-sm text-body-sm">
-                                  <input
-                                    type="checkbox"
-                                    checked={condominioIds.includes(cond.id)}
-                                    onChange={() => toggleCondominio(cond.id)}
-                                    className="size-4 rounded border-border"
-                                  />
-                                  {cond.nome}
-                                </label>
-                              ))}
-                          </div>
-                        </FormField>
-                        <SheetHelpText>
-                          Deixe vazio para não vincular a condomínios específicos (use a minuta padrão quando couber).
-                        </SheetHelpText>
-                      </>
-                    : null}
                   </>
                 : null}
               </>

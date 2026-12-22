@@ -112,12 +112,8 @@ export async function validarAccessTokenClicksign(
     const response = await testarAutenticacaoClicksign(ambiente, token, controller.signal);
 
     if (response.status === 401) {
-      const ambienteDica =
-        ambiente === "sandbox"
-          ? " Este token parece ser de Produção — selecione o ambiente Produção ou gere um token no Sandbox."
-          : " Se o token foi criado no Sandbox, selecione o ambiente Sandbox.";
       throw new IntegracaoClicksignError(
-        `Access token inválido para o ambiente ${ambiente === "sandbox" ? "Sandbox" : "Produção"}. Cole só o UUID (sem o prefixo Bearer).${ambienteDica}`,
+        "Access token inválido. Gere o token em Produção (Configurações → API) e cole só o UUID, sem o prefixo Bearer.",
         400,
         "clicksign_token_invalido",
       );
@@ -136,7 +132,7 @@ export async function validarAccessTokenClicksign(
       const detalhe = await detalheErroJsonApiClicksign(response);
       throw new IntegracaoClicksignError(
         detalhe ??
-          `Não foi possível validar o token na Clicksign (HTTP ${response.status}). Confira o ambiente e tente novamente.`,
+          `Não foi possível validar o token na Clicksign (HTTP ${response.status}). Confira o token e tente novamente.`,
         response.status >= 500 ? 502 : 400,
         "clicksign_http",
       );
@@ -165,7 +161,7 @@ export async function salvarIntegracaoClicksign(
 ): Promise<IntegracaoClicksignStatus> {
   await assertPermissao(userId, "editar");
 
-  const ambiente = input.ambiente === "producao" ? "producao" : "sandbox";
+  const ambiente: ClicksignAmbiente = "producao";
   const atual = await lerArmazenado();
   const tokenNovo =
     typeof input.accessToken === "string" ? normalizarAccessTokenClicksign(input.accessToken) : "";

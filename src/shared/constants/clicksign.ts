@@ -35,35 +35,26 @@ export function normalizarAccessTokenClicksign(raw: string): string {
   return trimmed;
 }
 
-/** Passo a passo exibido no painel (espelha a doc de Primeiros passos / Access token). */
+/** Passos resumidos exibidos no sheet de integração. */
 export const PASSOS_CONFIGURACAO_CLICKSIGN = [
   {
     ordem: 1,
-    titulo: "Crie uma conta no Sandbox",
-    descricao: "Conta gratuita para testes; documentos sem validade jurídica.",
-    href: CLICKSIGN_URLS.sandboxSignup,
-    externo: true,
+    titulo: "Crie ou acesse sua conta na Clicksign",
+    href: CLICKSIGN_URLS.producaoApp,
   },
   {
     ordem: 2,
-    titulo: "Gere o Access Token",
-    descricao: "Configurações → API → Gerar Access Token. Copie o UUID gerado.",
+    titulo: "Em Configurações → API, gere o access token",
     href: CLICKSIGN_DOCS.accessToken,
-    externo: true,
   },
   {
     ordem: 3,
-    titulo: "Associe seu e-mail à API (obrigatório)",
-    descricao:
-      "Na mesma página Configurações → API, role até o topo: selecione o e-mail do usuário e clique em Salvar e-mail. Sem isso, o token aparece como criado mas a API recusa todas as chamadas.",
+    titulo: "Na mesma tela, salve o e-mail do usuário (obrigatório)",
     href: CLICKSIGN_DOCS.accessToken,
-    externo: true,
   },
   {
     ordem: 4,
-    titulo: "Cole o token aqui e salve",
-    descricao: "Validamos com GET /api/v3/envelopes, como na documentação.",
+    titulo: "Cole o UUID nos campos abaixo e salve",
     href: CLICKSIGN_DOCS.primeirosPassos,
-    externo: true,
   },
 ] as const;

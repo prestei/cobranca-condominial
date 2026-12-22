@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ExternalLink, FileText, Pencil, RefreshCw, Trash2 } from "lucide-react";
+import { ExternalLink, FileText, Pencil, RefreshCw, Settings2, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -15,7 +15,9 @@ import { WorkspaceShell } from "@/components/layout/workspace-shell";
 import { useAuth } from "@/context/auth-context";
 import { usePermissao } from "@/hooks/use-permissao";
 import { MinutaEditarSheet } from "@/components/minutas/minuta-editar-sheet";
-import { ClicksignIntegracaoCard } from "@/components/minutas/clicksign-integracao-card";
+import { ClicksignIntegracaoSheet } from "@/components/minutas/clicksign-integracao-sheet";
+import { MinutasGuiaInterativo } from "@/components/minutas/minutas-guia-interativo";
+import { useClicksignIntegracao } from "@/components/minutas/use-clicksign-integracao";
 import { TIPOS_MINUTA_UI } from "@/shared/constants/minuta-marcadores";
 
 export type MinutaListItem = {
@@ -66,6 +68,10 @@ export function MinutasListPage({ inicial }: MinutasListPageProps) {
   const [editarTituloDrive, setEditarTituloDrive] = useState("");
   const [editarVinculada, setEditarVinculada] = useState(false);
   const processouEditarQuery = useRef(false);
+  const clicksign = useClicksignIntegracao({
+    podeLer,
+    sessaoPronta: !sessaoCarregando,
+  });
 
   const carregar = useCallback(async () => {
     setLoading(true);
@@ -168,26 +174,36 @@ export function MinutasListPage({ inicial }: MinutasListPageProps) {
         title="Minutas"
         description="Docs do Google da conta do escritório. Configure qual termo usar nas negociações."
         actions={
-          <Button
-            type="button"
-            variant="ghost"
-            size="md"
-            className="!px-sm"
-            aria-label="Atualizar lista de documentos"
-            title="Atualizar lista de documentos"
-            disabled={loading}
-            onClick={() => void carregar()}
-          >
-            <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} aria-hidden />
-          </Button>
+          <div className="flex flex-wrap items-center gap-sm">
+            {podeEditar && podeLer ?
+              <Button
+                type="button"
+                variant="outline"
+                size="md"
+                disabled={clicksign.carregando}
+                onClick={() => clicksign.setSheetAberto(true)}
+              >
+                <Icon icon={Settings2} size="sm" />
+                Configurar assinatura
+              </Button>
+            : null}
+            <Button
+              type="button"
+              variant="ghost"
+              size="md"
+              className="!px-sm"
+              aria-label="Atualizar lista de documentos"
+              title="Atualizar lista de documentos"
+              disabled={loading}
+              onClick={() => void carregar()}
+            >
+              <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} aria-hidden />
+            </Button>
+          </div>
         }
       />
       <PageContent className="relative flex min-h-[calc(100dvh-12.5rem)] flex-col gap-md">
-        <ClicksignIntegracaoCard
-          podeLer={podeLer}
-          podeEditar={podeEditar}
-          sessaoPronta={!sessaoCarregando}
-        />
+        <MinutasGuiaInterativo />
         <div className="flex flex-col gap-md">
           {exibirSkeleton ?
             <SkeletonListPage rows={3} showMetrics={false} showFilters={false} label="Carregando minutas" />
@@ -211,16 +227,12 @@ export function MinutasListPage({ inicial }: MinutasListPageProps) {
               description="Crie Docs do Google com o nome começando por minuta (ex.: minuta-oficial). Eles aparecem nesta lista quando estiverem na conta do escritório."
             />
           : <ul
-              className={
-                minutas.length === 1 ?
-                  "grid list-none gap-md p-0 grid-cols-1"
-                : "grid list-none gap-md p-0 min-[640px]:grid-cols-2 min-[1200px]:grid-cols-3"
-              }
+              className="grid list-none gap-md p-0 grid-cols-1 min-[640px]:grid-cols-2 min-[1024px]:grid-cols-4"
               aria-label="Docs do Google"
             >
               {minutas.map((item) => (
                 <li key={item.googleDocumentId}>
-                  <article className="flex h-full min-h-[220px] flex-col rounded-xl border border-border-subtle bg-surface-card p-md shadow-card min-[768px]:p-lg">
+                  <article className="flex h-full min-h-[12.5rem] flex-col rounded-xl border border-border-subtle bg-surface-card p-md shadow-card">
                     <div className="flex items-start gap-sm">
                       <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary-fixed/40 text-primary-container">
                         <Icon icon={FileText} size="sm" />
@@ -234,7 +246,6 @@ export function MinutasListPage({ inicial }: MinutasListPageProps) {
                       {item.padrao ?
                         <Badge variant="secondary">Padrão</Badge>
                       : <Badge variant="neutral">Específica</Badge>}
-                      <Badge variant="neutral">Google Docs</Badge>
                       <Badge variant="neutral">
                         {item.padrao ?
                           "Todos os condomínios"
@@ -307,6 +318,16 @@ export function MinutasListPage({ inicial }: MinutasListPageProps) {
         confirmLabel="Desvincular"
         onConfirm={() => void confirmarExclusao()}
       />
+
+      {podeEditar && podeLer ?
+        <ClicksignIntegracaoSheet
+          open={clicksign.sheetAberto}
+          onOpenChange={clicksign.setSheetAberto}
+          statusInicial={clicksign.status}
+          podeEditar={podeEditar}
+          onStatusAlterado={clicksign.setStatus}
+        />
+      : null}
 
       {podeEditar ?
         <MinutaEditarSheet

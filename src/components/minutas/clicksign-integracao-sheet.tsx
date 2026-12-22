@@ -3,7 +3,7 @@
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { ExternalLink, Link2, Link2Off, Loader2, Settings2 } from "lucide-react";
 import { CLICKSIGN_DOCS, PASSOS_CONFIGURACAO_CLICKSIGN, urlPainelContaClicksign } from "@/shared/constants/clicksign";
-import { FormField, PasswordInput, Select } from "@/components/ui/input";
+import { FormField, PasswordInput } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import { Icon } from "@/components/ui/icon";
@@ -29,7 +29,7 @@ import type {
   IntegracaoClicksignStatus,
 } from "@/shared/types/clicksign-integracao";
 
-export type ClicksignAmbienteUi = "sandbox" | "producao";
+const AMBIENTE_CLICKSIGN = "producao" as const;
 
 type ClicksignIntegracaoSheetProps = {
   open: boolean;
@@ -53,7 +53,6 @@ export function ClicksignIntegracaoSheet({
   const toastRef = useRef(toast);
   toastRef.current = toast;
 
-  const [ambiente, setAmbiente] = useState<ClicksignAmbienteUi>("sandbox");
   const [accessToken, setAccessToken] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [desconectando, setDesconectando] = useState(false);
@@ -64,10 +63,9 @@ export function ClicksignIntegracaoSheet({
 
   useEffect(() => {
     if (!open) return;
-    setAmbiente(statusInicial?.ambiente ?? "sandbox");
     setAccessToken("");
     setErroSalvar(null);
-  }, [open, statusInicial?.ambiente]);
+  }, [open]);
 
   async function salvar(event: FormEvent) {
     event.preventDefault();
@@ -81,7 +79,7 @@ export function ClicksignIntegracaoSheet({
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          ambiente,
+          ambiente: AMBIENTE_CLICKSIGN,
           accessToken: accessToken.trim() || undefined,
         }),
       });
@@ -143,9 +141,9 @@ export function ClicksignIntegracaoSheet({
   const tokenHint =
     conectado && statusInicial?.tokenMascarado ?
       `Token atual: ${statusInicial.tokenMascarado}. Deixe em branco para manter.`
-    : "Cole o UUID do access token (Configurações → API). Não use o prefixo Bearer — só o token.";
+    : "UUID gerado em Configurações → API (somente o token, sem Bearer).";
 
-  const painelClicksign = urlPainelContaClicksign(ambiente);
+  const painelClicksign = urlPainelContaClicksign(AMBIENTE_CLICKSIGN);
   const faltaEmailApi = erroSalvar?.code === "clicksign_email_nao_configurado";
 
   return (
@@ -160,8 +158,7 @@ export function ClicksignIntegracaoSheet({
               <SheetHeaderText>
                 <SheetTitle id={`${formId}-title`}>Integração Clicksign</SheetTitle>
                 <SheetDescription id={`${formId}-desc`}>
-                  Conecte o access token do escritório para enviar termos gerados nas minutas para assinatura
-                  eletrônica.
+                  Token da conta do escritório para enviar termos das minutas à assinatura eletrônica.
                 </SheetDescription>
               </SheetHeaderText>
             </SheetHeaderLead>
@@ -170,72 +167,45 @@ export function ClicksignIntegracaoSheet({
 
           <SheetForm id={formId} onSubmit={(event) => void salvar(event)}>
             <SheetBody className="gap-md">
-              <div className="rounded-lg border border-border-subtle bg-surface-subtle/60 p-md">
-                <p className="text-label-md font-semibold text-on-surface">Como configurar</p>
-                <ol className="mt-sm flex list-decimal flex-col gap-sm pl-5 text-body-sm text-on-surface-variant">
+              <div className="rounded-lg border border-border-subtle bg-surface-subtle/50 px-md py-sm">
+                <p className="text-label-sm font-semibold text-on-surface">Como configurar</p>
+                <ol className="mt-xs flex list-decimal flex-col gap-xs pl-4 text-body-sm text-on-surface-variant">
                   {PASSOS_CONFIGURACAO_CLICKSIGN.map((passo) => (
                     <li key={passo.ordem} className="leading-snug">
                       <a
                         href={passo.href}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-xs font-medium text-primary-container hover:underline"
+                        className="inline-flex items-center gap-0.5 font-medium text-primary-container hover:underline"
                       >
                         {passo.titulo}
                         <Icon icon={ExternalLink} size="sm" aria-hidden />
                       </a>
-                      <span className="mt-0.5 block">{passo.descricao}</span>
                     </li>
                   ))}
                 </ol>
-                <p className="mt-md text-body-sm leading-snug text-on-surface-variant">
-                  Ao salvar, repetimos o teste oficial{" "}
-                  <code className="rounded bg-surface-card px-1 py-0.5 text-body-sm">GET /api/v3/envelopes</code>. Se a
-                  conta retornar HTTP 503, a API de Envelope ainda não foi liberada — fale com o{" "}
+                <p className="mt-sm text-body-sm text-on-surface-variant">
+                  Painel da conta:{" "}
                   <a
-                    href={CLICKSIGN_DOCS.suporte}
+                    href={painelClicksign}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="font-medium text-primary-container hover:underline"
                   >
-                    suporte Clicksign
+                    Clicksign
                   </a>
-                  .
+                  . Ao salvar, validamos a conexão automaticamente.{" "}
+                  <a
+                    href={CLICKSIGN_DOCS.primeirosPassos}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-0.5 font-medium text-primary-container hover:underline"
+                  >
+                    Documentação
+                    <Icon icon={ExternalLink} size="sm" aria-hidden />
+                  </a>
                 </p>
-                <a
-                  href={CLICKSIGN_DOCS.primeirosPassos}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-sm inline-flex items-center gap-xs text-body-sm font-medium text-primary-container hover:underline"
-                >
-                  Documentação — Primeiros passos
-                  <Icon icon={ExternalLink} size="sm" aria-hidden />
-                </a>
               </div>
-
-              {!conectado ?
-                <Alert
-                  variant="warning"
-                  title="Antes de salvar na Clicksign"
-                  action={
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => window.open(painelClicksign, "_blank", "noopener,noreferrer")}
-                    >
-                      Abrir painel {ambiente === "producao" ? "Produção" : "Sandbox"}
-                      <Icon icon={ExternalLink} size="sm" aria-hidden />
-                    </Button>
-                  }
-                >
-                  <p className="text-body-sm text-on-surface-variant">
-                    Na página <strong>Configurações → API</strong>, associe o e-mail do usuário e clique em{" "}
-                    <strong>Salvar e-mail</strong> (geralmente acima da lista de tokens). Só depois disso o access
-                    token passa a funcionar na API.
-                  </p>
-                </Alert>
-              : null}
 
               {erroSalvar ?
                 <Alert
@@ -258,24 +228,6 @@ export function ClicksignIntegracaoSheet({
                   <p className="text-body-sm text-on-surface-variant">{erroSalvar.mensagem}</p>
                 </Alert>
               : null}
-
-              <FormField label="Ambiente" htmlFor={`${formId}-ambiente`}>
-                <Select
-                  id={`${formId}-ambiente`}
-                  value={ambiente}
-                  disabled={!podeEditar || salvando}
-                  onChange={(event) => {
-                    setAmbiente(event.target.value as ClicksignAmbienteUi);
-                    setErroSalvar(null);
-                  }}
-                >
-                  <option value="sandbox">Sandbox (testes)</option>
-                  <option value="producao">Produção</option>
-                </Select>
-                <SheetHelpText>
-                  Use sandbox para validar a integração; em produção os documentos têm validade jurídica.
-                </SheetHelpText>
-              </FormField>
 
               <FormField label="Access token" htmlFor={`${formId}-token`}>
                 <PasswordInput
