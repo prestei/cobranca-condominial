@@ -12,7 +12,10 @@ import {
 } from "@/lib/minutas/modelo";
 import { lancarErroPdfMinutaUsuario } from "@/lib/minutas/erro-pdf";
 import { colapsarCifroesDuplicados, formatarMoedaMinuta } from "@/lib/minutas/variaveis";
-import { manterBlocoAssinaturaNaMesmaPaginaXml } from "@/lib/minutas/bloco-assinatura-pagina";
+import {
+  manterBlocoAssinaturaNaMesmaPaginaXml,
+  normalizarBlocoAssinaturaDuasColunasParaPdfXml,
+} from "@/lib/minutas/bloco-assinatura-pagina";
 
 
 /** Converte o mesmo DOCX já preenchido no servidor em PDF (sem repreencher o modelo no Google Docs). */
@@ -444,6 +447,7 @@ export function sanitizarXmlWordParaPdf(xml: string): string {
   t = colapsarIdentificacaoAdvogadoRepetidaNoXml(t);
   t = colapsarCifroesDuplicadosNoXml(t);
   t = protegerSimboloRealContraEquacaoGoogleXml(t);
+  t = normalizarBlocoAssinaturaDuasColunasParaPdfXml(t);
   return t;
 }
 

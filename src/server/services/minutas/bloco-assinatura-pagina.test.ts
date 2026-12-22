@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { manterBlocoAssinaturaNaMesmaPaginaXml } from "./bloco-assinatura-pagina";
+import {
+  manterBlocoAssinaturaNaMesmaPaginaXml,
+  normalizarBlocoAssinaturaDuasColunasParaPdfXml,
+} from "./bloco-assinatura-pagina";
 
 function p(texto: string, flags = "<w:keepNext w:val=\"0\"/><w:keepLines w:val=\"0\"/><w:pageBreakBefore w:val=\"0\"/>"): string {
   return `<w:p><w:pPr>${flags}</w:pPr><w:r><w:t xml:space="preserve">${texto}</w:t></w:r></w:p>`;
@@ -70,5 +73,29 @@ describe("manterBlocoAssinaturaNaMesmaPaginaXml", () => {
     const novo = manterBlocoAssinaturaNaMesmaPaginaXml(xml);
     assert.equal((novo.match(/w:type="page"/g) || []).length, 0);
     assert.match(novo, /<w:keepNext w:val="1"\/>/);
+  });
+});
+
+describe("normalizarBlocoAssinaturaDuasColunasParaPdfXml", () => {
+  test("converte tabulação em tabela de duas colunas alinhadas", () => {
+    const partes = p(
+      "___________________________________________ \t ___________________________________________ CONDÔMINA DEVEDORA \t CONDOMÍNIO CREDOR",
+    );
+    const xml = documento(CLAUSULA_8, ENCERRAMENTO, DATA, partes, NOME, TESTEMUNHAS);
+    const novo = normalizarBlocoAssinaturaDuasColunasParaPdfXml(xml);
+
+    assert.match(novo, /<w:tbl\b/);
+    assert.match(novo, /TESTEMUNHA 01:/);
+    assert.match(novo, /TESTEMUNHA 02:/);
+    assert.equal((novo.match(/>CPF:</g) || []).length, 2);
+    assert.match(novo, /LUCIANA DE LIMA ALMEIDA/);
+    assert.match(novo, /insideV w:val="none"/);
+    assert.doesNotMatch(novo, /<w:pBdr>/);
+    assert.match(novo, /_{12,}/);
+    assert.match(novo, /<w:t xml:space="preserve">TESTEMUNHA 01:<\/w:t>/);
+    assert.match(novo, /<w:t xml:space="preserve">TESTEMUNHA 02:<\/w:t>/);
+    assert.match(novo, /<w:t xml:space="preserve">CPF:<\/w:t>[\s\S]*<w:t xml:space="preserve">CPF:<\/w:t>/);
+    assert.doesNotMatch(novo, /<w:spacing\b[^>]*\/>\s*<\/w:spacing>/);
+    assert.doesNotMatch(novo, /tblStyle/);
   });
 });
