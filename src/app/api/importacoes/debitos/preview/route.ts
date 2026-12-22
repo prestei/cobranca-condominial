@@ -2,6 +2,7 @@ import { isErrorResponse, requireSession } from "@/lib/api/require-auth";
 import { requirePermissaoAcaoImportacao } from "@/lib/importacoes/permissoes";
 import { mensagemErroSchemaDesatualizado } from "@/lib/db/repositories/prisma-errors";
 import { ImportacaoDebitosError, previewImportacaoDebitos } from "@/lib/importacoes/debitos-service";
+import { registrarErroSistema } from "@/server/lib/log-sistema";
 
 function parseBody(
   body: unknown,
@@ -50,10 +51,10 @@ export async function POST(request: Request) {
     }
     const schema = mensagemErroSchemaDesatualizado(error);
     if (schema) {
-      console.error("[importacao debitos preview] schema desatualizado:", error);
+      registrarErroSistema("api/importacao/debitos-preview", error);
       return Response.json({ error: schema }, { status: 503 });
     }
-    console.error("[importacao debitos preview]", error);
+    registrarErroSistema("api/importacao/debitos-preview", error);
     return Response.json({ error: "Não foi possível validar o arquivo." }, { status: 500 });
   }
 }

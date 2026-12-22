@@ -10,6 +10,7 @@ import {
   type ResultadoConfirmacaoModulo,
 } from "@/lib/importacoes/preview-importacao-modulo";
 import type { RegistroHistoricoCorrecaoPrevia } from "@/shared/types/import-preview-correction";
+import { registrarLogSistema } from "@/server/lib/log-sistema";
 
 export { isoDataBaseValida } from "@/lib/importacoes/hash-arquivo";
 
@@ -95,5 +96,10 @@ export function registrarErroTecnicoImportacao(entrada: EntradaLogImportacao) {
     detalhe: entrada.detalhe,
     quando: new Date().toISOString(),
   };
-  console.error(JSON.stringify(payload));
+  void registrarLogSistema({
+    nivel: "erro",
+    origem: `importacao/${entrada.modulo ?? "arquivo"}`,
+    mensagem: entrada.codigo,
+    detalhe: JSON.stringify(payload),
+  });
 }

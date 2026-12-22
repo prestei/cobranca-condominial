@@ -4,6 +4,7 @@ import type { AcaoConflitoImportacao, DecisaoLinhaImportacao } from "@/lib/impor
 import { ImportacaoDebitosError, confirmarImportacaoDebitos } from "@/lib/importacoes/debitos-service";
 import { mensagemErroSchemaDesatualizado } from "@/lib/db/repositories/prisma-errors";
 import { requestMeta } from "@/lib/unidades/service";
+import { registrarErroSistema } from "@/server/lib/log-sistema";
 
 const ACOES_CONFLITO = new Set<AcaoConflitoImportacao>([
   "importar_novo",
@@ -99,10 +100,10 @@ export async function POST(request: Request) {
     }
     const schema = mensagemErroSchemaDesatualizado(error);
     if (schema) {
-      console.error("[importacao debitos confirmar] schema desatualizado:", error);
+      registrarErroSistema("api/importacao/debitos-confirmar", error);
       return Response.json({ error: schema }, { status: 503 });
     }
-    console.error("[importacao debitos confirmar]", error);
+    registrarErroSistema("api/importacao/debitos-confirmar", error);
     return Response.json({ error: "Não foi possível concluir a importação." }, { status: 500 });
   }
 }

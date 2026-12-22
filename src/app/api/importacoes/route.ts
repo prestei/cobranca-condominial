@@ -5,6 +5,7 @@ import {
   limparCadastrosProvisionadosPreviaAbandonada,
   reverterProvisionamentoOrfaoImportacaoDebitos,
 } from "@/lib/importacoes/inadimplencia/provisionamento-previa";
+import { registrarErroSistema } from "@/server/lib/log-sistema";
 
 export async function GET() {
   const session = await requireSession();
@@ -14,7 +15,7 @@ export async function GET() {
 
   await limparCadastrosProvisionadosPreviaAbandonada(session.userId);
   void reverterProvisionamentoOrfaoImportacaoDebitos(session.userId).catch((error) => {
-    console.error("[importacoes] limpeza de provisionamento órfão:", error);
+    registrarErroSistema("api/importacoes", error);
   });
   const importacoes = await listarImportacoesHistorico(session.userId);
   return Response.json({ importacoes });

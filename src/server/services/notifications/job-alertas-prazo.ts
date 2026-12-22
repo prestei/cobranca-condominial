@@ -1,5 +1,6 @@
 import { processarAlertasPrazoInadimplencia } from "@/lib/notificacoes/alertas-prazo-inadimplencia-service";
 import { processarAlertasEtapasAcordo } from "@/lib/notificacoes/agreement-pipeline-alerts";
+import { registrarErroSistema } from "@/server/lib/log-sistema";
 
 /** Intervalo da verificação automática de prazo de inadimplência (T03). */
 export const INTERVALO_ALERTAS_PRAZO_INADIMPLENCIA_MS = 60 * 60 * 1000;
@@ -30,7 +31,7 @@ export async function executarCicloAlertasPrazoInadimplencia(): Promise<Resultad
     return { executou: true, emitidas: resultado.emitidas };
   } catch (error) {
     const mensagem = error instanceof Error ? error.message : String(error);
-    console.error("[notificacoes] ciclo de alertas de prazo falhou:", mensagem);
+    registrarErroSistema("notificacoes/alertas-prazo", new Error(mensagem), mensagem);
     return { executou: false, motivo: "erro", erro: mensagem };
   } finally {
     emExecucao = false;

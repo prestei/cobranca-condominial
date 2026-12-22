@@ -1,6 +1,7 @@
 "use client";
 
-import { CalendarClock, ClipboardList, Mail, MessageCircle, Phone } from "lucide-react";
+import { CalendarClock, ClipboardList, Mail, Phone } from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -33,7 +34,7 @@ type Props = {
 
 function iconeCanal(canal: string) {
   const chave = canal.toLocaleLowerCase("pt-BR");
-  if (chave.includes("whats")) return MessageCircle;
+  if (chave.includes("whats")) return WhatsAppIcon;
   if (chave.includes("mail") || chave.includes("e-mail") || chave.includes("email")) return Mail;
   if (chave.includes("telef") || chave.includes("lig")) return Phone;
   return ClipboardList;

@@ -4,6 +4,7 @@ import {
   IntegracaoWhatsappServiceError,
   reverterEnvioManualDisparoWhatsapp,
 } from "@/lib/integracao-whatsapp/servico-disparo";
+import { registrarErroSistema } from "@/server/lib/log-sistema";
 
 export async function POST(request: Request) {
   const session = await requireSession();
@@ -29,7 +30,7 @@ export async function POST(request: Request) {
     if (error instanceof IntegracaoWhatsappServiceError) {
       return Response.json({ error: error.message }, { status: error.status });
     }
-    console.error("[whatsapp-disparo] POST reverter envio manual:", error);
+    registrarErroSistema("api/whatsapp-disparos/reverter", error);
     return Response.json(
       { error: "Não foi possível reverter o registro de envio manual." },
       { status: 500 },

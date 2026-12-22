@@ -37,6 +37,8 @@ function parseComplementoBody(body: unknown): MinutaComplementoInput | null {
       nome: rs("nome"),
       cpfCnpj: rs("cpfCnpj"),
       endereco: rs("endereco"),
+      telefone: rs("telefone"),
+      whatsapp: rs("whatsapp"),
     };
   }
 

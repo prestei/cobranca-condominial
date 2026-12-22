@@ -42,6 +42,7 @@ import {
   resolverUnidadeIdImportacaoDebitos,
 } from "@/lib/importacoes/importar-debitos-planilha";
 import { criarUnidade, UnidadeServiceError } from "@/lib/unidades/service";
+import { registrarErroSistema } from "@/server/lib/log-sistema";
 
 function blocoPadrao(identificacao: string, blocoInformado?: string): string {
   const bloco = blocoInformado?.trim().replace(/^—$/, "") ?? "";
@@ -789,7 +790,7 @@ export async function provisionarCadastrosImportacaoDebitos(
         continue;
       }
       // Falha pontual de cadastro auxiliar não deve derrubar a confirmação do lote inteiro.
-      console.error("[importacao] provisionamento cadastral ignorado para uma referência:", error);
+      registrarErroSistema("importacao/debitos", error, "provisionamento cadastral ignorado");
       continue;
     }
   }

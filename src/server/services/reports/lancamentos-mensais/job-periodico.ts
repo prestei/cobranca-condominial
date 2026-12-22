@@ -3,6 +3,7 @@ import {
   deveExecutarEnvioSemanal,
 } from "@/lib/relatorios/lancamentos-mensais/config";
 import { publicarPlanilhaLancamentosMensais } from "@/lib/relatorios/lancamentos-mensais/service";
+import { registrarErroSistema } from "@/server/lib/log-sistema";
 
 const INTERVALO_MS = 60 * 60 * 1000;
 
@@ -28,7 +29,7 @@ export async function executarCicloLancamentosMensais(): Promise<{
     return { executou: true, relatorioId: resultado.relatorio.id };
   } catch (error) {
     const mensagem = error instanceof Error ? error.message : String(error);
-    console.error("[lancamentos-mensais] ciclo semanal falhou:", mensagem);
+    registrarErroSistema("lancamentos-mensais/job", new Error(mensagem), mensagem);
     return { executou: false, motivo: mensagem };
   } finally {
     emExecucao = false;

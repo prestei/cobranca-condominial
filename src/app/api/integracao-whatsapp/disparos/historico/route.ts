@@ -1,5 +1,6 @@
 import { isErrorResponse, requirePermissao, requireSession } from "@/lib/api/require-auth";
 import { listarHistoricoEnvioDisparoWhatsapp } from "@/lib/integracao-whatsapp/servico-disparo";
+import { registrarErroSistema } from "@/server/lib/log-sistema";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +18,7 @@ export async function GET(request: Request) {
     const itens = await listarHistoricoEnvioDisparoWhatsapp(limit, session.userId);
     return Response.json({ itens });
   } catch (error) {
-    console.error("[whatsapp-disparo] GET historico:", error);
+    registrarErroSistema("api/whatsapp-disparos/historico", error);
     return Response.json(
       { error: "Não foi possível carregar o histórico de envios." },
       { status: 500 },

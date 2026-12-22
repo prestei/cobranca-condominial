@@ -6,6 +6,7 @@ import {
   vincularMinutaDocumentoGoogle,
   desvincularMinutaDocumentoGoogle,
 } from "@/lib/minutas/service";
+import { registrarErroSistema } from "@/server/lib/log-sistema";
 
 export async function POST(request: Request) {
   const session = await requireSession();
@@ -43,7 +44,7 @@ export async function POST(request: Request) {
     if (error instanceof MinutaServiceError) {
       return Response.json({ error: error.message }, { status: error.status });
     }
-    console.error("[POST /api/minutas/vincular]", error);
+    registrarErroSistema("api/minutas/vincular", error);
     return Response.json({ error: "Não foi possível salvar a configuração." }, { status: 500 });
   }
 }
@@ -64,7 +65,7 @@ export async function DELETE(request: Request) {
     if (error instanceof MinutaServiceError) {
       return Response.json({ error: error.message }, { status: error.status });
     }
-    console.error("[DELETE /api/minutas/vincular]", error);
+    registrarErroSistema("api/minutas/vincular", error);
     return Response.json({ error: "Não foi possível desvincular." }, { status: 500 });
   }
 }

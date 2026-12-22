@@ -76,6 +76,7 @@ import {
 import { writeAuditLog } from "@/lib/db/repositories/audit-repository";
 import { permissoesDoUsuarioId } from "@/lib/permissions/access";
 import { temPermissao } from "@/lib/permissions/check";
+import { registrarErroSistema } from "@/server/lib/log-sistema";
 
 export type LoteDisparoStatus = "em_revisao" | "enviando" | "concluido" | "cancelado";
 export type ItemDisparoStatus = "pendente_revisao" | "enviado" | "falha" | "excluido";
@@ -2394,7 +2395,7 @@ export async function executarPacotesDisparoWhatsappPendentes() {
       await enviarPacoteDisparoWhatsapp(lote.id, lote.aprovado_por_usuario_id);
     } catch (error) {
       const mensagem = error instanceof Error ? error.message : String(error);
-      console.error(`[whatsapp-disparo] pacote do lote ${lote.id} falhou:`, mensagem);
+      registrarErroSistema("whatsapp-disparo/lote", new Error(mensagem), `lote ${lote.id}`);
     }
   }
 }

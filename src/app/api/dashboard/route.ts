@@ -1,5 +1,6 @@
 import { isErrorResponse, requirePermissao, requireSession } from "@/lib/api/require-auth";
 import { DashboardServiceError, obterDashboard } from "@/lib/dashboard/service";
+import { registrarErroSistema } from "@/server/lib/log-sistema";
 
 export async function GET(request: Request) {
   const session = await requireSession();
@@ -21,7 +22,7 @@ export async function GET(request: Request) {
     if (error instanceof DashboardServiceError) {
       return Response.json({ error: error.message }, { status: error.status });
     }
-    console.error("[dashboard] obterDashboard falhou:", error);
+    registrarErroSistema("api/dashboard", error);
     return Response.json({ error: "Não foi possível carregar o dashboard." }, { status: 500 });
   }
 }

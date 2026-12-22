@@ -1,6 +1,7 @@
 "use client";
 
-import { Mail, MessageCircle, UserRound } from "lucide-react";
+import { Mail, UserRound } from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { useToast } from "@/components/ui/toast";
@@ -109,7 +110,7 @@ export function AtalhosContatoAtendente({
             onClick={iniciarWhatsApp}
             aria-label={`Abrir WhatsApp — ${unidade}`}
           >
-            <Icon icon={MessageCircle} size="md" className="text-[#25D366]" aria-hidden />
+            <Icon icon={WhatsAppIcon} size="md" className="text-[#25D366]" aria-hidden />
           </Button>
         ) : null}
         {linkEmail ? (
@@ -140,7 +141,7 @@ export function AtalhosContatoAtendente({
           onClick={iniciarWhatsApp}
           aria-label={`WhatsApp — ${unidade}`}
         >
-          <Icon icon={MessageCircle} size="sm" aria-hidden />
+          <Icon icon={WhatsAppIcon} size="sm" className="text-[#25D366]" aria-hidden />
           WhatsApp
         </Button>
         <Button
@@ -190,7 +191,7 @@ export function AtalhosContatoAtendente({
           disabled={!linkWhats}
           onClick={iniciarWhatsApp}
         >
-          <Icon icon={MessageCircle} size="md" aria-hidden />
+          <Icon icon={WhatsAppIcon} size="md" className="text-[#25D366]" aria-hidden />
           <span>WhatsApp</span>
         </Button>
         <Button

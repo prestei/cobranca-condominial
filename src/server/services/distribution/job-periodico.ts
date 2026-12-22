@@ -5,6 +5,7 @@ import {
   dispararDistribuicaoAutomaticaSeAtivada,
   type ExecutarDistribuicaoAutomaticaResultado,
 } from "@/lib/distribuicao/service";
+import { registrarErroSistema } from "@/server/lib/log-sistema";
 
 export {
   descricaoEstrategiaDistribuicaoAutomatica,
@@ -53,7 +54,7 @@ export async function executarCicloDistribuicaoAutomatica(): Promise<ResultadoCi
     return { executou: true, resultado };
   } catch (error) {
     const mensagem = error instanceof Error ? error.message : String(error);
-    console.error("[distribuicao] ciclo automático falhou:", mensagem);
+    registrarErroSistema("distribuicao/job", new Error(mensagem), mensagem);
     return { executou: false, motivo: "erro", erro: mensagem };
   } finally {
     emExecucao = false;

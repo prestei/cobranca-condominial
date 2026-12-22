@@ -1,6 +1,7 @@
 import "server-only";
 
 import nodemailer from "nodemailer";
+import { registrarErroSistema } from "@/server/lib/log-sistema";
 
 export type EnvioEmailAnexoInput = {
   destinatarios: string[];
@@ -66,7 +67,7 @@ export async function enviarEmailComAnexo(input: EnvioEmailAnexoInput): Promise<
     return { enviado: true };
   } catch (error) {
     const mensagem = error instanceof Error ? error.message : String(error);
-    console.error("[lancamentos-mensais] falha ao enviar e-mail:", mensagem);
+    registrarErroSistema("lancamentos-mensais/email", new Error(mensagem), mensagem);
     return { enviado: false, motivo: "erro", erro: mensagem };
   }
 }

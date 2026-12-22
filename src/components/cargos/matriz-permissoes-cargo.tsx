@@ -9,7 +9,6 @@ import {
   FileUp,
   Handshake,
   LayoutDashboard,
-  MessageCircle,
   Receipt,
   RotateCcw,
   Scale,
@@ -17,6 +16,7 @@ import {
   Shield,
   UserRound,
 } from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Checkbox, CheckboxField } from "@/components/ui/input";
@@ -38,7 +38,7 @@ const ICONE_MODULO: Record<ModuloPermissao, LucideIcon> = {
   unidades: DoorOpen,
   relatorios: FileBarChart,
   importacoes: FileUp,
-  disparos_whatsapp: MessageCircle,
+  disparos_whatsapp: WhatsAppIcon,
   usuarios: UserRound,
   cargos: Shield,
   auditoria: ScrollText,

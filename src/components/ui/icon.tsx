@@ -1,4 +1,9 @@
 import type { LucideIcon } from "lucide-react";
+import type { FilledLucideIcon } from "@/components/icons/whatsapp-icon";
+
+function iconePreenchido(icon: LucideIcon): icon is FilledLucideIcon {
+  return Boolean((icon as FilledLucideIcon).filled);
+}
 
 export const iconSizes = {
   sm: "size-4",
@@ -22,12 +27,22 @@ type IconProps = {
 };
 
 export function Icon({ icon: LucideComponent, size = "md", className, label }: IconProps) {
+  const aria = {
+    "aria-hidden": label ? undefined : true,
+    "aria-label": label,
+  } as const;
+
+  if (iconePreenchido(LucideComponent)) {
+    return (
+      <LucideComponent className={`${iconSizes[size]} shrink-0 ${className ?? ""}`} {...aria} />
+    );
+  }
+
   return (
     <LucideComponent
       className={`${iconSizes[size]} shrink-0 ${className ?? ""}`}
       strokeWidth={iconStrokeWidths[size]}
-      aria-hidden={label ? undefined : true}
-      aria-label={label}
+      {...aria}
     />
   );
 }

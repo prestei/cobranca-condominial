@@ -32,7 +32,7 @@ Variável de ambiente (mesmo valor configurado no script):
 
 ```bash
 MINUTA_GOOGLE_SCRIPT_TOKEN=<string longa aleatória>
-MINUTA_GOOGLE_SCRIPT_WEB_APP_URL=https://script.google.com/macros/s/AKfycbxX5wg3HMBQD7gyfQVVOx6rZZZd_b1wzzjUID-y--dOT-7Y6ONk0-dS1sUOA4QO0GY9Tw/exec
+MINUTA_GOOGLE_SCRIPT_WEB_APP_URL=https://script.google.com/macros/s/AKfycbypkehhOVFftIufx7J0zKxms9ddZDGbTXmfAvS4QvUg20Lf3JzwtXgdqBVIXZaEUNzXDg/exec
 MINUTA_GOOGLE_SCRIPT_TIMEOUT_MS=600000
 ```
 

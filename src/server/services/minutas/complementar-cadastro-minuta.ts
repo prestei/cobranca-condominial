@@ -32,6 +32,8 @@ export type MinutaComplementoResponsavelInput = {
   nome?: string;
   cpfCnpj?: string;
   endereco?: string;
+  telefone?: string;
+  whatsapp?: string;
 };
 
 export type MinutaComplementoInput = {
@@ -76,6 +78,8 @@ function mesclarResponsavel(atual: Responsavel, patch: MinutaComplementoResponsa
     nome: pick(patch.nome, atual.nome),
     cpfCnpj: pick(patch.cpfCnpj, atual.cpfCnpj),
     endereco: pick(patch.endereco, atual.endereco),
+    telefone: pick(patch.telefone, atual.telefone),
+    whatsapp: pick(patch.whatsapp, atual.whatsapp),
   };
 }
 
@@ -156,8 +160,8 @@ export async function aplicarComplementoCadastroMinuta(
           nome,
           cpfCnpj,
           tipoPessoa: "Fisica",
-          telefone: "",
-          whatsapp: "",
+          telefone: respPatch.telefone?.trim() ?? "",
+          whatsapp: respPatch.whatsapp?.trim() ?? "",
           email: "",
           endereco: respPatch.endereco?.trim() ?? "",
           observacoes: "",

@@ -22,7 +22,6 @@ import {
   LayoutGrid,
   Link2,
   Mail,
-  MessageCircle,
   Pencil,
   Phone,
   Plus,
@@ -42,6 +41,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FilterBar } from "@/components/ui/filter-bar";
 import { FiltrosSection } from "@/components/ui/filtros-section";
+import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 import { Icon } from "@/components/ui/icon";
 import { FormSteps } from "@/components/ui/form-steps";
 import { FormField, Input, Select } from "@/components/ui/input";
@@ -1638,7 +1638,7 @@ function UnidadesPage() {
                         <FormField label="WhatsApp" htmlFor={`${formId}-wa-resp`}>
                           <Input
                             id={`${formId}-wa-resp`}
-                            icon={MessageCircle}
+                            icon={WhatsAppIcon}
                             inputMode="tel"
                             autoComplete="tel"
                             placeholder="(00) 00000-0000"

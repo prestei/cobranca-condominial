@@ -30,6 +30,7 @@ import {
   tituloNotificacaoRetornoAgendado,
   tituloNotificacaoRetornoLembreteHoje,
 } from "@/lib/notificacoes/reminder-descriptions";
+import { registrarErroSistema } from "@/server/lib/log-sistema";
 
 export class NotificacaoServiceError extends Error {
   constructor(
@@ -364,7 +365,7 @@ async function garantirEfeitosColateraisNotificacoes() {
         const { processarAlertasEtapasAcordo } = await import("@/lib/notificacoes/agreement-pipeline-alerts");
         await processarAlertasEtapasAcordo();
       } catch (error) {
-        console.error("[notificacoes] alertas de etapa de acordo falharam:", error);
+        registrarErroSistema("notificacoes/acordo", error);
       }
       ultimoEfeitosColateraisEm = Date.now();
     } finally {
@@ -406,7 +407,7 @@ export async function listarNotificacoes(
 ): Promise<NotificacaoApresentacao[]> {
   await assertPodeConsultarNotificacoes(userId);
   void garantirEfeitosColateraisNotificacoes().catch((error) => {
-    console.error("[notificacoes] efeitos colaterais em segundo plano:", error);
+    registrarErroSistema("notificacoes/efeitos-colaterais", error);
   });
 
   const limit = Math.min(100, Math.max(1, opcoes?.limit ?? 20));

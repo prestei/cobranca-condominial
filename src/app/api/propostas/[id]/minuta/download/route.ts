@@ -6,6 +6,8 @@ import {
   MinutaServiceError,
   type MinutaDownloadFormato,
 } from "@/lib/minutas/service";
+import { registrarErroSistema } from "@/server/lib/log-sistema";
+import { respostaErroInternoApi } from "@/server/lib/resposta-erro-api";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -64,9 +66,11 @@ export async function GET(request: Request, context: RouteContext) {
     });
   } catch (error) {
     if (error instanceof MinutaServiceError) {
+      registrarErroSistema("api/minuta/download", error, `resposta usuario status=${error.status}`);
       return Response.json({ error: error.message }, { status: error.status });
     }
-    console.error("[GET /api/propostas/[id]/minuta/download]", error);
-    return Response.json({ error: "Não foi possível gerar o termo." }, { status: 500 });
+    return respostaErroInternoApi("api/minuta/download", error, {
+      mensagemPadrao: "Não foi possível gerar o termo.",
+    });
   }
 }

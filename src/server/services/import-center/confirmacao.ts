@@ -25,6 +25,7 @@ import {
 import type { RegistroHistoricoCorrecaoPrevia } from "@/lib/importacao-centro/correcao-previa/types";
 import type { EntradaImportacaoResolvida } from "@/lib/importacoes/entrada-arquivo";
 import type { LinhaConferencia, LinhaParseada } from "@/lib/importacao-centro/types";
+import { registrarErroSistema } from "@/server/lib/log-sistema";
 
 function arquivoPadrao(nome: string, fallback: string): string {
   const trimmed = nome.trim();
@@ -229,7 +230,7 @@ export async function executarConfirmacaoImportacaoTransacional<TPayload, TConte
             observacao: "Reavaliação após importação de débitos (T28)",
           });
         } catch (error) {
-          console.error("[importacao] reavaliação pós-débitos falhou para unidade", unitId, error);
+          registrarErroSistema("importacao/confirmacao", error, `unidade ${unitId}`);
         }
       }
     }

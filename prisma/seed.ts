@@ -106,7 +106,7 @@ const MINUTA_PADRAO_LINK_GOOGLE_DOCS =
  * Deve ser a mesma de `MINUTA_GOOGLE_SCRIPT_WEB_APP_URL` no `.env` / VPS / secrets do deploy.
  */
 const MINUTA_GOOGLE_SCRIPT_WEB_APP_URL =
-  "https://script.google.com/macros/s/AKfycbxX5wg3HMBQD7gyfQVVOx6rZZZd_b1wzzjUID-y--dOT-7Y6ONk0-dS1sUOA4QO0GY9Tw/exec";
+  "https://script.google.com/macros/s/AKfycbypkehhOVFftIufx7J0zKxms9ddZDGbTXmfAvS4QvUg20Lf3JzwtXgdqBVIXZaEUNzXDg/exec";
 
 const MINUTA_PADRAO_GOOGLE_DOCUMENT_ID = extrairIdGoogleDocumento(MINUTA_PADRAO_LINK_GOOGLE_DOCS);
 if (!MINUTA_PADRAO_GOOGLE_DOCUMENT_ID) {

@@ -59,7 +59,10 @@ import {
   MinutaServiceError,
   type MinutaDownloadFormato,
   type MinutaExportLinks,
+  resolverUrlWebAppMinutaScript,
 } from "@/lib/minutas/modelo";
+import { lancarErroPdfMinutaUsuario } from "@/lib/minutas/erro-pdf";
+import { registrarErroSistema, registrarLogSistema } from "@/server/lib/log-sistema";
 
 export { MinutaServiceError };
 
@@ -270,7 +273,7 @@ export async function listarMinutasDoGoogleDrive(
   try {
     documentos = await listarGoogleDocsModelosMinuta(userId, options);
   } catch (error) {
-    console.error("[minutas] listagem no Drive falhou; usando só o cadastro local.", error);
+    registrarErroSistema("minutas/listagem-drive", error, "Listagem no Drive falhou; usando só cadastro local.");
   }
   const rows = await prisma.acordo_modelo_minuta.findMany({
     select: {
@@ -807,6 +810,7 @@ export async function limparCacheMinutaProposta(propostaId: number): Promise<voi
 }
 
 type MinutaScriptRespostaJson = {
+  ok?: boolean;
   error?: string;
   build?: string;
   documentos?: unknown[];
@@ -830,13 +834,137 @@ function configWebAppMinuta(webAppUrl: string): { webAppUrl: string; token: stri
   return { webAppUrl, token };
 }
 
+function tokenMinutaScriptParaPdf(webAppUrl: string): string {
+  const token = process.env.MINUTA_GOOGLE_SCRIPT_TOKEN?.trim();
+  if (!token) {
+    lancarErroPdfMinutaUsuario(
+      "MINUTA_GOOGLE_SCRIPT_TOKEN ausente no servidor (necessário para exportar PDF via Google Docs).",
+      503,
+    );
+  }
+  return token;
+}
+
+function lancarErroScriptPdfSeNaoForMensagemOperacional(erroBruto: string, fallback: string): void {
+  const amigavel = mensagemErroMinutaScript(erroBruto.trim() || fallback);
+  if (/cota|quota|rate limit|esgotada|aguarde cerca/i.test(amigavel)) {
+    throw new MinutaServiceError(amigavel, 502);
+  }
+  lancarErroPdfMinutaUsuario(`Apps Script: ${erroBruto.trim() || fallback}`);
+}
+
+async function postMinutaGoogleScriptWebApp(corpo: Record<string, unknown>): Promise<MinutaScriptRespostaJson> {
+  const webAppUrl = resolverUrlWebAppMinutaScript();
+  if (!webAppUrl.includes("/macros/s/") || !webAppUrl.endsWith("/exec")) {
+    lancarErroPdfMinutaUsuario(`URL do Apps Script inválida: ${webAppUrl}`);
+  }
+  void registrarLogSistema({
+    nivel: "info",
+    origem: "minutas/pdf",
+    mensagem: `POST Apps Script modo=${String(corpo.modo ?? "—")}`,
+    detalhe: webAppUrl,
+  });
+  const token = tokenMinutaScriptParaPdf(webAppUrl);
+  const timeoutMs = Number(process.env.MINUTA_GOOGLE_SCRIPT_TIMEOUT_MS?.trim() || 600_000);
+  let response: Response;
+  try {
+    response = await fetch(webAppUrl.replace(/\/$/, ""), {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ token, ...corpo }),
+      redirect: "follow",
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  } catch (error) {
+    const detalhe = error instanceof Error ? error.message : String(error);
+    lancarErroPdfMinutaUsuario(`Falha de rede ao chamar Apps Script (${webAppUrl}): ${detalhe}`);
+  }
+  const corpoTexto = Buffer.from(await response.arrayBuffer()).toString("utf8");
+  let json: MinutaScriptRespostaJson;
+  try {
+    json = JSON.parse(corpoTexto) as MinutaScriptRespostaJson;
+  } catch {
+    const trecho = corpoTexto.replace(/\s+/g, " ").trim().slice(0, 400);
+    lancarErroPdfMinutaUsuario(
+      trecho ? `Resposta não JSON do Apps Script (HTTP ${response.status}): ${trecho}` : `Resposta não JSON (HTTP ${response.status}).`,
+    );
+  }
+  if (!response.ok || json.error?.trim()) {
+    lancarErroScriptPdfSeNaoForMensagemOperacional(
+      json.error?.trim() || `HTTP ${response.status}`,
+      "Não foi possível publicar o termo no Google Docs.",
+    );
+  }
+  return json;
+}
+
+function parecePdfValido(bytes: ArrayBuffer): boolean {
+  if (bytes.byteLength < 100) return false;
+  const head = new Uint8Array(bytes, 0, 4);
+  return head[0] === 0x25 && head[1] === 0x50 && head[2] === 0x44 && head[3] === 0x46;
+}
+
+async function baixarExportacaoNativaGoogle(url: string): Promise<ArrayBuffer> {
+  const timeoutMs = Number(process.env.MINUTA_GOOGLE_SCRIPT_TIMEOUT_MS?.trim() || 600_000);
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: "GET",
+      redirect: "follow",
+      headers: { Accept: "application/pdf" },
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  } catch (error) {
+    const detalhe = error instanceof Error ? error.message : String(error);
+    lancarErroPdfMinutaUsuario(`Falha ao baixar export PDF do Google (${url}): ${detalhe}`);
+  }
+  const bytes = await response.arrayBuffer();
+  if (!response.ok || !parecePdfValido(bytes)) {
+    const trecho = Buffer.from(bytes).toString("utf8").replace(/\s+/g, " ").trim().slice(0, 400);
+    lancarErroPdfMinutaUsuario(
+      trecho
+        ? `Exportação PDF inválida (HTTP ${response.status}) url=${url}: ${trecho}`
+        : `Exportação PDF inválida (HTTP ${response.status}) url=${url}`,
+    );
+  }
+  return bytes;
+}
+
+/** Publica o DOCX corrigido (anexo no Node) como Google Doc e baixa o PDF nativo. */
+async function exportarMinutaPdfViaGoogleDocs(
+  propostaId: number,
+  docx: ArrayBuffer,
+  opcoes: {
+    tituloArquivo: string;
+    variaveis: Record<string, string>;
+    linhasAnexoEsperadas: number;
+  },
+): Promise<ArrayBuffer> {
+  if (docx.byteLength < 100) {
+    lancarErroPdfMinutaUsuario(`DOCX vazio ou inválido para proposta ${propostaId}.`);
+  }
+  const tituloArquivo = opcoes.tituloArquivo.replace(/\.(docx|pdf)$/i, "");
+  const json = await postMinutaGoogleScriptWebApp({
+    modo: "importardocx",
+    propostaId: String(propostaId),
+    contentBase64: Buffer.from(docx).toString("base64"),
+    tituloArquivo,
+    variaveis: opcoes.variaveis,
+    linhasAnexoEsperadas: opcoes.linhasAnexoEsperadas,
+    dataArquivoIso: hojeIsoOperacional(),
+  });
+  const exportUrlPdf = json.exportUrlPdf?.trim();
+  if (!exportUrlPdf) {
+    lancarErroPdfMinutaUsuario(
+      `Apps Script não retornou exportUrlPdf (proposta ${propostaId}, documentId=${json.documentId ?? "—"}).`,
+    );
+  }
+  return baixarExportacaoNativaGoogle(exportUrlPdf);
+}
+
 /** URL do aplicativo da Web que lista modelos no Drive (opcional; padrão = MINUTA_GOOGLE_SCRIPT_WEB_APP_URL). */
 function webAppUrlListagemMinutaModelos(): string {
-  return (
-    process.env.MINUTA_GOOGLE_DOCS_LIST_WEB_APP_URL?.trim() ||
-    process.env.MINUTA_GOOGLE_SCRIPT_WEB_APP_URL?.trim() ||
-    ""
-  );
+  return resolverUrlWebAppMinutaScript();
 }
 
 async function validarGeracaoMinutaProposta(userId: number, propostaId: number) {
@@ -906,6 +1034,15 @@ async function gerarArquivoMinutaPropostaInterno(
 
   const tituloBase = montarTituloBaseArquivoMinuta(payload.variaveis, hojeIsoOperacional());
   const nomeArquivo = nomeArquivoMinuta(propostaId, "docx", tituloBase);
+  const exportarPdf =
+    formato === "pdf"
+      ? (docx: ArrayBuffer) =>
+          exportarMinutaPdfViaGoogleDocs(propostaId, docx, {
+            tituloArquivo: tituloBase,
+            variaveis: payload.variaveis,
+            linhasAnexoEsperadas: payload.anexoComposicaoDebitos.linhas.length,
+          })
+      : undefined;
 
   try {
     const arquivo = await comRetryMinuta(() =>
@@ -915,6 +1052,7 @@ async function gerarArquivoMinutaPropostaInterno(
         anexo: payload.anexoComposicaoDebitos,
         formato,
         nomeArquivo,
+        exportarPdf,
       }),
     );
     return {
@@ -1069,6 +1207,13 @@ export type MinutaPendenciasContexto = {
     cpfCnpj: string;
     endereco: string;
   } | null;
+  /** Responsável escolhido para contato (mesma regra dos atalhos de WhatsApp). */
+  contato: {
+    responsavelId: number | null;
+    nome: string;
+    telefone: string;
+    whatsapp: string;
+  };
   opcoesMinuta: MinutaVariaveisOpcoes;
 };
 
@@ -1122,6 +1267,12 @@ export async function obterPendenciasMinutaProposta(
             endereco: responsavel.endereco?.trim() ?? "",
           }
         : null,
+      contato: {
+        responsavelId: contato.responsavelId,
+        nome: contato.nome,
+        telefone: contato.telefone,
+        whatsapp: contato.whatsapp,
+      },
       opcoesMinuta: datasMinuta,
     },
   };

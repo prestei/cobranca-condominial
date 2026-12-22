@@ -2635,6 +2635,18 @@ function sincronizarTokenServidor_(token) {
   PropertiesService.getScriptProperties().setProperty("COBRANCA_MINUTA_TOKEN", String(token).trim());
 }
 
+/** Editor do Apps Script: Executar uma vez para gravar COBRANCA_MINUTA_TOKEN (mesmo valor do .env). */
+function definirTokenMinutaServidor() {
+  var resp = Browser.inputBox(
+    "Token do servidor",
+    "Cole o MINUTA_GOOGLE_SCRIPT_TOKEN do .env:",
+    Browser.Buttons.OK_CANCEL,
+  );
+  if (resp === "cancel" || !String(resp).trim()) return;
+  sincronizarTokenServidor_(resp);
+  Browser.msgBox("Token salvo em COBRANCA_MINUTA_TOKEN.");
+}
+
 /** Execute uma vez no editor (Executar) para conceder acesso ao Drive/Docs do modelo. */
 function autorizarEscoposMinuta_() {
   var modeloId = DOC_MODELO_MINUTA_ID_;

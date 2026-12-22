@@ -289,6 +289,7 @@ export function AppShellNav({ children, className, label = "Principal", ...props
 type AppShellNavLinkProps = {
   href: string;
   icon?: LucideIcon;
+  iconClassName?: string;
   active?: boolean;
   count?: number;
   children: ReactNode;
@@ -299,6 +300,7 @@ type AppShellNavLinkProps = {
 export function AppShellNavLink({
   href,
   icon,
+  iconClassName,
   active = false,
   count,
   children,
@@ -335,7 +337,9 @@ export function AppShellNavLink({
         active ? "bg-white/15 font-semibold text-on-primary" : ""
       } ${className ?? ""}`}
     >
-      {icon ? <Icon icon={icon} size="md" className="text-current" /> : null}
+      {icon ? (
+        <Icon icon={icon} size="md" className={iconClassName ?? "text-current"} />
+      ) : null}
       <span className="min-w-0 flex-1">{children}</span>
       {count !== undefined ? (
         <span className="ml-auto rounded-full bg-[#2C4166] px-sm py-[2px] text-label-md font-bold text-[#E6EDF7]">

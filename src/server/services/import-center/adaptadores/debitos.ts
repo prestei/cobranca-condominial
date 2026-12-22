@@ -98,6 +98,7 @@ import {
   mesclarResumoLinhaImportacao,
   montarResumoDebitoDeDadosOriginais,
 } from "@/lib/importacao-centro/adaptadores/debitos-resumo";
+import { registrarErroSistema } from "@/server/lib/log-sistema";
 
 export { montarResumoDebitoDeDadosOriginais };
 
@@ -384,7 +385,7 @@ export const adaptadorImportacaoDebitos: AdaptadorImportacao<DebitoImportRow, Co
         { unidadeIds: [...idsPromover] },
       );
     } catch (error) {
-      console.error("[importacao] distribuição automática após inadimplência falhou:", error);
+      registrarErroSistema("importacao/debitos-distribuicao", error);
     }
   },
 

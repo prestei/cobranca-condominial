@@ -9,7 +9,6 @@ import {
   ListChecks,
   ListX,
   Loader2,
-  MessageCircle,
   RefreshCw,
   Save,
   Send,
@@ -19,6 +18,7 @@ import { WorkspaceShell } from "@/components/layout/workspace-shell";
 import { PageContent, PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 import { Icon } from "@/components/ui/icon";
 import { Input, Switch } from "@/components/ui/input";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -1108,7 +1108,7 @@ export default function DisparosWhatsappPage() {
         <PageHeader
           title="Disparo de cobrança"
           description="Revise os destinos elegíveis (prazo de inadimplência do condomínio) antes do envio pelo template Meta."
-          icon={MessageCircle}
+          icon={WhatsAppIcon}
           actions={
             <div className="flex flex-wrap items-center gap-sm" aria-hidden="true">
               <Skeleton className="size-10 rounded-md" />
@@ -1142,7 +1142,7 @@ export default function DisparosWhatsappPage() {
 
   const emptyState = (
     <EmptyState
-      icon={<Icon icon={MessageCircle} size="lg" />}
+      icon={<Icon icon={WhatsAppIcon} size="lg" className="text-[#25D366]" />}
       title={painel?.config.ativo ? "Nenhum destino elegível" : "Nenhum candidato na fila"}
       description={
         painel?.config.ativo
@@ -1157,7 +1157,7 @@ export default function DisparosWhatsappPage() {
       <PageHeader
         title="Disparo de cobrança"
         description="Revise os destinos elegíveis (prazo de inadimplência do condomínio) antes do envio pelo template Meta."
-        icon={MessageCircle}
+        icon={WhatsAppIcon}
         actions={
           <div className="flex flex-wrap items-center gap-sm">
             {podeEditar ? (

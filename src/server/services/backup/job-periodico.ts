@@ -3,6 +3,7 @@ import {
   deveExecutarBackupDiario,
 } from "@/lib/backup/config";
 import { executarBackupBancoDatabase } from "@/lib/backup/service";
+import { registrarErroSistema } from "@/server/lib/log-sistema";
 
 const INTERVALO_MS = 30 * 60 * 1000;
 
@@ -30,7 +31,7 @@ export async function executarCicloBackupBanco(): Promise<{
     return { executou: true, resultado };
   } catch (error) {
     const mensagem = error instanceof Error ? error.message : String(error);
-    console.error("[backup-banco] ciclo diário falhou:", mensagem);
+    registrarErroSistema("backup-banco/job", new Error(mensagem), mensagem);
     return { executou: false, motivo: mensagem };
   } finally {
     emExecucao = false;

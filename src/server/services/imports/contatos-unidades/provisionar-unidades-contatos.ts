@@ -22,6 +22,7 @@ import {
 import { OBSERVACAO_CONDOMINIO_PROVISIONADO_CONTATOS } from "@/lib/importacoes/inadimplencia/provisionamento-previa";
 import { CondominioServiceError } from "@/lib/condominios/service";
 import { criarUnidade, UnidadeServiceError } from "@/lib/unidades/service";
+import { registrarErroSistema } from "@/server/lib/log-sistema";
 
 export type ResultadoProvisionamentoUnidadesContatos = {
   condominiosCriados: Condominio[];
@@ -154,7 +155,7 @@ async function provisionarCondominiosImportacaoContatos(
       if (error instanceof CondominioServiceError || error instanceof UnidadeServiceError) {
         continue;
       }
-      console.error("[importacao] provisionamento de condomínio (contatos) ignorado:", error);
+      registrarErroSistema("importacao/contatos-unidades", error, "provisionamento ignorado");
       continue;
     }
   }

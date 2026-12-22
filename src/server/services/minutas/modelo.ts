@@ -130,6 +130,19 @@ export function urlExportarGoogleDocumento(
   return `https://docs.google.com/document/d/${documentId}/export?format=${formato}`;
 }
 
+/** URL do aplicativo da Web (termo) — alinhada ao seed e ao deploy na VPS. */
+export const MINUTA_GOOGLE_SCRIPT_WEB_APP_URL_PADRAO =
+  "https://script.google.com/macros/s/AKfycbypkehhOVFftIufx7J0zKxms9ddZDGbTXmfAvS4QvUg20Lf3JzwtXgdqBVIXZaEUNzXDg/exec";
+
+/** `MINUTA_GOOGLE_SCRIPT_WEB_APP_URL` → listagem opcional → padrão do escritório. */
+export function resolverUrlWebAppMinutaScript(): string {
+  return (
+    process.env.MINUTA_GOOGLE_SCRIPT_WEB_APP_URL?.trim() ||
+    process.env.MINUTA_GOOGLE_DOCS_LIST_WEB_APP_URL?.trim() ||
+    MINUTA_GOOGLE_SCRIPT_WEB_APP_URL_PADRAO
+  );
+}
+
 export class GoogleDocumentoMinutaErro extends Error {
   constructor(
     message: string,

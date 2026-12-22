@@ -19,11 +19,11 @@ import {
   ScrollText,
   Shield,
   Handshake,
-  MessageCircle,
   UserRound,
   Wallet,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 import {
   AppShell,
   AppShellBrand,
@@ -129,7 +129,7 @@ const secoesAtendente: Array<{ title: string; links: NavLink[] }> = [
       {
         href: "/disparos-whatsapp",
         label: "Disparo de cobrança",
-        icon: MessageCircle,
+        icon: WhatsAppIcon,
         modulo: "disparos_whatsapp",
       },
     ],
@@ -159,7 +159,7 @@ const secoes: Array<{ title: string; links: NavLink[] }> = [
       {
         href: "/disparos-whatsapp",
         label: "Disparo de cobrança",
-        icon: MessageCircle,
+        icon: WhatsAppIcon,
         modulo: "disparos_whatsapp",
       },
     ],

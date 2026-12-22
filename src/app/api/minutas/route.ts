@@ -6,6 +6,7 @@ import {
   MinutaServiceError,
   parseMinutaInputFromRecord,
 } from "@/lib/minutas/service";
+import { registrarErroSistema } from "@/server/lib/log-sistema";
 
 export async function GET(request: Request) {
   const session = await requireSession();
@@ -28,7 +29,7 @@ export async function GET(request: Request) {
     if (error instanceof MinutaServiceError) {
       return Response.json({ error: error.message }, { status: error.status });
     }
-    console.error("[GET /api/minutas]", error);
+    registrarErroSistema("api/minutas", error);
     return Response.json({ error: "Não foi possível listar as minutas." }, { status: 500 });
   }
 }
@@ -58,7 +59,7 @@ export async function POST(request: Request) {
     if (error instanceof MinutaServiceError) {
       return Response.json({ error: error.message }, { status: error.status });
     }
-    console.error("[POST /api/minutas]", error);
+    registrarErroSistema("api/minutas", error);
     return Response.json({ error: "Não foi possível cadastrar a minuta." }, { status: 500 });
   }
 }

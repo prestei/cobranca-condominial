@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { MessageCircle } from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { hrefWhatsApp } from "@/lib/contato-responsavel";
@@ -45,7 +45,7 @@ export function BotaoWhatsappManualDisparo({
         aria-label={aria}
         onClick={() => onSolicitarEnvio?.()}
       >
-        <Icon icon={MessageCircle} size="sm" className="text-[#25D366]" aria-hidden />
+        <Icon icon={WhatsAppIcon} size="sm" className="text-[#25D366]" aria-hidden />
       </button>
     );
   }
@@ -61,7 +61,7 @@ export function BotaoWhatsappManualDisparo({
       onClick={() => onSemTelefone?.()}
       aria-label={aria}
     >
-      <Icon icon={MessageCircle} size="sm" className="text-[#25D366]" aria-hidden />
+      <Icon icon={WhatsAppIcon} size="sm" className="text-[#25D366]" aria-hidden />
     </Button>
   );
 }

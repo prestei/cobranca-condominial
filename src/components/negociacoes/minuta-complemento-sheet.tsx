@@ -29,7 +29,11 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
+import { useCadastrosStatus } from "@/context/cadastros-context";
+import { rotuloIdentificacaoUnidade } from "@/shared/lib/fila-helpers";
 import { identificadorExternoParaCnpjCredorMinuta } from "@/lib/minutas/variaveis";
+import { numeroWhatsAppPreferido } from "@/lib/contato-responsavel";
+import { digitosTelefone, formatarTelefone } from "@/lib/telefone";
 
 export type MinutaVariavelPendenteUi = {
   chave: string;
@@ -60,6 +64,12 @@ export type MinutaPendenciasResposta = {
       cpfCnpj: string;
       endereco: string;
     } | null;
+    contato?: {
+      responsavelId: number | null;
+      nome: string;
+      telefone: string;
+      whatsapp: string;
+    };
     opcoesMinuta: {
       primeiroVencimento?: string;
       vencimentoBoletoHonorarios?: string;
@@ -67,15 +77,23 @@ export type MinutaPendenciasResposta = {
   };
 };
 
+type DestinoComplementoMinuta = "download" | "whatsapp";
+
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   propostaId: number;
   dadosIniciais: MinutaPendenciasResposta | null;
-  onComplementado: (opcoes: {
-    primeiroVencimento?: string;
-    vencimentoBoletoHonorarios?: string;
-  }) => void;
+  /** Abre a seção de WhatsApp/telefone do responsável antes do envio pelo WhatsApp. */
+  exigirContatoWhatsapp?: boolean;
+  destinoComplemento?: DestinoComplementoMinuta;
+  onComplementado: (
+    opcoes: {
+      primeiroVencimento?: string;
+      vencimentoBoletoHonorarios?: string;
+    },
+    contexto?: MinutaPendenciasResposta["contexto"],
+  ) => void;
 };
 
 function pendenciaAtiva(pendencias: MinutaVariavelPendenteUi[], chave: string) {
@@ -99,9 +117,12 @@ export function MinutaComplementoSheet({
   onOpenChange,
   propostaId,
   dadosIniciais,
+  exigirContatoWhatsapp = false,
+  destinoComplemento = "download",
   onComplementado,
 }: Props) {
   const { toast } = useToast();
+  const { cadastros } = useCadastrosStatus();
   const [dados, setDados] = useState<MinutaPendenciasResposta | null>(dadosIniciais);
   const [salvando, setSalvando] = useState(false);
 
@@ -116,6 +137,8 @@ export function MinutaComplementoSheet({
   const [devedorDocumento, setDevedorDocumento] = useState("");
   const [primeiroVencimento, setPrimeiroVencimento] = useState("");
   const [vencimentoBoletoHonorarios, setVencimentoBoletoHonorarios] = useState("");
+  const [responsavelTelefone, setResponsavelTelefone] = useState("");
+  const [responsavelWhatsapp, setResponsavelWhatsapp] = useState("");
   const [buscandoCep, setBuscandoCep] = useState(false);
   const [cepErro, setCepErro] = useState("");
   const ultimoCepBuscado = useRef("");
@@ -123,7 +146,7 @@ export function MinutaComplementoSheet({
   const enderecoSalvoNoCadastro = useRef(false);
 
   const preencherFormulario = useCallback((payload: MinutaPendenciasResposta) => {
-    const { condominio, responsavel, opcoesMinuta } = payload.contexto;
+    const { condominio, responsavel, opcoesMinuta, contato } = payload.contexto;
     const digitos = digitosCep(condominio.cep);
     const enderecoJaInformado = Boolean(
       condominio.logradouro.trim() ||
@@ -147,6 +170,10 @@ export function MinutaComplementoSheet({
     setDevedorDocumento(formatarCpfCnpjInput(identificadorExternoParaCnpjCredorMinuta(responsavel?.cpfCnpj)));
     setPrimeiroVencimento(opcoesMinuta.primeiroVencimento?.slice(0, 10) ?? "");
     setVencimentoBoletoHonorarios(opcoesMinuta.vencimentoBoletoHonorarios?.slice(0, 10) ?? "");
+    const telefoneContato = contato?.telefone?.trim() ?? "";
+    const whatsappContato = contato?.whatsapp?.trim() ?? "";
+    setResponsavelTelefone(telefoneContato ? formatarTelefone(telefoneContato) : "");
+    setResponsavelWhatsapp(whatsappContato ? formatarTelefone(whatsappContato) : "");
   }, []);
 
   useEffect(() => {
@@ -221,14 +248,42 @@ export function MinutaComplementoSheet({
   }, [cep, mostraCredorEndereco, open]);
 
   const camposEnderecoDesabilitados = buscandoCep;
+  const precisaVincularResponsavel = exigirContatoWhatsapp && !dados?.contexto.responsavelId;
+  const mostraDevedorNoContato = precisaVincularResponsavel;
   const mostraDevedor =
     pendenciaAtiva(pendencias, "DEVEDOR_NOME") || pendenciaAtiva(pendencias, "DEVEDOR_DOCUMENTO");
+  const mostraContatoWhatsapp = exigirContatoWhatsapp;
+  const unidadeCadastro = dados?.contexto.unidadeId
+    ? cadastros.unidades.find((item) => item.id === dados.contexto.unidadeId)
+    : undefined;
+  const rotuloUnidade = unidadeCadastro
+    ? rotuloIdentificacaoUnidade(unidadeCadastro.identificacao, unidadeCadastro.bloco, { separador: " - " })
+    : "—";
+  const nomeResponsavelExibicao =
+    dados?.contexto.contato?.nome?.trim() ||
+    dados?.contexto.responsavel?.nome?.trim() ||
+    devedorNome.trim() ||
+    "";
+  const documentoResponsavelExibicao = dados?.contexto.responsavel?.cpfCnpj?.trim()
+    ? formatarCpfCnpjInput(
+        identificadorExternoParaCnpjCredorMinuta(dados.contexto.responsavel.cpfCnpj),
+      )
+    : devedorDocumento.trim();
   const mostraPrimeiroVencimento = pendenciaAtiva(pendencias, "PRIMEIRO_VENCIMENTO");
   const mostraVencimentoHonorarios = pendenciaAtiva(pendencias, "VENCIMENTO_BOLETO_HONORARIOS");
   const mostraSecaoCredor = mostraCredorCnpj || mostraCredorEndereco;
   const mostraSecaoDatas = mostraPrimeiroVencimento || mostraVencimentoHonorarios;
   const pendenciasSomenteLeitura = pendencias.filter((item) => !item.editavel);
-  const temCamposEditaveisNoSheet = mostraSecaoCredor || mostraDevedor || mostraSecaoDatas;
+  const temCamposEditaveisNoSheet =
+    mostraSecaoCredor || mostraDevedor || mostraDevedorNoContato || mostraSecaoDatas || mostraContatoWhatsapp;
+  const rotuloSalvar =
+    destinoComplemento === "whatsapp"
+      ? salvando
+        ? "Salvando…"
+        : "Salvar e enviar por WhatsApp"
+      : salvando
+        ? "Salvando…"
+        : "Salvar e baixar";
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -238,6 +293,25 @@ export function MinutaComplementoSheet({
         variant: "error",
         title: "Termo",
         description: "Informe o bairro do condomínio. Se o CEP não trouxe, preencha manualmente.",
+      });
+      return;
+    }
+    if (
+      mostraContatoWhatsapp &&
+      digitosTelefone(
+        numeroWhatsAppPreferido({
+          responsavelId: null,
+          nome: "",
+          email: "",
+          telefone: responsavelTelefone,
+          whatsapp: responsavelWhatsapp,
+        }),
+      ).length < 10
+    ) {
+      toast({
+        variant: "error",
+        title: "WhatsApp",
+        description: "Informe o WhatsApp ou telefone com DDD do responsável.",
       });
       return;
     }
@@ -259,11 +333,15 @@ export function MinutaComplementoSheet({
             : {}),
         };
       }
-      if (mostraDevedor) {
+      if (mostraDevedor || mostraDevedorNoContato || mostraContatoWhatsapp) {
         body.responsavel = {
           responsavelId: dados.contexto.responsavelId,
-          nome: devedorNome.trim(),
-          cpfCnpj: devedorDocumento.trim(),
+          ...(mostraDevedor || mostraDevedorNoContato
+            ? { nome: devedorNome.trim(), cpfCnpj: devedorDocumento.trim() }
+            : {}),
+          ...(mostraContatoWhatsapp
+            ? { telefone: responsavelTelefone.trim(), whatsapp: responsavelWhatsapp.trim() }
+            : {}),
         };
       }
       if (mostraPrimeiroVencimento && primeiroVencimento.trim()) {
@@ -291,12 +369,15 @@ export function MinutaComplementoSheet({
       };
 
       if (payload.pendencias.length === 0) {
-        onComplementado(opcoes);
+        onComplementado(opcoes, payload.contexto);
         onOpenChange(false);
         toast({
           variant: "success",
           title: "Dados do termo",
-          description: "Informações salvas. O download será iniciado em seguida.",
+          description:
+            destinoComplemento === "whatsapp"
+              ? "Contato salvo. A minuta será gerada e o WhatsApp abrirá em seguida."
+              : "Informações salvas. O download será iniciado em seguida.",
         });
         return;
       }
@@ -326,11 +407,19 @@ export function MinutaComplementoSheet({
               <Icon icon={FileWarning} size="md" />
             </SheetHeaderIcon>
             <SheetHeaderText>
-              <SheetTitle>Dados faltando no termo</SheetTitle>
+              <SheetTitle>
+                {exigirContatoWhatsapp && pendencias.length === 0
+                  ? "Contato do responsável"
+                  : "Dados faltando no termo"}
+              </SheetTitle>
               <SheetDescription>
-                {dados?.contexto.condominioNome
-                  ? `Complete o cadastro antes de baixar a minuta — ${dados.contexto.condominioNome}.`
-                  : "Informe os campos em branco ou provisórios (IMPORT-) antes de baixar a minuta."}
+                {exigirContatoWhatsapp && pendencias.length === 0
+                  ? nomeResponsavelExibicao
+                    ? `${nomeResponsavelExibicao} — ${rotuloUnidade} · ${dados?.contexto.condominioNome ?? "condomínio"}. Informe WhatsApp ou telefone com DDD.`
+                    : "Cadastre o responsável e o WhatsApp ou telefone com DDD para enviar a minuta."
+                  : dados?.contexto.condominioNome
+                    ? `Complete o cadastro antes de baixar a minuta — ${dados.contexto.condominioNome}.`
+                    : "Informe os campos em branco ou provisórios (IMPORT-) antes de baixar a minuta."}
               </SheetDescription>
             </SheetHeaderText>
           </SheetHeaderLead>
@@ -427,6 +516,72 @@ export function MinutaComplementoSheet({
               </SecaoFormulario>
             ) : null}
 
+            {mostraContatoWhatsapp ? (
+              <SecaoFormulario titulo="Contato (WhatsApp)">
+                <div className="flex flex-col gap-xs rounded-md border border-border-subtle/80 bg-surface-card px-sm py-sm">
+                  <p className="text-label-sm uppercase tracking-wide text-on-surface-variant">
+                    Condômino
+                  </p>
+                  <p className="text-body-md font-semibold text-on-surface">
+                    {nomeResponsavelExibicao || "Responsável sem nome no cadastro"}
+                  </p>
+                  <dl className="mt-xs grid gap-xs text-body-sm text-on-surface-variant">
+                    <div className="flex flex-wrap gap-x-xs">
+                      <dt className="font-medium text-on-surface">Condomínio</dt>
+                      <dd>{dados?.contexto.condominioNome?.trim() || "—"}</dd>
+                    </div>
+                    <div className="flex flex-wrap gap-x-xs">
+                      <dt className="font-medium text-on-surface">Unidade</dt>
+                      <dd>{rotuloUnidade}</dd>
+                    </div>
+                    {documentoResponsavelExibicao && !mostraDevedorNoContato ? (
+                      <div className="flex flex-wrap gap-x-xs">
+                        <dt className="font-medium text-on-surface">CPF/CNPJ</dt>
+                        <dd>{documentoResponsavelExibicao}</dd>
+                      </div>
+                    ) : null}
+                  </dl>
+                </div>
+
+                {mostraDevedorNoContato ? (
+                  <>
+                    <FormField label="Nome do responsável" required>
+                      <Input value={devedorNome} onChange={(event) => setDevedorNome(event.target.value)} />
+                    </FormField>
+                    <FormField label="CPF/CNPJ" required>
+                      <Input
+                        value={devedorDocumento}
+                        onChange={(event) => setDevedorDocumento(formatarCpfCnpjInput(event.target.value))}
+                        placeholder="000.000.000-00 ou 00.000.000/0000-00"
+                        inputMode="numeric"
+                        autoComplete="off"
+                        maxLength={18}
+                      />
+                    </FormField>
+                  </>
+                ) : null}
+
+                <FormField label="WhatsApp" required>
+                  <Input
+                    value={responsavelWhatsapp}
+                    inputMode="tel"
+                    autoComplete="tel"
+                    placeholder="(00) 00000-0000"
+                    onChange={(event) => setResponsavelWhatsapp(formatarTelefone(event.target.value))}
+                  />
+                </FormField>
+                <FormField label="Telefone" description="Use se não houver WhatsApp separado.">
+                  <Input
+                    value={responsavelTelefone}
+                    inputMode="tel"
+                    autoComplete="tel"
+                    placeholder="(00) 0000-0000"
+                    onChange={(event) => setResponsavelTelefone(formatarTelefone(event.target.value))}
+                  />
+                </FormField>
+              </SecaoFormulario>
+            ) : null}
+
             {mostraDevedor ? (
               <SecaoFormulario titulo="Devedor(a)">
                 <FormField label="Nome" required>
@@ -470,7 +625,7 @@ export function MinutaComplementoSheet({
 
           <SheetFooterForm
             onClose={() => onOpenChange(false)}
-            saveLabel={salvando ? "Salvando…" : "Salvar e baixar"}
+            saveLabel={rotuloSalvar}
             saveDisabled={salvando || (pendencias.length > 0 && !temCamposEditaveisNoSheet)}
           />
         </SheetForm>

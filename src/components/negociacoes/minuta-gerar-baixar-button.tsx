@@ -5,7 +5,6 @@ import {
   Download,
   FileText,
   FileType,
-  MessageCircle,
   TriangleAlert,
   type LucideIcon,
 } from "lucide-react";
@@ -22,9 +21,10 @@ import {
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 import { Icon } from "@/components/ui/icon";
 import { useToast } from "@/components/ui/toast";
-import { useCadastros } from "@/context/cadastros-context";
+import { useCadastrosStatus } from "@/context/cadastros-context";
 import { nomeCondominio } from "@/data/catalogo";
 import { usePermissao } from "@/hooks/use-permissao";
 import {
@@ -107,7 +107,7 @@ export function MinutaGerarBaixarButton({
   children,
 }: Props) {
   const { toast, dismiss, updateToast } = useToast();
-  const cadastros = useCadastros();
+  const { cadastros, refetchReferencias } = useCadastrosStatus();
   const { pode } = usePermissao();
   const podeGerar = pode("negociacoes", "ler") || pode("atendimentos", "ler");
   const [gerando, setGerando] = useState(false);
@@ -123,7 +123,11 @@ export function MinutaGerarBaixarButton({
     vencimentoBoletoHonorarios?: string;
   }>({});
   const [contagemPendenciasMinuta, setContagemPendenciasMinuta] = useState<number | null>(null);
+  const [contatoMinutaServidor, setContatoMinutaServidor] = useState<
+    NonNullable<MinutaPendenciasResposta["contexto"]["contato"]> | null
+  >(null);
   const [atualizarPendenciasToken, setAtualizarPendenciasToken] = useState(0);
+  const [exigirContatoWhatsapp, setExigirContatoWhatsapp] = useState(false);
   const menuId = useId();
   const botaoRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -142,6 +146,7 @@ export function MinutaGerarBaixarButton({
     if (!podeGerar) return;
     let ativo = true;
     setContagemPendenciasMinuta(null);
+    setContatoMinutaServidor(null);
     const params = new URLSearchParams();
     const pv = opcoesMinutaDownload.primeiroVencimento?.trim();
     const vb = opcoesMinutaDownload.vencimentoBoletoHonorarios?.trim();
@@ -154,13 +159,18 @@ export function MinutaGerarBaixarButton({
       .then(async (res) => {
         const data = (await res.json()) as MinutaPendenciasResposta & { error?: string };
         if (!res.ok) throw new Error(data.error);
-        return data.pendencias.length;
+        return data;
       })
-      .then((total) => {
-        if (ativo) setContagemPendenciasMinuta(total);
+      .then((data) => {
+        if (!ativo) return;
+        setContagemPendenciasMinuta(data.pendencias.length);
+        setContatoMinutaServidor(data.contexto.contato ?? null);
       })
       .catch(() => {
-        if (ativo) setContagemPendenciasMinuta(null);
+        if (ativo) {
+          setContagemPendenciasMinuta(null);
+          setContatoMinutaServidor(null);
+        }
       });
     return () => {
       ativo = false;
@@ -236,8 +246,39 @@ export function MinutaGerarBaixarButton({
     }
   }
 
-  /** Gera no Google Docs e baixa o arquivo na mesma guia (uma chamada; retries no servidor). */
-  async function solicitarDownload(
+  const unidadeCadastro = cadastros.unidades.find((item) => item.id === unidadeId);
+  const contatoCliente = contatoResponsavelDaUnidade(cadastros, unidadeId);
+  const contatoUnidade = contatoMinutaServidor
+    ? {
+        responsavelId: contatoMinutaServidor.responsavelId,
+        nome: contatoMinutaServidor.nome,
+        telefone: contatoMinutaServidor.telefone,
+        whatsapp: contatoMinutaServidor.whatsapp,
+        email: contatoCliente.email,
+      }
+    : contatoCliente;
+  const telefoneWhatsapp = numeroWhatsAppPreferido(contatoUnidade);
+  const condominioRotulo = nomeCondominio(condominioId, cadastros);
+  const unidadeRotulo = rotuloIdentificacaoUnidade(unidadeCadastro?.identificacao ?? "", unidadeCadastro?.bloco, {
+    separador: " - ",
+  });
+  const mensagemWhatsappMinuta = mensagemMinutaWhatsApp({
+    nomeTitular: contatoUnidade.nome,
+    condominio: condominioRotulo,
+    unidade: unidadeRotulo,
+  });
+  const linkWhatsappMinuta =
+    digitosTelefone(telefoneWhatsapp).length >= 10
+      ? hrefWhatsApp(telefoneWhatsapp, mensagemWhatsappMinuta)
+      : null;
+  const motivoWhatsappIndisponivel = !linkWhatsappMinuta
+    ? !contatoUnidade.responsavelId
+      ? "Nenhum responsável vinculado à unidade. Cadastre o vínculo e o WhatsApp em Unidades."
+      : `${contatoUnidade.nome || "O responsável"} não tem WhatsApp ou telefone com DDD cadastrado. Atualize em Unidades.`
+    : null;
+
+  /** Gera o termo no servidor (uma chamada; retries no servidor). */
+  async function obterArquivoMinuta(
     formatoEscolhido: FormatoTermo,
     opcoes?: { primeiroVencimento?: string; vencimentoBoletoHonorarios?: string },
   ) {
@@ -269,17 +310,92 @@ export function MinutaGerarBaixarButton({
     const ext = formatoEscolhido === "pdf" ? ".pdf" : ".docx";
     const nome =
       nomeArquivoResposta(res.headers.get("Content-Disposition")) ?? `termo-acordo-${propostaId}${ext}`;
-    dispararDownloadBlob(blob, nome);
-    await atualizarDocumentIdDaProposta();
-
     const avisoHeader = res.headers.get("X-Minuta-Aviso");
     const aviso = avisoHeader ? decodeURIComponent(avisoHeader) : "";
+    await atualizarDocumentIdDaProposta();
+    setContagemPendenciasMinuta(0);
+    return { blob, nome, aviso };
+  }
+
+  async function solicitarDownload(
+    formatoEscolhido: FormatoTermo,
+    opcoes?: { primeiroVencimento?: string; vencimentoBoletoHonorarios?: string },
+  ) {
+    const { blob, nome, aviso } = await obterArquivoMinuta(formatoEscolhido, opcoes);
+    dispararDownloadBlob(blob, nome);
     toast({
       variant: aviso ? "info" : "success",
       title: "Termo pronto",
       description: aviso || `Download do ${rotuloFormato(formatoEscolhido)} iniciado.`,
     });
-    setContagemPendenciasMinuta(0);
+  }
+
+  function linkWhatsappParaContato(contato: {
+    nome: string;
+    telefone: string;
+    whatsapp: string;
+  }) {
+    const telefone = numeroWhatsAppPreferido({
+      responsavelId: null,
+      nome: contato.nome,
+      telefone: contato.telefone,
+      whatsapp: contato.whatsapp,
+      email: "",
+    });
+    if (digitosTelefone(telefone).length < 10) return null;
+    return hrefWhatsApp(
+      telefone,
+      mensagemMinutaWhatsApp({
+        nomeTitular: contato.nome,
+        condominio: condominioRotulo,
+        unidade: unidadeRotulo,
+      }),
+    );
+  }
+
+  async function entregarMinutaWhatsapp(
+    opcoes?: { primeiroVencimento?: string; vencimentoBoletoHonorarios?: string },
+    contatoAtualizado?: NonNullable<MinutaPendenciasResposta["contexto"]["contato"]>,
+  ) {
+    const contatoEntrega = contatoAtualizado
+      ? { ...contatoUnidade, ...contatoAtualizado, email: contatoCliente.email }
+      : contatoUnidade;
+    const linkEntrega = linkWhatsappParaContato(contatoEntrega);
+    if (!linkEntrega) {
+      throw new Error("Cadastre o WhatsApp ou telefone do responsável da unidade.");
+    }
+    const mensagemWhatsapp = mensagemMinutaWhatsApp({
+      nomeTitular: contatoEntrega.nome,
+      condominio: condominioRotulo,
+      unidade: unidadeRotulo,
+    });
+    const { blob, nome, aviso } = await obterArquivoMinuta("pdf", opcoes);
+    const arquivoPdf = new File([blob], nome, { type: "application/pdf" });
+    const sharePayload = { files: [arquivoPdf], text: mensagemWhatsapp };
+
+    if (typeof navigator.share === "function" && navigator.canShare?.(sharePayload)) {
+      try {
+        await navigator.share(sharePayload);
+        toast({
+          variant: aviso ? "info" : "success",
+          title: "WhatsApp",
+          description: aviso || "Compartilhe o PDF com o condômino na conversa aberta.",
+        });
+        return;
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") return;
+      }
+    }
+
+    dispararDownloadBlob(blob, nome);
+    window.open(linkEntrega, "_blank", "noopener,noreferrer");
+    toast({
+      variant: aviso ? "info" : "success",
+      title: "WhatsApp aberto",
+      description:
+        aviso ||
+        "O PDF foi baixado. Anexe o arquivo na conversa do WhatsApp antes de enviar a mensagem.",
+    });
   }
 
   async function carregarPendenciasMinuta(opcoes?: {
@@ -300,9 +416,43 @@ export function MinutaGerarBaixarButton({
     return data;
   }
 
+  async function gerarTermoComPendencias(
+    formatoEscolhido: FormatoTermo,
+    destino: DestinoMinutaGerada,
+    opcoes?: { primeiroVencimento?: string; vencimentoBoletoHonorarios?: string },
+  ) {
+    const pendencias = await carregarPendenciasMinuta(opcoes ?? opcoesMinutaDownload);
+    if (pendencias.pendencias.length > 0) {
+      setFormatoPendente(formatoEscolhido);
+      setDestinoAposComplemento(destino);
+      setPendenciasMinuta(pendencias);
+      setContagemPendenciasMinuta(pendencias.pendencias.length);
+      if (destino === "whatsapp" && !linkWhatsappMinuta) {
+        setExigirContatoWhatsapp(true);
+      }
+      setSheetComplementoAberto(true);
+      return false;
+    }
+    if (destino === "whatsapp" && !linkWhatsappMinuta) {
+      setFormatoPendente(formatoEscolhido);
+      setDestinoAposComplemento(destino);
+      setPendenciasMinuta(pendencias);
+      setExigirContatoWhatsapp(true);
+      setSheetComplementoAberto(true);
+      return false;
+    }
+    if (destino === "whatsapp") {
+      await entregarMinutaWhatsapp(opcoes ?? opcoesMinutaDownload);
+    } else {
+      await solicitarDownload(formatoEscolhido, opcoes ?? opcoesMinutaDownload);
+    }
+    return true;
+  }
+
   async function gerarEBaixar(formatoEscolhido: FormatoTermo) {
     if (gerando || disabled) return;
     setMenuAberto(false);
+    setDestinoAposComplemento("download");
 
     setGerando(true);
     const toastId = toast({
@@ -327,17 +477,12 @@ export function MinutaGerarBaixarButton({
     progressoQuadroRef.current = requestAnimationFrame(atualizarProgresso);
 
     try {
-      const pendencias = await carregarPendenciasMinuta(opcoesMinutaDownload);
-      if (pendencias.pendencias.length > 0) {
+      const concluiu = await gerarTermoComPendencias(formatoEscolhido, "download");
+      if (!concluiu) {
         cancelAnimationFrame(progressoQuadroRef.current);
         dismiss(toastId);
-        setFormatoPendente(formatoEscolhido);
-        setPendenciasMinuta(pendencias);
-        setContagemPendenciasMinuta(pendencias.pendencias.length);
-        setSheetComplementoAberto(true);
         return;
       }
-      await solicitarDownload(formatoEscolhido, opcoesMinutaDownload);
       cancelAnimationFrame(progressoQuadroRef.current);
       updateToast(toastId, { description: "Download pronto.", progress: 100 });
       dismiss(toastId);
@@ -352,6 +497,82 @@ export function MinutaGerarBaixarButton({
     } finally {
       setGerando(false);
     }
+  }
+
+  async function confirmarEnvioWhatsappMinuta() {
+    if (gerando || disabled) return;
+    setDialogWhatsappAberto(false);
+    setDestinoAposComplemento("whatsapp");
+    setGerando(true);
+    const toastId = toast({
+      variant: "info",
+      title: "Gerando termo",
+      description: descricaoProgressoGeracaoTermo(0, "pdf"),
+      loading: true,
+      progress: 0,
+      duration: 0,
+    });
+    const inicio = performance.now();
+    cancelAnimationFrame(progressoQuadroRef.current);
+    const atualizarProgresso = () => {
+      const pct = Math.round(progressoGeracaoTermo(performance.now() - inicio));
+      updateToast(toastId, {
+        description: descricaoProgressoGeracaoTermo(pct, "pdf"),
+        progress: pct,
+      });
+      progressoQuadroRef.current = requestAnimationFrame(atualizarProgresso);
+    };
+    progressoQuadroRef.current = requestAnimationFrame(atualizarProgresso);
+    try {
+      const concluiu = await gerarTermoComPendencias("pdf", "whatsapp");
+      if (!concluiu) {
+        cancelAnimationFrame(progressoQuadroRef.current);
+        dismiss(toastId);
+        return;
+      }
+      cancelAnimationFrame(progressoQuadroRef.current);
+      updateToast(toastId, { description: "Abrindo o WhatsApp…", progress: 100 });
+      dismiss(toastId);
+    } catch (error) {
+      cancelAnimationFrame(progressoQuadroRef.current);
+      dismiss(toastId);
+      toast({
+        variant: "error",
+        title: "WhatsApp",
+        description: error instanceof Error ? error.message : "Não foi possível enviar a minuta.",
+      });
+    } finally {
+      setGerando(false);
+    }
+  }
+
+  async function abrirSheetContatoAntesWhatsapp() {
+    setDestinoAposComplemento("whatsapp");
+    setFormatoPendente("pdf");
+    setExigirContatoWhatsapp(true);
+    try {
+      const pendencias = await carregarPendenciasMinuta(opcoesMinutaDownload);
+      setPendenciasMinuta(pendencias);
+      setContagemPendenciasMinuta(pendencias.pendencias.length);
+      setContatoMinutaServidor(pendencias.contexto.contato ?? null);
+      setSheetComplementoAberto(true);
+    } catch (error) {
+      setExigirContatoWhatsapp(false);
+      toast({
+        variant: "error",
+        title: "Termo",
+        description: error instanceof Error ? error.message : "Não foi possível carregar o cadastro.",
+      });
+    }
+  }
+
+  function solicitarEnvioWhatsappMinuta() {
+    if (gerando || disabled) return;
+    if (!linkWhatsappMinuta) {
+      void abrirSheetContatoAntesWhatsapp();
+      return;
+    }
+    setDialogWhatsappAberto(true);
   }
 
   function onMenuKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -381,12 +602,20 @@ export function MinutaGerarBaixarButton({
     }
   }
 
-  async function aposComplementoMinuta(opcoes: {
-    primeiroVencimento?: string;
-    vencimentoBoletoHonorarios?: string;
-  }) {
+  async function aposComplementoMinuta(
+    opcoes: {
+      primeiroVencimento?: string;
+      vencimentoBoletoHonorarios?: string;
+    },
+    contextoAtualizado?: MinutaPendenciasResposta["contexto"],
+  ) {
     const formato = formatoPendente;
     if (!formato) return;
+    if (contextoAtualizado?.contato) {
+      setContatoMinutaServidor(contextoAtualizado.contato);
+    }
+    setExigirContatoWhatsapp(false);
+    void refetchReferencias();
     setOpcoesMinutaDownload(opcoes);
     setGerando(true);
     const toastId = toast({
@@ -397,7 +626,11 @@ export function MinutaGerarBaixarButton({
       duration: 0,
     });
     try {
-      await solicitarDownload(formato, opcoes);
+      if (destinoAposComplemento === "whatsapp") {
+        await entregarMinutaWhatsapp(opcoes, contextoAtualizado?.contato ?? undefined);
+      } else {
+        await solicitarDownload(formato, opcoes);
+      }
       dismiss(toastId);
     } catch (error) {
       dismiss(toastId);
@@ -409,6 +642,7 @@ export function MinutaGerarBaixarButton({
     } finally {
       setGerando(false);
       setFormatoPendente(null);
+      setDestinoAposComplemento("download");
     }
   }
 
@@ -433,11 +667,16 @@ export function MinutaGerarBaixarButton({
         open={sheetComplementoAberto}
         onOpenChange={(aberto) => {
           setSheetComplementoAberto(aberto);
-          if (!aberto) sinalizarAtualizacaoPendencias();
+          if (!aberto) {
+            setExigirContatoWhatsapp(false);
+            sinalizarAtualizacaoPendencias();
+          }
         }}
         propostaId={propostaId}
         dadosIniciais={pendenciasMinuta}
-        onComplementado={(opcoes) => void aposComplementoMinuta(opcoes)}
+        exigirContatoWhatsapp={exigirContatoWhatsapp}
+        destinoComplemento={destinoAposComplemento}
+        onComplementado={(opcoes, contexto) => void aposComplementoMinuta(opcoes, contexto)}
       />
       <Button
         ref={botaoRef}
@@ -463,6 +702,29 @@ export function MinutaGerarBaixarButton({
         {rotuloBaixar}
         <ChevronDown className="size-4" aria-hidden />
       </Button>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        disabled={disabled || gerando}
+        title={
+          linkWhatsappMinuta
+            ? "Gerar o termo em PDF e enviar manualmente pelo WhatsApp do condômino"
+            : motivoWhatsappIndisponivel ?? "Cadastre WhatsApp ou telefone do responsável"
+        }
+        onClick={() => solicitarEnvioWhatsappMinuta()}
+      >
+        <Icon icon={WhatsAppIcon} size="sm" className="text-[#25D366]" aria-hidden />
+        Enviar por WhatsApp
+      </Button>
+      <ConfirmDialog
+        open={dialogWhatsappAberto}
+        onOpenChange={setDialogWhatsappAberto}
+        title="Enviar minuta pelo WhatsApp"
+        description={`Geraremos o termo em PDF e abriremos o WhatsApp de ${contatoUnidade.nome || "o responsável"} (${unidadeRotulo}). No computador, o PDF será baixado para você anexar na conversa; no celular, pode aparecer o compartilhamento direto.`}
+        confirmLabel="Gerar PDF e abrir WhatsApp"
+        onConfirm={() => void confirmarEnvioWhatsappMinuta()}
+      />
       {children}
       {menuAberto && isClient
         ? createPortal(

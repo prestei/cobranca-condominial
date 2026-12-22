@@ -11,6 +11,7 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 import { Badge } from "@/components/ui/badge";
 import { Icon } from "@/components/ui/icon";
 import { SkeletonTimeline } from "@/components/ui/skeleton";
@@ -267,7 +268,7 @@ function BadgeCanal({ meio }: { meio: string }) {
   const whatsapp = rotulo.toLowerCase().includes("whatsapp");
   return (
     <Badge variant={whatsapp ? "success" : "secondary"} className="w-fit gap-xs">
-      {whatsapp ? <Icon icon={Phone} size="sm" className="shrink-0" aria-hidden /> : null}
+      {whatsapp ? <Icon icon={WhatsAppIcon} size="sm" className="shrink-0 text-[#25D366]" aria-hidden /> : null}
       {rotulo}
     </Badge>
   );

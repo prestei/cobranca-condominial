@@ -6,6 +6,7 @@ import { bumpPgAutoIncrementSequence, type OperationalIncrementTable } from "@/l
 import { prisma } from "@/lib/db/prisma";
 import type { Prisma } from "@prisma/client";
 import { Decimal } from "@prisma/client/runtime/library";
+import { registrarErroSistema } from "@/server/lib/log-sistema";
 
 type Tx = Prisma.TransactionClient;
 
@@ -478,7 +479,7 @@ export async function saveImportConfirmationToPostgres(
     );
     return true;
   } catch (error) {
-    console.error("[prisma] falha ao gravar confirmação de importação:", error);
+    registrarErroSistema("prisma/importacao", error);
     return false;
   }
 }

@@ -3,16 +3,16 @@ import {
   CircleX,
   Mail,
   MapPin,
-  MessageCircle,
   MessageSquare,
   Phone,
   ScrollText,
 } from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 import type { IconChoiceOption } from "@/components/ui/icon-choice-group";
 import { canaisAtendimento } from "@/data/catalogo";
 
 const iconePorCanal: Record<(typeof canaisAtendimento)[number], IconChoiceOption["icon"]> = {
-  WhatsApp: MessageCircle,
+  WhatsApp: WhatsAppIcon,
   Telefone: Phone,
   "E-mail": Mail,
   SMS: MessageSquare,

@@ -1,5 +1,6 @@
 import { isErrorResponse, requirePermissao, requireSession } from "@/lib/api/require-auth";
 import { listarGoogleDocsModelosMinuta, MinutaServiceError } from "@/lib/minutas/service";
+import { registrarErroSistema } from "@/server/lib/log-sistema";
 
 export async function GET(request: Request) {
   const session = await requireSession();
@@ -22,7 +23,7 @@ export async function GET(request: Request) {
     if (error instanceof MinutaServiceError) {
       return Response.json({ error: error.message }, { status: error.status });
     }
-    console.error("[GET /api/minutas/google-docs]", error);
+    registrarErroSistema("api/minutas/google-docs", error);
     return Response.json({ error: "Não foi possível listar os documentos no Google Drive." }, { status: 500 });
   }
 }

@@ -54,6 +54,7 @@ import {
   interpretarConfigDistribuicaoAutomatica,
   type DistribuicaoAutomaticaConfig,
 } from "@/lib/distribuicao/automatic-config";
+import { registrarErroSistema } from "@/server/lib/log-sistema";
 
 export type { DistribuicaoAutomaticaConfig };
 
@@ -152,7 +153,7 @@ export async function carregarConfigDistribuicaoAutomatica(): Promise<Distribuic
     configDistribuicaoAutomatica = parsed;
     return { ...parsed };
   } catch (error) {
-    console.error("[distribuicao] falha ao ler configuracao_automatica:", error);
+    registrarErroSistema("distribuicao/config", error);
     return { ...CONFIG_DISTRIBUICAO_AUTOMATICA_PADRAO, ativada: false };
   }
 }

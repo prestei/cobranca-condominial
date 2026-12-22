@@ -10,221 +10,12 @@ import {
   baixarGoogleDocumentoComoDocx,
   type MinutaDownloadFormato,
 } from "@/lib/minutas/modelo";
+import { lancarErroPdfMinutaUsuario } from "@/lib/minutas/erro-pdf";
 import { colapsarCifroesDuplicados, formatarMoedaMinuta } from "@/lib/minutas/variaveis";
 
 
-const PARTES_DOCX_PARA_CONVERSAO_PDF = /^word\/(document|header\d*|footer\d*)\.xml$/i;
-
-/**
- * Tags `<a:ln/>` vazias em imagens do cabeçalho viram moldura no PDF (reamkit).
- * Remove só contornos sem preenchimento — linhas com `<a:solidFill>` permanecem.
- */
-export function removerContornoVazioImagensWordXml(xml: string): string {
-  const semAutoFechado = xml.replace(/<a:ln\s*\/>/g, "");
-  return semAutoFechado.replace(/<a:ln>\s*<\/a:ln>/g, "");
-}
-
-const LARGURA_TABELA_ASSINATURA_DXA = 9360;
-const LARGURA_COLUNA_ASSINATURA_DXA = LARGURA_TABELA_ASSINATURA_DXA / 2;
-const FONTE_BLOCO_ASSINATURA = "Bookman Old Style";
-
-function textoVisivelParagrafoComTabEEQuebra(paragrafoXml: string): string {
-  return paragrafoXml
-    .replace(/<w:tab\s*\/>/g, "\t")
-    .replace(/<w:br[^>]*\/>/g, "\n")
-    .replace(/<[^>]+>/g, "")
-    .replace(/\u00a0/g, " ");
-}
-
-function normalizarEspacosAssinatura(texto: string): string {
-  return texto.replace(/\s+/g, " ").trim();
-}
-
-function dividirLinhaDuasColunasAssinatura(linha: string): { esquerda: string; direita: string } {
-  const bruta = linha.replace(/\u00a0/g, " ");
-  if (bruta.includes("\t")) {
-    const partes = bruta.split("\t").map((p) => p.trim());
-    return {
-      esquerda: normalizarEspacosAssinatura(partes[0] ?? ""),
-      direita: normalizarEspacosAssinatura(partes.slice(1).join(" ")),
-    };
-  }
-  const sublinhados = bruta.match(/^(_{5,})\s+(_{5,})$/);
-  if (sublinhados) {
-    return { esquerda: sublinhados[1], direita: sublinhados[2] };
-  }
-  const meio = bruta.match(/^(.+?)\s{2,}(.+)$/);
-  if (meio) {
-    return {
-      esquerda: normalizarEspacosAssinatura(meio[1]),
-      direita: normalizarEspacosAssinatura(meio[2]),
-    };
-  }
-  return { esquerda: normalizarEspacosAssinatura(bruta), direita: "" };
-}
-
-function linhasDuasColunasDeParagrafoAssinatura(paragrafoXml: string): { esquerda: string; direita: string }[] {
-  const visivel = textoVisivelParagrafoComTabEEQuebra(paragrafoXml);
-  return visivel
-    .split("\n")
-    .map((linha) => dividirLinhaDuasColunasAssinatura(linha))
-    .filter((l) => l.esquerda || l.direita);
-}
-
-function paragrafoEhBlocoAssinaturaPartes(paragrafoXml: string): boolean {
-  const maiusculo = textoVisivelParagrafoWordXml(paragrafoXml).toLocaleUpperCase("pt-BR");
-  return (
-    (maiusculo.includes("CONDÔMINA") || maiusculo.includes("CONDOMINA") || maiusculo.includes("CONDÔMINO")) &&
-    maiusculo.includes("CREDOR") &&
-    /_{3,}/.test(paragrafoXml)
-  );
-}
-
-function paragrafoEhBlocoTestemunhas(paragrafoXml: string): boolean {
-  return /TESTEMUNHA\s*0?1/i.test(textoVisivelParagrafoWordXml(paragrafoXml));
-}
-
-function paragrafoEhNomeDevedorAbaixoAssinatura(paragrafoXml: string): boolean {
-  const texto = normalizarEspacosAssinatura(textoVisivelParagrafoWordXml(paragrafoXml));
-  if (!texto || texto.length > 120) return false;
-  const maiusculo = texto.toLocaleUpperCase("pt-BR");
-  if (/TESTEMUNHA|CONDOM|CREDOR|CLÁUSULA|_{3,}/.test(maiusculo)) return false;
-  if (/^\[.+\]$/.test(texto)) return true;
-  return /^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ\s.'-]+$/.test(texto);
-}
-
-function runTextoAssinaturaPdfOoxml(texto: string, negrito = false): string {
-  const conteudo = texto
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-  const negritoTag = negrito ? "<w:b/><w:bCs/>" : "";
-  return `<w:r><w:rPr><w:rFonts w:ascii="${FONTE_BLOCO_ASSINATURA}" w:hAnsi="${FONTE_BLOCO_ASSINATURA}" w:cs="${FONTE_BLOCO_ASSINATURA}"/>${negritoTag}<w:sz w:val="24"/><w:szCs w:val="24"/></w:rPr><w:t xml:space="preserve">${conteudo}</w:t></w:r>`;
-}
-
-function celulaAssinaturaPdfOoxml(texto: string, negrito = false): string {
-  const alinhamento =
-    /^_{3,}$/.test(texto.trim()) || /^CPF:/i.test(texto.trim()) ? "center" : "left";
-  const run = texto ? runTextoAssinaturaPdfOoxml(texto, negrito) : "";
-  return `<w:tc>
-  <w:tcPr>
-    <w:tcW w:w="${LARGURA_COLUNA_ASSINATURA_DXA}" w:type="dxa"/>
-    <w:tcBorders>
-      <w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/>
-    </w:tcBorders>
-    <w:tcMar>
-      <w:top w:w="40" w:type="dxa"/><w:left w:w="60" w:type="dxa"/>
-      <w:bottom w:w="40" w:type="dxa"/><w:right w:w="60" w:type="dxa"/>
-    </w:tcMar>
-  </w:tcPr>
-  <w:p><w:pPr><w:jc w:val="${alinhamento}"/><w:spacing w:after="0" w:before="0"/></w:pPr>${run}</w:p>
-</w:tc>`;
-}
-
-function tabelaAssinaturaDuasColunasPdfOoxml(
-  linhas: { esquerda: string; direita: string }[],
-): string {
-  const linhasTbl = linhas
-    .map((linha) => {
-      const negritoNome = (texto: string) =>
-        texto.length > 2 && !/[:_]/.test(texto) && /^[A-ZÀ-Ú]/.test(texto.trim());
-      const negritoEsquerda =
-        /DEVEDOR|CREDOR|TESTEMUNHA/i.test(linha.esquerda) || negritoNome(linha.esquerda);
-      const negritoDireita =
-        /DEVEDOR|CREDOR|TESTEMUNHA/i.test(linha.direita) || negritoNome(linha.direita);
-      return `<w:tr>${celulaAssinaturaPdfOoxml(linha.esquerda, negritoEsquerda)}${celulaAssinaturaPdfOoxml(linha.direita, negritoDireita)}</w:tr>`;
-    })
-    .join("");
-  return `<w:tbl>
-  <w:tblPr>
-    <w:tblW w:w="${LARGURA_TABELA_ASSINATURA_DXA}" w:type="dxa"/>
-    <w:tblLayout w:type="fixed"/>
-    <w:tblBorders>
-      <w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/>
-      <w:insideH w:val="nil"/><w:insideV w:val="nil"/>
-    </w:tblBorders>
-  </w:tblPr>
-  <w:tblGrid>
-    <w:gridCol w:w="${LARGURA_COLUNA_ASSINATURA_DXA}"/>
-    <w:gridCol w:w="${LARGURA_COLUNA_ASSINATURA_DXA}"/>
-  </w:tblGrid>
-  ${linhasTbl}
-</w:tbl>`;
-}
-
-/** Modelo minuta-oficial: assinaturas em parágrafos com tabulação — reamkit desalinha; vira tabela 2 colunas. */
-export function normalizarBlocoAssinaturaDuasColunasParaPdfXml(xml: string): string {
-  const reParagrafo = /<w:p\b[\s\S]*?<\/w:p>/g;
-  const paragrafos = [...xml.matchAll(reParagrafo)].map((m) => m[0]);
-  if (!paragrafos.length) return xml;
-
-  let indicePartes = -1;
-  let indiceTestemunhas = -1;
-  for (let i = 0; i < paragrafos.length; i++) {
-    if (paragrafoEhBlocoTestemunhas(paragrafos[i])) indiceTestemunhas = i;
-    if (paragrafoEhBlocoAssinaturaPartes(paragrafos[i])) indicePartes = i;
-  }
-  if (indicePartes < 0 || indiceTestemunhas < 0 || indiceTestemunhas <= indicePartes) return xml;
-
-  let indiceNome = -1;
-  if (
-    indiceTestemunhas - indicePartes === 2 &&
-    paragrafoEhNomeDevedorAbaixoAssinatura(paragrafos[indicePartes + 1])
-  ) {
-    indiceNome = indicePartes + 1;
-  }
-
-  const linhas = [
-    ...linhasDuasColunasDeParagrafoAssinatura(paragrafos[indicePartes]),
-    ...(indiceNome >= 0
-      ? [{ esquerda: normalizarEspacosAssinatura(textoVisivelParagrafoWordXml(paragrafos[indiceNome])), direita: "" }]
-      : []),
-    ...linhasDuasColunasDeParagrafoAssinatura(paragrafos[indiceTestemunhas]),
-  ];
-  if (!linhas.length) return xml;
-
-  const tabela = tabelaAssinaturaDuasColunasPdfOoxml(linhas);
-  const inicio = xml.indexOf(paragrafos[indicePartes]);
-  const fim = xml.indexOf(paragrafos[indiceTestemunhas]) + paragrafos[indiceTestemunhas].length;
-  if (inicio < 0 || fim <= inicio) return xml;
-  return `${xml.slice(0, inicio)}${tabela}${xml.slice(fim)}`;
-}
-
-async function prepararDocxParaConversaoPdf(docx: ArrayBuffer): Promise<ArrayBuffer> {
-  const zip = await JSZip.loadAsync(docx);
-  let alterou = false;
-  for (const nome of listarPartesWordXmlNoZip(zip.files as Record<string, unknown>)) {
-    if (!PARTES_DOCX_PARA_CONVERSAO_PDF.test(nome)) continue;
-    const entry = zip.file(nome);
-    if (!entry) continue;
-    const xml = await entry.async("string");
-    let normalizado = removerContornoVazioImagensWordXml(xml);
-    if (/^word\/document\.xml$/i.test(nome)) {
-      normalizado = normalizarBlocoAssinaturaDuasColunasParaPdfXml(normalizado);
-    }
-    if (normalizado !== xml) {
-      zip.file(nome, normalizado);
-      alterou = true;
-    }
-  }
-  if (!alterou) return docx;
-  return zip.generateAsync({ type: "arraybuffer", compression: "DEFLATE" });
-}
-
-/** Converte DOCX em PDF no servidor (biblioteca pura, sem binários externos). */
-export async function converterDocxParaPdfLocal(docx: ArrayBuffer): Promise<ArrayBuffer> {
-  if (docx.byteLength < 100) {
-    throw new Error("DOCX inválido para conversão.");
-  }
-  const docxPronto = await prepararDocxParaConversaoPdf(docx);
-  const { Ream } = await import("reamkit");
-  const pdf = await Ream.parse(new Uint8Array(docxPronto)).convert("pdf");
-  if (pdf.byteLength < 100) {
-    throw new Error("PDF gerado está vazio.");
-  }
-  return pdf.buffer.slice(pdf.byteOffset, pdf.byteOffset + pdf.byteLength);
-}
+/** Envia o DOCX gerado no servidor ao Google e baixa o PDF nativo (`…/export?format=pdf`). */
+export type ExportarMinutaPdf = (docx: ArrayBuffer) => Promise<ArrayBuffer>;
 
 // --- docx-normalizar-moeda.ts ---
 /** Chaves de cláusula com valor monetário formatado (não inclui *_EXTENSO). */
@@ -1050,6 +841,7 @@ export async function gerarMinutaArquivoLocal(input: {
   anexo: AnexoComposicaoDebitos;
   formato: MinutaDownloadFormato;
   nomeArquivo: string;
+  exportarPdf?: ExportarMinutaPdf;
 }): Promise<{ bytes: ArrayBuffer; nomeArquivo: string; contentType: string }> {
   const modelo = await baixarGoogleDocumentoComoDocx(input.googleDocumentId);
   let docx = await preencherMarcadoresNoDocx(modelo, input.variaveis);
@@ -1064,15 +856,14 @@ export async function gerarMinutaArquivoLocal(input: {
     };
   }
 
-  const nomePdf = input.nomeArquivo.replace(/\.docx$/i, ".pdf");
-  try {
-    const pdf = await converterDocxParaPdfLocal(docx);
-    return {
-      bytes: pdf,
-      nomeArquivo: nomePdf,
-      contentType: MIME_MINUTA.pdf,
-    };
-  } catch {
-    throw new Error("Não foi possível gerar o PDF. Baixe em DOCX e tente novamente.");
+  if (!input.exportarPdf) {
+    lancarErroPdfMinutaUsuario("gerarMinutaArquivoLocal: exportarPdf não configurado para formato PDF.");
   }
+  const nomePdf = input.nomeArquivo.replace(/\.docx$/i, ".pdf");
+  const pdf = await input.exportarPdf(docx);
+  return {
+    bytes: pdf,
+    nomeArquivo: nomePdf,
+    contentType: MIME_MINUTA.pdf,
+  };
 }

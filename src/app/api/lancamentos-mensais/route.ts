@@ -1,5 +1,6 @@
 import { isErrorResponse, requirePermissao, requireSession } from "@/lib/api/require-auth";
 import { listarPainelLancamentosMensais } from "@/lib/relatorios/lancamentos-mensais/service";
+import { registrarErroSistema } from "@/server/lib/log-sistema";
 
 export async function GET() {
   const session = await requireSession();
@@ -11,7 +12,7 @@ export async function GET() {
     const painel = await listarPainelLancamentosMensais();
     return Response.json({ painel });
   } catch (error) {
-    console.error("[lancamentos-mensais] GET painel:", error);
+    registrarErroSistema("api/lancamentos-mensais", error);
     const mensagem =
       error instanceof Error && /does not exist|relation.*não existe/i.test(error.message)
         ? "Histórico de planilhas indisponível: execute as migrations do banco (prisma migrate deploy)."
