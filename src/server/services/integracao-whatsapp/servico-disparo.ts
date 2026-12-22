@@ -6,7 +6,6 @@ import {
   condominioAtivo,
   debitoEmAbertoOperacional,
   hojeIso,
-  nomeUnidade,
   unidadeNaFilaCobrancaAtiva,
   type Cadastros,
 } from "@/data/catalogo";
@@ -29,6 +28,10 @@ import {
 } from "@/lib/integracao-whatsapp/elegibilidade";
 import { montarComponentsMeta, montarVariaveisDisparo } from "@/lib/integracao-whatsapp/montar-variaveis";
 import { chaveConexaoDisparoParaCondominio } from "@/shared/lib/disparo-whatsapp-mensagem-resolucao";
+import {
+  identificacaoUnidadeDisparoWhatsapp,
+  rotuloUnidadeVariavelDisparoWhatsapp,
+} from "@/shared/lib/disparo-whatsapp-rotulo-unidade";
 import { contatoResponsavelDaUnidade, numeroWhatsAppPreferido } from "@/shared/lib/contato-responsavel";
 import {
   enviarMensagensIntegracaoWhatsapp,
@@ -803,14 +806,14 @@ function candidatoDisparoFallbackUnidade(
     idempotencyKey: chaveIdempotenciaDisparoWhatsapp(unidade.id, escolhido.id, trackingDays),
     titularName: contato.nome.trim(),
     condominiumName: condominio.nome.trim(),
-    unitLabel: nomeUnidade(unidade.id, cadastros),
+    unitLabel: rotuloUnidadeVariavelDisparoWhatsapp(cadastros, unidade.id),
     elapsedDays: tracking.elapsedDays,
     debtReference: escolhido.referencia?.trim() ?? "",
     trackingDays,
     templateVariables: montarVariaveisDisparo({
       nomeTitular: contato.nome,
       nomeCondominio: condominio.nome,
-      rotuloUnidade: nomeUnidade(unidade.id, cadastros),
+      rotuloUnidade: rotuloUnidadeVariavelDisparoWhatsapp(cadastros, unidade.id),
       diasAtraso: tracking.elapsedDays,
       referenciaDebito: escolhido.referencia?.trim() ?? "",
       descricaoDebito: escolhido.descricao?.trim() ?? "",
@@ -2804,10 +2807,14 @@ async function enviarPacoteDisparoWhatsapp(loteId: number, usuario_id: number) {
         item.variaveis_template && typeof item.variaveis_template === "object"
           ? (item.variaveis_template as Record<string, string>)
           : {};
+      const unidadeTemplate = identificacaoUnidadeDisparoWhatsapp(
+        item.rotulo_unidade ?? vars.unidade ?? "",
+      );
       const varsEnvio = {
         ...vars,
         saudacao: saudacaoHorarioDisparoWhatsapp(),
         nome_negociador: nomeColaborador,
+        ...(unidadeTemplate !== "—" ? { unidade: unidadeTemplate } : {}),
       };
       return {
         externalId: String(item.id),

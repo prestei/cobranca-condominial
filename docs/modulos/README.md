@@ -17,6 +17,7 @@ Documentação **por módulo funcional**. Cada implementação ou alteração re
 | Usuários | [usuarios.md](usuarios.md) | `/usuarios` |
 | Cargos / perfis | [cargos.md](cargos.md) | `/cargos` |
 | Minutas de acordo | [minutas.md](minutas.md) | `/minutas` |
+| Clicksign (assinatura da minuta) | [clicksign.md](clicksign.md) | config. em `/minutas`; envio na negociação |
 | Auditoria | [auditoria.md](auditoria.md) | `/auditoria` |
 | Notificações internas | [notificacoes.md](notificacoes.md) | `/notificacoes` (sino no header) |
 | Assistente de ajuda (IA) | [ajuda-assistente.md](ajuda-assistente.md) | botão fixo (global) + `/api/ajuda/assistente` |

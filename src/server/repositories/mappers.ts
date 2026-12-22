@@ -291,6 +291,13 @@ export function mapProposalToProposta(row: proposta_negociacao): PropostaNegocia
     homologatedById: row.homologado_por_id ?? null,
     minutaGoogleDocumentId: row.minuta_id_documento_google?.trim() ?? "",
     minutaGoogleDocumentEm: row.minuta_google_document_em ? isoDateTime(row.minuta_google_document_em) : "",
+    minutaClicksignEnvelopeId: row.minuta_clicksign_envelope_id?.trim() ?? "",
+    minutaClicksignDocumentoId: row.minuta_clicksign_documento_id?.trim() ?? "",
+    minutaClicksignSignerDevedorId: row.minuta_clicksign_signer_devedor_id?.trim() ?? "",
+    minutaClicksignSignerEscritorioId: row.minuta_clicksign_signer_escritorio_id?.trim() ?? "",
+    minutaClicksignLinkDevedor: row.minuta_clicksign_link_devedor?.trim() ?? "",
+    minutaClicksignLinkEscritorio: row.minuta_clicksign_link_escritorio?.trim() ?? "",
+    minutaClicksignEnviadoEm: row.minuta_clicksign_enviado_em ? isoDateTime(row.minuta_clicksign_enviado_em) : "",
   };
 }
 

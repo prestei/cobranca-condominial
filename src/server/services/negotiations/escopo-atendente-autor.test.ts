@@ -4,6 +4,7 @@ import type { Cadastros, PropostaNegociacao, Unidade } from "@/data/catalogo";
 import { PERMISSAO_JSON_ATENDENTE, PERMISSAO_JSON_ADVOGADO } from "@/lib/permissions/seeds";
 import { parsePermissoesJson } from "@/lib/permissions/parse";
 import { emptyAgreementPipelineFields } from "@/shared/lib/agreement-pipeline";
+import { camposMinutaPropostaVazios } from "@/shared/lib/minuta-clicksign-campos-vazios";
 import { unidadeIdsEscopoListagemNegociacoes } from "@/lib/negociacoes/escopo-atendente-autor";
 
 const atendenteId = 2;
@@ -50,6 +51,7 @@ function proposta(parcial: Partial<PropostaNegociacao> = {}): PropostaNegociacao
     assuncaoJuridicaPorId: null,
     encaminhamentoJuridicoAssuncaoId: "",
     ...emptyAgreementPipelineFields(),
+    ...camposMinutaPropostaVazios(),
     ...parcial,
   };
 }

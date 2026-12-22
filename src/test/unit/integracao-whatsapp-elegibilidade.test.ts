@@ -48,7 +48,8 @@ function cadastroMinimo(): Cadastros {
       {
         id: 10,
         condominioId: 1,
-        identificador: "101",
+        identificacao: "101",
+        bloco: "Bloco A",
         status: "Ativa",
         situacao: "Em cobrança",
       } as Cadastros["unidades"][number],
@@ -95,6 +96,13 @@ describe("integracao-whatsapp elegibilidade", () => {
     assert.equal(candidatos[0].unidadeId, 10);
     assert.equal(candidatos[0].telefone, "11987654321");
     assert.ok(candidatos[0].elapsedDays >= 60);
+  });
+
+  it("monta variável de unidade só com identificação (sem nome do condomínio)", () => {
+    const candidatos = listarCandidatosDisparoWhatsapp(cadastroMinimo(), "2025-12-01");
+    assert.equal(candidatos[0]?.unitLabel, "101 - Bloco A");
+    assert.equal(candidatos[0]?.templateVariables.unidade, "101 - Bloco A");
+    assert.equal(candidatos[0]?.templateVariables.condominio, "Residencial Teste");
   });
 
   it("lista candidato sem WhatsApp cadastrado com telefone vazio", () => {
@@ -383,7 +391,7 @@ describe("disparo-whatsapp envio manual", () => {
       },
       nomeColaborador: "Prestei",
     });
-    assert.match(enviado, /Olá, boa tarde\n\nAqui é Prestei/);
+    assert.match(enviado, /Olá, boa tarde!\n\nAqui é Prestei/);
     assert.match(enviado, /atraso\.\n\nSe esses valores já foram pagos/);
     const link = hrefWhatsApp("71988887777", enviado);
     assert.match(link ?? "", /%0D%0A%0D%0A/);

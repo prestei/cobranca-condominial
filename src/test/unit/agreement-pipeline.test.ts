@@ -7,6 +7,7 @@ import {
   pendingAgreementPipelineStep,
   agreementPipelineProgress,
 } from "@/shared/lib/agreement-pipeline";
+import { camposMinutaPropostaVazios } from "@/shared/lib/minuta-clicksign-campos-vazios";
 
 function proposta(parcial: Partial<PropostaNegociacao> = {}): PropostaNegociacao {
   return {
@@ -35,8 +36,7 @@ function proposta(parcial: Partial<PropostaNegociacao> = {}): PropostaNegociacao
     assuncaoJuridicaPorId: null,
     encaminhamentoJuridicoAssuncaoId: "",
     ...emptyAgreementPipelineFields(),
-    minutaGoogleDocumentId: "",
-    minutaGoogleDocumentEm: "",
+    ...camposMinutaPropostaVazios(),
     ...parcial,
   };
 }

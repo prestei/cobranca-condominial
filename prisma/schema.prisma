@@ -383,6 +383,13 @@ model proposta_negociacao {
   homologado_por_id      Int?
   minuta_id_documento_google   String? @db.VarChar(128)
   minuta_google_document_em   DateTime?
+  minuta_clicksign_envelope_id        String? @db.VarChar(64)
+  minuta_clicksign_documento_id       String? @db.VarChar(64)
+  minuta_clicksign_signer_devedor_id  String? @db.VarChar(64)
+  minuta_clicksign_signer_escritorio_id String? @db.VarChar(64)
+  minuta_clicksign_link_devedor       String? @db.Text
+  minuta_clicksign_link_escritorio    String? @db.Text
+  minuta_clicksign_enviado_em         DateTime?
   condominio      condominio              @relation(fields: [condominio_id], references: [id])
   unidade             unidade                     @relation(fields: [unidade_id], references: [id])
   usuario             usuario                     @relation("ProposalUser", fields: [usuario_id], references: [id])

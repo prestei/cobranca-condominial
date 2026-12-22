@@ -444,6 +444,13 @@ export async function criarPropostaNegociacao(
     ...emptyAgreementPipelineFields(),
     minutaGoogleDocumentId: "",
     minutaGoogleDocumentEm: "",
+    minutaClicksignEnvelopeId: "",
+    minutaClicksignDocumentoId: "",
+    minutaClicksignSignerDevedorId: "",
+    minutaClicksignSignerEscritorioId: "",
+    minutaClicksignLinkDevedor: "",
+    minutaClicksignLinkEscritorio: "",
+    minutaClicksignEnviadoEm: "",
   };
 
   const criada = await createNegotiationProposal(registro);

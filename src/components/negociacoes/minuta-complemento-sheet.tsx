@@ -77,7 +77,7 @@ export type MinutaPendenciasResposta = {
   };
 };
 
-type DestinoComplementoMinuta = "download" | "whatsapp";
+type DestinoComplementoMinuta = "download" | "whatsapp" | "clicksign";
 
 type Props = {
   open: boolean;

@@ -23,6 +23,7 @@ import {
   findResponsiblePartyByTaxId,
   findResponsiblePartyById,
   nextResponsiblePartyId,
+  updateResponsibleParty,
 } from "@/lib/db/repositories/responsible-party-repository";
 import { listServiceTickets } from "@/lib/db/repositories/service-ticket-repository";
 import {
@@ -40,12 +41,14 @@ import {
   nextUnitLinkId,
   unitIdentificationExists,
   updateUnit,
+  updateUnitLink,
 } from "@/lib/db/repositories/unit-repository";
 import { responsavelParaResposta } from "@/lib/privacidade/dados-pessoais";
 import { resolverPermissoesUsuario } from "@/lib/permissions/access";
+import { sanitizarCpfCnpjResponsavelParaPersistencia } from "@/shared/lib/cpf-cnpj-responsavel";
 
-export type { UnidadeInput, VinculoInput } from "@/shared/types/unit";
-import type { UnidadeInput, VinculoInput } from "@/shared/types/unit";
+export type { UnidadeInput, VinculoAtualizacaoInput, VinculoInput } from "@/shared/types/unit";
+import type { UnidadeInput, VinculoAtualizacaoInput, VinculoInput } from "@/shared/types/unit";
 
 export class UnidadeServiceError extends Error {
   constructor(
@@ -303,16 +306,25 @@ export async function vincularResponsavel(
 
   let responsavelId = input.responsavelId;
   if (input.responsavel) {
-    const cpf = normalizarCpfCnpj(input.responsavel.cpfCnpj);
-    if (!input.responsavel.nome.trim() || !cpf) {
-      throw new UnidadeServiceError("Informe nome e CPF/CNPJ do responsável.", 400);
+    if (!input.responsavel.nome.trim()) {
+      throw new UnidadeServiceError("Informe o nome do responsável.", 400);
     }
-    const existente = await findResponsiblePartyByTaxId(cpf);
-    if (existente) {
-      responsavelId = existente.id;
-    } else {
+    const cpfCnpjPersistido = sanitizarCpfCnpjResponsavelParaPersistencia(input.responsavel.cpfCnpj);
+    const cpf = normalizarCpfCnpj(cpfCnpjPersistido);
+    if (cpf) {
+      const existente = await findResponsiblePartyByTaxId(cpf);
+      if (existente) {
+        responsavelId = existente.id;
+      }
+    }
+    if (!responsavelId) {
       const nextId = await nextResponsiblePartyId();
-      const novo: Responsavel = { id: nextId, ...input.responsavel, cpfCnpj: input.responsavel.cpfCnpj.trim() };
+      const novo: Responsavel = {
+        id: nextId,
+        ...input.responsavel,
+        nome: input.responsavel.nome.trim(),
+        cpfCnpj: cpfCnpjPersistido,
+      };
       await createResponsibleParty(novo);
       responsavelId = nextId;
       await writeAuditLog({
@@ -373,6 +385,103 @@ export async function vincularResponsavel(
     userAgent: meta?.userAgent,
   });
   return criado;
+}
+
+export async function atualizarVinculo(
+  userId: number,
+  unidadeId: number,
+  vinculoId: number,
+  input: VinculoAtualizacaoInput,
+  meta?: { ip?: string; userAgent?: string },
+) {
+  const unidade = await findUnitById(unidadeId);
+  if (!unidade) {
+    throw new UnidadeServiceError("Unidade não encontrada.", 404);
+  }
+  await unidadeNoEscopo(userId, unidade);
+
+  if (!tiposVinculo.includes(input.tipoVinculo as (typeof tiposVinculo)[number])) {
+    throw new UnidadeServiceError("Tipo de vínculo inválido.", 400);
+  }
+
+  const vinculoAtual = await findUnitLinkById(vinculoId);
+  if (!vinculoAtual || vinculoAtual.unidadeId !== unidadeId) {
+    throw new UnidadeServiceError("Vínculo não encontrado.", 404);
+  }
+
+  const responsavelAtual = await findResponsiblePartyById(vinculoAtual.responsavelId);
+  if (!responsavelAtual) {
+    throw new UnidadeServiceError("Responsável inválido.", 400);
+  }
+
+  if (input.responsavel) {
+    if (!input.responsavel.nome.trim()) {
+      throw new UnidadeServiceError("Informe o nome do responsável.", 400);
+    }
+    const cpfCnpjPersistido = sanitizarCpfCnpjResponsavelParaPersistencia(input.responsavel.cpfCnpj);
+    const cpf = normalizarCpfCnpj(cpfCnpjPersistido);
+    if (cpf) {
+      const outroComCpf = await findResponsiblePartyByTaxId(cpf);
+      if (outroComCpf && outroComCpf.id !== responsavelAtual.id) {
+        throw new UnidadeServiceError("CPF/CNPJ já cadastrado para outro responsável.", 409);
+      }
+    }
+    const mesclado: Responsavel = {
+      ...responsavelAtual,
+      ...input.responsavel,
+      id: responsavelAtual.id,
+      nome: input.responsavel.nome.trim(),
+      cpfCnpj: cpfCnpjPersistido,
+    };
+    await updateResponsibleParty(mesclado);
+    await writeAuditLog({
+      entity: "responsible_party",
+      recordId: String(responsavelAtual.id),
+      action: "UPDATE",
+      previousData: JSON.stringify(responsavelAtual),
+      newData: JSON.stringify(mesclado),
+      changedFields: "nome, cpf_cnpj, telefone, email",
+      userId,
+      ip: meta?.ip,
+      userAgent: meta?.userAgent,
+    });
+  }
+
+  const principal = input.principal ?? vinculoAtual.principal;
+  if (principal && !vinculoAtual.principal) {
+    await clearPrimaryLinksForUnit(unidadeId);
+  }
+
+  const vinculosUnidade = await listUnitLinksByUnit(unidadeId);
+  const duplicado = vinculosUnidade.some(
+    (item) =>
+      item.id !== vinculoId &&
+      item.responsavelId === vinculoAtual.responsavelId &&
+      item.tipoVinculo === input.tipoVinculo,
+  );
+  if (duplicado) {
+    throw new UnidadeServiceError("Este vínculo já existe para a unidade.", 409);
+  }
+
+  const atualizado: Vinculo = {
+    ...vinculoAtual,
+    tipoVinculo: input.tipoVinculo,
+    principal,
+    observacoes: (input.observacoes ?? vinculoAtual.observacoes).trim(),
+  };
+  const salvo = await updateUnitLink(atualizado);
+  await writeAuditLog({
+    entity: "unit_responsible_party",
+    recordId: String(vinculoId),
+    action: "UPDATE",
+    previousData: JSON.stringify(vinculoAtual),
+    newData: JSON.stringify(salvo),
+    changedFields: "tipo_vinculo, principal, observacoes",
+    userId,
+    ip: meta?.ip,
+    userAgent: meta?.userAgent,
+  });
+  return salvo;
 }
 
 export async function removerVinculo(

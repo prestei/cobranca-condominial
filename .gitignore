@@ -32,4 +32,6 @@ deploy/sync/
 /.gas-code-escaped.json
 /.patch-block.json
 .tmp/
+.cache/
+temp/clicksign-minuta/
 logs/

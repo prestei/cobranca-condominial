@@ -228,6 +228,13 @@ export type PropostaNegociacao = {
   /** Cópia preenchida no Google Drive (reuso do link de exportação). */
   minutaGoogleDocumentId: string;
   minutaGoogleDocumentEm: string;
+  minutaClicksignEnvelopeId: string;
+  minutaClicksignDocumentoId: string;
+  minutaClicksignSignerDevedorId: string;
+  minutaClicksignSignerEscritorioId: string;
+  minutaClicksignLinkDevedor: string;
+  minutaClicksignLinkEscritorio: string;
+  minutaClicksignEnviadoEm: string;
 };
 
 /** Ações disponíveis após registrar proposta (T26). */

@@ -53,6 +53,7 @@ Todas exigem cookie de sessão (`lc_session`).
 | PATCH | `/api/unidades/:id` | `editar` | Atualiza cadastro (preserva histórico) |
 | DELETE | `/api/unidades/:id` | `excluir` | Remove só se não houver vínculos/débitos/atendimentos (409 caso contrário) |
 | POST | `/api/unidades/:id/vinculos` | `editar` | Vincula responsável existente ou novo |
+| PATCH | `/api/unidades/:id/vinculos/:vinculoId` | `editar` | Atualiza vínculo e dados do responsável |
 | DELETE | `/api/unidades/:id/vinculos/:vinculoId` | `editar` | Remove vínculo |
 
 Erros comuns: `400` validação, `403` escopo/permissão, `409` duplicidade ou exclusão bloqueada.

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { Atendimento, Cadastros, PropostaNegociacao, Unidade } from "@/data/catalogo";
 import { emptyAgreementPipelineFields } from "@/shared/lib/agreement-pipeline";
+import { camposMinutaPropostaVazios } from "@/shared/lib/minuta-clicksign-campos-vazios";
 import { formatarDataHoraUltimoAtendimentoFila } from "@/shared/lib/fila-helpers";
 import {
   consolidarUltimoAtendimentoUnidade,
@@ -49,6 +50,7 @@ function proposta(parcial: Partial<PropostaNegociacao> = {}): PropostaNegociacao
     assuncaoJuridicaPorId: null,
     encaminhamentoJuridicoAssuncaoId: "",
     ...emptyAgreementPipelineFields(),
+    ...camposMinutaPropostaVazios(),
     ...parcial,
   };
 }

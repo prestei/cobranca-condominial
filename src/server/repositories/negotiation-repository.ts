@@ -61,6 +61,15 @@ function propostaPersistFields(
     minuta_google_document_em: item.minutaGoogleDocumentEm?.trim()
       ? dateFromIsoDateTime(item.minutaGoogleDocumentEm)
       : null,
+    minuta_clicksign_envelope_id: item.minutaClicksignEnvelopeId?.trim() || null,
+    minuta_clicksign_documento_id: item.minutaClicksignDocumentoId?.trim() || null,
+    minuta_clicksign_signer_devedor_id: item.minutaClicksignSignerDevedorId?.trim() || null,
+    minuta_clicksign_signer_escritorio_id: item.minutaClicksignSignerEscritorioId?.trim() || null,
+    minuta_clicksign_link_devedor: item.minutaClicksignLinkDevedor?.trim() || null,
+    minuta_clicksign_link_escritorio: item.minutaClicksignLinkEscritorio?.trim() || null,
+    minuta_clicksign_enviado_em: item.minutaClicksignEnviadoEm?.trim()
+      ? dateFromIsoDateTime(item.minutaClicksignEnviadoEm)
+      : null,
   };
 }
 

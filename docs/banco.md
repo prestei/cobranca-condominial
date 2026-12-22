@@ -344,6 +344,13 @@ Proposta de negociação (T15). Não representa pagamento recebido. Protótipo: 
 | forwarded_by_id | INT | sim | FK → user.id | Quem confirmou o encaminhamento |
 | homologated_at | TIMESTAMPTZ | sim | | Etapa 6 — homologação confirmada |
 | homologated_by_id | INT | sim | FK → user.id | Quem confirmou a homologação |
+| minuta_clicksign_envelope_id | VARCHAR(64) | sim | | ID do envelope Clicksign (um PDF por proposta) |
+| minuta_clicksign_documento_id | VARCHAR(64) | sim | | ID do documento no envelope |
+| minuta_clicksign_signer_devedor_id | VARCHAR(64) | sim | | Signatário condômino |
+| minuta_clicksign_signer_escritorio_id | VARCHAR(64) | sim | | Signatário escritório |
+| minuta_clicksign_link_devedor | TEXT | sim | | URL de assinatura do condômino |
+| minuta_clicksign_link_escritorio | TEXT | sim | | URL de assinatura do escritório |
+| minuta_clicksign_enviado_em | TIMESTAMP | sim | | Momento do envio à Clicksign |
 
 ## negotiation_next_step_decision
 

@@ -64,6 +64,7 @@ import {
 import { lancarErroPdfMinutaUsuario } from "@/lib/minutas/erro-pdf";
 import { converterDocxParaPdfLocal } from "@/lib/minutas/docx-para-pdf-local";
 import { registrarLogSistema } from "@/server/lib/log-sistema";
+import { gravarPdfTempClicksign } from "@/lib/integracao-clicksign/pdf-temp-proposta";
 
 export { MinutaServiceError };
 
@@ -1296,6 +1297,9 @@ async function gerarArquivoMinutaPropostaInterno(
         exportarPdf,
       }),
     );
+    if (formato === "pdf") {
+      await gravarPdfTempClicksign(propostaId, arquivo.bytes, arquivo.nomeArquivo).catch(() => undefined);
+    }
     return {
       ...arquivo,
       avisoScriptDesatualizado: avisoSemParcelas,
@@ -1470,6 +1474,7 @@ export type MinutaPendenciasContexto = {
     nome: string;
     telefone: string;
     whatsapp: string;
+    email: string;
   };
   opcoesMinuta: MinutaVariaveisOpcoes;
 };
@@ -1529,6 +1534,7 @@ export async function obterPendenciasMinutaProposta(
         nome: contato.nome,
         telefone: contato.telefone,
         whatsapp: contato.whatsapp,
+        email: contato.email,
       },
       opcoesMinuta: datasMinuta,
     },

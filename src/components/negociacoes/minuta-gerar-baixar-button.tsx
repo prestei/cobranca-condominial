@@ -2,9 +2,11 @@
 
 import {
   ChevronDown,
+  Copy,
   Download,
   FileText,
   FileType,
+  Link2,
   TriangleAlert,
   type LucideIcon,
 } from "lucide-react";
@@ -30,6 +32,8 @@ import { usePermissao } from "@/hooks/use-permissao";
 import {
   contatoResponsavelDaUnidade,
   hrefWhatsApp,
+  hrefWhatsAppEnviarTexto,
+  mensagemLinkAssinaturaClicksignWhatsApp,
   mensagemMinutaWhatsApp,
   numeroWhatsAppPreferido,
 } from "@/lib/contato-responsavel";
@@ -41,7 +45,17 @@ import {
 } from "@/components/negociacoes/minuta-complemento-sheet";
 
 type FormatoTermo = "docx" | "pdf";
-type DestinoMinutaGerada = "download" | "whatsapp";
+type DestinoMinutaGerada = "download" | "whatsapp" | "clicksign";
+
+type AssinaturaClicksignUi = {
+  linkDevedor: string;
+  linkEscritorio: string;
+  enviadoEm: string;
+  reutilizado?: boolean;
+  pdfReutilizado?: boolean;
+};
+
+const API_ASSINATURA_CLICKSIGN = (id: number) => `/api/propostas/${id}/minuta/assinatura-clicksign`;
 
 const opcoesFormatoMinuta: Array<{ id: FormatoTermo; label: string; icon: LucideIcon }> = [
   { id: "docx", label: "DOCX", icon: FileText },
@@ -81,10 +95,21 @@ function rotuloFormato(formato: FormatoTermo) {
   return formato === "pdf" ? "PDF" : "DOCX";
 }
 
+const TIMEOUT_MS_POST_ASSINATURA_CLICKSIGN = 4 * 60 * 1000;
+
 function nomeArquivoResposta(contentDisposition: string | null): string | null {
   if (!contentDisposition) return null;
   const simples = /filename="([^"]+)"/i.exec(contentDisposition);
   return simples?.[1] ?? null;
+}
+
+async function copiarTexto(texto: string) {
+  try {
+    await navigator.clipboard.writeText(texto);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function dispararDownloadBlob(blob: Blob, nome: string) {
@@ -131,9 +156,13 @@ export function MinutaGerarBaixarButton({
   >(null);
   const [atualizarPendenciasToken, setAtualizarPendenciasToken] = useState(0);
   const [exigirContatoWhatsapp, setExigirContatoWhatsapp] = useState(false);
+  const [clicksignConectada, setClicksignConectada] = useState(false);
+  const [assinaturaClicksign, setAssinaturaClicksign] = useState<AssinaturaClicksignUi | null>(null);
+  const [enviandoClicksign, setEnviandoClicksign] = useState(false);
   const menuId = useId();
   const botaoRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const clicksignEmAndamentoRef = useRef(false);
   const progressoQuadroRef = useRef(0);
   const isClient = useSyncExternalStore(
     () => () => undefined,
@@ -144,6 +173,28 @@ export function MinutaGerarBaixarButton({
   useEffect(() => {
     setDocumentId(minutaGoogleDocumentId?.trim() ?? "");
   }, [minutaGoogleDocumentId]);
+
+  useEffect(() => {
+    if (!podeGerar) return;
+    let cancelado = false;
+    void fetch(API_ASSINATURA_CLICKSIGN(propostaId), { credentials: "same-origin" })
+      .then(async (res) => {
+        if (!res.ok || cancelado) return;
+        const data = (await res.json()) as {
+          integracao?: { conectado?: boolean };
+          assinatura?: AssinaturaClicksignUi | null;
+        };
+        if (cancelado) return;
+        setClicksignConectada(data.integracao?.conectado === true);
+        if (data.assinatura?.linkDevedor && data.assinatura.linkEscritorio) {
+          setAssinaturaClicksign(data.assinatura);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelado = true;
+    };
+  }, [podeGerar, propostaId, atualizarPendenciasToken]);
 
   useEffect(() => {
     if (!podeGerar) return;
@@ -446,10 +497,98 @@ export function MinutaGerarBaixarButton({
     }
     if (destino === "whatsapp") {
       await entregarMinutaWhatsapp(opcoes ?? opcoesMinutaDownload);
-    } else {
-      await solicitarDownload(formatoEscolhido, opcoes ?? opcoesMinutaDownload);
+    } else if (destino === "clicksign") {
+      return await enviarMinutaClicksign(opcoes ?? opcoesMinutaDownload);
     }
+    await solicitarDownload(formatoEscolhido, opcoes ?? opcoesMinutaDownload);
     return true;
+  }
+
+  async function enviarMinutaClicksign(opcoes?: {
+    primeiroVencimento?: string;
+    vencimentoBoletoHonorarios?: string;
+  }): Promise<boolean> {
+    if (clicksignEmAndamentoRef.current || enviandoClicksign || disabled) return false;
+    clicksignEmAndamentoRef.current = true;
+    setEnviandoClicksign(true);
+    const toastId = toast({
+      variant: "info",
+      title: "Termo",
+      description: "Gerando o PDF da minuta (mesmo fluxo do Baixar minuta)…",
+      loading: true,
+      duration: 0,
+    });
+
+    const controller = new AbortController();
+    const timeoutClicksign = window.setTimeout(() => controller.abort(), TIMEOUT_MS_POST_ASSINATURA_CLICKSIGN);
+    try {
+      const jaTemLinksClicksign =
+        Boolean(assinaturaClicksign?.linkDevedor?.trim()) &&
+        Boolean(assinaturaClicksign?.linkEscritorio?.trim());
+      if (!jaTemLinksClicksign) {
+        const { aviso: avisoPdfMinuta } = await obterArquivoMinuta("pdf", opcoes);
+        updateToast(toastId, {
+          title: "Clicksign",
+          description: avisoPdfMinuta || "PDF pronto. Criando envelope na Clicksign…",
+        });
+      } else {
+        updateToast(toastId, {
+          title: "Clicksign",
+          description: "Consultando links de assinatura…",
+        });
+      }
+
+      const res = await fetch(API_ASSINATURA_CLICKSIGN(propostaId), {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(opcoes ?? opcoesMinutaDownload),
+        signal: controller.signal,
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        code?: string;
+        assinatura?: AssinaturaClicksignUi;
+      };
+      if (!res.ok) throw new Error(data.error ?? "Não foi possível enviar à Clicksign.");
+      if (!data.assinatura) throw new Error("Resposta incompleta da Clicksign.");
+      setAssinaturaClicksign(data.assinatura);
+      dismiss(toastId);
+      toast({
+        variant: "success",
+        title: "Clicksign",
+        description: data.assinatura.reutilizado
+          ? "Links de assinatura já existentes para este termo."
+          : "Link gerado. Use WhatsApp ou Copiar para enviar ao condômino manualmente.",
+      });
+      return true;
+    } catch (error) {
+      dismiss(toastId);
+      const abortado = error instanceof DOMException && error.name === "AbortError";
+      toast({
+        variant: "error",
+        title: "Clicksign",
+        description: abortado
+          ? "Passou de 4 minutos sem resposta. Aguarde ~1 minuto (limite da Clicksign) e tente gerar o link uma vez."
+          : error instanceof Error
+            ? error.message
+            : "Não foi possível enviar à Clicksign.",
+      });
+      return false;
+    } finally {
+      clearTimeout(timeoutClicksign);
+      clicksignEmAndamentoRef.current = false;
+      setEnviandoClicksign(false);
+    }
+  }
+
+  async function solicitarEnvioClicksign() {
+    if (clicksignEmAndamentoRef.current || enviandoClicksign || gerando || disabled || !clicksignConectada) {
+      return;
+    }
+    setDestinoAposComplemento("clicksign");
+    setFormatoPendente("pdf");
+    await gerarTermoComPendencias("pdf", "clicksign");
   }
 
   async function gerarEBaixar(formatoEscolhido: FormatoTermo) {
@@ -620,37 +759,44 @@ export function MinutaGerarBaixarButton({
     setExigirContatoWhatsapp(false);
     void refetchReferencias();
     setOpcoesMinutaDownload(opcoes);
-    setGerando(true);
-    const toastId = toast({
-      variant: "info",
-      title: "Gerando termo",
-      description: "Preenchendo o termo no Google Docs…",
-      loading: true,
-      duration: 0,
-    });
+    const destinoClicksign = destinoAposComplemento === "clicksign";
+    if (!destinoClicksign) setGerando(true);
+    const toastId = destinoClicksign
+      ? ""
+      : toast({
+          variant: "info",
+          title: "Gerando termo",
+          description: "Preenchendo o termo no Google Docs…",
+          loading: true,
+          duration: 0,
+        });
     try {
       if (destinoAposComplemento === "whatsapp") {
         await entregarMinutaWhatsapp(opcoes, contextoAtualizado?.contato ?? undefined);
+        dismiss(toastId);
+      } else if (destinoClicksign) {
+        await enviarMinutaClicksign(opcoes);
       } else {
         await solicitarDownload(formato, opcoes);
+        dismiss(toastId);
       }
-      dismiss(toastId);
     } catch (error) {
-      dismiss(toastId);
+      if (toastId) dismiss(toastId);
       toast({
         variant: "error",
         title: "Termo",
         description: error instanceof Error ? error.message : "Não foi possível gerar o termo.",
       });
     } finally {
-      setGerando(false);
+      if (!destinoClicksign) setGerando(false);
       setFormatoPendente(null);
       setDestinoAposComplemento("download");
     }
   }
 
   const temCache = Boolean(documentId);
-  const rotuloBaixar = gerando ? "Gerando…" : temCache ? "Baixar minuta" : "Gerar minuta";
+  const rotuloBaixar =
+    gerando && !enviandoClicksign ? "Gerando…" : temCache ? "Baixar minuta" : "Gerar minuta";
   const exibirAvisoPendenciasMinuta =
     contagemPendenciasMinuta != null && contagemPendenciasMinuta > 0;
 
@@ -686,7 +832,7 @@ export function MinutaGerarBaixarButton({
         type="button"
         size="sm"
         variant="outline"
-        disabled={disabled || gerando}
+        disabled={disabled || gerando || enviandoClicksign}
         aria-haspopup="menu"
         aria-expanded={menuAberto}
         aria-controls={menuAberto ? menuId : undefined}
@@ -704,6 +850,21 @@ export function MinutaGerarBaixarButton({
         <Download className="size-4" aria-hidden />
         {rotuloBaixar}
         <ChevronDown className="size-4" aria-hidden />
+      </Button>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        disabled={disabled || gerando || enviandoClicksign || !clicksignConectada}
+        title={
+          clicksignConectada
+            ? "Gera o PDF da minuta (demorado) e depois cria o envelope na Clicksign (rápido). Com PDF em cache, só a Clicksign roda de novo."
+            : "Configure a Clicksign em Minutas → Configurar assinatura"
+        }
+        onClick={() => void solicitarEnvioClicksign()}
+      >
+        <Icon icon={Link2} size="sm" aria-hidden />
+        {enviandoClicksign ? "Clicksign…" : "Gerar link Clicksign"}
       </Button>
       {EXIBIR_ENVIO_MINUTA_WHATSAPP ? (
         <>
@@ -762,6 +923,84 @@ export function MinutaGerarBaixarButton({
           )
         : null}
       </div>
+      {assinaturaClicksign ? (
+        <div className="mt-xs flex flex-col gap-sm">
+          <p className="text-label-sm font-semibold text-on-surface">Links de assinatura (Clicksign)</p>
+          {(
+            [
+              { rotulo: "Condômino (devedor)", url: assinaturaClicksign.linkDevedor, wa: true },
+              { rotulo: "Escritório", url: assinaturaClicksign.linkEscritorio, wa: false },
+            ] as const
+          ).map((item) => {
+            const mensagemWhatsapp =
+              item.wa
+                ? mensagemLinkAssinaturaClicksignWhatsApp({
+                    nomeTitular: contatoUnidade.nome,
+                    condominio: condominioRotulo,
+                    unidade: unidadeRotulo,
+                    linkAssinatura: item.url,
+                  })
+                : "";
+            const linkWa =
+              item.wa
+                ? hrefWhatsAppEnviarTexto(
+                    digitosTelefone(telefoneWhatsapp).length >= 10 ? telefoneWhatsapp : undefined,
+                    mensagemWhatsapp,
+                  )
+                : null;
+            return (
+              <div
+                key={item.rotulo}
+                className="flex min-w-0 flex-wrap items-center justify-between gap-sm rounded-md border border-border-subtle bg-surface-card px-md py-sm shadow-card"
+              >
+                <div className="flex min-w-0 items-center gap-md">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary-container/10 text-primary-container">
+                    <Icon icon={FileText} size="sm" aria-hidden />
+                  </span>
+                  <span className="text-body-sm font-semibold text-on-surface">{item.rotulo}</span>
+                </div>
+                <div className="flex shrink-0 flex-wrap items-center justify-end gap-xs">
+                  {linkWa ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="h-8 gap-xs rounded-full border border-[#25D366]/25 bg-[#25D366]/10 px-md text-body-sm font-medium text-[#1a7a4c] hover:bg-[#25D366]/15"
+                      title={
+                        digitosTelefone(telefoneWhatsapp).length >= 10
+                          ? "Abrir conversa com o número do responsável"
+                          : "Abrir o WhatsApp para você escolher o contato"
+                      }
+                      onClick={() => window.open(linkWa, "_blank", "noopener,noreferrer")}
+                    >
+                      <Icon icon={WhatsAppIcon} size="sm" className="text-[#25D366]" aria-hidden />
+                      Enviar para o condômino
+                    </Button>
+                  ) : null}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="surface"
+                    className="h-8 gap-xs rounded-full px-md"
+                    onClick={() =>
+                      void copiarTexto(item.url).then((ok) =>
+                        toast({
+                          variant: ok ? "success" : "error",
+                          title: "Copiar link",
+                          description: ok ? "Link copiado." : "Não foi possível copiar.",
+                        }),
+                      )
+                    }
+                  >
+                    <Copy className="size-3.5 shrink-0" aria-hidden />
+                    Copiar
+                  </Button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
     </div>
   );
 }

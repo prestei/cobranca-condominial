@@ -11,7 +11,7 @@ import { respostaErroInternoApi } from "@/server/lib/resposta-erro-api";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
-/** Gera o termo no servidor e devolve DOCX/PDF como attachment. */
+/** Gera o termo no servidor e devolve DOCX/PDF como attachment (somente download no navegador). */
 export const maxDuration = 300;
 
 export async function GET(request: Request, context: RouteContext) {

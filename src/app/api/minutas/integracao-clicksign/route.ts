@@ -5,7 +5,7 @@ import {
   obterStatusIntegracaoClicksign,
   removerIntegracaoClicksign,
   salvarIntegracaoClicksign,
-} from "@/lib/minutas/integracao-clicksign";
+} from "@/lib/integracao-clicksign/servico";
 
 export async function GET() {
   const session = await requireSession();
@@ -41,12 +41,18 @@ export async function PUT(request: Request) {
   const record = body && typeof body === "object" ? (body as Record<string, unknown>) : null;
   const accessToken = typeof record?.accessToken === "string" ? record.accessToken : undefined;
   const validar = record?.validar !== false;
+  const signatarioEscritorioNome =
+    typeof record?.signatarioEscritorioNome === "string" ? record.signatarioEscritorioNome : undefined;
+  const signatarioEscritorioEmail =
+    typeof record?.signatarioEscritorioEmail === "string" ? record.signatarioEscritorioEmail : undefined;
 
   try {
     const integracao = await salvarIntegracaoClicksign(session.userId, {
       ambiente: "producao",
       accessToken,
       validar,
+      signatarioEscritorioNome,
+      signatarioEscritorioEmail,
     });
     return Response.json({ integracao });
   } catch (error) {

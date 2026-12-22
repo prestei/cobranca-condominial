@@ -44,6 +44,13 @@ function propostaBase(partial: Partial<PropostaNegociacao>): PropostaNegociacao 
     homologatedById: null,
     minutaGoogleDocumentId: "",
     minutaGoogleDocumentEm: "",
+    minutaClicksignEnvelopeId: "",
+    minutaClicksignDocumentoId: "",
+    minutaClicksignSignerDevedorId: "",
+    minutaClicksignSignerEscritorioId: "",
+    minutaClicksignLinkDevedor: "",
+    minutaClicksignLinkEscritorio: "",
+    minutaClicksignEnviadoEm: "",
     ...partial,
   };
 }

@@ -2,7 +2,6 @@ import {
   condominioAtivo,
   debitoEmAbertoOperacional,
   hojeIso,
-  nomeUnidade,
   unidadeNaFilaCobrancaAtiva,
   type Cadastros,
   type Condominio,
@@ -17,6 +16,7 @@ import {
 import { contatoResponsavelDaUnidade, numeroWhatsAppPreferido } from "@/shared/lib/contato-responsavel";
 import { digitosTelefone } from "@/lib/telefone";
 import { montarVariaveisDisparo } from "@/lib/integracao-whatsapp/montar-variaveis";
+import { rotuloUnidadeVariavelDisparoWhatsapp } from "@/shared/lib/disparo-whatsapp-rotulo-unidade";
 
 const STATUS_ELEGIVEL: DelinquencyTrackingStatus[] = ["term_reached", "term_exceeded"];
 
@@ -77,14 +77,14 @@ export function listarCandidatosDisparoWhatsapp(
       idempotencyKey: chaveIdempotenciaDisparoWhatsapp(unidade.id, debito.id, trackingDays),
       titularName: contato.nome.trim(),
       condominiumName: condominio.nome.trim(),
-      unitLabel: nomeUnidade(unidade.id, cadastros),
+      unitLabel: rotuloUnidadeVariavelDisparoWhatsapp(cadastros, unidade.id),
       elapsedDays: tracking.elapsedDays,
       debtReference: debito.referencia?.trim() ?? "",
       trackingDays,
       templateVariables: montarVariaveisDisparo({
         nomeTitular: contato.nome,
         nomeCondominio: condominio.nome,
-        rotuloUnidade: nomeUnidade(unidade.id, cadastros),
+        rotuloUnidade: rotuloUnidadeVariavelDisparoWhatsapp(cadastros, unidade.id),
         diasAtraso: tracking.elapsedDays,
         referenciaDebito: debito.referencia?.trim() ?? "",
         descricaoDebito: debito.descricao?.trim() ?? "",

@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
+import PizZip from "pizzip";
+
 import {
   achatarAlternateContentWordXml,
+  caminhosMidiaCabecalhoNoZip,
   colapsarEspacoParagrafoUnicoAnexoINoXml,
   colapsarIdentificacaoAdvogadoRepetidaNoXml,
   preprocessarXmlModeloLegadoMinuta,
@@ -59,6 +62,21 @@ describe("sanitização DOCX para PDF", () => {
     const out = sanitizarXmlWordParaPdf(xml);
     assert.equal(out.includes("w:del"), false);
     assert.equal(out.includes("R$\u2060"), true);
+  });
+});
+
+describe("caminhosMidiaCabecalhoNoZip", () => {
+  test("resolve PNG do timbrado via r:embed no header", () => {
+    const zip = new PizZip();
+    zip.file(
+      "word/header1.xml",
+      '<w:hdr><w:p><w:r><w:drawing><a:blip r:embed="rId1"/></w:drawing></w:r></w:p></w:hdr>',
+    );
+    zip.file(
+      "word/_rels/header1.xml.rels",
+      '<Relationships><Relationship Id="rId1" Type="image" Target="../media/image1.png"/></Relationships>',
+    );
+    assert.deepEqual(caminhosMidiaCabecalhoNoZip(zip), ["word/media/image1.png"]);
   });
 });
 

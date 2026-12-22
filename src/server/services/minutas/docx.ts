@@ -1115,15 +1115,67 @@ function reaplicarNormalizacaoMoedaDocx(docx: ArrayBuffer): ArrayBuffer {
   return zip.generate({ type: "arraybuffer", compression: "DEFLATE" });
 }
 
+function relsCaminhoParaParteWord(parteXmlPath: string): string {
+  const base = parteXmlPath.replace(/^word\//, "");
+  return `word/_rels/${base}.rels`;
+}
+
+function targetMidiaDeRels(relsXml: string, rId: string): string | null {
+  const re = new RegExp(`<Relationship\\b[^>]*\\bId="${rId}"[^>]*\\bTarget="([^"]+)"`, "i");
+  const alvo = relsXml.match(re)?.[1];
+  if (!alvo) return null;
+  const relativo = alvo.replace(/^\.\.\//, "");
+  return relativo.startsWith("word/") ? relativo : `word/${relativo}`;
+}
+
+/** Imagens embutidas nos cabeçalhos (logos do timbrado). */
+export function caminhosMidiaCabecalhoNoZip(zip: PizZip): string[] {
+  const caminhos = new Set<string>();
+  const arquivos = zip.files as Record<string, unknown>;
+  for (const nome of Object.keys(arquivos)) {
+    if (!/^word\/header\d+\.xml$/i.test(nome)) continue;
+    const hdr = zip.file(nome)?.asText() ?? "";
+    const rels = zip.file(relsCaminhoParaParteWord(nome))?.asText() ?? "";
+    for (const attr of hdr.match(/r:embed="(rId\d+)"/g) ?? []) {
+      const rId = attr.match(/rId\d+/)?.[0];
+      if (!rId) continue;
+      const caminho = targetMidiaDeRels(rels, rId);
+      if (caminho?.startsWith("word/media/")) caminhos.add(caminho);
+    }
+  }
+  return [...caminhos];
+}
+
+async function achatarTransparenciaPngEmBranco(bytes: Buffer): Promise<Buffer | null> {
+  if (bytes.length < 8 || bytes[0] !== 0x89) return null;
+  try {
+    const sharp = (await import("sharp")).default;
+    const meta = await sharp(bytes).metadata();
+    if (meta.hasAlpha !== true) return null;
+    return sharp(bytes).flatten({ background: { r: 255, g: 255, b: 255 } }).png().toBuffer();
+  } catch {
+    return null;
+  }
+}
+
 /** Ajustes só na cópia enviada ao conversor de PDF (o DOCX baixado permanece sem U+2060). */
-export function prepararDocxParaConversaoPdf(docx: ArrayBuffer): ArrayBuffer {
+export async function prepararDocxParaConversaoPdf(docx: ArrayBuffer): Promise<ArrayBuffer> {
   const zip = new PizZip(Buffer.from(docx));
   for (const nome of listarPartesWordXmlNoZip(zip.files as Record<string, unknown>)) {
     const entry = zip.file(nome);
     if (!entry) continue;
-    const xml = entry.asText();
-    const preparado = sanitizarXmlWordParaPdf(xml);
-    if (preparado !== xml) zip.file(nome, preparado);
+    let preparado = sanitizarXmlWordParaPdf(entry.asText());
+    if (/^word\/header\d*\.xml$/i.test(nome)) {
+      preparado = normalizarCabecalhoDuplaLinhaMinutaXml(preparado);
+    }
+    if (preparado !== entry.asText()) zip.file(nome, preparado);
+  }
+  for (const midia of caminhosMidiaCabecalhoNoZip(zip)) {
+    const entry = zip.file(midia);
+    if (!entry) continue;
+    const original = Buffer.from(entry.asBinary(), "binary");
+    const achatado = await achatarTransparenciaPngEmBranco(original);
+    if (achatado) zip.file(midia, achatado);
   }
   return zip.generate({ type: "arraybuffer", compression: "DEFLATE" });
 }
@@ -1164,7 +1216,7 @@ export async function gerarMinutaArquivoLocal(input: {
     lancarErroPdfMinutaUsuario("gerarMinutaArquivoLocal: exportarPdf não configurado para formato PDF.");
   }
   const nomePdf = input.nomeArquivo.replace(/\.docx$/i, ".pdf");
-  const pdf = await input.exportarPdf(prepararDocxParaConversaoPdf(docx));
+  const pdf = await input.exportarPdf(await prepararDocxParaConversaoPdf(docx));
   return {
     bytes: pdf,
     nomeArquivo: nomePdf,

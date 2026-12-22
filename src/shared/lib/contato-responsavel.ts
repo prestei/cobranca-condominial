@@ -135,3 +135,27 @@ export function mensagemMinutaWhatsApp(params: {
     : "Olá!";
   return `${saudacao} Segue em anexo o termo de acordo referente à unidade ${params.unidade} do ${params.condominio}. Qualquer dúvida, estamos à disposição.`;
 }
+
+export function mensagemLinkAssinaturaClicksignWhatsApp(params: {
+  nomeTitular: string;
+  condominio: string;
+  unidade: string;
+  linkAssinatura: string;
+}) {
+  const saudacao = params.nomeTitular
+    ? `Olá, ${params.nomeTitular.split(" ")[0]}!`
+    : "Olá!";
+  const link = params.linkAssinatura.trim();
+  return `${saudacao} Para assinar o termo de acordo da unidade ${params.unidade} do ${params.condominio}, use o link abaixo:\n\n${link}\n\nQualquer dúvida, estamos à disposição.`;
+}
+
+/** Abre o WhatsApp com a mensagem; com telefone vai direto ao contato, senão o usuário escolhe o destinatário. */
+export function hrefWhatsAppEnviarTexto(whatsappOuTelefone: string | undefined, mensagem: string) {
+  const texto = preservarQuebrasLinhaMensagemWhatsapp(mensagem).trim();
+  if (!texto) return null;
+  const internacional = whatsappOuTelefone ? digitosInternacionaisBr(whatsappOuTelefone) : "";
+  const query = textoParaQueryWhatsApp(texto);
+  if (!query) return null;
+  if (internacional) return `https://wa.me/${internacional}?text=${query}`;
+  return `https://wa.me/?text=${query}`;
+}

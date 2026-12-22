@@ -54,6 +54,7 @@ import {
   SheetClose,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetFooterForm,
   SheetForm,
   SheetHelpText,
@@ -84,8 +85,9 @@ import {
   type TableSortDirection,
 } from "@/components/ui/table";
 import { inadimplenciaDebitoRowClassName } from "@/components/ui/list-group-accordion";
-import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { UnidadeDetalheSheet } from "@/components/unidades/unidade-detalhe-sheet";
+import { UnidadeVinculosEditor } from "@/components/unidades/unidade-vinculos-editor";
 import {
   agruparUnidadesPorCondominio,
   UnidadesPorCondominioLista,
@@ -126,6 +128,7 @@ import { useCadastros, useCadastrosStatus } from "@/context/cadastros-context";
 import { usePermissao } from "@/hooks/use-permissao";
 import { useDebitosIncrementais } from "@/hooks/use-debitos-incrementais";
 import { exportarCsv, exportarExcel, exportarPdf } from "@/lib/exportar";
+import { sanitizarCpfCnpjResponsavelParaPersistencia } from "@/shared/lib/cpf-cnpj-responsavel";
 
 type SortKey =
   | "identificacao"
@@ -138,6 +141,7 @@ type SortKey =
   | "situacao"
   | "debito";
 type VisaoListagem = "geral" | "condominio";
+type EditarUnidadeAba = "unidade" | "responsaveis";
 const etapasCadastroUnidade = ["Unidade", "Responsável"] as const;
 
 const unidadesMobileDataBarClassName =
@@ -153,8 +157,6 @@ const formularioVazio = {
 };
 
 const responsavelFormVazio = {
-  modo: "novo" as "novo" | "existente",
-  responsavelId: "",
   nome: "",
   cpfCnpj: "",
   tipoPessoa: "Fisica",
@@ -169,9 +171,7 @@ const responsavelFormVazio = {
 type SituacaoCobrancaForm = (typeof situacoesUnidade)[number];
 
 type ErrosUnidade = Partial<Record<"condominioId" | "identificacao" | "tipo" | "status" | "situacao", string>>;
-type ErrosResponsavel = Partial<
-  Record<"responsavelId" | "nome" | "cpfCnpj" | "tipoVinculo" | "email", string>
->;
+type ErrosResponsavel = Partial<Record<"nome" | "cpfCnpj" | "tipoVinculo" | "email", string>>;
 
 const badgeStatus: Record<string, "success" | "error"> = { Ativa: "success", Inativa: "error" };
 
@@ -227,6 +227,7 @@ function UnidadesPage() {
   const [errors, setErrors] = useState<ErrosUnidade>({});
   const [errorsResponsavel, setErrorsResponsavel] = useState<ErrosResponsavel>({});
   const [detalheVersao, setDetalheVersao] = useState(0);
+  const [editAba, setEditAba] = useState<EditarUnidadeAba>("unidade");
 
   async function recarregarUnidadesDoServidor() {
     await refetchReferencias();
@@ -489,6 +490,7 @@ function UnidadesPage() {
 
   function openCreate() {
     setEditingId(null);
+    setEditAba("unidade");
     setStep(0);
     setForm(formularioVazio);
     setBaseline(formularioVazio);
@@ -510,6 +512,7 @@ function UnidadesPage() {
       situacao: situacaoCobrancaUnidade(atual) as SituacaoCobrancaForm,
     };
     setEditingId(item.id);
+    setEditAba("unidade");
     setStep(0);
     setForm(preenchido);
     setBaseline(preenchido);
@@ -539,6 +542,7 @@ function UnidadesPage() {
   function confirmLeave() {
     setLeaveConfirmOpen(false);
     setStep(0);
+    setEditAba("unidade");
     setSheetOpen(false);
   }
 
@@ -567,7 +571,6 @@ function UnidadesPage() {
   }
 
   function responsavelPreenchido() {
-    if (responsavelForm.modo === "existente") return Boolean(responsavelForm.responsavelId);
     return Boolean(responsavelForm.nome.trim() || responsavelForm.cpfCnpj.trim());
   }
 
@@ -575,32 +578,19 @@ function UnidadesPage() {
     const nextErrors: ErrosResponsavel = {};
     if (!responsavelPreenchido()) return { nextErrors, pular: true as const };
 
-    if (responsavelForm.modo === "existente") {
-      if (!responsavelForm.responsavelId) nextErrors.responsavelId = "Selecione o responsável.";
-    } else {
-      if (!responsavelForm.nome.trim()) nextErrors.nome = "Informe o nome.";
-      if (!responsavelForm.cpfCnpj.trim()) nextErrors.cpfCnpj = "Informe o CPF ou CNPJ.";
-    }
+    if (!responsavelForm.nome.trim()) nextErrors.nome = "Informe o nome.";
     if (!responsavelForm.tipoVinculo) nextErrors.tipoVinculo = "Selecione o tipo de vínculo.";
     return { nextErrors, pular: false as const };
   }
 
   function montarPayloadVinculo() {
-    if (responsavelForm.modo === "existente") {
-      return {
-        responsavelId: Number(responsavelForm.responsavelId),
-        tipoVinculo: responsavelForm.tipoVinculo,
-        principal: responsavelForm.principal,
-        observacoes: responsavelForm.observacoes.trim(),
-      };
-    }
     return {
       tipoVinculo: responsavelForm.tipoVinculo,
       principal: responsavelForm.principal,
       observacoes: responsavelForm.observacoes.trim(),
       responsavel: {
         nome: responsavelForm.nome.trim(),
-        cpfCnpj: responsavelForm.cpfCnpj.trim(),
+        cpfCnpj: sanitizarCpfCnpjResponsavelParaPersistencia(responsavelForm.cpfCnpj),
         tipoPessoa: responsavelForm.tipoPessoa,
         telefone: digitosTelefone(responsavelForm.telefone),
         whatsapp: digitosTelefone(responsavelForm.whatsapp),
@@ -671,24 +661,28 @@ function UnidadesPage() {
     }
     return {
       nome: responsavel.nome,
-      telefone: mascararTelefone(responsavel.telefone),
-      email: mascararEmail(responsavel.email),
+      telefone: responsavel.telefone.trim() ? mascararTelefone(responsavel.telefone) : "",
+      email: responsavel.email.trim() ? mascararEmail(responsavel.email) : "",
     };
   }
 
   function celulaResponsavel(item: Unidade) {
     const contato = contatoResponsavel(item.id);
     if (!contato) return <span className="text-on-surface-variant">—</span>;
+    const telefone = contato.telefone.trim();
+    if (!telefone) {
+      return (
+        <div className="flex min-h-[2.75rem] min-w-0 items-center text-left">
+          <span className="truncate text-on-surface">{contato.nome}</span>
+        </div>
+      );
+    }
     return (
       <div className="min-w-0 text-left">
         <span className="block truncate text-on-surface">{contato.nome}</span>
-        {contato.telefone ? (
-          <span className="mt-0.5 block truncate text-body-sm text-on-surface-variant" title={contato.telefone}>
-            {contato.telefone}
-          </span>
-        ) : (
-          <span className="mt-0.5 block text-body-sm text-on-surface-variant">—</span>
-        )}
+        <span className="mt-0.5 block truncate text-body-sm text-on-surface-variant" title={telefone}>
+          {telefone}
+        </span>
       </div>
     );
   }
@@ -850,6 +844,8 @@ function UnidadesPage() {
   async function handleSave(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
+    if (editingId !== null && editAba === "responsaveis") return;
+
     const { nextErrors: errosUnidade, identificacao, situacao } = validarEtapaUnidade();
 
     if (editingId === null && step === 0) {
@@ -921,11 +917,11 @@ function UnidadesPage() {
           } else if (vinculoBody.vinculo) {
             const respId = vinculoBody.vinculo.responsavelId;
             let responsavel = cadastros.responsaveis.find((item) => item.id === respId);
-            if (!responsavel && responsavelForm.modo === "novo") {
+            if (!responsavel) {
               responsavel = {
                 id: respId,
                 nome: responsavelForm.nome.trim(),
-                cpfCnpj: responsavelForm.cpfCnpj.trim(),
+                cpfCnpj: sanitizarCpfCnpjResponsavelParaPersistencia(responsavelForm.cpfCnpj),
                 tipoPessoa: responsavelForm.tipoPessoa,
                 telefone: digitosTelefone(responsavelForm.telefone),
                 whatsapp: digitosTelefone(responsavelForm.whatsapp),
@@ -1434,7 +1430,7 @@ function UnidadesPage() {
                   <SheetDescription id={`${formId}-desc`}>
                     {editingId === null
                       ? "Cadastro em duas etapas: unidade e responsável."
-                      : "Unidade de um condomínio da carteira."}
+                      : "Dados da unidade e vínculos com condôminos e responsáveis financeiros."}
                   </SheetDescription>
                 </SheetHeaderText>
               </SheetHeaderLead>
@@ -1442,7 +1438,127 @@ function UnidadesPage() {
             </SheetHeader>
             <SheetBody>
               {editingId === null ? <FormSteps steps={etapasCadastroUnidade} current={step} /> : null}
-              {editingId !== null || step === 0 ? (
+              {editingId !== null ? (
+                <Tabs
+                  value={editAba}
+                  onValueChange={(value) => setEditAba(value as EditarUnidadeAba)}
+                  className="flex flex-col gap-md"
+                >
+                  <TabsList className="shrink-0">
+                    <TabsTrigger value="unidade">Unidade</TabsTrigger>
+                    <TabsTrigger value="responsaveis">Responsáveis</TabsTrigger>
+                  </TabsList>
+                  <TabsContent value="unidade" className="flex flex-col gap-md !bg-transparent !p-0">
+              <FormField label="Condomínio" htmlFor={`${formId}-condominio`} required error={errors.condominioId}>
+                <Select
+                  id={`${formId}-condominio`}
+                  icon={Building2}
+                  value={form.condominioId}
+                  invalid={Boolean(errors.condominioId)}
+                  onChange={(event) => setForm((current) => ({ ...current, condominioId: event.target.value }))}
+                >
+                  <option value="">Selecione</option>
+                  {condominiosVisiveis.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.nome}
+                    </option>
+                  ))}
+                </Select>
+              </FormField>
+              <div className="grid grid-cols-2 gap-md">
+                <FormField label="Identificação" htmlFor={`${formId}-identificacao`} required error={errors.identificacao}>
+                  <Input
+                    id={`${formId}-identificacao`}
+                    icon={Hash}
+                    value={form.identificacao}
+                    invalid={Boolean(errors.identificacao)}
+                    onChange={(event) => setForm((current) => ({ ...current, identificacao: event.target.value }))}
+                  />
+                </FormField>
+                <FormField label="Bloco" htmlFor={`${formId}-bloco`}>
+                  <Input
+                    id={`${formId}-bloco`}
+                    icon={Layers}
+                    value={form.bloco}
+                    onChange={(event) => setForm((current) => ({ ...current, bloco: event.target.value }))}
+                  />
+                </FormField>
+              </div>
+              <div className="grid grid-cols-2 gap-md">
+                <FormField label="Tipo" htmlFor={`${formId}-tipo`} required error={errors.tipo}>
+                  <Select
+                    id={`${formId}-tipo`}
+                    icon={LayoutGrid}
+                    value={form.tipo}
+                    invalid={Boolean(errors.tipo)}
+                    onChange={(event) => setForm((current) => ({ ...current, tipo: event.target.value }))}
+                  >
+                    <option value="">Selecione</option>
+                    {tiposUnidade.map((item) => (
+                      <option key={item} value={item}>
+                        {item}
+                      </option>
+                    ))}
+                  </Select>
+                </FormField>
+                <FormField label="Situação cadastral" htmlFor={`${formId}-status`} required error={errors.status}>
+                  <Select
+                    id={`${formId}-status`}
+                    icon={Flag}
+                    value={form.status}
+                    invalid={Boolean(errors.status)}
+                    onChange={(event) => setForm((current) => ({ ...current, status: event.target.value }))}
+                  >
+                    {statusUnidade.map((item) => (
+                      <option key={item} value={item}>
+                        {item}
+                      </option>
+                    ))}
+                  </Select>
+                </FormField>
+              </div>
+              <FormField label="Situação de cobrança" htmlFor={`${formId}-situacao`} error={errors.situacao}>
+                <Select
+                  id={`${formId}-situacao`}
+                  icon={Flag}
+                  value={form.situacao}
+                  invalid={Boolean(errors.situacao)}
+                  onChange={(event) =>
+                    setForm((current) => ({
+                      ...current,
+                      situacao: event.target.value as SituacaoCobrancaForm,
+                    }))
+                  }
+                >
+                  {situacoesUnidade.map((item) => (
+                    <option key={item} value={item}>
+                      {item}
+                    </option>
+                  ))}
+                </Select>
+                <SheetHelpText>
+                  Sem cobrança: fora da fila. Em cobrança, em acordo, notificada e ajuizada: operação ativa. A prescrição
+                  jurídica é classificada em cada inadimplência, na tela Débitos.
+                </SheetHelpText>
+              </FormField>
+                  </TabsContent>
+                  <TabsContent value="responsaveis" className="flex flex-col gap-md !bg-transparent !p-0">
+                    {pode("unidades", "editar") ? (
+                      <UnidadeVinculosEditor
+                        unidadeId={editingId}
+                        vinculos={cadastros.vinculos}
+                        responsaveis={cadastros.responsaveis}
+                        onMutacao={() => recarregarUnidadesDoServidor()}
+                        formularioVinculo="inline"
+                        variant="plain"
+                        idPrefix={`${formId}-edit-vinculos`}
+                      />
+                    ) : (
+                      <p className="text-body-sm text-on-surface-variant">Sem permissão para editar responsáveis.</p>
+                    )}
+                  </TabsContent>
+                </Tabs>
+              ) : step === 0 ? (
                 <>
               <FormField label="Condomínio" htmlFor={`${formId}-condominio`} required error={errors.condominioId}>
                 <Select
@@ -1540,47 +1656,10 @@ function UnidadesPage() {
               ) : (
                 <>
                   <SheetHelpText>
-                    Proprietário, inquilino ou responsável financeiro. Deixe em branco para cadastrar só a unidade e
-                    vincular depois em Consultar.
+                    Condômino ou responsável financeiro desta unidade. Deixe em branco para cadastrar só a unidade e
+                    completar depois em Editar → Responsáveis.
                   </SheetHelpText>
-                  <FormField label="Origem" htmlFor={`${formId}-modo-resp`}>
-                    <Select
-                      id={`${formId}-modo-resp`}
-                      icon={UserRound}
-                      value={responsavelForm.modo}
-                      onChange={(event) =>
-                        setResponsavelForm((current) => ({
-                          ...current,
-                          modo: event.target.value as "novo" | "existente",
-                        }))
-                      }
-                    >
-                      <option value="novo">Cadastrar novo responsável</option>
-                      <option value="existente">Usar responsável já cadastrado</option>
-                    </Select>
-                  </FormField>
-                  {responsavelForm.modo === "existente" ? (
-                    <FormField label="Responsável" htmlFor={`${formId}-resp`} error={errorsResponsavel.responsavelId}>
-                      <Select
-                        id={`${formId}-resp`}
-                        icon={UserRound}
-                        value={responsavelForm.responsavelId}
-                        invalid={Boolean(errorsResponsavel.responsavelId)}
-                        onChange={(event) =>
-                          setResponsavelForm((current) => ({ ...current, responsavelId: event.target.value }))
-                        }
-                      >
-                        <option value="">Selecione</option>
-                        {cadastros.responsaveis.map((item) => (
-                          <option key={item.id} value={item.id}>
-                            {item.nome}
-                          </option>
-                        ))}
-                      </Select>
-                    </FormField>
-                  ) : (
-                    <>
-                      <FormField label="Nome" htmlFor={`${formId}-nome-resp`} error={errorsResponsavel.nome}>
+                  <FormField label="Nome" htmlFor={`${formId}-nome-resp`} error={errorsResponsavel.nome}>
                         <Input
                           id={`${formId}-nome-resp`}
                           icon={UserRound}
@@ -1592,7 +1671,7 @@ function UnidadesPage() {
                         />
                       </FormField>
                       <div className="grid grid-cols-2 gap-md">
-                        <FormField label="CPF/CNPJ" htmlFor={`${formId}-cpf-resp`} error={errorsResponsavel.cpfCnpj}>
+                        <FormField label="CPF/CNPJ" htmlFor={`${formId}-cpf-resp`}>
                           <Input
                             id={`${formId}-cpf-resp`}
                             icon={CreditCard}
@@ -1665,38 +1744,38 @@ function UnidadesPage() {
                           }
                         />
                       </FormField>
-                    </>
-                  )}
-                  <FormField label="Vínculo" htmlFor={`${formId}-tipo-vinculo`} error={errorsResponsavel.tipoVinculo}>
-                    <Select
-                      id={`${formId}-tipo-vinculo`}
-                      icon={Link2}
-                      value={responsavelForm.tipoVinculo}
-                      invalid={Boolean(errorsResponsavel.tipoVinculo)}
-                      onChange={(event) =>
-                        setResponsavelForm((current) => ({ ...current, tipoVinculo: event.target.value }))
-                      }
-                    >
-                      {tiposVinculo.map((item) => (
-                        <option key={item} value={item}>
-                          {item}
-                        </option>
-                      ))}
-                    </Select>
-                  </FormField>
-                  <FormField label="Responsável financeiro principal" htmlFor={`${formId}-principal-resp`}>
-                    <Select
-                      id={`${formId}-principal-resp`}
-                      icon={Star}
-                      value={responsavelForm.principal ? "sim" : "nao"}
-                      onChange={(event) =>
-                        setResponsavelForm((current) => ({ ...current, principal: event.target.value === "sim" }))
-                      }
-                    >
-                      <option value="sim">Sim</option>
-                      <option value="nao">Não</option>
-                    </Select>
-                  </FormField>
+                  <div className="grid grid-cols-2 gap-md">
+                    <FormField label="Vínculo" htmlFor={`${formId}-tipo-vinculo`} error={errorsResponsavel.tipoVinculo}>
+                      <Select
+                        id={`${formId}-tipo-vinculo`}
+                        icon={Link2}
+                        value={responsavelForm.tipoVinculo}
+                        invalid={Boolean(errorsResponsavel.tipoVinculo)}
+                        onChange={(event) =>
+                          setResponsavelForm((current) => ({ ...current, tipoVinculo: event.target.value }))
+                        }
+                      >
+                        {tiposVinculo.map((item) => (
+                          <option key={item} value={item}>
+                            {item}
+                          </option>
+                        ))}
+                      </Select>
+                    </FormField>
+                    <FormField label="Responsável financeiro principal" htmlFor={`${formId}-principal-resp`}>
+                      <Select
+                        id={`${formId}-principal-resp`}
+                        icon={Star}
+                        value={responsavelForm.principal ? "sim" : "nao"}
+                        onChange={(event) =>
+                          setResponsavelForm((current) => ({ ...current, principal: event.target.value === "sim" }))
+                        }
+                      >
+                        <option value="sim">Sim</option>
+                        <option value="nao">Não</option>
+                      </Select>
+                    </FormField>
+                  </div>
                   <FormField label="Observações do vínculo" htmlFor={`${formId}-obs-vinculo`}>
                     <Input
                       id={`${formId}-obs-vinculo`}
@@ -1710,12 +1789,20 @@ function UnidadesPage() {
                 </>
               )}
             </SheetBody>
-            <SheetFooterForm
-              onClose={closeSheet}
-              saveDisabled={salvando}
-              onBack={editingId === null && step > 0 ? () => setStep(0) : undefined}
-              saveLabel={editingId === null && step === 0 ? "Continuar" : "Salvar"}
-            />
+            {editingId !== null && editAba === "responsaveis" ? (
+              <SheetFooter>
+                <Button type="button" variant="outline" className="gap-sm" onClick={closeSheet}>
+                  Fechar
+                </Button>
+              </SheetFooter>
+            ) : (
+              <SheetFooterForm
+                onClose={closeSheet}
+                saveDisabled={salvando}
+                onBack={editingId === null && step > 0 ? () => setStep(0) : undefined}
+                saveLabel={editingId === null && step === 0 ? "Continuar" : "Salvar"}
+              />
+            )}
           </SheetForm>
         </SheetContent>
       </Sheet>

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { Cadastros, PropostaNegociacao, Unidade } from "@/data/catalogo";
 import { emptyAgreementPipelineFields } from "@/shared/lib/agreement-pipeline";
+import { camposMinutaPropostaVazios } from "@/shared/lib/minuta-clicksign-campos-vazios";
 import { unidadeElegivelFilaAtendimento } from "@/shared/lib/fila-helpers";
 import { unidadeEmNegociacaoOperacionalFromUnidade } from "@/lib/debitos/settlement-rules";
 import { situacaoOperacionalFila } from "@/shared/lib/fila-helpers";
@@ -46,6 +47,7 @@ function proposta(parcial: Partial<PropostaNegociacao> = {}): PropostaNegociacao
     assuncaoJuridicaPorId: null,
     encaminhamentoJuridicoAssuncaoId: "",
     ...emptyAgreementPipelineFields(),
+    ...camposMinutaPropostaVazios(),
     ...parcial,
   };
 }

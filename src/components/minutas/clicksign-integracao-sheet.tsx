@@ -1,13 +1,12 @@
 "use client";
 
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
-import { ExternalLink, Link2, Link2Off, Loader2, Settings2 } from "lucide-react";
+import { ExternalLink, Link2, Loader2, Settings2 } from "lucide-react";
 import { CLICKSIGN_DOCS, PASSOS_CONFIGURACAO_CLICKSIGN, urlPainelContaClicksign } from "@/shared/constants/clicksign";
-import { FormField, PasswordInput } from "@/components/ui/input";
+import { FormField, Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import { Icon } from "@/components/ui/icon";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   Sheet,
   SheetBody,
@@ -54,9 +53,9 @@ export function ClicksignIntegracaoSheet({
   toastRef.current = toast;
 
   const [accessToken, setAccessToken] = useState("");
+  const [signatarioEscritorioNome, setSignatarioEscritorioNome] = useState("");
+  const [signatarioEscritorioEmail, setSignatarioEscritorioEmail] = useState("");
   const [salvando, setSalvando] = useState(false);
-  const [desconectando, setDesconectando] = useState(false);
-  const [confirmarDesconectar, setConfirmarDesconectar] = useState(false);
   const [erroSalvar, setErroSalvar] = useState<{ mensagem: string; code?: IntegracaoClicksignErroCodigo } | null>(
     null,
   );
@@ -64,8 +63,10 @@ export function ClicksignIntegracaoSheet({
   useEffect(() => {
     if (!open) return;
     setAccessToken("");
+    setSignatarioEscritorioNome(statusInicial?.signatarioEscritorioNome?.trim() ?? "");
+    setSignatarioEscritorioEmail("");
     setErroSalvar(null);
-  }, [open]);
+  }, [open, statusInicial?.signatarioEscritorioNome]);
 
   async function salvar(event: FormEvent) {
     event.preventDefault();
@@ -81,6 +82,8 @@ export function ClicksignIntegracaoSheet({
         body: JSON.stringify({
           ambiente: AMBIENTE_CLICKSIGN,
           accessToken: accessToken.trim() || undefined,
+          signatarioEscritorioNome: signatarioEscritorioNome.trim() || undefined,
+          signatarioEscritorioEmail: signatarioEscritorioEmail.trim() || undefined,
         }),
       });
       const data = (await res.json()) as {
@@ -111,44 +114,17 @@ export function ClicksignIntegracaoSheet({
     }
   }
 
-  async function desconectar() {
-    if (!podeEditar || desconectando) return;
-    setDesconectando(true);
-    try {
-      const res = await fetch(API, { method: "DELETE", credentials: "same-origin" });
-      const data = (await res.json()) as { error?: string; integracao?: IntegracaoClicksignStatus };
-      if (!res.ok) throw new Error(data.error ?? "Não foi possível desconectar.");
-      if (data.integracao) onStatusAlterado(data.integracao);
-      toastRef.current({
-        variant: "success",
-        title: "Clicksign",
-        description: "Integração removida deste escritório.",
-      });
-      setConfirmarDesconectar(false);
-      onOpenChange(false);
-    } catch (error) {
-      toastRef.current({
-        variant: "error",
-        title: "Clicksign",
-        description: error instanceof Error ? error.message : "Falha ao desconectar.",
-      });
-    } finally {
-      setDesconectando(false);
-    }
-  }
-
   const conectado = statusInicial?.conectado === true;
   const tokenHint =
     conectado && statusInicial?.tokenMascarado ?
       `Token atual: ${statusInicial.tokenMascarado}. Deixe em branco para manter.`
-    : "UUID gerado em Configurações → API (somente o token, sem Bearer).";
+    : "Cole o UUID gerado em Configurações → API (somente o token, sem Bearer).";
 
   const painelClicksign = urlPainelContaClicksign(AMBIENTE_CLICKSIGN);
   const faltaEmailApi = erroSalvar?.code === "clicksign_email_nao_configurado";
 
   return (
-    <>
-      <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet open={open} onOpenChange={onOpenChange}>
         <SheetContent>
           <SheetHeader>
             <SheetHeaderLead>
@@ -230,9 +206,17 @@ export function ClicksignIntegracaoSheet({
               : null}
 
               <FormField label="Access token" htmlFor={`${formId}-token`}>
-                <PasswordInput
+                <Input
                   id={`${formId}-token`}
+                  name="clicksign-api-access-token"
+                  type="text"
+                  inputMode="text"
                   autoComplete="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  data-1p-ignore
+                  data-lpignore="true"
+                  data-form-type="other"
                   disabled={!podeEditar || salvando}
                   value={accessToken}
                   onChange={(event) => setAccessToken(event.target.value)}
@@ -241,26 +225,56 @@ export function ClicksignIntegracaoSheet({
                 />
                 <SheetHelpText>{tokenHint}</SheetHelpText>
               </FormField>
+
+              <FormField label="Representante do escritório (assinatura)" htmlFor={`${formId}-escritorio-nome`}>
+                <input
+                  id={`${formId}-escritorio-nome`}
+                  type="text"
+                  autoComplete="name"
+                  disabled={!podeEditar || salvando}
+                  value={signatarioEscritorioNome}
+                  onChange={(event) => setSignatarioEscritorioNome(event.target.value)}
+                  placeholder="Nome completo do advogado ou responsável"
+                  className="flex h-11 w-full rounded-md border border-border-subtle bg-surface-card px-md text-body-md text-on-surface"
+                />
+              </FormField>
+
+              <FormField label="E-mail do representante" htmlFor={`${formId}-escritorio-email`}>
+                <input
+                  id={`${formId}-escritorio-email`}
+                  type="email"
+                  autoComplete="off"
+                  name="clicksign-signatario-email"
+                  disabled={!podeEditar || salvando}
+                  value={signatarioEscritorioEmail}
+                  onChange={(event) => setSignatarioEscritorioEmail(event.target.value)}
+                  placeholder={
+                    statusInicial?.signatarioEscritorioEmailMascarado
+                      ? `Atual: ${statusInicial.signatarioEscritorioEmailMascarado}. Preencha para alterar.`
+                      : "E-mail usado na Clicksign"
+                  }
+                  className="flex h-11 w-full rounded-md border border-border-subtle bg-surface-card px-md text-body-md text-on-surface"
+                />
+              </FormField>
             </SheetBody>
 
-            <SheetFooter className="justify-between">
-              {podeEditar && conectado ?
-                <Button
-                  type="button"
-                  variant="ghost"
-                  disabled={salvando || desconectando}
-                  onClick={() => setConfirmarDesconectar(true)}
-                >
-                  <Icon icon={Link2Off} size="sm" />
-                  Desconectar
-                </Button>
-              : <span />}
+            <SheetFooter className="justify-end">
               <div className="flex flex-wrap justify-end gap-sm">
                 <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={salvando}>
                   Fechar
                 </Button>
                 {podeEditar ?
-                  <Button type="submit" disabled={salvando || (!conectado && !accessToken.trim())}>
+                  <Button
+                    type="submit"
+                    disabled={
+                      salvando ||
+                      (!conectado && !accessToken.trim()) ||
+                      !signatarioEscritorioNome.trim() ||
+                      (!signatarioEscritorioEmail.trim() &&
+                        !statusInicial?.signatarioEscritorioEmailMascarado &&
+                        !conectado)
+                    }
+                  >
                     {salvando ?
                       <>
                         <Icon icon={Loader2} size="sm" className="animate-spin" />
@@ -277,16 +291,6 @@ export function ClicksignIntegracaoSheet({
             </SheetFooter>
           </SheetForm>
         </SheetContent>
-      </Sheet>
-
-      <ConfirmDialog
-        open={confirmarDesconectar}
-        onOpenChange={setConfirmarDesconectar}
-        title="Desconectar Clicksign"
-        description="O access token será removido deste escritório. Envios para assinatura ficarão indisponíveis até configurar de novo."
-        confirmLabel="Desconectar"
-        onConfirm={() => void desconectar()}
-      />
-    </>
+    </Sheet>
   );
 }

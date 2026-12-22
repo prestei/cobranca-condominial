@@ -1,27 +1,12 @@
 "use client";
 
-import { useCadastrosStatus } from "@/context/cadastros-context";
+import { useCadastros } from "@/context/cadastros-context";
 import { useCallback, useEffect, useId, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { FormEvent } from "react";
-import {
-  CalendarClock,
-  CreditCard,
-  DoorOpen,
-  LayoutGrid,
-  FileText,
-  Link2,
-  Pencil,
-  Star,
-  Plus,
-  Trash2,
-  UserRound,
-} from "lucide-react";
+import { CalendarClock, DoorOpen, Link2, Pencil } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Icon } from "@/components/ui/icon";
-import { FormField, Input, Select } from "@/components/ui/input";
 import { SkeletonForm } from "@/components/ui/skeleton";
 import { useAgendarAtendimento } from "@/context/agendar-atendimento-context";
 import {
@@ -31,7 +16,6 @@ import {
   SheetContent,
   SheetDescription,
   SheetFooter,
-  SheetForm,
   SheetHeader,
   SheetHeaderIcon,
   SheetHeaderLead,
@@ -40,7 +24,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
-import { nomeCondominio, tiposPessoa, tiposVinculo, type Responsavel, type Unidade, type Vinculo } from "@/data/catalogo";
+import { nomeCondominio, type Responsavel, type Unidade, type Vinculo } from "@/data/catalogo";
 import { usePermissao } from "@/hooks/use-permissao";
 import { HistoricoLinhaTempo } from "@/components/unidades/historico-linha-tempo";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -49,8 +33,8 @@ import {
   rotuloSituacaoCobrancaUnidade,
   variantBadgeSituacaoCobrancaUnidade,
 } from "@/shared/lib/unidade-situacao-cobranca-badge";
-import { podeVerDadosPessoaisResponsavel } from "@/lib/privacidade/dados-pessoais";
 import type { ResponsavelResposta } from "@/lib/privacidade/dados-pessoais";
+import { UnidadeVinculosEditor } from "@/components/unidades/unidade-vinculos-editor";
 
 type VinculoDetalhe = Vinculo & { responsavel: ResponsavelResposta | null };
 
@@ -105,11 +89,11 @@ type Props = {
 };
 
 export function UnidadeDetalheSheet({ unidadeId, onClose, responsaveisDisponiveis, onMutacao, onEditar }: Props) {
-  const { refetch } = useCadastrosStatus();
+  const cadastros = useCadastros();
   const formId = useId();
   const router = useRouter();
   const { toast } = useToast();
-  const { permissoes, pode } = usePermissao();
+  const { pode } = usePermissao();
   const { abrir: abrirAgendar } = useAgendarAtendimento();
   const [detalhe, setDetalhe] = useState<DetalheUnidade | null>(null);
   const [loading, setLoading] = useState(false);
@@ -117,21 +101,6 @@ export function UnidadeDetalheSheet({ unidadeId, onClose, responsaveisDisponivei
   const [historicoEventos, setHistoricoEventos] = useState<EventoHistoricoUnidade[]>([]);
   const [historicoLoading, setHistoricoLoading] = useState(false);
   const [historicoErro, setHistoricoErro] = useState<string | null>(null);
-  const [vinculoOpen, setVinculoOpen] = useState(false);
-  const [removerVinculo, setRemoverVinculo] = useState<VinculoDetalhe | null>(null);
-  const [modoNovoResponsavel, setModoNovoResponsavel] = useState(false);
-  const [vinculoForm, setVinculoForm] = useState({
-    responsavelId: "",
-    tipoVinculo: "Proprietario",
-    principal: true,
-    observacoes: "",
-    nome: "",
-    cpfCnpj: "",
-    tipoPessoa: "Fisica",
-  });
-
-  const verPessoais = podeVerDadosPessoaisResponsavel(permissoes);
-
   const carregarHistorico = useCallback(async (id: number) => {
     setHistoricoLoading(true);
     setHistoricoErro(null);
@@ -183,84 +152,6 @@ export function UnidadeDetalheSheet({ unidadeId, onClose, responsaveisDisponivei
     }
     void carregar();
   }, [carregar, unidadeId]);
-
-  async function confirmarRemoverVinculo() {
-    if (!removerVinculo || unidadeId === null) return;
-    const response = await fetch(`/api/unidades/${unidadeId}/vinculos/${removerVinculo.id}`, {
-      method: "DELETE",
-      credentials: "same-origin",
-    });
-    const payload = (await response.json()) as { error?: string };
-    if (!response.ok) {
-      toast({ variant: "error", title: "Erro ao remover vínculo", description: payload.error });
-      setRemoverVinculo(null);
-      return;
-    }
-    void refetch()
-    setRemoverVinculo(null);
-    toast({ variant: "success", title: "Vínculo removido" });
-    onMutacao();
-    void carregar();
-  }
-
-  async function salvarVinculo(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (unidadeId === null) return;
-
-    const body = modoNovoResponsavel
-      ? {
-          tipoVinculo: vinculoForm.tipoVinculo,
-          principal: vinculoForm.principal,
-          observacoes: vinculoForm.observacoes,
-          responsavel: {
-            nome: vinculoForm.nome,
-            cpfCnpj: vinculoForm.cpfCnpj,
-            tipoPessoa: vinculoForm.tipoPessoa,
-            telefone: "",
-            whatsapp: "",
-            email: "",
-            endereco: "",
-            observacoes: "",
-          },
-        }
-      : {
-          responsavelId: Number(vinculoForm.responsavelId),
-          tipoVinculo: vinculoForm.tipoVinculo,
-          principal: vinculoForm.principal,
-          observacoes: vinculoForm.observacoes,
-        };
-
-    const response = await fetch(`/api/unidades/${unidadeId}/vinculos`, {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    const payload = (await response.json()) as { vinculo?: Vinculo; error?: string };
-    if (!response.ok) {
-      toast({ variant: "error", title: "Erro ao vincular", description: payload.error });
-      return;
-    }
-    if (payload.vinculo) {
-      void refetch()
-    }
-    if (modoNovoResponsavel) {
-      void refetch();
-    }
-    setVinculoOpen(false);
-    setVinculoForm({
-      responsavelId: "",
-      tipoVinculo: "Proprietario",
-      principal: true,
-      observacoes: "",
-      nome: "",
-      cpfCnpj: "",
-      tipoPessoa: "Fisica",
-    });
-    toast({ variant: "success", title: "Responsável vinculado" });
-    onMutacao();
-    void carregar();
-  }
 
   const aberto = unidadeId !== null;
 
@@ -339,46 +230,17 @@ export function UnidadeDetalheSheet({ unidadeId, onClose, responsaveisDisponivei
                         </div>
                       </div>
                     </SheetPanel>
-                    <SheetPanel className="flex flex-col gap-md">
-                      <div className="flex items-center justify-between gap-md">
-                        <p className="text-label-lg text-on-surface">Condôminos e responsáveis</p>
-                        {pode("unidades", "editar") ? (
-                          <Button type="button" size="sm" variant="outline" onClick={() => setVinculoOpen(true)}>
-                            <Icon icon={Plus} size="sm" />
-                            Vincular
-                          </Button>
-                        ) : null}
-                      </div>
-                      {detalhe.vinculos.length === 0 ? (
-                        <p className="text-body-sm text-on-surface-variant">Nenhum responsável vinculado.</p>
-                      ) : (
-                        detalhe.vinculos.map((vinculo) => (
-                          <div
-                            key={vinculo.id}
-                            className="flex items-start justify-between gap-md border-b border-border-subtle pb-md last:border-0 last:pb-0"
-                          >
-                            <div className="min-w-0">
-                              <p className="text-label-lg text-on-surface">{vinculo.responsavel?.nome ?? "—"}</p>
-                              <p className="text-body-sm text-on-surface-variant">
-                                {vinculo.tipoVinculo}
-                                {vinculo.principal ? " · Responsável financeiro principal" : ""}
-                              </p>
-                              {vinculo.responsavel ? (
-                                <p className="mt-xs text-body-sm text-on-surface-variant">
-                                  {vinculo.responsavel.cpfCnpj}
-                                  {verPessoais && vinculo.responsavel.telefone ? ` · ${vinculo.responsavel.telefone}` : ""}
-                                </p>
-                              ) : null}
-                            </div>
-                            {pode("unidades", "editar") ? (
-                              <Button type="button" size="sm" variant="ghost" onClick={() => setRemoverVinculo(vinculo)}>
-                                <Icon icon={Trash2} size="sm" />
-                              </Button>
-                            ) : null}
-                          </div>
-                        ))
-                      )}
-                    </SheetPanel>
+                    <UnidadeVinculosEditor
+                      unidadeId={detalhe.unidade.id}
+                      vinculos={cadastros.vinculos}
+                      responsaveis={responsaveisDisponiveis}
+                      onMutacao={async () => {
+                        onMutacao();
+                        await carregar();
+                      }}
+                      formularioVinculo="sheet"
+                      idPrefix={`${formId}-detalhe-vinculos`}
+                    />
                   </TabsContent>
                   <TabsContent value="historico" className="flex flex-col gap-md !bg-transparent !p-0">
                     {historicoReferencia ? (
@@ -436,134 +298,6 @@ export function UnidadeDetalheSheet({ unidadeId, onClose, responsaveisDisponivei
         </SheetContent>
       </Sheet>
 
-      <Sheet open={vinculoOpen} onOpenChange={setVinculoOpen}>
-        <SheetContent aria-labelledby={`${formId}-vinculo-title`}>
-          <SheetForm onSubmit={salvarVinculo}>
-            <SheetHeader>
-              <SheetHeaderText>
-                <SheetTitle id={`${formId}-vinculo-title`}>Vincular responsável</SheetTitle>
-                <SheetDescription>Proprietário, inquilino ou responsável financeiro da unidade.</SheetDescription>
-              </SheetHeaderText>
-              <SheetClose />
-            </SheetHeader>
-            <SheetBody className="flex flex-col gap-md">
-              <FormField label="Origem" htmlFor={`${formId}-modo`}>
-                <Select
-                  id={`${formId}-modo`}
-                  icon={UserRound}
-                  value={modoNovoResponsavel ? "novo" : "existente"}
-                  onChange={(event) => setModoNovoResponsavel(event.target.value === "novo")}
-                >
-                  <option value="existente">Responsável já cadastrado</option>
-                  <option value="novo">Cadastrar novo</option>
-                </Select>
-              </FormField>
-              {modoNovoResponsavel ? (
-                <>
-                  <FormField label="Nome" htmlFor={`${formId}-nome`} required>
-                    <Input
-                      id={`${formId}-nome`}
-                      icon={UserRound}
-                      value={vinculoForm.nome}
-                      onChange={(event) => setVinculoForm((c) => ({ ...c, nome: event.target.value }))}
-                    />
-                  </FormField>
-                  <FormField label="CPF/CNPJ" htmlFor={`${formId}-cpf`} required>
-                    <Input
-                      id={`${formId}-cpf`}
-                      icon={CreditCard}
-                      value={vinculoForm.cpfCnpj}
-                      onChange={(event) => setVinculoForm((c) => ({ ...c, cpfCnpj: event.target.value }))}
-                    />
-                  </FormField>
-                  <FormField label="Tipo de pessoa" htmlFor={`${formId}-tipo-pessoa`}>
-                    <Select
-                      id={`${formId}-tipo-pessoa`}
-                      icon={LayoutGrid}
-                      value={vinculoForm.tipoPessoa}
-                      onChange={(event) => setVinculoForm((c) => ({ ...c, tipoPessoa: event.target.value }))}
-                    >
-                      {tiposPessoa.map((item) => (
-                        <option key={item} value={item}>
-                          {item}
-                        </option>
-                      ))}
-                    </Select>
-                  </FormField>
-                </>
-              ) : (
-                <FormField label="Responsável" htmlFor={`${formId}-resp`} required>
-                  <Select
-                    id={`${formId}-resp`}
-                    icon={UserRound}
-                    value={vinculoForm.responsavelId}
-                    onChange={(event) => setVinculoForm((c) => ({ ...c, responsavelId: event.target.value }))}
-                  >
-                    <option value="">Selecione</option>
-                    {responsaveisDisponiveis.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.nome}
-                      </option>
-                    ))}
-                  </Select>
-                </FormField>
-              )}
-              <FormField label="Vínculo" htmlFor={`${formId}-tipo-vinculo`} required>
-                <Select
-                  id={`${formId}-tipo-vinculo`}
-                  icon={Link2}
-                  value={vinculoForm.tipoVinculo}
-                  onChange={(event) => setVinculoForm((c) => ({ ...c, tipoVinculo: event.target.value }))}
-                >
-                  {tiposVinculo.map((item) => (
-                    <option key={item} value={item}>
-                      {item}
-                    </option>
-                  ))}
-                </Select>
-              </FormField>
-              <FormField label="Responsável financeiro principal" htmlFor={`${formId}-principal`}>
-                <Select
-                  id={`${formId}-principal`}
-                  icon={Star}
-                  value={vinculoForm.principal ? "sim" : "nao"}
-                  onChange={(event) => setVinculoForm((c) => ({ ...c, principal: event.target.value === "sim" }))}
-                >
-                  <option value="sim">Sim</option>
-                  <option value="nao">Não</option>
-                </Select>
-              </FormField>
-              <FormField label="Observações" htmlFor={`${formId}-obs-vinculo`}>
-                <Input
-                  id={`${formId}-obs-vinculo`}
-                  icon={FileText}
-                  value={vinculoForm.observacoes}
-                  onChange={(event) => setVinculoForm((c) => ({ ...c, observacoes: event.target.value }))}
-                />
-              </FormField>
-            </SheetBody>
-            <SheetFooter>
-              <Button type="button" variant="outline" onClick={() => setVinculoOpen(false)}>
-                Cancelar
-              </Button>
-              <Button type="submit">Salvar vínculo</Button>
-            </SheetFooter>
-          </SheetForm>
-        </SheetContent>
-      </Sheet>
-
-      <ConfirmDialog
-        open={removerVinculo !== null}
-        onOpenChange={(open) => {
-          if (!open) setRemoverVinculo(null);
-        }}
-        title="Remover vínculo?"
-        description={removerVinculo?.responsavel?.nome}
-        confirmLabel="Remover"
-        cancelLabel="Cancelar"
-        confirmVariant="critical"
-        onConfirm={confirmarRemoverVinculo}
-      />
     </>
   );
 }

@@ -56,6 +56,7 @@ Reutiliza o módulo **atendimentos** (palitagem na mesma carteira):
 | PATCH | `/api/propostas/[id]` | Status: `negociacoes.confirmar` / `recusar` / `cancelar` conforme destino. Conteúdo (**Em análise** ou **Aceita**): `negociacoes.editar` ou `atendimentos.editar` | Status; `termosAprovados` obrigatório se **Aceita**. Ajuste: `valorProposto`, `valorEntrada`, `debitoIds`, `quantidadeParcelas`, `observacoes` |
 | GET | `/api/propostas/[id]/minuta` | `negociacoes.ler` | Modelo resolvido e URL do Google Docs |
 | GET | `/api/propostas/[id]/minuta/download` | `negociacoes.ler` ou `atendimentos.ler` | Termo DOCX/PDF (`formato=docx` padrão; proposta **Aceita**, etapa de envio) |
+| GET/POST | `/api/propostas/[id]/minuta/assinatura-clicksign` | `negociacoes.ler` ou `atendimentos.ler` | Etapa 2: envia **um** PDF da minuta à Clicksign; devolve links do condômino e do escritório ([clicksign.md](clicksign.md)) |
 | POST | `/api/propostas/[id]/assumir-juridicamente` | Perfil **advogado** + `juridico.editar` + `negociacoes.ler` | Registra advogado e data/hora da assunção, cria `legal_case_referral` (**Encaminhado**) e grava vínculo na proposta — **não** altera status do acordo |
 | POST | `/api/propostas/[id]/etapas` | `atendimentos.criar` **ou** `negociacoes.criar` **ou** `negociacoes.editar` | Body `{ step }` — conclui a etapa operacional atual (2–6) na ordem; etapa 1 é o **Confirmar acordo** |
 
@@ -108,7 +109,7 @@ Regras: `src/lib/negociacoes/service.ts`, `src/lib/acordos/service.ts`, cálculo
 ## Fluxos
 
 1. Atendente registra proposta (caso segue em Atendimentos e em Negociações) → confirma o acordo com termos textuais na fila ou em `/negociacoes` (etapa 1).
-2. Equipe marca, na ordem, envio dos documentos, confirmação de assinatura/honorários, envio dos boletos do condomínio, encaminhamento ao grupo e homologação.
+2. Equipe marca, na ordem, envio dos documentos (gerar/baixar minuta e opcionalmente **Enviar para Clicksign** na etapa 2), confirmação de assinatura/honorários, envio dos boletos do condomínio, encaminhamento ao grupo e homologação.
 3. Operador define parcelas (cronograma previsto) no bloco de acompanhamento.
 4. Registra pagamentos por parcela, classificando **Informado** ou **Confirmado**.
 5. Linha do tempo exibe pagamentos de acordo, etapas concluídas e alerta de potencial descumprimento quando aplicável.

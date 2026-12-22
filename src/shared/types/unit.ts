@@ -16,3 +16,10 @@ export type VinculoInput = {
   principal?: boolean;
   observacoes?: string;
 };
+
+export type VinculoAtualizacaoInput = {
+  tipoVinculo: string;
+  principal?: boolean;
+  observacoes?: string;
+  responsavel?: Omit<Responsavel, "id">;
+};

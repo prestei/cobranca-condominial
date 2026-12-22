@@ -98,7 +98,7 @@ export type DefinicaoProcessoDisparoWhatsapp = {
   usadaNaFila: boolean;
 };
 
-export const MENSAGEM_MODELO_DISPARO_COBRANCA_PRAZO = `Olá, [SAUDAÇÃO]
+export const MENSAGEM_MODELO_DISPARO_COBRANCA_PRAZO = `Olá, [SAUDAÇÃO]!
 
 Aqui é [NOME DO COLABORADOR], do Daniel Jorge Advocacia, escritório responsável pelo jurídico do Condomínio [NOME DO CONDOMÍNIO].
 

@@ -197,6 +197,18 @@
       "@/lib/importacao-centro": [
         "./src/server/services/import-center/index"
       ],
+      "@/lib/integracao-clicksign": [
+        "./src/server/services/integracao-clicksign/index"
+      ],
+      "@/lib/integracao-clicksign/*": [
+        "./src/server/services/integracao-clicksign/*"
+      ],
+      "@/lib/minutas/integracao-clicksign": [
+        "./src/server/services/integracao-clicksign/servico"
+      ],
+      "@/lib/minutas/clicksign-http": [
+        "./src/server/services/integracao-clicksign/servico"
+      ],
       "@/lib/integracao-whatsapp/*": [
         "./src/server/services/integracao-whatsapp/*"
       ],

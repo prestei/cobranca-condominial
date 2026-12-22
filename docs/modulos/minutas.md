@@ -41,6 +41,8 @@ Listar os **Google Docs** já existentes na conta do escritório e configurar qu
 | GET | `/api/propostas/[id]/minuta` | Modelo resolvido + URL do Google Docs |
 | GET | `/api/propostas/[id]/minuta/export` | JSON com `exportUrl` / `editUrl` (download nativo `docs.google.com/…/export`) |
 | GET | `/api/propostas/[id]/minuta/download` | Redireciona para `exportUrl` (`formato=docx` padrão ou `pdf`) |
+| GET/PUT/DELETE | `/api/minutas/integracao-clicksign` | Token e representante do escritório ([clicksign.md](clicksign.md)) |
+| GET/POST | `/api/propostas/[id]/minuta/assinatura-clicksign` | Consultar ou enviar minuta para assinatura eletrônica |
 
 ## Regras
 
@@ -66,3 +68,4 @@ Listar os **Google Docs** já existentes na conta do escritório e configurar qu
 1. Postgres rodando e `npm run db:migrate` (migration `minuta_google_docs`).
 2. Reinicie `npm run dev` após migrate — o cliente Prisma precisa ver `google_document_id`.
 3. `.env`: `MINUTA_GOOGLE_SCRIPT_TOKEN` para testar a rota de variáveis com Bearer (o proxy libera essa rota sem cookie de sessão).
+4. Clicksign: ver [clicksign.md](clicksign.md).
