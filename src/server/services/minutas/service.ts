@@ -177,24 +177,24 @@ export type GoogleDocsModeloMinuta = {
   atualizadoEm: string;
 };
 
-export async function listarGoogleDocsModelosMinuta(
-  userId: number,
-  options?: { busca?: string; limite?: number },
-): Promise<GoogleDocsModeloMinuta[]> {
-  await assertPermissao(userId, "ler");
-  const busca = options?.busca?.trim() ?? "";
-  const limite = options?.limite;
-  const listagemUrl = webAppUrlListagemMinutaModelos();
-  if (!listagemUrl) {
-    throw new MinutaServiceError("Geração automática do termo indisponível. Peça ao administrador do escritório.", 503);
-  }
-  const json = await getMinutaGoogleScriptListagem(
-    {
-      ...(busca ? { busca } : {}),
-      ...(limite != null ? { limite } : {}),
-    },
-    listagemUrl,
-  );
+/** URLs distintas para tentar listar modelos no Drive (dedicada, depois principal). */
+function urlsWebAppListagemMinutaModelos(): string[] {
+  const dedicada = process.env.MINUTA_GOOGLE_DOCS_LIST_WEB_APP_URL?.trim() || "";
+  const principal = process.env.MINUTA_GOOGLE_SCRIPT_WEB_APP_URL?.trim() || "";
+  const urls: string[] = [];
+  if (dedicada) urls.push(dedicada);
+  if (principal && principal !== dedicada) urls.push(principal);
+  return urls;
+}
+
+export function minutaErroListagemDriveRecuperavel(mensagem: string): boolean {
+  if (/listarModelosGoogleDocs/i.test(mensagem) && /desconhecida/i.test(mensagem)) return true;
+  if (/ainda não está disponível/i.test(mensagem)) return true;
+  if (/versão antiga/i.test(mensagem)) return true;
+  return false;
+}
+
+function normalizarDocumentosListagemScript(json: MinutaScriptRespostaJson): GoogleDocsModeloMinuta[] {
   const lista = json.documentos;
   if (!Array.isArray(lista)) {
     throw new MinutaServiceError("Resposta inválida ao listar documentos no Google Drive.", 502);
@@ -218,6 +218,40 @@ export async function listarGoogleDocsModelosMinuta(
     .filter((item): item is GoogleDocsModeloMinuta => item !== null);
 }
 
+export async function listarGoogleDocsModelosMinuta(
+  userId: number,
+  options?: { busca?: string; limite?: number },
+): Promise<GoogleDocsModeloMinuta[]> {
+  await assertPermissao(userId, "ler");
+  const payload = {
+    ...(options?.busca?.trim() ? { busca: options.busca.trim() } : {}),
+    ...(options?.limite != null ? { limite: options.limite } : {}),
+  };
+  const urls = urlsWebAppListagemMinutaModelos();
+  if (urls.length === 0) {
+    throw new MinutaServiceError("Geração automática do termo indisponível. Peça ao administrador do escritório.", 503);
+  }
+  let ultimoErro: MinutaServiceError | null = null;
+  for (const url of urls) {
+    for (const metodo of ["get", "post"] as const) {
+      try {
+        const json =
+          metodo === "get"
+            ? await getMinutaGoogleScriptListagem(payload, url)
+            : await postMinutaGoogleScriptListagem(payload, url);
+        return normalizarDocumentosListagemScript(json);
+      } catch (error) {
+        if (error instanceof MinutaServiceError && minutaErroListagemDriveRecuperavel(error.message)) {
+          ultimoErro = error;
+          continue;
+        }
+        throw error;
+      }
+    }
+  }
+  throw ultimoErro ?? new MinutaServiceError("Não foi possível listar os documentos no Google Drive.", 502);
+}
+
 const TIPO_MINUTA_PADRAO_DRIVE = "termo_acordo_extrajudicial";
 
 /** Item da tela Minutas: documento no Drive + configuração opcional no banco. */
@@ -233,14 +267,19 @@ export type MinutaDoGoogleDrive = {
   atualizadoEmDrive: string | null;
 };
 
-/** Lista Google Docs da conta do escritório e cruza com vínculos salvos no sistema. */
-export async function listarMinutasDoGoogleDrive(
+export type ResultadoListagemMinutasDrive = {
+  minutas: MinutaDoGoogleDrive[];
+  avisoListagemDrive?: string;
+};
+
+async function listarMinutasDoGoogleDriveApartirDoBanco(
   userId: number,
-  options?: { busca?: string; limite?: number },
+  options?: { busca?: string },
 ): Promise<MinutaDoGoogleDrive[]> {
   await assertPermissao(userId, "ler");
-  const documentos = await listarGoogleDocsModelosMinuta(userId, options);
+  const busca = options?.busca?.trim().toLowerCase() ?? "";
   const rows = await prisma.acordo_modelo_minuta.findMany({
+    orderBy: { titulo: "asc" },
     select: {
       id: true,
       titulo: true,
@@ -248,8 +287,41 @@ export async function listarMinutasDoGoogleDrive(
       id_documento_google: true,
       padrao: true,
       condominios_json: true,
+      atualizado_em: true,
     },
   });
+  const lista: MinutaDoGoogleDrive[] = [];
+  for (const row of rows) {
+    const docId = row.id_documento_google?.trim();
+    if (!docId) continue;
+    const titulo = row.titulo.trim();
+    if (busca && !titulo.toLowerCase().includes(busca)) continue;
+    lista.push({
+      id: row.id,
+      titulo,
+      tipo: row.tipo,
+      googleDocumentId: docId,
+      urlGoogleDocs: urlEditarGoogleDocumento(docId),
+      padrao: row.padrao,
+      condominioIds: parseCondominioIdsJson(row.condominios_json),
+      vinculada: true,
+      atualizadoEmDrive: row.atualizado_em.toISOString(),
+    });
+  }
+  return lista;
+}
+
+function cruzarDocumentosDriveComVinculos(
+  documentos: GoogleDocsModeloMinuta[],
+  rows: Array<{
+    id: string;
+    titulo: string;
+    tipo: string;
+    id_documento_google: string | null;
+    padrao: boolean;
+    condominios_json: string | null;
+  }>,
+): MinutaDoGoogleDrive[] {
   const porDocId = new Map<string, (typeof rows)[number]>();
   for (const row of rows) {
     const docId = row.id_documento_google?.trim();
@@ -286,6 +358,43 @@ export async function listarMinutasDoGoogleDrive(
 
   lista.sort((a, b) => a.titulo.localeCompare(b.titulo, "pt-BR"));
   return lista;
+}
+
+/** Lista Google Docs da conta do escritório e cruza com vínculos salvos no sistema. */
+export async function listarMinutasDoGoogleDrive(
+  userId: number,
+  options?: { busca?: string; limite?: number },
+): Promise<ResultadoListagemMinutasDrive> {
+  await assertPermissao(userId, "ler");
+  const rows = await prisma.acordo_modelo_minuta.findMany({
+    select: {
+      id: true,
+      titulo: true,
+      tipo: true,
+      id_documento_google: true,
+      padrao: true,
+      condominios_json: true,
+    },
+  });
+
+  try {
+    const documentos = await listarGoogleDocsModelosMinuta(userId, options);
+    return { minutas: cruzarDocumentosDriveComVinculos(documentos, rows) };
+  } catch (error) {
+    if (!(error instanceof MinutaServiceError) || !minutaErroListagemDriveRecuperavel(error.message)) {
+      throw error;
+    }
+    const minutas = await listarMinutasDoGoogleDriveApartirDoBanco(userId, options);
+    if (minutas.length === 0) {
+      throw error;
+    }
+    return {
+      minutas,
+      avisoListagemDrive:
+        "Não foi possível sincronizar com o Google Drive neste momento. Exibindo os modelos já cadastrados no sistema. " +
+        "Para listar todos os Docs do Drive, reimplante o Apps Script (ação listarModelosGoogleDocs) ou configure MINUTA_GOOGLE_DOCS_LIST_WEB_APP_URL.",
+    };
+  }
 }
 
 /** Salva tipo / padrão / condomínios para um documento que já existe no Google Drive. */
@@ -1217,6 +1326,22 @@ export async function baixarArquivoMinutaJaGerada(
       contentType: MIME_MINUTA[formato],
     };
   });
+}
+
+async function postMinutaGoogleScriptListagem(
+  options: { busca?: string; limite?: number },
+  webAppUrl: string,
+): Promise<MinutaScriptRespostaJson> {
+  const { token } = configWebAppMinuta();
+  return postMinutaGoogleScriptUmaVez(
+    {
+      token,
+      acao: "listarModelosGoogleDocs",
+      ...(options.busca ? { busca: options.busca } : {}),
+      ...(options.limite != null ? { limite: options.limite } : {}),
+    },
+    webAppUrl,
+  );
 }
 
 /** Listagem de Docs no Drive (doGet); POST costuma falhar em alguns web apps do Apps Script. */

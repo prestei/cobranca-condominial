@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ExternalLink, FileText, Pencil, RefreshCw, Trash2 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -15,7 +16,6 @@ import { useAuth } from "@/context/auth-context";
 import { usePermissao } from "@/hooks/use-permissao";
 import { MinutaEditarSheet } from "@/components/minutas/minuta-editar-sheet";
 import { ClicksignIntegracaoCard } from "@/components/minutas/clicksign-integracao-card";
-import { MinutasGuiaInterativo } from "@/components/minutas/minutas-guia-interativo";
 import { TIPOS_MINUTA_UI } from "@/shared/constants/minuta-marcadores";
 
 export type MinutaListItem = {
@@ -183,14 +183,12 @@ export function MinutasListPage({ inicial }: MinutasListPageProps) {
         }
       />
       <PageContent className="relative flex min-h-[calc(100dvh-12.5rem)] flex-col gap-md">
-        <div
-          className={
-            minutas.length === 1 && !exibirSkeleton && !erroListagem ?
-              "grid gap-md min-[900px]:grid-cols-2 min-[900px]:items-start"
-            : "flex flex-col gap-md"
-          }
-        >
-          <MinutasGuiaInterativo />
+        <ClicksignIntegracaoCard
+          podeLer={podeLer}
+          podeEditar={podeEditar}
+          sessaoPronta={!sessaoCarregando}
+        />
+        <div className="flex flex-col gap-md">
           {exibirSkeleton ?
             <SkeletonListPage rows={3} showMetrics={false} showFilters={false} label="Carregando minutas" />
           : erroListagem ?
@@ -213,7 +211,11 @@ export function MinutasListPage({ inicial }: MinutasListPageProps) {
               description="Crie Docs do Google com o nome começando por minuta (ex.: minuta-oficial). Eles aparecem nesta lista quando estiverem na conta do escritório."
             />
           : <ul
-              className="grid list-none gap-md p-0 min-[640px]:grid-cols-2 min-[1200px]:grid-cols-3"
+              className={
+                minutas.length === 1 ?
+                  "grid list-none gap-md p-0 grid-cols-1"
+                : "grid list-none gap-md p-0 min-[640px]:grid-cols-2 min-[1200px]:grid-cols-3"
+              }
               aria-label="Docs do Google"
             >
               {minutas.map((item) => (
@@ -227,6 +229,19 @@ export function MinutasListPage({ inicial }: MinutasListPageProps) {
                         <h2 className="text-label-lg font-semibold leading-snug text-on-surface">{item.titulo}</h2>
                         <p className="mt-xs text-body-sm text-on-surface-variant">{rotuloTipo(item.tipo)}</p>
                       </div>
+                    </div>
+                    <div className="mt-md flex flex-wrap gap-xs">
+                      {item.padrao ?
+                        <Badge variant="secondary">Padrão</Badge>
+                      : <Badge variant="neutral">Específica</Badge>}
+                      <Badge variant="neutral">Google Docs</Badge>
+                      <Badge variant="neutral">
+                        {item.padrao ?
+                          "Todos os condomínios"
+                        : item.condominioIds.length === 0 ?
+                          "Sem condomínio vinculado"
+                        : `${item.condominioIds.length} condomínio${item.condominioIds.length === 1 ? "" : "s"}`}
+                      </Badge>
                     </div>
                     <p className="mt-md line-clamp-2 flex-1 text-body-sm leading-relaxed text-on-surface-variant">
                       {item.vinculada ?
@@ -277,11 +292,6 @@ export function MinutasListPage({ inicial }: MinutasListPageProps) {
             </ul>
           }
         </div>
-        <ClicksignIntegracaoCard
-          podeLer={podeLer}
-          podeEditar={podeEditar}
-          sessaoPronta={!sessaoCarregando}
-        />
       </PageContent>
 
       <ConfirmDialog

@@ -13,6 +13,7 @@ import {
 import { ADVOGADO_IDENTIFICACAO_MINUTA } from "@/lib/minutas/advogado-termo";
 import { montarTituloBaseArquivoMinuta } from "@/lib/minutas/formatar-documento";
 import { tituloEhModeloMinutaListavel } from "@/lib/minutas/filtro-titulo-modelo";
+import { minutaErroListagemDriveRecuperavel } from "@/lib/minutas/service";
 import {
   filtrarPendenciasParcelamentoSemCronograma,
   cnpjCredorCondominioParaMinuta,
@@ -40,6 +41,16 @@ describe("filtro de título na listagem do Drive", () => {
   test("só modelos com nome começando em minuta", () => {
     assert.equal(tituloEhModeloMinutaListavel("minuta-oficial"), true);
     assert.equal(tituloEhModeloMinutaListavel("termo-acordo_1"), false);
+  });
+});
+
+describe("fallback quando Apps Script de listagem está desatualizado", () => {
+  test("detecta erro de ação listarModelosGoogleDocs desconhecida", () => {
+    assert.equal(
+      minutaErroListagemDriveRecuperavel("Ação desconhecida: listarModelosGoogleDocs"),
+      true,
+    );
+    assert.equal(minutaErroListagemDriveRecuperavel("Sem permissão para ler minutas."), false);
   });
 });
 
