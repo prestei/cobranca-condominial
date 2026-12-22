@@ -48,6 +48,9 @@ const opcoesFormatoMinuta: Array<{ id: FormatoTermo; label: string; icon: Lucide
   { id: "pdf", label: "PDF", icon: FileType },
 ];
 
+/** Reative quando o envio manual da minuta pelo WhatsApp estiver liberado. */
+const EXIBIR_ENVIO_MINUTA_WHATSAPP = false;
+
 type Props = {
   propostaId: number;
   unidadeId: number;
@@ -702,29 +705,33 @@ export function MinutaGerarBaixarButton({
         {rotuloBaixar}
         <ChevronDown className="size-4" aria-hidden />
       </Button>
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        disabled={disabled || gerando}
-        title={
-          linkWhatsappMinuta
-            ? "Gerar o termo em PDF e enviar manualmente pelo WhatsApp do condômino"
-            : motivoWhatsappIndisponivel ?? "Cadastre WhatsApp ou telefone do responsável"
-        }
-        onClick={() => solicitarEnvioWhatsappMinuta()}
-      >
-        <Icon icon={WhatsAppIcon} size="sm" className="text-[#25D366]" aria-hidden />
-        Enviar por WhatsApp
-      </Button>
-      <ConfirmDialog
-        open={dialogWhatsappAberto}
-        onOpenChange={setDialogWhatsappAberto}
-        title="Enviar minuta pelo WhatsApp"
-        description={`Geraremos o termo em PDF e abriremos o WhatsApp de ${contatoUnidade.nome || "o responsável"} (${unidadeRotulo}). No computador, o PDF será baixado para você anexar na conversa; no celular, pode aparecer o compartilhamento direto.`}
-        confirmLabel="Gerar PDF e abrir WhatsApp"
-        onConfirm={() => void confirmarEnvioWhatsappMinuta()}
-      />
+      {EXIBIR_ENVIO_MINUTA_WHATSAPP ? (
+        <>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={disabled || gerando}
+            title={
+              linkWhatsappMinuta
+                ? "Gerar o termo em PDF e enviar manualmente pelo WhatsApp do condômino"
+                : motivoWhatsappIndisponivel ?? "Cadastre WhatsApp ou telefone do responsável"
+            }
+            onClick={() => solicitarEnvioWhatsappMinuta()}
+          >
+            <Icon icon={WhatsAppIcon} size="sm" className="text-[#25D366]" aria-hidden />
+            Enviar por WhatsApp
+          </Button>
+          <ConfirmDialog
+            open={dialogWhatsappAberto}
+            onOpenChange={setDialogWhatsappAberto}
+            title="Enviar minuta pelo WhatsApp"
+            description={`Geraremos o termo em PDF e abriremos o WhatsApp de ${contatoUnidade.nome || "o responsável"} (${unidadeRotulo}). No computador, o PDF será baixado para você anexar na conversa; no celular, pode aparecer o compartilhamento direto.`}
+            confirmLabel="Gerar PDF e abrir WhatsApp"
+            onConfirm={() => void confirmarEnvioWhatsappMinuta()}
+          />
+        </>
+      ) : null}
       {children}
       {menuAberto && isClient
         ? createPortal(
