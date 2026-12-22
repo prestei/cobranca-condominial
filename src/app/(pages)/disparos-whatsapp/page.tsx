@@ -582,6 +582,7 @@ export default function DisparosWhatsappPage() {
 
   const [carregando, setCarregando] = useState(true);
   const [carregandoCondominio, setCarregandoCondominio] = useState<string | null>(null);
+  const [erroCargaCondominio, setErroCargaCondominio] = useState<Record<string, string>>({});
   const [painel, setPainel] = useState<PainelDisparo | null>(null);
   const [confirmarEnvio, setConfirmarEnvio] = useState(false);
   const [acao, setAcao] = useState<string | null>(null);
@@ -591,6 +592,7 @@ export default function DisparosWhatsappPage() {
   const [celulaAtiva, setCelulaAtiva] = useState<string | null>(null);
   const [salvandoAlteracoes, setSalvandoAlteracoes] = useState(false);
   const [condominiosAbertos, setCondominiosAbertos] = useState<Set<string>>(() => new Set());
+  const autoCargaCondominioRef = useRef("");
   const [visao, setVisao] = useState<DisparoWhatsappVisaoId>("fila");
   const [historicoVersao, setHistoricoVersao] = useState(0);
   const envioManualEmAndamentoRef = useRef<Set<number>>(new Set());
@@ -719,13 +721,18 @@ export default function DisparosWhatsappPage() {
     });
   }, [chavesCondominios]);
 
-  function alternarCondominio(chave: string) {
+  function alternarCondominio(grupo: GrupoDisparoCondominio) {
+    const abria = condominiosAbertos.has(grupo.chave);
     setCondominiosAbertos((atual) => {
       const proximo = new Set(atual);
-      if (proximo.has(chave)) proximo.delete(chave);
-      else proximo.add(chave);
+      if (proximo.has(grupo.chave)) proximo.delete(grupo.chave);
+      else proximo.add(grupo.chave);
       return proximo;
     });
+    if (!abria && grupo.itens.length < grupo.qtdUnidades) {
+      autoCargaCondominioRef.current = "";
+      void carregarItensCondominio(grupo.nome, { silencioso: true });
+    }
   }
 
   const alteracoesPendentes = useMemo(() => {
@@ -776,7 +783,13 @@ export default function DisparosWhatsappPage() {
     async (nomeCondominio: string, opcoes?: { silencioso?: boolean }) => {
       const nome = nomeCondominio.trim();
       if (!nome) return;
-      if (!opcoes?.silencioso) setCarregandoCondominio(nome);
+      setCarregandoCondominio(nome);
+      setErroCargaCondominio((atual) => {
+        if (!atual[nome]) return atual;
+        const proximo = { ...atual };
+        delete proximo[nome];
+        return proximo;
+      });
       try {
         const resDisparos = await fetch(
           `/api/integracao-whatsapp/disparos?condominio=${encodeURIComponent(nome)}`,
@@ -786,15 +799,25 @@ export default function DisparosWhatsappPage() {
         if (!resDisparos.ok) {
           throw new Error(data.error ?? "Não foi possível carregar os destinos do condomínio.");
         }
+        const qtdRetornada = data.lote?.itens?.length ?? 0;
+        if (qtdRetornada === 0) {
+          autoCargaCondominioRef.current = "";
+        }
         setPainel((atual) => mesclarPainelDisparoItens(atual, data, nome));
       } catch (error) {
-        toast({
-          variant: "error",
-          title: "Disparo de cobrança",
-          description: error instanceof Error ? error.message : "Falha ao carregar destinos.",
-        });
+        autoCargaCondominioRef.current = "";
+        const mensagem =
+          error instanceof Error ? error.message : "Falha ao carregar destinos.";
+        setErroCargaCondominio((atual) => ({ ...atual, [nome]: mensagem }));
+        if (!opcoes?.silencioso) {
+          toast({
+            variant: "error",
+            title: "Disparo de cobrança",
+            description: mensagem,
+          });
+        }
       } finally {
-        if (!opcoes?.silencioso) setCarregandoCondominio((atual) => (atual === nome ? null : atual));
+        setCarregandoCondominio((atual) => (atual === nome ? null : atual));
       }
     },
     [toast],
@@ -846,8 +869,12 @@ export default function DisparosWhatsappPage() {
   const condominioPaginaAtual = gruposCondominioPagina[0];
   useEffect(() => {
     if (carregando || !condominioPaginaAtual) return;
-    if (condominioPaginaAtual.itens.length === condominioPaginaAtual.qtdUnidades) return;
-    void carregarItensCondominio(condominioPaginaAtual.nome, { silencioso: true });
+    const { nome, qtdUnidades, itens } = condominioPaginaAtual;
+    if (itens.length >= qtdUnidades) return;
+    const chaveAutoCarga = `${nome}\u0000${qtdUnidades}`;
+    if (autoCargaCondominioRef.current === chaveAutoCarga) return;
+    autoCargaCondominioRef.current = chaveAutoCarga;
+    void carregarItensCondominio(nome, { silencioso: true });
   }, [
     carregando,
     carregarItensCondominio,
@@ -1439,7 +1466,12 @@ export default function DisparosWhatsappPage() {
               const painelId = `disparo-condo-${grupo.chave.replace(/\s+/g, "-").toLowerCase()}`;
               const qtdUnidades = grupo.qtdUnidades;
               const qtdIncluidos = grupo.qtdIncluidos;
+              const filaIncompleta = grupo.itens.length < qtdUnidades;
               const carregandoGrupo = carregandoCondominio === grupo.nome;
+              const erroGrupo = erroCargaCondominio[grupo.nome];
+              const exibirSkeletonUnidades =
+                filaIncompleta &&
+                (carregandoGrupo || (grupo.itens.length === 0 && !erroGrupo));
 
               return (
                 <section
@@ -1458,7 +1490,7 @@ export default function DisparosWhatsappPage() {
                           className={listGroupAccordionDesktopToggleSubgridClassName}
                           aria-expanded={aberto}
                           aria-controls={painelId}
-                          onClick={() => alternarCondominio(grupo.chave)}
+                          onClick={() => alternarCondominio(grupo)}
                         >
                           <span className="flex min-w-0 items-center gap-sm">
                             <span className={listGroupAccordionCondominiumIconClassName} aria-hidden>
@@ -1494,7 +1526,7 @@ export default function DisparosWhatsappPage() {
                       className={`${listGroupAccordionToggleClassName} md:hidden`}
                       aria-expanded={aberto}
                       aria-controls={painelId}
-                      onClick={() => alternarCondominio(grupo.chave)}
+                      onClick={() => alternarCondominio(grupo)}
                     >
                       <span className="flex min-w-0 items-center gap-sm">
                         <span className={listGroupAccordionCondominiumIconClassName} aria-hidden>
@@ -1524,11 +1556,12 @@ export default function DisparosWhatsappPage() {
                       aria-label={`Destinos de ${grupo.nome}`}
                       className={listGroupAccordionPanelClassName}
                     >
-                      {carregandoGrupo && grupo.itens.length < qtdUnidades ? (
+                      {exibirSkeletonUnidades ? (
                         <div className="px-md pb-md">
                           <SkeletonDisparoWhatsapp label={`Carregando unidades de ${grupo.nome}`} />
                         </div>
-                      ) : (
+                      ) : null}
+                      {grupo.itens.length > 0 ? (
                       <Table
                         aria-label={`Unidades de ${grupo.nome}`}
                         showExport={false}
@@ -1754,7 +1787,9 @@ export default function DisparosWhatsappPage() {
                           })}
                         </TableBody>
                       </Table>
-                      )}
+                      ) : erroGrupo ? (
+                        <p className="px-md pb-md text-body-sm text-error">{erroGrupo}</p>
+                      ) : null}
                     </div>
                   ) : null}
                 </section>
