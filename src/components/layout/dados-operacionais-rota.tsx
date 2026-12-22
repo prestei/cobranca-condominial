@@ -21,10 +21,10 @@ function modulosParaPathname(pathname: string): ModuloDadosOperacionais[] {
     return ["debitos", "atendimentos", "negociacoes", "juridico"];
   }
   if (pathname.startsWith("/negociacoes")) {
-    return ["negociacoes", "debitos"];
+    return ["negociacoes"];
   }
   if (pathname.startsWith("/juridico")) {
-    return ["juridico", "debitos", "negociacoes"];
+    return ["juridico"];
   }
   if (pathname.startsWith("/relatorios")) {
     return ["atendimentos", "debitos", "usuarios"];
@@ -42,7 +42,7 @@ function modulosParaPathname(pathname: string): ModuloDadosOperacionais[] {
     return ["usuarios"];
   }
   if (pathname.startsWith("/minutas")) {
-    return ["negociacoes", "debitos"];
+    return ["negociacoes"];
   }
   if (pathname.startsWith("/integracao-whatsapp") || pathname.includes("disparo")) {
     return ["debitos"];

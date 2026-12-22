@@ -3,6 +3,7 @@ import {
   condominioVinculadoAoAdvogado,
   debitoEmAbertoOperacional,
   statusPropostaNegociacao,
+  type Cadastros,
   type PropostaNegociacao,
 } from "@/data/catalogo";
 import { emptyAgreementPipelineFields } from "@/shared/lib/agreement-pipeline";
@@ -23,6 +24,7 @@ import {
 } from "@/lib/db/repositories/negotiation-repository";
 import { invalidateServiceContextCache, openAssignmentForUnit, requireUnitInScope } from "@/lib/db/service-context";
 import { temPermissao } from "@/lib/permissions/check";
+import type { PermissoesCargo } from "@/lib/permissions/modulos";
 import {
   acaoNegociacoesParaStatusProposta,
   mensagemSemPermissaoDecisaoProposta,
@@ -101,17 +103,57 @@ async function usuarioAdministradora(userId: number) {
   return temPermissao(perm, "usuarios", "criar");
 }
 
-async function idsUnidadeNoEscopoListagem(userId: number): Promise<Set<number>> {
-  const [cadastros, perm, propostasNegociacao] = await Promise.all([
-    loadCadastrosForScope(),
-    permissoesUsuario(userId),
-    listNegotiationProposals(),
-  ]);
-  return unidadeIdsEscopoListagemNegociacoes(
-    { ...cadastros, propostasNegociacao },
-    userId,
+type PropostaVisibilidadeContexto = {
+  administradora: boolean;
+  perm: PermissoesCargo;
+  cadastros: Cadastros;
+  atendentePorUnidade: Map<number, number>;
+};
+
+async function carregarContextoVisibilidadeProposta(userId: number): Promise<PropostaVisibilidadeContexto> {
+  const [cadastros, perm] = await Promise.all([loadCadastrosForScope(), permissoesUsuario(userId)]);
+  const atendentePorUnidade = new Map<number, number>();
+  for (const item of cadastros.atribuicoesCobranca) {
+    if (!item.encerradoEm) {
+      atendentePorUnidade.set(item.unidadeId, item.atendenteId);
+    }
+  }
+  return {
+    administradora: temPermissao(perm, "usuarios", "criar"),
     perm,
-  );
+    cadastros,
+    atendentePorUnidade,
+  };
+}
+
+function propostaVisivelComContexto(
+  userId: number,
+  proposta: PropostaNegociacao,
+  ctx: PropostaVisibilidadeContexto,
+): boolean {
+  if (ctx.administradora) return true;
+
+  const usuario = ctx.cadastros.usuarios.find((item) => item.id === userId);
+
+  if (proposta.advogadoResponsavelId === userId) return true;
+  if (temPermissao(ctx.perm, "negociacoes", "ler") && usuario) {
+    const condominio = ctx.cadastros.condominios.find((item) => item.id === proposta.condominioId);
+    if (
+      condominio &&
+      condominioVinculadoAoAdvogado(ctx.cadastros, condominio, usuario.nome, {
+        encaminhamentos: ctx.cadastros.encaminhamentosJuridicos,
+      })
+    ) {
+      return true;
+    }
+  }
+
+  if (temPermissao(ctx.perm, "atendimentos", "ler")) {
+    if (proposta.usuarioId === userId) return true;
+    if (ctx.atendentePorUnidade.get(proposta.unidadeId) === userId) return true;
+  }
+
+  return false;
 }
 
 async function assertUnidadeNoEscopo(userId: number, unidadeId: number, condominioId: number) {
@@ -151,32 +193,8 @@ export async function assertCarteiraParaRegistrar(userId: number, unidadeId: num
 }
 
 async function propostaVisivelParaUsuario(userId: number, proposta: PropostaNegociacao): Promise<boolean> {
-  if (await usuarioAdministradora(userId)) return true;
-
-  const perm = await permissoesUsuario(userId);
-  const cadastros = await loadCadastrosForScope();
-  const usuario = cadastros.usuarios.find((item) => item.id === userId);
-
-  if (proposta.advogadoResponsavelId === userId) return true;
-  if (temPermissao(perm, "negociacoes", "ler") && usuario) {
-    const condominio = cadastros.condominios.find((item) => item.id === proposta.condominioId);
-    if (
-      condominio &&
-      condominioVinculadoAoAdvogado(cadastros, condominio, usuario.nome, {
-        encaminhamentos: cadastros.encaminhamentosJuridicos,
-      })
-    ) {
-      return true;
-    }
-  }
-
-  if (temPermissao(perm, "atendimentos", "ler")) {
-    if (proposta.usuarioId === userId) return true;
-    const vigente = await openAssignmentForUnit(proposta.unidadeId);
-    if (vigente?.atendenteId === userId) return true;
-  }
-
-  return false;
+  const ctx = await carregarContextoVisibilidadeProposta(userId);
+  return propostaVisivelComContexto(userId, proposta, ctx);
 }
 
 async function assertUnidadeLeituraProposta(userId: number, proposta: PropostaNegociacao) {
@@ -341,14 +359,16 @@ export async function listarPropostasNegociacao(
   userId: number,
   filtros?: PropostaNegociacaoFiltros,
 ): Promise<PropostaNegociacao[]> {
-  const idsUnidade = await idsUnidadeNoEscopoListagem(userId);
-  let lista = (await listNegotiationProposals()).filter((item) => idsUnidade.has(item.unidadeId));
+  const [ctx, propostasNegociacao] = await Promise.all([
+    carregarContextoVisibilidadeProposta(userId),
+    listNegotiationProposals(),
+  ]);
+  const cadastrosComPropostas = { ...ctx.cadastros, propostasNegociacao };
+  const idsUnidade = unidadeIdsEscopoListagemNegociacoes(cadastrosComPropostas, userId, ctx.perm);
 
-  const visiveis: PropostaNegociacao[] = [];
-  for (const item of lista) {
-    if (await propostaVisivelParaUsuario(userId, item)) visiveis.push(item);
-  }
-  lista = visiveis;
+  let lista = propostasNegociacao.filter(
+    (item) => idsUnidade.has(item.unidadeId) && propostaVisivelComContexto(userId, item, ctx),
+  );
 
   if (filtros?.unidadeId) {
     lista = lista.filter((item) => item.unidadeId === filtros.unidadeId);

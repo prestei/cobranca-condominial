@@ -20,11 +20,19 @@ import { pendingAgreementPipelineStep } from "@/shared/lib/agreement-pipeline";
 import { parsePropostaNegociacaoId } from "@/lib/api/parse-proposta-id";
 import { resolverPerfilOperacional } from "@/lib/perfil-operacional";
 
+function statusExigeRefetchApi(status: string): boolean {
+  return status !== "pendentes" && status !== "quitadas" && status !== "todos";
+}
+
 function NegociacoesPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const cadastros = useCadastros();
-  const { sincronizarAposNegociacao } = useCadastrosStatus();
+  const {
+    sincronizarAposNegociacao,
+    modulosCarregados,
+    moduloCarregando,
+  } = useCadastrosStatus();
   const { pode, permissoes, carregando: permissoesCarregando } = usePermissao();
 
   const podeLer = pode("negociacoes", "ler") || pode("atendimentos", "ler");
@@ -90,8 +98,34 @@ function NegociacoesPageContent() {
   );
 
   useEffect(() => {
+    if (!podeLer) {
+      setPropostas([]);
+      setCarregando(false);
+      return;
+    }
+    if (statusExigeRefetchApi(status)) {
+      void carregar();
+      return;
+    }
+    if (modulosCarregados.has("negociacoes")) {
+      setPropostas(cadastros.propostasNegociacao);
+      setErro("");
+      setCarregando(false);
+      return;
+    }
+    if (moduloCarregando("negociacoes")) {
+      setCarregando(true);
+      return;
+    }
     void carregar();
-  }, [carregar]);
+  }, [
+    cadastros.propostasNegociacao,
+    carregar,
+    moduloCarregando,
+    modulosCarregados,
+    podeLer,
+    status,
+  ]);
 
   useEffect(() => {
     if (searchParams?.get("novo") === "1" && podeCriar) {
