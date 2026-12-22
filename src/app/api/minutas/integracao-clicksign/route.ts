@@ -1,5 +1,5 @@
 import { isErrorResponse, requirePermissao, requireSession } from "@/lib/api/require-auth";
-import { MinutaServiceError } from "@/lib/minutas/service-listar";
+import { MinutaServiceError } from "@/lib/minutas/service";
 import {
   IntegracaoClicksignError,
   obterStatusIntegracaoClicksign,

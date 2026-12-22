@@ -3,7 +3,7 @@ import "server-only";
 import { getAppSetting, setAppSetting } from "@/lib/db/repositories/app-setting-repository";
 import { permissionsForUserId } from "@/lib/db/repositories/identity-repository";
 import { temPermissao } from "@/lib/permissions/check";
-import { MinutaServiceError } from "@/lib/minutas/service-listar";
+import { MinutaServiceError } from "@/lib/minutas/service";
 import {
   normalizarAccessTokenClicksign,
   testarAutenticacaoClicksign,
