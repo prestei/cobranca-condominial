@@ -132,7 +132,7 @@ export function urlExportarGoogleDocumento(
 
 /** URL do aplicativo da Web (termo) — alinhada ao seed e ao deploy na VPS. */
 export const MINUTA_GOOGLE_SCRIPT_WEB_APP_URL_PADRAO =
-  "https://script.google.com/macros/s/AKfycbypkehhOVFftIufx7J0zKxms9ddZDGbTXmfAvS4QvUg20Lf3JzwtXgdqBVIXZaEUNzXDg/exec";
+  "https://script.google.com/macros/s/AKfycbxR8MSwn-jIdYHFX-ZcnkY_DffB_Kjg5cTb9KsuHCYEMf_qg1FCNfvXoGuwb_H494B95Q/exec";
 
 /** `MINUTA_GOOGLE_SCRIPT_WEB_APP_URL` → listagem opcional → padrão do escritório. */
 export function resolverUrlWebAppMinutaScript(): string {
