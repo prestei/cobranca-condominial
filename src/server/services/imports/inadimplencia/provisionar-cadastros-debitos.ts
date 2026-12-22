@@ -501,6 +501,7 @@ export async function criarCondominioProvisionamento(
       {
         nome,
         identificadorExterno,
+        cnpjCredor: "",
         status: statusValidado,
         advogados: [...input.advogados],
         administradora: input.administradora.trim(),
@@ -511,8 +512,10 @@ export async function criarCondominioProvisionamento(
         cidade,
         estado,
         observacao: input.observacao,
+        delinquencyTrackingDays: null,
       },
       meta,
+      { provisionamentoImportacao: true },
     );
     mesclarCondominioNaLeitura(leitura, salvo);
     return salvo;
@@ -650,9 +653,6 @@ export async function provisionarCadastrosImportacaoDebitos(
   }
 
   const advogadosPadrao = resolverAdvogadosProvisionamento(userId, leitura);
-  if (advogadosPadrao.length === 0) {
-    return { condominiosCriados: [], unidadesCriadas: [], responsaveisCriados: [], vinculosCriados: [] };
-  }
 
   const condominiosCriados: Condominio[] = [];
   const unidadesCriadas: Unidade[] = [];
@@ -788,7 +788,9 @@ export async function provisionarCadastrosImportacaoDebitos(
       if (error instanceof CondominioServiceError || error instanceof UnidadeServiceError) {
         continue;
       }
-      throw error;
+      // Falha pontual de cadastro auxiliar não deve derrubar a confirmação do lote inteiro.
+      console.error("[importacao] provisionamento cadastral ignorado para uma referência:", error);
+      continue;
     }
   }
 

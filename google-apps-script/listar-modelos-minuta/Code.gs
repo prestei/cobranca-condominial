@@ -3,7 +3,8 @@
  * Implante como aplicativo da Web (doGet e doPost), executar como Eu, acesso Qualquer pessoa.
  * Propriedade COBRANCA_MINUTA_TOKEN = MINUTA_GOOGLE_SCRIPT_TOKEN do servidor.
  */
-var BUILD_LISTADOR_ = "listar-modelos-minuta-v1";
+var BUILD_LISTADOR_ = "listar-modelos-minuta-v2-exportar-docx";
+var MIME_DOCX_MINUTA_ = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 function tokenValido_(token) {
   var esperado = PropertiesService.getScriptProperties().getProperty("COBRANCA_MINUTA_TOKEN") || "";
@@ -20,11 +21,14 @@ function doGet(e) {
       return respostaJson_({
         ok: true,
         build: BUILD_LISTADOR_,
-        acoes: ["listarModelosGoogleDocs"],
+        acoes: ["listarModelosGoogleDocs", "exportarModeloDocx"],
       });
     }
   if (params.acao === "listarModelosGoogleDocs") {
     return respostaJson_(listarModelosGoogleDocs_(params));
+  }
+  if (params.acao === "exportarModeloDocx") {
+    return respostaJson_(exportarModeloDocx_(params.googleDocumentId));
   }
     return respostaJson_({ error: "Ação desconhecida: " + params.acao });
   } catch (err) {
@@ -40,6 +44,9 @@ function doPost(e) {
     }
     if (corpo.acao === "listarModelosGoogleDocs") {
       return respostaJson_(listarModelosGoogleDocs_(corpo));
+    }
+    if (corpo.acao === "exportarModeloDocx") {
+      return respostaJson_(exportarModeloDocx_(corpo.googleDocumentId));
     }
     return respostaJson_({ error: "Ação desconhecida: " + (corpo.acao || "") });
   } catch (err) {
@@ -58,21 +65,29 @@ function listarModelosGoogleDocs_(corpo) {
   var busca = String(corpo.busca || "")
     .trim()
     .toLowerCase();
-  var query = "mimeType='application/vnd.google-apps.document' and trashed=false";
-  var it = DriveApp.searchFiles(query);
+  var vistos = {};
   var documentos = [];
-  while (it.hasNext() && documentos.length < limite) {
-    var f = it.next();
-    var titulo = f.getName();
-    if (!tituloEhModeloMinutaListavel_(titulo)) continue;
-    if (busca && titulo.toLowerCase().indexOf(busca) < 0) continue;
-    var id = f.getId();
-    documentos.push({
-      id: id,
-      titulo: titulo,
-      editUrl: "https://docs.google.com/document/d/" + id + "/edit",
-      atualizadoEm: f.getLastUpdated().toISOString(),
-    });
+  var queries = [
+    "mimeType='application/vnd.google-apps.document' and trashed=false and title contains 'minuta'",
+    "mimeType='application/vnd.google-apps.document' and trashed=false and sharedWithMe=true and title contains 'minuta'",
+  ];
+  for (var q = 0; q < queries.length && documentos.length < limite; q++) {
+    var it = DriveApp.searchFiles(queries[q]);
+    while (it.hasNext() && documentos.length < limite) {
+      var f = it.next();
+      var titulo = f.getName();
+      var id = f.getId();
+      if (vistos[id]) continue;
+      if (!tituloEhModeloMinutaListavel_(titulo)) continue;
+      if (busca && titulo.toLowerCase().indexOf(busca) < 0) continue;
+      vistos[id] = true;
+      documentos.push({
+        id: id,
+        titulo: titulo,
+        editUrl: "https://docs.google.com/document/d/" + id + "/edit",
+        atualizadoEm: f.getLastUpdated().toISOString(),
+      });
+    }
   }
   documentos.sort(function (a, b) {
     var ta = a.atualizadoEm || "";
@@ -84,6 +99,23 @@ function listarModelosGoogleDocs_(corpo) {
     ok: true,
     acao: "listarModelosGoogleDocs",
     documentos: documentos,
+    build: BUILD_LISTADOR_,
+  };
+}
+
+function exportarModeloDocx_(googleDocumentId) {
+  var docId = String(googleDocumentId || "").trim();
+  if (!docId) {
+    return { error: "Informe googleDocumentId." };
+  }
+  var file = DriveApp.getFileById(docId);
+  var blob = file.getAs(MIME_DOCX_MINUTA_);
+  return {
+    ok: true,
+    acao: "exportarModeloDocx",
+    contentBase64: Utilities.base64Encode(blob.getBytes()),
+    fileName: file.getName() + ".docx",
+    mimeType: MIME_DOCX_MINUTA_,
     build: BUILD_LISTADOR_,
   };
 }

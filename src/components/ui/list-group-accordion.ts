@@ -51,12 +51,14 @@ export const inadimplenciaRelatorioEmbeddedTableContainerClassName = [
   "w-full min-w-0 max-w-full !rounded-none !border-0 bg-transparent !shadow-none",
   "max-h-[min(70vh,42rem)] !overflow-auto",
   "[&_tbody_td[colspan]]:!text-start [&_tbody_td[colspan]>div]:!justify-between",
+  "[&_th]:border-x-0 [&_td]:border-x-0",
 ].join(" ");
 
 /** Mesmo layout embutido, sem altura máxima — paginação por unidade/lançamento na página. */
 export const inadimplenciaRelatorioEmbeddedTableContainerPaginadoClassName = [
   "w-full min-w-0 max-w-full !rounded-none !border-0 bg-transparent !shadow-none",
   "[&_tbody_td[colspan]]:!text-start [&_tbody_td[colspan]>div]:!justify-between",
+  "[&_th]:border-x-0 [&_td]:border-x-0",
 ].join(" ");
 
 /** Cabeçalho da tabela embutida fixo ao rolar o painel do condomínio. */
@@ -107,30 +109,25 @@ export const inadimplenciaRelatorioUnitSpacerRowClassName =
 const inadimplenciaUnitBlockInsetClassName =
   "[&_td:first-child]:pl-lg [&_td:last-child]:pr-lg";
 
-const inadimplenciaUnitBlockSidesClassName =
-  "[&_td:last-child]:border-r [&_td]:border-border-subtle/45";
-
 /** Cabeçalho do bloco por unidade. */
 export const inadimplenciaUnitGroupRowClassName = [
   "border-y-0 bg-gold-subtle/55 hover:bg-gold-subtle/55",
   inadimplenciaUnitBlockInsetClassName,
-  inadimplenciaUnitBlockSidesClassName,
-  "[&_td]:border-t [&_td:first-child]:rounded-tl-lg [&_td:last-child]:rounded-tr-lg",
+  "[&_td]:border-x-0",
 ].join(" ");
 
 /** Lançamentos dentro do bloco de unidade. */
 export const inadimplenciaUnitDebitoRowClassName = [
   "border-y-0 bg-surface-card hover:bg-gold-subtle/20",
   inadimplenciaUnitBlockInsetClassName,
-  inadimplenciaUnitBlockSidesClassName,
+  "[&_td]:border-x-0",
 ].join(" ");
 
 /** Subtotal do bloco de unidade. */
 export const inadimplenciaUnitSubtotalRowClassName = [
   "border-y-0 bg-surface-container-low hover:bg-surface-container-low",
   inadimplenciaUnitBlockInsetClassName,
-  inadimplenciaUnitBlockSidesClassName,
-  "[&_td]:border-b [&_td:first-child]:rounded-bl-lg [&_td:last-child]:rounded-br-lg",
+  "[&_td]:border-x-0",
 ].join(" ");
 
 /** Rodapé com total do condomínio / geral no relatório embutido. */

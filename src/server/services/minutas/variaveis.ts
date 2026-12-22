@@ -1,0 +1,705 @@
+import {
+  formatarData,
+  type Cadastros,
+  type Condominio,
+  type Debito,
+  type PropostaNegociacao,
+} from "@/data/catalogo";
+import { formatarMoeda } from "@/data/catalogo";
+import { formatarCnpjInput, formatarCpfCnpjInput } from "@/lib/documento-input";
+import { hojeIsoOperacional } from "@/lib/datetime/fuso-operacional";
+import { montarResumoCamposProposta } from "@/lib/negociacoes/helpers";
+import { distribuirValorEmParcelas, valorLiquidoParaParcelamento } from "@/lib/negociacoes/parcelamento";
+import { ADVOGADO_IDENTIFICACAO_MINUTA, MARCADORES_MINUTA } from "@/lib/minutas/modelo";
+import { contatoResponsavelDaUnidade } from "@/shared/lib/contato-responsavel";
+import { rotuloIdentificacaoUnidade } from "@/shared/lib/fila-helpers";
+
+
+/** Qualquer sequência de $ vira um só (R$$112,59 → R$112,59). */
+export function colapsarCifroesDuplicados(texto: string): string {
+  return texto.replace(/\$+/g, "$");
+}
+
+// --- formatar-documento.ts ---
+/** Moeda nas cláusulas: um único R$ + número (ex.: R$1.151,56). Nunca copia o símbolo do locale. */
+export function formatarMoedaMinuta(valor: string): string {
+  const formatado = formatarMoeda(valor);
+  if (formatado === "—") return formatado;
+  const numero = formatado.replace(/\u00a0/g, " ").match(/(\d{1,3}(?:\.\d{3})*,\d{2})/);
+  if (!numero?.[1]) return colapsarCifroesDuplicados(formatado.replace(/^R\$\s+/, "R$"));
+  return "R$" + numero[1];
+}
+
+/** Garante exatamente um «R$» antes do número. */
+export function canonizarMoedaMarcadorMinuta(valor: string): string {
+  return colapsarCifroesDuplicados(formatarMoedaMinuta(valor));
+}
+
+function segmentoNomeArquivoMinuta(valor: string): string {
+  const normalizado = valor
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+  if (!normalizado) return "sem-nome";
+  return normalizado.length > 50 ? normalizado.slice(0, 50) : normalizado;
+}
+
+/** Nome base no Drive/download: termo-acordo_condominio_unidade_AAAA-MM-DD */
+export function montarTituloBaseArquivoMinuta(
+  variaveis: Record<string, string | undefined>,
+  dataIso: string,
+): string {
+  const condominio = segmentoNomeArquivoMinuta(variaveis.CREDOR_NOME?.trim() ?? "");
+  const unidade = segmentoNomeArquivoMinuta(variaveis.UNIDADE?.trim() ?? "");
+  const data = /^\d{4}-\d{2}-\d{2}$/.test(dataIso.trim()) ? dataIso.trim().slice(0, 10) : "sem-data";
+  return `termo-acordo_${condominio}_${unidade}_${data}`;
+}
+
+/** CPF com máscara 000.000.000-00; devolve o valor original se não tiver 11 dígitos. */
+export function formatarCpfExibicao(valor: string): string {
+  const digitos = valor.replace(/\D/g, "");
+  if (digitos.length !== 11) return valor.trim();
+  return formatarCpfCnpjInput(digitos);
+}
+
+// --- valor-extenso.ts ---
+const UNIDADES = [
+  "zero",
+  "um",
+  "dois",
+  "três",
+  "quatro",
+  "cinco",
+  "seis",
+  "sete",
+  "oito",
+  "nove",
+  "dez",
+  "onze",
+  "doze",
+  "treze",
+  "quatorze",
+  "quinze",
+  "dezesseis",
+  "dezessete",
+  "dezoito",
+  "dezenove",
+];
+const DEZENAS = ["", "", "vinte", "trinta", "quarenta", "cinquenta", "sessenta", "setenta", "oitenta", "noventa"];
+const CENTENAS = [
+  "",
+  "cento",
+  "duzentos",
+  "trezentos",
+  "quatrocentos",
+  "quinhentos",
+  "seiscentos",
+  "setecentos",
+  "oitocentos",
+  "novecentos",
+];
+
+function centenasPorExtenso(n: number): string {
+  if (n === 0) return "";
+  if (n === 100) return "cem";
+  if (n < 20) return UNIDADES[n] ?? "";
+  if (n < 100) {
+    const d = Math.floor(n / 10);
+    const u = n % 10;
+    const dezena = DEZENAS[d] ?? "";
+    return u === 0 ? dezena : `${dezena} e ${UNIDADES[u]}`;
+  }
+  const c = Math.floor(n / 100);
+  const resto = n % 100;
+  const base = CENTENAS[c] ?? "";
+  if (resto === 0) return base;
+  return `${base} e ${centenasPorExtenso(resto)}`;
+}
+
+function grupoMilhar(n: number): string {
+  if (n === 0) return "";
+  if (n < 1000) return centenasPorExtenso(n);
+  const mil = Math.floor(n / 1000);
+  const resto = n % 1000;
+  const milTxt = mil === 1 ? "mil" : `${centenasPorExtenso(mil)} mil`;
+  if (resto === 0) return milTxt;
+  const conector = resto < 100 ? " e " : " ";
+  return `${milTxt}${conector}${centenasPorExtenso(resto)}`;
+}
+
+/** Inteiro não negativo → cardinal em pt-BR (ex.: 16 → dezesseis). */
+export function inteiroPorExtenso(valor: number): string {
+  if (!Number.isFinite(valor) || valor < 0) return "";
+  if (valor === 0) return UNIDADES[0] ?? "zero";
+  return grupoMilhar(Math.floor(valor));
+}
+
+/** Valor monetário em reais (string decimal) → extenso simplificado em pt-BR. */
+export function valorMonetarioPorExtenso(valor: string): string {
+  const numero = Number(String(valor).replace(",", "."));
+  if (!Number.isFinite(numero)) return "";
+  const centavosTotais = Math.round(numero * 100);
+  const reais = Math.floor(centavosTotais / 100);
+  const centavos = centavosTotais % 100;
+  const parteReais = reais === 0 ? "zero real" : `${grupoMilhar(reais)} ${reais === 1 ? "real" : "reais"}`;
+  if (centavos === 0) return parteReais;
+  const parteCentavos = `${centenasPorExtenso(centavos)} ${centavos === 1 ? "centavo" : "centavos"}`;
+  return `${parteReais} e ${parteCentavos}`;
+}
+
+/** Cláusulas (a)/(b): extenso terminando em ponto dentro dos parênteses. */
+export function valorMonetarioPorExtensoClausula(valor: string): string {
+  const t = valorMonetarioPorExtenso(valor).trim();
+  if (!t) return "";
+  return t.endsWith(".") ? t : `${t}.`;
+}
+
+// --- pendencias-variaveis.ts ---
+/** Valores de marcador tratados como “não preenchidos” no termo. */
+export function valorVariavelMinutaConsideradoVazio(valor: string | undefined): boolean {
+  const t = (valor ?? "").trim();
+  if (!t || t === "—" || t === "-") return true;
+  if (/^IMPORT-/i.test(t)) return true;
+  return false;
+}
+
+/** CNPJ do credor no termo: omitir placeholders de importação e valores vazios. */
+export function identificadorExternoParaCnpjCredorMinuta(identificadorExterno: string | undefined): string {
+  const t = (identificadorExterno ?? "").trim();
+  if (valorVariavelMinutaConsideradoVazio(t)) return "";
+  return t;
+}
+
+/** CNPJ formatado (14 dígitos); ignora identificadores que não são CNPJ. */
+export function formatarCnpjCredorMinuta(valor: string | undefined): string {
+  const t = (valor ?? "").trim();
+  if (valorVariavelMinutaConsideradoVazio(t)) return "";
+  const digitos = t.replace(/\D/g, "");
+  if (digitos.length !== 14) return "";
+  return formatarCnpjInput(digitos);
+}
+
+function formatarCepCredorMinuta(cep: string | undefined): string {
+  const digitos = (cep ?? "").replace(/\D/g, "");
+  if (digitos.length !== 8) return (cep ?? "").trim();
+  return `${digitos.slice(0, 2)}.${digitos.slice(2, 5)}-${digitos.slice(5)}`;
+}
+
+function complementoEnderecoCredorMinuta(complemento: string | undefined): string {
+  const t = (complemento ?? "").trim();
+  if (!t) return "";
+  if (/^bairro\b/i.test(t)) return t;
+  return `Bairro ${t}`;
+}
+
+/** Nome do condomínio credor no corpo do termo (maiúsculas, como no modelo). */
+export function nomeCredorCondominioParaMinuta(nome: string | undefined): string {
+  const t = nome?.trim() ?? "";
+  if (!t) return "";
+  return t.toLocaleUpperCase("pt-BR");
+}
+
+/** Nome da condômina/condômino no qualificativo do termo. */
+export function nomeDevedorParaMinuta(nome: string | undefined): string {
+  const t = nome?.trim() ?? "";
+  if (!t) return "";
+  return t.toLocaleUpperCase("pt-BR");
+}
+
+/** CPF (11 dígitos) ou CNPJ (14) do devedor; ignora valores inválidos de importação. */
+export function formatarDocumentoDevedorMinuta(valor: string | undefined): string {
+  const t = (valor ?? "").trim();
+  if (valorVariavelMinutaConsideradoVazio(t)) return "";
+  const digitos = t.replace(/\D/g, "");
+  if (digitos.length === 11 || digitos.length === 14) return formatarCpfCnpjInput(digitos);
+  return "";
+}
+
+const PREPOSICOES_TITLE_CASE_PT = new Set(["de", "da", "do", "das", "dos", "e"]);
+
+function palavraTitleCasePt(palavra: string): string {
+  const lower = palavra.toLocaleLowerCase("pt-BR");
+  if (PREPOSICOES_TITLE_CASE_PT.has(lower)) return lower;
+  if (!lower) return lower;
+  return lower.charAt(0).toLocaleUpperCase("pt-BR") + lower.slice(1);
+}
+
+function textoTitleCasePt(texto: string): string {
+  return texto.split(/\s+/).filter(Boolean).map(palavraTitleCasePt).join(" ");
+}
+
+function rotuloCondominioEnderecoDevedor(nomeCondominio: string | undefined): string {
+  const t = nomeCondominio?.trim() ?? "";
+  if (!t) return "";
+  const base = /^condom[ií]nio\b/i.test(t) ? t : `Condomínio ${t}`;
+  return textoTitleCasePt(base);
+}
+
+function rotuloUnidadeEnderecoDevedor(identificacaoUnidade: string | undefined): string {
+  const t = identificacaoUnidade?.trim() ?? "";
+  if (!t) return "";
+  if (/^unidade\b/i.test(t)) return textoTitleCasePt(t);
+  return `Unidade ${t}`;
+}
+
+function enderecoManualIncluiBairro(endereco: string, bairroFormatado: string): boolean {
+  if (/\bbairro\b/i.test(endereco)) return true;
+  const nucleo = bairroFormatado.replace(/^bairro\s+/i, "").trim();
+  if (!nucleo) return true;
+  return endereco.toLocaleLowerCase("pt-BR").includes(nucleo.toLocaleLowerCase("pt-BR"));
+}
+
+function enderecoResponsavelPareceCompleto(endereco: string, bairroFormatado: string): boolean {
+  const t = endereco.trim();
+  if (t.length < 25) return false;
+  if (!/,\s*/.test(t) && !/\bCEP\b/i.test(t)) return false;
+  if (bairroFormatado && !enderecoManualIncluiBairro(t, bairroFormatado)) return false;
+  return true;
+}
+
+function localidadeCondominioParaMinuta(item: Condominio): string {
+  const cidade = item.cidade?.trim() ?? "";
+  const estado = item.estado?.trim() ?? "";
+  let local = "";
+  if (cidade && estado) local = `${cidade} - ${estado}`;
+  else if (cidade) local = cidade;
+  else if (estado) local = estado;
+  const cep = formatarCepCredorMinuta(item.cep);
+  if (cep) local = local ? `${local} - CEP ${cep}` : `CEP ${cep}`;
+  return local;
+}
+
+/**
+ * Endereço da condômina para «residente e domiciliada na …».
+ * Monta a partir do condomínio + unidade; usa cadastro do responsável só se já estiver completo.
+ */
+export function enderecoDevedorParaMinuta(
+  condominio: Condominio | undefined,
+  unidade: { identificacao: string; bloco: string } | undefined,
+  enderecoResponsavel: string | undefined,
+  identificacaoUnidade: string,
+): string {
+  const manual = enderecoResponsavel?.trim() ?? "";
+  const bairroFormatado = complementoEnderecoCredorMinuta(condominio?.complemento);
+  if (enderecoResponsavelPareceCompleto(manual, bairroFormatado)) return manual;
+
+  if (!condominio) return manual;
+
+  const logradouro = condominio.logradouro?.trim() ?? "";
+  if (!logradouro) return manual;
+
+  const bairroSalvo = condominio.complemento?.trim() ?? "";
+  if (!bairroSalvo) {
+    if (manual && /\bbairro\b/i.test(manual)) return manual;
+    return "";
+  }
+
+  const segmentos: string[] = [];
+  const numero = condominio.numero?.trim() ?? "";
+  segmentos.push(numero ? `${logradouro}, n.º ${numero}` : logradouro);
+
+  const nomeCond = rotuloCondominioEnderecoDevedor(condominio.nome);
+  if (nomeCond) segmentos.push(nomeCond);
+
+  const rotuloUnidade = rotuloUnidadeEnderecoDevedor(identificacaoUnidade);
+  if (rotuloUnidade) segmentos.push(rotuloUnidade);
+
+  if (bairroFormatado) segmentos.push(bairroFormatado);
+
+  const local = localidadeCondominioParaMinuta(condominio);
+  if (local) segmentos.push(local);
+
+  return segmentos.join(", ");
+}
+
+type CondominioCnpjCredorMinuta = {
+  cnpjCredor?: string;
+  identificadorExterno?: string;
+};
+
+/** CNPJ credor no termo: prioriza o campo dedicado; fallback só se o identificador externo for CNPJ válido. */
+export function cnpjCredorCondominioParaMinuta(condominio: CondominioCnpjCredorMinuta | undefined | null): string {
+  const dedicado = formatarCnpjCredorMinuta(condominio?.cnpjCredor);
+  if (dedicado) return dedicado;
+  return formatarCnpjCredorMinuta(condominio?.identificadorExterno);
+}
+
+/**
+ * Chaves omitidas na checagem (sempre preenchidas ou tratadas fora dos marcadores).
+ * Endereço do credor = [CREDOR_ENDERECO] (cadastro do condomínio). [DEVEDOR_ENDERECO] é residência do devedor
+ * e não bloqueia o download — complete no cadastro do responsável se o modelo do termo usar esse marcador.
+ */
+const CHAVES_IGNORADAS_VALIDACAO = new Set([
+  "DATA_ATUAL",
+  "ANEXO_COMPOSICAO_DEBITOS",
+  /** Preenchido no cadastro de usuários; não exibir no sheet de complemento. */
+  "ADVOGADO_CPF",
+]);
+
+/** Campos que o sheet de complemento permite ajustar antes do download. */
+export const CHAVES_MINUTA_COMPLEMENTO_EDITAVEL = new Set([
+  "CREDOR_CNPJ",
+  "CREDOR_ENDERECO",
+  "DEVEDOR_NOME",
+  "DEVEDOR_DOCUMENTO",
+  "PRIMEIRO_VENCIMENTO",
+  "VENCIMENTO_BOLETO_HONORARIOS",
+]);
+
+export type MinutaVariavelPendente = {
+  chave: string;
+  rotulo: string;
+  valorAtual: string;
+  editavel: boolean;
+  /** Quando não editável na tela, orienta onde corrigir. */
+  orientacao?: string;
+};
+
+const ROTULO_POR_CHAVE = Object.fromEntries(
+  MARCADORES_MINUTA.map((item) => [item.token.replace(/^\[|\]$/g, ""), item.rotulo]),
+) as Record<string, string>;
+
+const ORIENTACAO_NAO_EDITAVEL: Partial<Record<string, string>> = {
+  ADVOGADO_CPF: "Cadastre o CPF do advogado em Usuários.",
+  COMPOSICAO_DEBITOS: "Vincule débitos à proposta e salve antes de gerar o termo.",
+  PERIODO_DEBITOS: "Vincule débitos à proposta e salve antes de gerar o termo.",
+  UNIDADE: "Confira o cadastro da unidade.",
+  VALOR_PARCELA: "Informe quantidade de parcelas e valores na proposta.",
+  QTD_PARCELAS: "Informe a quantidade de parcelas na proposta.",
+  DIA_VENCIMENTO_PARCELAS: "Informe o 1º vencimento do cronograma.",
+};
+
+export function listarPendenciasVariaveisMinuta(variaveis: Record<string, string>): MinutaVariavelPendente[] {
+  const pendencias: MinutaVariavelPendente[] = [];
+  for (const [chave, valorAtual] of Object.entries(variaveis)) {
+    if (CHAVES_IGNORADAS_VALIDACAO.has(chave)) continue;
+    if (!valorVariavelMinutaConsideradoVazio(valorAtual)) continue;
+    const editavel = CHAVES_MINUTA_COMPLEMENTO_EDITAVEL.has(chave);
+    const valorExibicao =
+      chave === "CREDOR_CNPJ"
+        ? formatarCnpjCredorMinuta(valorAtual)
+        : chave === "DEVEDOR_DOCUMENTO"
+          ? formatarDocumentoDevedorMinuta(valorAtual)
+          : (valorAtual?.trim() ?? "");
+    pendencias.push({
+      chave,
+      rotulo: ROTULO_POR_CHAVE[chave] ?? chave,
+      valorAtual: valorExibicao,
+      editavel,
+      orientacao: editavel ? undefined : (ORIENTACAO_NAO_EDITAVEL[chave] ?? "Ajuste os dados da proposta ou do cadastro."),
+    });
+  }
+  pendencias.sort((a, b) => a.rotulo.localeCompare(b.rotulo, "pt-BR"));
+  return pendencias;
+}
+
+export function pendenciasMinutaBloqueiamDownload(pendencias: MinutaVariavelPendente[]): boolean {
+  return pendencias.length > 0;
+}
+
+/** Marcadores de parcelamento vazios quando o cronograma ainda não tem parcelas (fluxo permitido com aviso). */
+export const CHAVES_PENDENCIA_PARCELAMENTO_SEM_CRONOGRAMA = new Set([
+  "QTD_PARCELAS",
+  "QTD_PARCELAS_EXTENSO",
+  "VALOR_PARCELA",
+  "VALOR_PARCELA_EXTENSO",
+]);
+
+export function filtrarPendenciasParcelamentoSemCronograma(
+  pendencias: MinutaVariavelPendente[],
+): MinutaVariavelPendente[] {
+  return pendencias.filter((item) => !CHAVES_PENDENCIA_PARCELAMENTO_SEM_CRONOGRAMA.has(item.chave));
+}
+
+// --- preencher-variaveis.ts ---
+export function resolverAdvogadoResponsavelId(
+  proposta: PropostaNegociacao,
+  cadastros: Cadastros,
+  condominio?: Condominio,
+): number | null {
+  if (proposta.advogadoResponsavelId != null) return proposta.advogadoResponsavelId;
+  const nomes = condominio?.advogados ?? [];
+  for (const nome of nomes) {
+    const alvo = nome.trim().toLocaleLowerCase("pt-BR");
+    if (!alvo) continue;
+    const usuario = cadastros.usuarios.find((item) => item.nome.trim().toLocaleLowerCase("pt-BR") === alvo);
+    if (usuario) return usuario.id;
+  }
+  return null;
+}
+
+const MESES_NOME = [
+  "janeiro",
+  "fevereiro",
+  "março",
+  "abril",
+  "maio",
+  "junho",
+  "julho",
+  "agosto",
+  "setembro",
+  "outubro",
+  "novembro",
+  "dezembro",
+] as const;
+
+function dataAcordoPorExtenso(isoDia: string): string {
+  const parte = isoDia.trim().split("T")[0] ?? "";
+  const [ano, mes, dia] = parte.split("-");
+  const m = Number(mes);
+  const d = Number(dia);
+  const y = Number(ano);
+  if (!m || !d || !y) return isoDia;
+  const nomeMes = MESES_NOME[m - 1] ?? mes;
+  return `Feira de Santana-BA, ${d} de ${nomeMes} de ${y}`;
+}
+
+/**
+ * Endereço do credor para «com sede à …» — logradouro, n.º, bairro, cidade - UF - CEP.
+ * Exige logradouro e bairro (campo complemento) salvos no cadastro.
+ */
+export function enderecoCondominio(item: Condominio | undefined): string {
+  if (!item) return "";
+  const logradouro = item.logradouro?.trim() ?? "";
+  if (!logradouro) return "";
+  if (!item.complemento?.trim()) return "";
+
+  const segmentos: string[] = [];
+  const numero = item.numero?.trim() ?? "";
+  segmentos.push(numero ? `${logradouro}, n.º ${numero}` : logradouro);
+
+  const complemento = complementoEnderecoCredorMinuta(item.complemento);
+  if (complemento) segmentos.push(complemento);
+
+  const local = localidadeCondominioParaMinuta(item);
+  if (local) segmentos.push(local);
+
+  return segmentos.join(", ");
+}
+
+function competenciaDebito(debito: Debito): string {
+  const ref = debito.referencia?.trim() ?? "";
+  if (/^\d{2}\/\d{4}$/.test(ref)) return ref;
+  const parte = debito.dataVencimento.trim().split("T")[0] ?? "";
+  const [ano, mes] = parte.split("-");
+  if (ano && mes) return `${mes}/${ano}`;
+  return ref;
+}
+
+/** Ex.: 06/2026 → junho/2026 (formato da cláusula da minuta). */
+function competenciaLegivel(competencia: string): string {
+  const match = /^(\d{2})\/(\d{4})$/.exec(competencia.trim());
+  if (!match) return competencia;
+  const mes = Number(match[1]);
+  const ano = match[2];
+  const nomeMes = MESES_NOME[mes - 1];
+  if (!nomeMes) return competencia;
+  return `${nomeMes}/${ano}`;
+}
+
+function periodoDebitos(proposta: PropostaNegociacao, cadastros: Cadastros): string {
+  const ids = new Set(proposta.debitoIds ?? []);
+  const debitos = cadastros.debitos.filter((item) => ids.has(item.id));
+  if (debitos.length === 0) return "—";
+  const competencias = debitos
+    .map(competenciaDebito)
+    .filter((item) => item.trim().length > 0)
+    .sort((a, b) => {
+      const [ma, ya] = a.split("/").map(Number);
+      const [mb, yb] = b.split("/").map(Number);
+      if (!ya || !yb || !ma || !mb) return a.localeCompare(b);
+      if (ya !== yb) return ya - yb;
+      return ma - mb;
+    });
+  if (competencias.length === 0) return "—";
+  const primeiro = competenciaLegivel(competencias[0]!);
+  const ultimo = competenciaLegivel(competencias[competencias.length - 1]!);
+  return primeiro === ultimo ? primeiro : `${primeiro} a ${ultimo}`;
+}
+
+function rotuloUnidadeMinuta(identificacao: string): string {
+  const t = identificacao.trim();
+  if (!t || t === "—") return "";
+  if (/^unidade\b/i.test(t)) return t;
+  return `UNIDADE ${t}`;
+}
+
+/** Ex.: UNIDADE 305 - LUCIANA DE LIMA ALMEIDA (cabeçalho / Anexo I). */
+export function tituloUnidadeResponsavel(
+  unidadeIdentificacao: string | undefined,
+  nomeResponsavel: string | undefined,
+): string {
+  const u = rotuloUnidadeMinuta(unidadeIdentificacao ?? "");
+  const n = nomeDevedorParaMinuta(nomeResponsavel ?? "");
+  if (u && n) return `${u} - ${n}`;
+  return u || n;
+}
+
+/** @deprecated Use {@link tituloUnidadeResponsavel}. */
+export function tituloUnidadeCredor(unidadeIdentificacao: string | undefined, nomeCredor: string | undefined): string {
+  return tituloUnidadeResponsavel(unidadeIdentificacao, nomeCredor);
+}
+
+function identificacaoUnidadeParaMinuta(unidade: { identificacao: string; bloco: string } | undefined): string {
+  if (!unidade) return "";
+  const rotulo = rotuloIdentificacaoUnidade(unidade.identificacao, unidade.bloco, { separador: " - " }).trim();
+  if (!rotulo || rotulo === "—") return "";
+  return rotulo;
+}
+
+/** Dia do mês (1–31) para cláusula «todo dia N dos meses subsequentes» (item b). */
+function diaVencimentoParcelasMensal(primeiroVencimentoIso: string | undefined): string {
+  const parte = primeiroVencimentoIso?.trim().split("T")[0] ?? "";
+  const dia = parte.split("-")[2];
+  const n = Number(dia);
+  if (!n || n < 1 || n > 31) return "—";
+  return String(n);
+}
+
+function composicaoDebitos(proposta: PropostaNegociacao, cadastros: Cadastros): string {
+  const ids = new Set(proposta.debitoIds ?? []);
+  const debitos = cadastros.debitos.filter((item) => ids.has(item.id));
+  if (debitos.length === 0) return "—";
+  return debitos
+    .map((item) => {
+      const ref = item.referencia?.trim() || "—";
+      const desc = item.descricao?.trim() || "—";
+      const valor = formatarMoedaMinuta(item.valorAtualizado || item.valor || item.valorOriginal || "0");
+      return `${ref} – ${desc} (${valor})`;
+    })
+    .join("; ");
+}
+
+export type ParcelaMinutaCronograma = {
+  numero: number;
+  valorPrevisto: string;
+};
+
+export type ContextoPreenchimentoMinuta = {
+  proposta: PropostaNegociacao;
+  cadastros: Cadastros;
+  primeiroVencimento?: string;
+  /** Vencimento do boleto de honorários advocatícios (item a do termo), AAAA-MM-DD. */
+  vencimentoBoletoHonorarios?: string;
+  /** Parcelas ativas do cronograma — prevalecem sobre o cálculo indicativo da proposta. */
+  parcelasCronograma?: ParcelaMinutaCronograma[];
+};
+
+function parcelasCronogramaAtivasOrdenadas(
+  parcelas?: ParcelaMinutaCronograma[],
+): ParcelaMinutaCronograma[] {
+  return (parcelas ?? [])
+    .filter((item) => item.valorPrevisto?.trim())
+    .sort((a, b) => a.numero - b.numero);
+}
+
+export function montarMapaVariaveisMinuta(ctx: ContextoPreenchimentoMinuta): Record<string, string> {
+  const { proposta, cadastros, primeiroVencimento, vencimentoBoletoHonorarios, parcelasCronograma } = ctx;
+  const condominio = cadastros.condominios.find((item) => item.id === proposta.condominioId);
+  const unidade = cadastros.unidades.find((item) => item.id === proposta.unidadeId);
+  const resumo = montarResumoCamposProposta(proposta, cadastros);
+  const contato = contatoResponsavelDaUnidade(cadastros, proposta.unidadeId);
+  const responsavel = contato.responsavelId
+    ? cadastros.responsaveis.find((item) => item.id === contato.responsavelId)
+    : undefined;
+
+  const valorNegociado = proposta.valorProposto || "0";
+  const valorOriginal = proposta.valorDividaOriginal || proposta.valorDividaAtualizada || valorNegociado;
+  const entrada = proposta.valorEntrada?.trim() ? proposta.valorEntrada : "0.00";
+  const qtdParcelas = proposta.quantidadeParcelas != null && proposta.quantidadeParcelas > 0 ? proposta.quantidadeParcelas : null;
+  let qtd = qtdParcelas != null ? String(qtdParcelas) : "—";
+  let qtdExtenso =
+    qtdParcelas != null && qtdParcelas > 0 ? inteiroPorExtenso(qtdParcelas) : "—";
+  let valorParcela = "—";
+  let valorParcelaExtenso = "—";
+  if (qtdParcelas != null) {
+    try {
+      const liquido = valorLiquidoParaParcelamento(proposta.valorProposto, proposta.valorEntrada);
+      const parcelas = distribuirValorEmParcelas(liquido, qtdParcelas);
+      const primeiraParcela = parcelas[0] ?? "0.00";
+      valorParcela = formatarMoedaMinuta(primeiraParcela);
+      valorParcelaExtenso = valorMonetarioPorExtenso(primeiraParcela);
+    } catch {
+      valorParcela = "—";
+      valorParcelaExtenso = "—";
+    }
+  }
+
+  const cronograma = parcelasCronogramaAtivasOrdenadas(parcelasCronograma);
+  if (proposta.status === "Aceita" && cronograma.length > 0) {
+    const coerenteComProposta = qtdParcelas == null || cronograma.length === qtdParcelas;
+    if (coerenteComProposta) {
+      const primeira = cronograma[0]!;
+      valorParcela = formatarMoedaMinuta(primeira.valorPrevisto);
+      valorParcelaExtenso = valorMonetarioPorExtenso(primeira.valorPrevisto);
+      const qtdEfetiva = qtdParcelas ?? cronograma.length;
+      if (qtdEfetiva > 0) {
+        qtd = String(qtdEfetiva);
+        qtdExtenso = inteiroPorExtenso(qtdEfetiva);
+      }
+    }
+  }
+
+  const nomeCredor = nomeCredorCondominioParaMinuta(condominio?.nome);
+  const identificacaoUnidade = identificacaoUnidadeParaMinuta(unidade);
+  const nomeDevedorBruto =
+    contato.nome.trim() ||
+    responsavel?.nome?.trim() ||
+    (resumo.devedorNome.trim() !== "—" ? resumo.devedorNome.trim() : "");
+
+  return {
+    CREDOR_NOME: nomeCredor,
+    CREDOR_CNPJ: cnpjCredorCondominioParaMinuta(condominio),
+    CREDOR_ENDERECO: enderecoCondominio(condominio),
+    DEVEDOR_NOME: nomeDevedorParaMinuta(nomeDevedorBruto),
+    DEVEDOR_DOCUMENTO: formatarDocumentoDevedorMinuta(responsavel?.cpfCnpj),
+    DEVEDOR_ENDERECO: enderecoDevedorParaMinuta(
+      condominio,
+      unidade,
+      responsavel?.endereco,
+      identificacaoUnidade,
+    ),
+    UNIDADE: identificacaoUnidade,
+    UNIDADE_TITULO: tituloUnidadeResponsavel(identificacaoUnidade, nomeDevedorBruto),
+    VALOR_DIVIDA_ORIGINAL: formatarMoedaMinuta(valorOriginal),
+    VALOR_NEGOCIADO: formatarMoedaMinuta(valorNegociado),
+    VALOR_NEGOCIADO_EXTENSO: valorMonetarioPorExtenso(valorNegociado),
+    VALOR_ENTRADA: formatarMoedaMinuta(entrada),
+    VALOR_ENTRADA_EXTENSO: valorMonetarioPorExtenso(entrada),
+    QTD_PARCELAS: qtd,
+    QTD_PARCELAS_EXTENSO: qtdExtenso,
+    VALOR_PARCELA: valorParcela,
+    VALOR_PARCELA_EXTENSO: valorParcelaExtenso,
+    PRIMEIRO_VENCIMENTO: primeiroVencimento?.trim()
+      ? formatarData(primeiroVencimento)
+      : "—",
+    DIA_VENCIMENTO_PARCELAS: diaVencimentoParcelasMensal(primeiroVencimento),
+    ADVOGADO_CPF: ADVOGADO_IDENTIFICACAO_MINUTA,
+    VENCIMENTO_BOLETO_HONORARIOS: vencimentoBoletoHonorarios?.trim()
+      ? formatarData(vencimentoBoletoHonorarios)
+      : "—",
+    COMPOSICAO_DEBITOS: composicaoDebitos(proposta, cadastros),
+    PERIODO_DEBITOS: periodoDebitos(proposta, cadastros),
+    DATA_ATUAL: dataAcordoPorExtenso(hojeIsoOperacional()),
+  };
+}
+
+export function substituirMarcadoresMinuta(html: string, variaveis: Record<string, string>): string {
+  let resultado = html;
+  for (const [chave, valor] of Object.entries(variaveis)) {
+    const token = `[${chave}]`;
+    resultado = resultado.split(token).join(valor ?? "");
+  }
+  return resultado;
+}
+
+export function preencherMinutaHtml(
+  conteudoHtml: string,
+  ctx: ContextoPreenchimentoMinuta,
+): string {
+  const variaveis = montarMapaVariaveisMinuta(ctx);
+  return substituirMarcadoresMinuta(conteudoHtml, variaveis);
+}

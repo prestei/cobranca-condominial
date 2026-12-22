@@ -270,7 +270,7 @@ function doGet(e) {
       JSON.stringify({
         ok: true,
         build: SCRIPT_BUILD_MINUTA_,
-        acoes: ["marcadoresPagamento", "templateizarModelo", "listarModelosGoogleDocs"],
+        acoes: ["marcadoresPagamento", "templateizarModelo", "listarModelosGoogleDocs", "exportarModeloDocx"],
       }),
     ).setMimeType(ContentService.MimeType.JSON);
   }
@@ -293,6 +293,9 @@ function processarAcaoRemotaMinuta_(corpo) {
   if (acao === "listarModelosGoogleDocs") {
     return listarModelosGoogleDocsRemoto_(corpo);
   }
+  if (acao === "exportarModeloDocx") {
+    return exportarModeloDocxRemoto_(corpo);
+  }
   var docId = String(corpo.googleDocumentId || MODELO_TERMO_DOC_ID_ || DOC_MODELO_MINUTA_ID_).trim();
   if (!docId) {
     throw new Error("Informe googleDocumentId.");
@@ -308,6 +311,23 @@ function processarAcaoRemotaMinuta_(corpo) {
 }
 
 /** Lista Google Docs da conta do escritório (modelos de minuta no Drive). */
+function exportarModeloDocxRemoto_(corpo) {
+  var docId = String(corpo.googleDocumentId || MODELO_TERMO_DOC_ID_ || DOC_MODELO_MINUTA_ID_).trim();
+  if (!docId) {
+    throw new Error("Informe googleDocumentId.");
+  }
+  var file = DriveApp.getFileById(docId);
+  var blob = file.getAs(MIME_DOCX_MINUTA_);
+  return {
+    ok: true,
+    acao: "exportarModeloDocx",
+    contentBase64: Utilities.base64Encode(blob.getBytes()),
+    fileName: file.getName() + ".docx",
+    mimeType: MIME_DOCX_MINUTA_,
+    build: SCRIPT_BUILD_MINUTA_,
+  };
+}
+
 function listarModelosGoogleDocsRemoto_(corpo) {
   var limite = Number(corpo.limite);
   if (isNaN(limite) || limite < 1) limite = 100;
@@ -315,22 +335,30 @@ function listarModelosGoogleDocsRemoto_(corpo) {
   var busca = String(corpo.busca || "")
     .trim()
     .toLowerCase();
-  var query = "mimeType='application/vnd.google-apps.document' and trashed=false";
-  var it = DriveApp.searchFiles(query);
+  var vistos = {};
   var documentos = [];
-  while (it.hasNext() && documentos.length < limite) {
-    var f = it.next();
-    var titulo = f.getName();
-    if (!tituloEhModeloMinutaListavel_(titulo)) continue;
-    if (nomePareceCopiaMinutaGerada_(titulo)) continue;
-    if (busca && titulo.toLowerCase().indexOf(busca) < 0) continue;
-    var id = f.getId();
-    documentos.push({
-      id: id,
-      titulo: titulo,
-      editUrl: urlsExportacaoDocumento_(id, titulo).editUrl,
-      atualizadoEm: f.getLastUpdated().toISOString(),
-    });
+  var queries = [
+    "mimeType='application/vnd.google-apps.document' and trashed=false and title contains 'minuta'",
+    "mimeType='application/vnd.google-apps.document' and trashed=false and sharedWithMe=true and title contains 'minuta'",
+  ];
+  for (var q = 0; q < queries.length && documentos.length < limite; q++) {
+    var it = DriveApp.searchFiles(queries[q]);
+    while (it.hasNext() && documentos.length < limite) {
+      var f = it.next();
+      var titulo = f.getName();
+      var id = f.getId();
+      if (vistos[id]) continue;
+      if (!tituloEhModeloMinutaListavel_(titulo)) continue;
+      if (nomePareceCopiaMinutaGerada_(titulo)) continue;
+      if (busca && titulo.toLowerCase().indexOf(busca) < 0) continue;
+      vistos[id] = true;
+      documentos.push({
+        id: id,
+        titulo: titulo,
+        editUrl: urlsExportacaoDocumento_(id, titulo).editUrl,
+        atualizadoEm: f.getLastUpdated().toISOString(),
+      });
+    }
   }
   documentos.sort(function (a, b) {
     var ta = a.atualizadoEm || "";
@@ -1743,7 +1771,7 @@ var LARGURA_BORDA_HORIZONTAL_ANEXO_PT_ = 0.75;
 /** Modelo do escritório: sem grade; só o traço horizontal entre as linhas. */
 var LARGURA_BORDA_TABELA_ANEXO_PT_ = 0;
 /** Lançamento mais largo; números e dias mais estreitos. */
-var LARGURAS_COLUNAS_ANEXO_ = [44, 42, 36, 72, 48, 44, 44, 48, 48, 52];
+var LARGURAS_COLUNAS_ANEXO_ = [7, 7, 8, 24, 8, 8, 8, 8, 8, 9];
 var INDICE_COLUNAS_MOEDA_ANEXO_ = 4;
 
 function inserirAnexoComposicaoDebitos_(anexo, docOuId) {

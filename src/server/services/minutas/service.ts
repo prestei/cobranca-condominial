@@ -23,39 +23,45 @@ import {
   resolverDebitoIdsVinculadosProposta,
   type AnexoComposicaoDebitos,
 } from "@/lib/minutas/composicao-anexo-debitos";
-import { aplicarAnexoComposicaoNoDocx } from "@/lib/minutas/docx-anexo-injetar";
-import { converterDocxParaPdfLocal } from "@/lib/minutas/docx-para-pdf-local";
+import { gerarMinutaArquivoLocal } from "@/lib/minutas/docx";
 import { listProposalDebtLinksByProposal } from "@/lib/db/repositories/negotiation-proposal-debt-repository";
 import {
   aplicarComplementoCadastroMinuta,
   type MinutaComplementoInput,
 } from "@/lib/minutas/complementar-cadastro-minuta";
-import { montarTituloBaseArquivoMinuta } from "@/lib/minutas/formatar-documento";
-import { montarMapaVariaveisMinuta } from "@/lib/minutas/preencher-variaveis";
 import {
+  montarTituloBaseArquivoMinuta,
+  montarMapaVariaveisMinuta,
   filtrarPendenciasParcelamentoSemCronograma,
   cnpjCredorCondominioParaMinuta,
   identificadorExternoParaCnpjCredorMinuta,
   listarPendenciasVariaveisMinuta,
   type MinutaVariavelPendente,
-} from "@/lib/minutas/pendencias-variaveis";
+} from "@/lib/minutas/variaveis";
 import { contatoResponsavelDaUnidade } from "@/shared/lib/contato-responsavel";
 import { writeAuditLog } from "@/lib/db/repositories/audit-repository";
 import { temPermissao } from "@/lib/permissions/check";
 import { assertLeituraProposta } from "@/lib/negociacoes/service";
-import { parseCondominioIdsJson, serializarCondominioIds } from "@/lib/minutas/json-condominios";
 import {
+  parseCondominioIdsJson,
+  serializarCondominioIds,
   extrairIdGoogleDocumento,
+  GoogleDocumentoMinutaErro,
   urlEditarGoogleDocumento,
-  urlExportarGoogleDocumento,
-} from "@/lib/minutas/google-document";
-import { tituloEhModeloMinutaListavel } from "@/lib/minutas/filtro-titulo-modelo";
-import { idMinutaEhPadraoFabrica } from "@/lib/minutas/ids";
-import { removerCondominiosDeOutrasMinutas, selecionarMinutaParaCondominio } from "@/lib/minutas/resolver";
-import { tipoMinutaValido, type MinutaTemplate, rotuloTipoMinuta } from "@/lib/minutas/tipos";
+  tituloEhModeloMinutaListavel,
+  listarGoogleDocsModelosMinutaNoEnv,
+  idMinutaEhPadraoFabrica,
+  removerCondominiosDeOutrasMinutas,
+  selecionarMinutaParaCondominio,
+  tipoMinutaValido,
+  type MinutaTemplate,
+  rotuloTipoMinuta,
+  MinutaServiceError,
+  type MinutaDownloadFormato,
+  type MinutaExportLinks,
+} from "@/lib/minutas/modelo";
 
-export { MinutaServiceError, listarMinutas } from "@/lib/minutas/service-listar";
-import { MinutaServiceError } from "@/lib/minutas/service-listar";
+export { MinutaServiceError };
 
 export type MinutaInput = {
   titulo: string;
@@ -177,28 +183,8 @@ export type GoogleDocsModeloMinuta = {
   atualizadoEm: string;
 };
 
-export async function listarGoogleDocsModelosMinuta(
-  userId: number,
-  options?: { busca?: string; limite?: number },
-): Promise<GoogleDocsModeloMinuta[]> {
-  await assertPermissao(userId, "ler");
-  const busca = options?.busca?.trim() ?? "";
-  const limite = options?.limite;
-  const listagemUrl = webAppUrlListagemMinutaModelos();
-  if (!listagemUrl) {
-    throw new MinutaServiceError("Geração automática do termo indisponível. Peça ao administrador do escritório.", 503);
-  }
-  const json = await getMinutaGoogleScriptListagem(
-    {
-      ...(busca ? { busca } : {}),
-      ...(limite != null ? { limite } : {}),
-    },
-    listagemUrl,
-  );
-  const lista = json.documentos;
-  if (!Array.isArray(lista)) {
-    throw new MinutaServiceError("Resposta inválida ao listar documentos no Google Drive.", 502);
-  }
+function normalizarListaModelosGoogleDocs(lista: unknown): GoogleDocsModeloMinuta[] {
+  if (!Array.isArray(lista)) return [];
   return lista
     .map((item) => {
       if (!item || typeof item !== "object") return null;
@@ -216,6 +202,47 @@ export async function listarGoogleDocsModelosMinuta(
       return { id, titulo, editUrl, atualizadoEm };
     })
     .filter((item): item is GoogleDocsModeloMinuta => item !== null);
+}
+
+async function listarGoogleDocsModelosMinutaViaAppsScript(
+  options: { busca?: string; limite?: number },
+): Promise<GoogleDocsModeloMinuta[]> {
+  const listagemUrl = webAppUrlListagemMinutaModelos();
+  const token = process.env.MINUTA_GOOGLE_SCRIPT_TOKEN?.trim();
+  if (!listagemUrl || !token) return [];
+  const json = await getMinutaGoogleScriptListagem(options, listagemUrl);
+  return normalizarListaModelosGoogleDocs(json.documentos);
+}
+
+export async function listarGoogleDocsModelosMinuta(
+  userId: number,
+  options?: { busca?: string; limite?: number },
+): Promise<GoogleDocsModeloMinuta[]> {
+  await assertPermissao(userId, "ler");
+  const busca = options?.busca?.trim().toLowerCase() ?? "";
+  const limite = options?.limite;
+
+  const porId = new Map<string, GoogleDocsModeloMinuta>();
+  for (const doc of listarGoogleDocsModelosMinutaNoEnv()) {
+    porId.set(doc.id, doc);
+  }
+  try {
+    for (const doc of await listarGoogleDocsModelosMinutaViaAppsScript(options ?? {})) {
+      if (!porId.has(doc.id)) porId.set(doc.id, doc);
+    }
+  } catch (error) {
+    console.warn("[minutas] listagem via Apps Script ignorada.", error);
+  }
+
+  let merged = [...porId.values()];
+  if (busca) {
+    merged = merged.filter((doc) => doc.titulo.toLowerCase().includes(busca));
+  }
+  if (limite != null && limite > 0) {
+    merged = merged.slice(0, limite);
+  }
+  merged.sort((a, b) => a.titulo.localeCompare(b.titulo, "pt-BR"));
+  return merged;
 }
 
 const TIPO_MINUTA_PADRAO_DRIVE = "termo_acordo_extrajudicial";
@@ -239,7 +266,12 @@ export async function listarMinutasDoGoogleDrive(
   options?: { busca?: string; limite?: number },
 ): Promise<MinutaDoGoogleDrive[]> {
   await assertPermissao(userId, "ler");
-  const documentos = await listarGoogleDocsModelosMinuta(userId, options);
+  let documentos: GoogleDocsModeloMinuta[] = [];
+  try {
+    documentos = await listarGoogleDocsModelosMinuta(userId, options);
+  } catch (error) {
+    console.error("[minutas] listagem no Drive falhou; usando só o cadastro local.", error);
+  }
   const rows = await prisma.acordo_modelo_minuta.findMany({
     select: {
       id: true,
@@ -284,8 +316,30 @@ export async function listarMinutasDoGoogleDrive(
     };
   });
 
-  lista.sort((a, b) => a.titulo.localeCompare(b.titulo, "pt-BR"));
-  return lista;
+  const idsNaLista = new Set(lista.map((item) => item.googleDocumentId));
+  for (const row of rows) {
+    const docId = row.id_documento_google?.trim();
+    if (!docId || idsNaLista.has(docId)) continue;
+    if (!tituloEhModeloMinutaListavel(row.titulo)) continue;
+    lista.push({
+      id: row.id,
+      titulo: row.titulo,
+      tipo: row.tipo,
+      googleDocumentId: docId,
+      urlGoogleDocs: urlEditarGoogleDocumento(docId),
+      padrao: row.padrao,
+      condominioIds: parseCondominioIdsJson(row.condominios_json),
+      vinculada: true,
+      atualizadoEmDrive: null,
+    });
+  }
+
+  const somentePrefixoMinuta = lista.filter((item) => tituloEhModeloMinutaListavel(item.titulo));
+  somentePrefixoMinuta.sort((a, b) => {
+    if (a.padrao !== b.padrao) return a.padrao ? -1 : 1;
+    return a.titulo.localeCompare(b.titulo, "pt-BR");
+  });
+  return somentePrefixoMinuta;
 }
 
 /** Salva tipo / padrão / condomínios para um documento que já existe no Google Drive. */
@@ -665,12 +719,54 @@ async function carregarVariaveisParaProposta(
   };
 }
 
-export type { MinutaDownloadFormato, MinutaExportLinks } from "@/lib/minutas/minuta-export-cache";
-import {
-  montarLinksExportMinuta,
-  type MinutaDownloadFormato,
-  type MinutaExportLinks,
-} from "@/lib/minutas/minuta-export-cache";
+export type { MinutaDownloadFormato, MinutaExportLinks };
+
+type MinutaListRow = {
+  id: string;
+  titulo: string;
+  tipo: string;
+  id_documento_google: string | null;
+  padrao: boolean;
+  condominios_json: string | null;
+  criado_em: Date;
+  atualizado_em: Date;
+  criado_por_id: number | null;
+};
+
+function mapRowListagem(row: MinutaListRow): MinutaTemplate {
+  const googleDocumentId = row.id_documento_google?.trim() || null;
+  return {
+    id: row.id,
+    titulo: row.titulo,
+    tipo: row.tipo,
+    googleDocumentId,
+    urlGoogleDocs: googleDocumentId ? urlEditarGoogleDocumento(googleDocumentId) : null,
+    padrao: row.padrao,
+    condominioIds: parseCondominioIdsJson(row.condominios_json),
+    criadoEm: row.criado_em.toISOString(),
+    atualizadoEm: row.atualizado_em.toISOString(),
+    criadoPorId: row.criado_por_id,
+  };
+}
+
+export async function listarMinutas(userId: number): Promise<MinutaTemplate[]> {
+  await assertPermissao(userId, "ler");
+  const rows = await prisma.acordo_modelo_minuta.findMany({
+    orderBy: { titulo: "asc" },
+    select: {
+      id: true,
+      titulo: true,
+      tipo: true,
+      id_documento_google: true,
+      padrao: true,
+      condominios_json: true,
+      criado_em: true,
+      atualizado_em: true,
+      criado_por_id: true,
+    },
+  });
+  return rows.map((row) => mapRowListagem(row));
+}
 
 const MINUTA_RETRY_TENTATIVAS = 3;
 
@@ -710,17 +806,6 @@ export async function limparCacheMinutaProposta(propostaId: number): Promise<voi
   });
 }
 
-async function persistirCacheMinutaProposta(propostaId: number, documentId: string): Promise<void> {
-  if (!documentId.trim()) return;
-  await prisma.proposta_negociacao.update({
-    where: { id: propostaId },
-    data: {
-      minuta_id_documento_google: documentId.trim(),
-      minuta_google_document_em: new Date(),
-    },
-  });
-}
-
 type MinutaScriptRespostaJson = {
   error?: string;
   build?: string;
@@ -737,35 +822,10 @@ type MinutaScriptRespostaJson = {
   anexoInserido?: boolean;
 };
 
-function avisoScriptMinutaAnexoDesatualizado(
-  json: MinutaScriptRespostaJson,
-  linhasEsperadas: number,
-): string | undefined {
-  const build = json.build?.trim() ?? "";
-  if (build && !/anexo-tabela-completa-v29|anexo-servidor/i.test(build)) {
-    return "O Apps Script do termo está desatualizado (reimplante o Code.gs do repositório no Google). O Anexo I pode não listar todos os débitos.";
-  }
-  const payload = json.linhasAnexoPayload;
-  const inseridas = json.linhasAnexoInseridas;
-  const anexoNoServidor =
-    /anexo-servidor/i.test(build) || (linhasEsperadas > 0 && json.anexoInserido === false && payload === linhasEsperadas);
-  if (
-    !anexoNoServidor &&
-    linhasEsperadas > 0 &&
-    typeof payload === "number" &&
-    typeof inseridas === "number" &&
-    (payload !== linhasEsperadas || inseridas !== linhasEsperadas)
-  ) {
-    return `O Google Docs inseriu ${inseridas} de ${linhasEsperadas} linhas no Anexo I. Reimplante o Apps Script e gere o termo de novo.`;
-  }
-  return undefined;
-}
-
-function configWebAppMinuta(): { webAppUrl: string; token: string } {
-  const webAppUrl = process.env.MINUTA_GOOGLE_SCRIPT_WEB_APP_URL?.trim();
+function configWebAppMinuta(webAppUrl: string): { webAppUrl: string; token: string } {
   const token = process.env.MINUTA_GOOGLE_SCRIPT_TOKEN?.trim();
-  if (!webAppUrl || !token) {
-    throw new MinutaServiceError("Geração automática do termo indisponível. Peça ao administrador do escritório.", 503);
+  if (!token) {
+    throw new MinutaServiceError("Token do Apps Script não configurado (MINUTA_GOOGLE_SCRIPT_TOKEN).", 503);
   }
   return { webAppUrl, token };
 }
@@ -792,128 +852,6 @@ async function validarGeracaoMinutaProposta(userId: number, propostaId: number) 
   }
 }
 
-const MIME_MINUTA: Record<MinutaDownloadFormato, string> = {
-  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  pdf: "application/pdf",
-};
-
-function extrairBase64RespostaScript(json: MinutaScriptRespostaJson, formato: MinutaDownloadFormato): string | null {
-  const content = json.contentBase64?.trim();
-  if (content) return content;
-  const pdf = json.pdfBase64?.trim();
-  if (formato === "pdf" && pdf) return pdf;
-  return null;
-}
-
-function bytesFromBase64Minuta(base64: string): ArrayBuffer {
-  const bytes = Uint8Array.from(Buffer.from(base64, "base64"));
-  if (bytes.byteLength < 100) {
-    throw new MinutaServiceError("Não foi possível gerar o termo.", 502);
-  }
-  return bytes.buffer;
-}
-
-async function baixarExportGoogleDocumento(documentId: string, formato: MinutaDownloadFormato): Promise<ArrayBuffer> {
-  const exportUrl = urlExportarGoogleDocumento(documentId, formato);
-  const response = await fetch(exportUrl, {
-    method: "GET",
-    redirect: "follow",
-    signal: AbortSignal.timeout(120_000),
-  });
-  if (!response.ok) {
-    throw new MinutaServiceError(
-      "Não foi possível baixar o arquivo no Google Docs. Confira o compartilhamento do documento e tente de novo.",
-      502,
-    );
-  }
-  const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
-  if (contentType.includes("text/html")) {
-    throw new MinutaServiceError(
-      "O Google Docs pediu login para exportar. Confira se a cópia da minuta está compartilhada com link e tente de novo.",
-      502,
-    );
-  }
-  const bytes = await response.arrayBuffer();
-  if (bytes.byteLength < 100) {
-    throw new MinutaServiceError("Arquivo da minuta veio vazio do Google Docs.", 502);
-  }
-  return bytes;
-}
-
-/**
- * Corrige o Anexo I no DOCX com todos os débitos vinculados (no servidor, sem depender do layout do Apps Script).
- */
-async function docxMinutaComAnexoCorrigido(
-  documentId: string,
-  anexo: AnexoComposicaoDebitos,
-): Promise<ArrayBuffer> {
-  const docx = await baixarExportGoogleDocumento(documentId, "docx");
-  return aplicarAnexoComposicaoNoDocx(docx, anexo);
-}
-
-async function entregarMinutaComAnexoCorrigido(
-  propostaId: number,
-  documentId: string,
-  formato: MinutaDownloadFormato,
-  anexo: AnexoComposicaoDebitos,
-  nomeBase?: string,
-): Promise<MinutaGeracaoArquivo> {
-  const nomeDocx = nomeArquivoMinuta(propostaId, "docx", nomeBase);
-  const docxCorrigido = await docxMinutaComAnexoCorrigido(documentId, anexo);
-  if (formato === "docx") {
-    return {
-      bytes: docxCorrigido,
-      nomeArquivo: nomeDocx,
-      contentType: MIME_MINUTA.docx,
-    };
-  }
-
-  const nomePdf = nomeArquivoMinuta(propostaId, "pdf", nomeBase);
-  try {
-    const json = await postMinutaGoogleScript({
-      modo: "importarDocx",
-      propostaId,
-      tituloArquivo: nomeBase?.replace(/\.(pdf|docx)$/i, "") ?? undefined,
-      contentBase64: Buffer.from(docxCorrigido).toString("base64"),
-      linhasAnexoEsperadas: anexo.linhas.length,
-    });
-    const exportUrl = json.exportUrlPdf?.trim();
-    if (exportUrl) {
-      const pdfResponse = await fetch(exportUrl, {
-        method: "GET",
-        redirect: "follow",
-        signal: AbortSignal.timeout(120_000),
-      });
-      if (pdfResponse.ok) {
-        const pdf = await pdfResponse.arrayBuffer();
-        if (pdf.byteLength >= 100) {
-          return {
-            bytes: pdf,
-            nomeArquivo: nomeArquivoMinuta(propostaId, "pdf", json.fileName ?? nomeBase),
-            contentType: MIME_MINUTA.pdf,
-          };
-        }
-      }
-    }
-  } catch {
-    // Tenta conversão local (LibreOffice) abaixo.
-  }
-
-  try {
-    const pdf = await converterDocxParaPdfLocal(docxCorrigido);
-    return {
-      bytes: pdf,
-      nomeArquivo: nomePdf,
-      contentType: MIME_MINUTA.pdf,
-    };
-  } catch {
-    throw new MinutaServiceError(
-      "Não foi possível gerar o PDF com o Anexo corrigido. Use DOCX, instale o LibreOffice no servidor (soffice) ou reimplante o Code.gs do repositório no Apps Script (modo importarDocx e Drive API v2 ou v3).",
-      502,
-    );
-  }
-}
-
 function nomeArquivoMinuta(propostaId: number, formato: MinutaDownloadFormato, tituloBase?: string): string {
   const ext = formato === "pdf" ? ".pdf" : ".docx";
   const bruto = tituloBase?.trim() || `termo-acordo_proposta_${propostaId}`;
@@ -929,11 +867,6 @@ type MinutaGeracaoArquivo = {
   avisoScriptDesatualizado?: string;
 };
 
-function combinarAvisosMinuta(...partes: Array<string | undefined>): string | undefined {
-  const texto = partes.map((item) => item?.trim()).filter(Boolean).join(" ");
-  return texto || undefined;
-}
-
 async function avisoMinutaCronogramaSemParcelas(proposta: PropostaNegociacao): Promise<string | undefined> {
   const parcelas = await listAgreementInstallmentsByProposal(proposta.id);
   const pagamentos = (await listAgreementPayments()).filter((item) => item.propostaId === proposta.id);
@@ -943,280 +876,72 @@ async function avisoMinutaCronogramaSemParcelas(proposta: PropostaNegociacao): P
     : undefined;
 }
 
-function corpoScriptMinuta(
-  propostaId: number,
-  payload: Awaited<ReturnType<typeof carregarVariaveisParaProposta>>,
-  extras?: { regenerar?: boolean; primeiroVencimento?: string; vencimentoBoletoHonorarios?: string },
-): Record<string, unknown> {
-  const linhasAnexo = payload.anexoComposicaoDebitos.linhas.length;
-  const corpo: Record<string, unknown> = {
-    propostaId,
-    googleDocumentId: payload.googleDocumentId,
-    variaveis: payload.variaveis,
-    anexoComposicaoDebitos: payload.anexoComposicaoDebitos,
-    tituloModelo: payload.tituloModelo,
-    dataArquivoIso: hojeIsoOperacional(),
-    tituloArquivo: montarTituloBaseArquivoMinuta(payload.variaveis, hojeIsoOperacional()),
-    // Sempre nova cópia ao gerar/baixar: evita termo no Drive sem recomposição completa do Anexo I.
-    regenerar: true,
-    // Anexo I completo é montado no servidor (DOCX); evita tabela pesada no Apps Script.
-    anexoSomenteNoServidor: linhasAnexo > 0,
-  };
-  if (extras?.regenerar === false) corpo.regenerar = false;
-  if (extras?.primeiroVencimento?.trim()) corpo.primeiroVencimento = extras.primeiroVencimento.trim();
-  if (extras?.vencimentoBoletoHonorarios?.trim()) {
-    corpo.vencimentoBoletoHonorarios = extras.vencimentoBoletoHonorarios.trim();
+function erroGeracaoMinutaLocal(error: unknown): MinutaServiceError {
+  if (error instanceof MinutaServiceError) return error;
+  if (error instanceof GoogleDocumentoMinutaErro) {
+    return new MinutaServiceError(error.message, error.status);
   }
-  return corpo;
+  if (error instanceof Error && error.message.trim()) {
+    return new MinutaServiceError(error.message.trim(), 502);
+  }
+  return new MinutaServiceError("Não foi possível gerar o termo.", 502);
 }
 
-function linksExportFromScriptJson(
-  json: MinutaScriptRespostaJson,
-  propostaId: number,
-  formato: MinutaDownloadFormato,
-): MinutaExportLinks | null {
-  const documentId = json.documentId?.trim();
-  const exportUrl =
-    (formato === "pdf" ? json.exportUrlPdf : json.exportUrlDocx)?.trim() ||
-    (documentId ? urlExportarGoogleDocumento(documentId, formato) : "");
-  if (!exportUrl) return null;
-  const tituloBase = json.fileName?.trim();
-  if (documentId) {
-    return { ...montarLinksExportMinuta(documentId, propostaId, formato, tituloBase), emCache: false };
-  }
-  return {
-    exportUrl,
-    editUrl: json.editUrl?.trim() || exportUrl,
-    fileName: nomeArquivoMinuta(propostaId, formato, tituloBase),
-    documentId: "",
-    emCache: false,
-  };
-}
-
-async function completarMinutaArquivoDesdeScript(
-  propostaId: number,
-  payload: Awaited<ReturnType<typeof carregarVariaveisParaProposta>>,
-  formato: MinutaDownloadFormato,
-  respostaExportar: MinutaScriptRespostaJson,
-): Promise<MinutaGeracaoArquivo> {
-  const corpoBase = corpoScriptMinuta(propostaId, payload);
-  let json = respostaExportar;
-  let base64 = extrairBase64RespostaScript(json, formato);
-
-  if (!base64 && formato === "docx") {
-    json = await postMinutaGoogleScript({ ...corpoBase, modo: "arquivo", formato: "docx" });
-    base64 = extrairBase64RespostaScript(json, formato);
-  }
-
-  if (!base64 && formato === "docx" && json.pdfBase64?.trim()) {
-    throw new MinutaServiceError(
-      "O Apps Script ainda só devolve PDF. Reimplante o Code.gs do repositório no Google ou baixe em PDF.",
-      502,
-    );
-  }
-
-  if (!base64 && formato === "pdf") {
-    json = await postMinutaGoogleScript({ ...corpoBase, modo: "arquivo", formato: "pdf" });
-    base64 = extrairBase64RespostaScript(json, "pdf");
-  }
-
-  if (!base64) {
-    throw new MinutaServiceError("Não foi possível gerar o termo.", 502);
-  }
-
-  const scriptNovo = Boolean(
-    respostaExportar.documentId?.trim() ||
-      respostaExportar.exportUrlDocx?.trim() ||
-      respostaExportar.exportUrlPdf?.trim(),
-  );
-
-  let bytes = bytesFromBase64Minuta(base64);
-  if (formato === "docx") {
-    bytes = await aplicarAnexoComposicaoNoDocx(bytes, payload.anexoComposicaoDebitos);
-  }
-  return {
-    bytes,
-    nomeArquivo: nomeArquivoMinuta(propostaId, formato, json.fileName),
-    contentType: MIME_MINUTA[formato],
-    avisoScriptDesatualizado: scriptNovo
-      ? undefined
-      : "Apps Script desatualizado: o arquivo passou pelo servidor (mais lento). Reimplante o Code.gs para download direto pelo Google.",
-  };
-}
-
-type MinutaDownloadProcessado =
-  | { modo: "google"; links: MinutaExportLinks; avisoScriptDesatualizado?: string }
-  | { modo: "arquivo"; arquivo: MinutaGeracaoArquivo };
-
-export async function processarDownloadMinutaProposta(
+async function gerarArquivoMinutaPropostaInterno(
   userId: number,
   propostaId: number,
-  options?: MinutaVariaveisOpcoes & { formato?: MinutaDownloadFormato; regenerar?: boolean },
-): Promise<MinutaDownloadProcessado> {
+  options?: MinutaVariaveisOpcoes & { formato?: MinutaDownloadFormato },
+): Promise<MinutaGeracaoArquivo> {
   const formato: MinutaDownloadFormato = options?.formato === "pdf" ? "pdf" : "docx";
-  const regenerar = options?.regenerar === true;
   await validarGeracaoMinutaProposta(userId, propostaId);
 
   const proposta = await findNegotiationProposalById(propostaId);
   if (!proposta) throw new MinutaServiceError("Proposta não encontrada.", 404);
 
-  const datasMinuta = await opcoesDatasMinutaEfetivas(proposta, options);
+  const avisoSemParcelas = await avisoMinutaCronogramaSemParcelas(proposta);
   const payload = await carregarVariaveisParaProposta(propostaId, options);
   if (!payload.googleDocumentId) {
     throw new MinutaServiceError("O modelo desta proposta não tem documento vinculado. Peça ao administrador.", 400);
   }
 
-  const json = await postMinutaGoogleScript({
-    ...corpoScriptMinuta(propostaId, payload, {
-      regenerar,
-      primeiroVencimento: datasMinuta.primeiroVencimento,
-      vencimentoBoletoHonorarios: datasMinuta.vencimentoBoletoHonorarios,
-    }),
-    modo: "exportar",
-  });
-  const avisoAnexoScript = avisoScriptMinutaAnexoDesatualizado(
-    json,
-    payload.anexoComposicaoDebitos.linhas.length,
-  );
-  const links = linksExportFromScriptJson(json, propostaId, formato);
-  if (links?.documentId) {
-    await persistirCacheMinutaProposta(propostaId, links.documentId);
-    return { modo: "google", links, avisoScriptDesatualizado: avisoAnexoScript };
-  }
-  if (links) {
-    return { modo: "google", links, avisoScriptDesatualizado: avisoAnexoScript };
-  }
+  const tituloBase = montarTituloBaseArquivoMinuta(payload.variaveis, hojeIsoOperacional());
+  const nomeArquivo = nomeArquivoMinuta(propostaId, "docx", tituloBase);
 
-  const arquivo = await completarMinutaArquivoDesdeScript(propostaId, payload, formato, json);
-  return {
-    modo: "arquivo",
-    arquivo: {
+  try {
+    const arquivo = await comRetryMinuta(() =>
+      gerarMinutaArquivoLocal({
+        googleDocumentId: payload.googleDocumentId,
+        variaveis: payload.variaveis,
+        anexo: payload.anexoComposicaoDebitos,
+        formato,
+        nomeArquivo,
+      }),
+    );
+    return {
       ...arquivo,
-      avisoScriptDesatualizado: combinarAvisosMinuta(avisoAnexoScript, arquivo.avisoScriptDesatualizado),
-    },
-  };
+      avisoScriptDesatualizado: avisoSemParcelas,
+    };
+  } catch (error) {
+    throw erroGeracaoMinutaLocal(error);
+  }
 }
 
-/** Gera o termo e devolve o arquivo; se o export do Google falhar, pede o binário ao Apps Script. */
+/** Gera o termo no servidor (modelo do Drive → DOCX preenchido → Anexo I → DOCX/PDF). */
 export async function gerarArquivoMinutaProposta(
   userId: number,
   propostaId: number,
   options?: MinutaVariaveisOpcoes & { formato?: MinutaDownloadFormato; regenerar?: boolean },
 ): Promise<MinutaGeracaoArquivo> {
-  const formato: MinutaDownloadFormato = options?.formato === "pdf" ? "pdf" : "docx";
-  const proposta = await findNegotiationProposalById(propostaId);
-  const avisoSemParcelas = proposta ? await avisoMinutaCronogramaSemParcelas(proposta) : undefined;
-  const resultado = await processarDownloadMinutaProposta(userId, propostaId, options);
-  if (resultado.modo === "arquivo") {
-    return {
-      ...resultado.arquivo,
-      avisoScriptDesatualizado: combinarAvisosMinuta(
-        avisoSemParcelas,
-        resultado.arquivo.avisoScriptDesatualizado,
-      ),
-    };
-  }
-
-  try {
-    const documentId = resultado.links.documentId?.trim();
-    if (!documentId) {
-      throw new MinutaServiceError("Documento da minuta não retornou ID do Google Docs.", 502);
-    }
-    const payload = await carregarVariaveisParaProposta(propostaId, options);
-    const arquivo = await entregarMinutaComAnexoCorrigido(
-      propostaId,
-      documentId,
-      formato,
-      payload.anexoComposicaoDebitos,
-      resultado.links.fileName,
-    );
-    return {
-      ...arquivo,
-      avisoScriptDesatualizado: combinarAvisosMinuta(
-        avisoSemParcelas,
-        resultado.avisoScriptDesatualizado,
-        arquivo.avisoScriptDesatualizado,
-      ),
-    };
-  } catch (error) {
-    if (!erroMinutaRetentavel(error)) throw error;
-    const payload = await carregarVariaveisParaProposta(propostaId, options);
-    const fallback = await completarMinutaArquivoDesdeScript(propostaId, payload, formato, {
-      documentId: resultado.links.documentId,
-      fileName: resultado.links.fileName,
-      exportUrlDocx: resultado.links.exportUrl,
-      exportUrlPdf: resultado.links.exportUrl,
-      editUrl: resultado.links.editUrl,
-    });
-    return {
-      ...fallback,
-      avisoScriptDesatualizado: combinarAvisosMinuta(avisoSemParcelas, fallback.avisoScriptDesatualizado),
-    };
-  }
+  return gerarArquivoMinutaPropostaInterno(userId, propostaId, options);
 }
 
-/**
- * Baixa o PDF/DOCX já gerado no Drive, via servidor (sem abrir outra guia no navegador).
- * Só aceita o documentId cacheado da própria proposta.
- */
+/** Alias para compatibilidade: sempre gera o arquivo localmente (sem cópia preenchida no Drive). */
 export async function baixarArquivoMinutaJaGerada(
   userId: number,
   propostaId: number,
   options: { formato?: MinutaDownloadFormato; documentId?: string },
 ): Promise<MinutaGeracaoArquivo> {
-  const formato: MinutaDownloadFormato = options.formato === "pdf" ? "pdf" : "docx";
-  await validarGeracaoMinutaProposta(userId, propostaId);
-
-  const proposta = await findNegotiationProposalById(propostaId);
-  if (!proposta) throw new MinutaServiceError("Proposta não encontrada.", 404);
-
-  const documentIdPedido = options.documentId?.trim() ?? "";
-  const documentIdCache = proposta.minutaGoogleDocumentId?.trim() ?? "";
-  const documentId = documentIdPedido || documentIdCache;
-  if (!documentId) {
-    throw new MinutaServiceError("Gere a minuta antes de baixar o arquivo.", 400);
-  }
-  if (documentIdCache && documentIdPedido && documentIdPedido !== documentIdCache) {
-    throw new MinutaServiceError("Documento da minuta inválido para esta proposta.", 400);
-  }
-
-  const exportUrl = urlExportarGoogleDocumento(documentId, formato);
-  return comRetryMinuta(async () => {
-    let response: Response;
-    try {
-      response = await fetch(exportUrl, {
-        method: "GET",
-        redirect: "follow",
-        signal: AbortSignal.timeout(120_000),
-      });
-    } catch {
-      throw new MinutaServiceError("Não foi possível baixar o arquivo no Google Docs. Tente de novo.", 502);
-    }
-    if (!response.ok) {
-      throw new MinutaServiceError(
-        "Não foi possível baixar o arquivo no Google Docs. Confira o compartilhamento do documento e tente de novo.",
-        502,
-      );
-    }
-    const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
-    if (contentType.includes("text/html")) {
-      throw new MinutaServiceError(
-        "O Google Docs pediu login para exportar. Confira se a cópia da minuta está compartilhada com link e tente de novo.",
-        502,
-      );
-    }
-    const bytes = await response.arrayBuffer();
-    if (bytes.byteLength < 100) {
-      throw new MinutaServiceError("Arquivo da minuta veio vazio do Google Docs.", 502);
-    }
-    const payload = await carregarVariaveisParaProposta(propostaId);
-    const titulo = montarTituloBaseArquivoMinuta(payload.variaveis, hojeIsoOperacional());
-    return {
-      bytes,
-      nomeArquivo: nomeArquivoMinuta(propostaId, formato, titulo),
-      contentType: MIME_MINUTA[formato],
-    };
-  });
+  return gerarArquivoMinutaPropostaInterno(userId, propostaId, { formato: options.formato });
 }
 
 /** Listagem de Docs no Drive (doGet); POST costuma falhar em alguns web apps do Apps Script. */
@@ -1224,7 +949,7 @@ async function getMinutaGoogleScriptListagem(
   options: { busca?: string; limite?: number },
   webAppUrl: string,
 ): Promise<MinutaScriptRespostaJson> {
-  const { token } = configWebAppMinuta();
+  const { token } = configWebAppMinuta(webAppUrl);
   const params = new URLSearchParams({ token, acao: "listarModelosGoogleDocs" });
   if (options.busca) params.set("busca", options.busca);
   if (options.limite != null) params.set("limite", String(options.limite));
@@ -1264,97 +989,41 @@ async function getMinutaGoogleScriptListagem(
   return json;
 }
 
-async function postMinutaGoogleScriptUmaVez(
-  corpo: Record<string, unknown>,
-  webAppUrlOverride?: string,
-): Promise<MinutaScriptRespostaJson> {
-  const { webAppUrl: webAppUrlPadrao, token } = configWebAppMinuta();
-  const webAppUrl = webAppUrlOverride?.trim() || webAppUrlPadrao;
-  const timeoutMs = Number(process.env.MINUTA_GOOGLE_SCRIPT_TIMEOUT_MS?.trim() || 10 * 60 * 1000);
-  let response: Response;
-  try {
-    response = await fetch(webAppUrl, {
-      method: "POST",
-      redirect: "follow",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ token, ...corpo }),
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-  } catch {
-    throw new MinutaServiceError(
-      "O aplicativo da Web do Google Docs não respondeu. Confira a implantação e tente de novo.",
-      502,
-    );
-  }
-  const tipo = response.headers.get("content-type") ?? "";
-  const corpoTexto = Buffer.from(await response.arrayBuffer()).toString("utf8");
-  let json: MinutaScriptRespostaJson;
-  try {
-    json = JSON.parse(corpoTexto) as MinutaScriptRespostaJson;
-  } catch {
-    const trecho = corpoTexto.replace(/\s+/g, " ").trim().slice(0, 200);
-    if (tipo.includes("text/html") || trecho.startsWith("<!")) {
-      throw new MinutaServiceError(
-        "O aplicativo da Web do Google Docs não respondeu. Confira a implantação (doPost, Versão mais recente) e tente de novo.",
-        502,
-      );
-    }
-    throw new MinutaServiceError(
-      trecho ? `Resposta inesperada ao gerar o termo: ${trecho}` : "Não foi possível gerar o termo.",
-      502,
-    );
-  }
-  if (!response.ok) {
-    throw new MinutaServiceError(
-      mensagemErroMinutaScript(json.error?.trim() || "Não foi possível gerar o termo."),
-      response.status >= 400 && response.status < 600 ? response.status : 502,
-    );
-  }
-  if (json.error?.trim()) {
-    throw new MinutaServiceError(mensagemErroMinutaScript(json.error.trim()), 502);
-  }
-  return json;
-}
-
-async function postMinutaGoogleScript(
-  corpo: Record<string, unknown>,
-  webAppUrlOverride?: string,
-): Promise<MinutaScriptRespostaJson> {
-  return comRetryMinuta(() => postMinutaGoogleScriptUmaVez(corpo, webAppUrlOverride));
-}
-
 function mensagemErroMinutaScript(erro: string): string {
   if (/quota exceeded/i.test(erro) || /rate limit/i.test(erro) || /docs\.documents\.batchUpdate/i.test(erro)) {
     return "Cota da API do Google Docs esgotada. Aguarde cerca de 1 minuto e tente baixar a minuta de novo.";
   }
   if (/listarModelosGoogleDocs/i.test(erro) && /desconhecida/i.test(erro)) {
-    return (
-      "A listagem de minutas no Google Drive ainda não está disponível neste Apps Script (versão antiga). " +
-      "Implante uma nova versão com a ação listarModelosGoogleDocs ou configure MINUTA_GOOGLE_DOCS_LIST_WEB_APP_URL " +
-      "apontando para o aplicativo da Web de listagem (veja docs/modulos/minutas-google-script.md)."
-    );
+    return "A listagem de minutas no Google Drive ainda não está disponível.";
   }
   return erro;
 }
 
-/** Preenche o termo no Google Docs (uma vez) e devolve URLs de exportação nativas do Google. */
+/** Metadados do termo: link para editar o modelo no Drive e download via API do sistema. */
 export async function obterExportMinutaProposta(
   userId: number,
   propostaId: number,
   options?: MinutaVariaveisOpcoes & { formato?: MinutaDownloadFormato; regenerar?: boolean },
 ): Promise<MinutaExportLinks> {
-  const resultado = await processarDownloadMinutaProposta(userId, propostaId, options);
-  if (resultado.modo === "google") {
-    return resultado.links;
+  const formato: MinutaDownloadFormato = options?.formato === "pdf" ? "pdf" : "docx";
+  await validarGeracaoMinutaProposta(userId, propostaId);
+  const payload = await carregarVariaveisParaProposta(propostaId, options);
+  if (!payload.googleDocumentId) {
+    throw new MinutaServiceError("O modelo desta proposta não tem documento vinculado. Peça ao administrador.", 400);
+  }
+  const tituloBase = montarTituloBaseArquivoMinuta(payload.variaveis, hojeIsoOperacional());
+  const params = new URLSearchParams({ formato, regenerar: "1" });
+  if (options?.primeiroVencimento?.trim()) params.set("primeiroVencimento", options.primeiroVencimento.trim());
+  if (options?.vencimentoBoletoHonorarios?.trim()) {
+    params.set("vencimentoBoletoHonorarios", options.vencimentoBoletoHonorarios.trim());
   }
   return {
-    exportUrl: "",
-    editUrl: "",
-    fileName: resultado.arquivo.nomeArquivo,
-    documentId: "",
+    exportUrl: `/api/propostas/${propostaId}/minuta/download?${params.toString()}`,
+    editUrl: urlEditarGoogleDocumento(payload.googleDocumentId),
+    fileName: nomeArquivoMinuta(propostaId, formato, tituloBase),
+    documentId: payload.googleDocumentId,
     emCache: false,
     usarDownloadArquivo: true,
-    avisoScriptDesatualizado: resultado.arquivo.avisoScriptDesatualizado,
   };
 }
 
@@ -1459,7 +1128,7 @@ export async function obterPendenciasMinutaProposta(
 }
 
 export type { MinutaComplementoInput } from "@/lib/minutas/complementar-cadastro-minuta";
-export type { MinutaVariavelPendente } from "@/lib/minutas/pendencias-variaveis";
+export type { MinutaVariavelPendente };
 
 export async function complementarMinutaProposta(
   userId: number,

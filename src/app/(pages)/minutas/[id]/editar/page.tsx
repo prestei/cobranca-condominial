@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { idMinutaEhPadraoFabrica } from "@/lib/minutas/ids";
+import { idMinutaEhPadraoFabrica } from "@/lib/minutas/modelo";
 
 export default function MinutaEditarPage() {
   const params = useParams();

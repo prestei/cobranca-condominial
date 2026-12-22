@@ -9,7 +9,7 @@ import {
 
 type RouteContext = { params: Promise<{ id: string }> };
 
-/** Gera o termo (Apps Script) ou devolve o arquivo já gerado como attachment (mesma guia). */
+/** Gera o termo no servidor e devolve DOCX/PDF como attachment. */
 export const maxDuration = 300;
 
 export async function GET(request: Request, context: RouteContext) {

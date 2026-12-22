@@ -2,7 +2,13 @@
 
 import { FileWarning, MapPin } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { buscarCep, CEP_TIMEOUT_MS, digitosCep, formatarCep } from "@/lib/cep";
+import {
+  buscarCep,
+  CEP_TIMEOUT_MS,
+  complementoCadastroDeEnderecoCep,
+  digitosCep,
+  formatarCep,
+} from "@/lib/cep";
 import { formatarCnpjInput, formatarCpfCnpjInput } from "@/lib/documento-input";
 import { DateInput } from "@/components/ui/date-input";
 import { FormField, Input } from "@/components/ui/input";
@@ -23,7 +29,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
-import { identificadorExternoParaCnpjCredorMinuta } from "@/lib/minutas/pendencias-variaveis";
+import { identificadorExternoParaCnpjCredorMinuta } from "@/lib/minutas/variaveis";
 
 export type MinutaVariavelPendenteUi = {
   chave: string;
@@ -186,7 +192,7 @@ export function MinutaComplementoSheet({
         if (!ativo) return;
         ultimoCepBuscado.current = digitos;
         setLogradouro(endereco.logradouro);
-        setComplemento((atual) => atual.trim() || endereco.complemento);
+        setComplemento((atual) => atual.trim() || complementoCadastroDeEnderecoCep(endereco));
         setCidade(endereco.cidade);
         setEstado(endereco.estado);
       })
@@ -227,6 +233,14 @@ export function MinutaComplementoSheet({
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!dados) return;
+    if (mostraCredorEndereco && logradouro.trim() && !complemento.trim()) {
+      toast({
+        variant: "error",
+        title: "Termo",
+        description: "Informe o bairro do condomínio. Se o CEP não trouxe, preencha manualmente.",
+      });
+      return;
+    }
     setSalvando(true);
     try {
       const body: Record<string, unknown> = {};
@@ -383,10 +397,11 @@ export function MinutaComplementoSheet({
                         />
                       </FormField>
                     </div>
-                    <FormField label="Complemento">
+                    <FormField label="Bairro">
                       <Input
                         value={complemento}
                         disabled={camposEnderecoDesabilitados}
+                        placeholder="Ex.: Papagaio"
                         onChange={(event) => setComplemento(event.target.value)}
                       />
                     </FormField>
@@ -442,28 +457,6 @@ export function MinutaComplementoSheet({
                     <DateInput value={vencimentoBoletoHonorarios} onChange={setVencimentoBoletoHonorarios} />
                   </FormField>
                 ) : null}
-              </SecaoFormulario>
-            ) : null}
-
-            {pendenciasSomenteLeitura.length > 0 ? (
-              <SecaoFormulario titulo="Ajuste fora desta tela">
-                <p className="text-body-sm text-on-surface-variant">
-                  Os itens abaixo não podem ser preenchidos aqui. Corrija no cadastro ou na proposta e tente
-                  baixar de novo.
-                </p>
-                <ul className="flex flex-col gap-sm">
-                  {pendenciasSomenteLeitura.map((item) => (
-                    <li
-                      key={item.chave}
-                      className="rounded-md border border-border-subtle bg-surface-card px-sm py-xs text-body-sm"
-                    >
-                      <p className="font-medium text-on-surface">{item.rotulo}</p>
-                      {item.orientacao ? (
-                        <p className="mt-xs text-on-surface-variant">{item.orientacao}</p>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
               </SecaoFormulario>
             ) : null}
 

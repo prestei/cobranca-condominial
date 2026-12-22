@@ -8,8 +8,12 @@ import { invalidateServiceContextCache } from "@/lib/db/service-context";
 import { permissionsForUserId } from "@/lib/db/repositories/identity-repository";
 import { atualizarCondominio } from "@/lib/condominios/service";
 import { temPermissao } from "@/lib/permissions/check";
-import { MinutaServiceError } from "@/lib/minutas/service-listar";
+import { MinutaServiceError } from "@/lib/minutas/modelo";
 import { vincularResponsavel, type VinculoInput } from "@/lib/unidades/service";
+import {
+  cadastroCondominioTemEnderecoParcial,
+  resolverBairroCondominioParaSalvar,
+} from "@/lib/cep";
 
 export type MinutaComplementoCondominioInput = {
   cnpjCredor?: string;
@@ -90,24 +94,32 @@ export async function aplicarComplementoCadastroMinuta(
     const atual = await findCondominiumById(contexto.condominioId);
     if (!atual) throw new MinutaServiceError("Condomínio não encontrado.", 404);
     const mesclado = mesclarCondominio(atual, input.condominio);
+    const complementoResolvido = await resolverBairroCondominioParaSalvar(mesclado.complemento, mesclado.cep);
+    if (cadastroCondominioTemEnderecoParcial(mesclado) && !complementoResolvido) {
+      throw new MinutaServiceError("Informe o bairro do condomínio.", 400);
+    }
+    const mescladoComBairro = {
+      ...mesclado,
+      complemento: complementoResolvido || mesclado.complemento.trim(),
+    };
     await atualizarCondominio(
       userId,
       contexto.condominioId,
       {
-        nome: mesclado.nome,
-        identificadorExterno: mesclado.identificadorExterno,
-        cnpjCredor: mesclado.cnpjCredor,
-        status: mesclado.status,
-        advogados: mesclado.advogados,
-        administradora: mesclado.administradora,
-        cep: mesclado.cep,
-        logradouro: mesclado.logradouro,
-        numero: mesclado.numero,
-        complemento: mesclado.complemento,
-        cidade: mesclado.cidade,
-        estado: mesclado.estado,
-        observacao: mesclado.observacao,
-        delinquencyTrackingDays: mesclado.delinquencyTrackingDays ?? null,
+        nome: mescladoComBairro.nome,
+        identificadorExterno: mescladoComBairro.identificadorExterno,
+        cnpjCredor: mescladoComBairro.cnpjCredor,
+        status: mescladoComBairro.status,
+        advogados: mescladoComBairro.advogados,
+        administradora: mescladoComBairro.administradora,
+        cep: mescladoComBairro.cep,
+        logradouro: mescladoComBairro.logradouro,
+        numero: mescladoComBairro.numero,
+        complemento: mescladoComBairro.complemento,
+        cidade: mescladoComBairro.cidade,
+        estado: mescladoComBairro.estado,
+        observacao: mescladoComBairro.observacao,
+        delinquencyTrackingDays: mescladoComBairro.delinquencyTrackingDays ?? null,
       },
       meta,
     );

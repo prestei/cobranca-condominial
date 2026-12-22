@@ -124,3 +124,14 @@ export function mensagemCobrancaWhatsApp(params: {
     : "Olá!";
   return `${saudacao} Sou da equipe de cobrança referente à unidade ${params.unidade} do ${params.condominio}. Podemos conversar sobre o débito em aberto?`;
 }
+
+export function mensagemMinutaWhatsApp(params: {
+  nomeTitular: string;
+  condominio: string;
+  unidade: string;
+}) {
+  const saudacao = params.nomeTitular
+    ? `Olá, ${params.nomeTitular.split(" ")[0]}!`
+    : "Olá!";
+  return `${saudacao} Segue em anexo o termo de acordo referente à unidade ${params.unidade} do ${params.condominio}. Qualquer dúvida, estamos à disposição.`;
+}

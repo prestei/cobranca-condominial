@@ -199,14 +199,14 @@ export function CondominioFormSheet({
                   placeholder="123"
                 />
               </FormField>
-              <FormField label="Complemento" htmlFor={`${formId}-complemento`}>
+              <FormField label="Bairro" htmlFor={`${formId}-complemento`}>
                 <Input
                   id={`${formId}-complemento`}
                   icon={Hash}
                   name="complemento"
                   value={values.complemento}
                   onChange={(event) => setValues((current) => ({ ...current, complemento: event.target.value }))}
-                  placeholder="Ex.: Bloco A, apto 101"
+                  placeholder="Ex.: Chácara São Cosme"
                 />
               </FormField>
             </div>

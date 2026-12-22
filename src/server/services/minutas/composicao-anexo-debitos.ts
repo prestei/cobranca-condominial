@@ -50,6 +50,18 @@ const CABECALHO_COLUNAS = [
 
 export const COLUNAS_ANEXO_COMPOSICAO_DEBITOS = CABECALHO_COLUNAS;
 
+/** Pesos relativos (Descrição mais larga; colunas monetárias uniformes). */
+export const PESOS_LARGURA_COLUNAS_ANEXO: readonly number[] = [7, 7, 8, 24, 8, 8, 8, 8, 8, 9];
+
+const SOMA_PESOS_LARGURA_COLUNAS_ANEXO = PESOS_LARGURA_COLUNAS_ANEXO.reduce((acc, n) => acc + n, 0);
+
+/** Larguras em % para `<col>` / relatório (soma ≈ 100). */
+export function largurasPercentuaisColunasAnexo(): string[] {
+  return PESOS_LARGURA_COLUNAS_ANEXO.map(
+    (peso) => `${((peso / SOMA_PESOS_LARGURA_COLUNAS_ANEXO) * 100).toFixed(4)}%`,
+  );
+}
+
 function numeroDebito(valor: string | undefined): number {
   const t = valor?.trim();
   if (!t) return 0;

@@ -47,12 +47,13 @@ Listar os **Google Docs** já existentes na conta do escritório e configurar qu
 1. No máximo **uma** minuta padrão; minuta padrão **não** aceita lista de condomínios.
 2. Cada modelo guarda `google_document_id` (extraído do link colado no cadastro).
 3. Resolução na proposta: minuta específica do condomínio; senão minuta padrão.
-4. O PDF do termo é gerado sob demanda (cópia do modelo no Google Drive + Apps Script); o arquivo **não** fica salvo no servidor.
+4. O termo é gerado **no servidor**: exporta o modelo do Drive como DOCX, preenche `[MARCADORES]`, monta o Anexo I e devolve DOCX/PDF. O arquivo **não** fica salvo no servidor.
 
 ## Stack
 
-- Cadastro: `agreement_minuta_template.google_document_id`
-- Preenchimento de variáveis: Google Docs + [Apps Script](minutas-google-script.md)
+- Cadastro: `agreement_minuta_template.google_document_id` (modelo editável no Google Docs)
+- Geração: Node (`montarMapaVariaveisMinuta` em `variaveis.ts` + pipeline em `docx.ts`: docxtemplater, anexo I, PDF opcional)
+- Apps Script: opcional — só [listagem de modelos no Drive](minutas-google-script.md), não entra na geração do termo
 
 ## API (dados para o script)
 

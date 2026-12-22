@@ -1,6 +1,14 @@
 "use client";
 
-import { ChevronDown, Download, FileText, FileType, TriangleAlert, type LucideIcon } from "lucide-react";
+import {
+  ChevronDown,
+  Download,
+  FileText,
+  FileType,
+  MessageCircle,
+  TriangleAlert,
+  type LucideIcon,
+} from "lucide-react";
 import {
   useEffect,
   useId,
@@ -13,15 +21,27 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Icon } from "@/components/ui/icon";
 import { useToast } from "@/components/ui/toast";
+import { useCadastros } from "@/context/cadastros-context";
+import { nomeCondominio } from "@/data/catalogo";
 import { usePermissao } from "@/hooks/use-permissao";
+import {
+  contatoResponsavelDaUnidade,
+  hrefWhatsApp,
+  mensagemMinutaWhatsApp,
+  numeroWhatsAppPreferido,
+} from "@/lib/contato-responsavel";
+import { rotuloIdentificacaoUnidade } from "@/shared/lib/fila-helpers";
+import { digitosTelefone } from "@/lib/telefone";
 import {
   MinutaComplementoSheet,
   type MinutaPendenciasResposta,
 } from "@/components/negociacoes/minuta-complemento-sheet";
 
 type FormatoTermo = "docx" | "pdf";
+type DestinoMinutaGerada = "download" | "whatsapp";
 
 const opcoesFormatoMinuta: Array<{ id: FormatoTermo; label: string; icon: LucideIcon }> = [
   { id: "docx", label: "DOCX", icon: FileText },
@@ -30,6 +50,8 @@ const opcoesFormatoMinuta: Array<{ id: FormatoTermo; label: string; icon: Lucide
 
 type Props = {
   propostaId: number;
+  unidadeId: number;
+  condominioId: number;
   minutaGoogleDocumentId?: string | null;
   onMinutaDocumentIdChange?: (documentId: string) => void;
   className?: string;
@@ -44,7 +66,7 @@ function progressoGeracaoTermo(elapsedMs: number) {
 }
 
 function descricaoProgressoGeracaoTermo(pct: number, formato: FormatoTermo) {
-  const base = "Gerando no Google Docs e preparando o download";
+  const base = "Gerando o termo e preparando o download";
   const formatoRotulo = formato === "pdf" ? "PDF" : "DOCX";
   if (pct < 15) {
     return `${base} (${formatoRotulo})… pode levar de 1 a 3 minutos. Não feche a página.`;
@@ -76,6 +98,8 @@ function dispararDownloadBlob(blob: Blob, nome: string) {
 
 export function MinutaGerarBaixarButton({
   propostaId,
+  unidadeId,
+  condominioId,
   minutaGoogleDocumentId,
   onMinutaDocumentIdChange,
   className,
@@ -83,6 +107,7 @@ export function MinutaGerarBaixarButton({
   children,
 }: Props) {
   const { toast, dismiss, updateToast } = useToast();
+  const cadastros = useCadastros();
   const { pode } = usePermissao();
   const podeGerar = pode("negociacoes", "ler") || pode("atendimentos", "ler");
   const [gerando, setGerando] = useState(false);
@@ -91,6 +116,8 @@ export function MinutaGerarBaixarButton({
   const [sheetComplementoAberto, setSheetComplementoAberto] = useState(false);
   const [pendenciasMinuta, setPendenciasMinuta] = useState<MinutaPendenciasResposta | null>(null);
   const [formatoPendente, setFormatoPendente] = useState<FormatoTermo | null>(null);
+  const [destinoAposComplemento, setDestinoAposComplemento] = useState<DestinoMinutaGerada>("download");
+  const [dialogWhatsappAberto, setDialogWhatsappAberto] = useState(false);
   const [opcoesMinutaDownload, setOpcoesMinutaDownload] = useState<{
     primeiroVencimento?: string;
     vencimentoBoletoHonorarios?: string;
@@ -386,7 +413,7 @@ export function MinutaGerarBaixarButton({
   }
 
   const temCache = Boolean(documentId);
-  const rotuloBaixar = gerando ? "Gerando…" : temCache ? "Baixar minuta" : "Gerar e baixar minuta";
+  const rotuloBaixar = gerando ? "Gerando…" : temCache ? "Baixar minuta" : "Gerar minuta";
   const exibirAvisoPendenciasMinuta =
     contagemPendenciasMinuta != null && contagemPendenciasMinuta > 0;
 

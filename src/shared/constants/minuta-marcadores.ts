@@ -6,7 +6,7 @@ export const MARCADORES_MINUTA_UI = [
   { token: "[DEVEDOR_DOCUMENTO]", rotulo: "CPF/CNPJ devedor" },
   { token: "[DEVEDOR_ENDERECO]", rotulo: "Endereço devedor" },
   { token: "[UNIDADE]", rotulo: "Unidade" },
-  { token: "[UNIDADE_TITULO]", rotulo: "Unidade e condomínio (cabeçalho / Anexo I)" },
+  { token: "[UNIDADE_TITULO]", rotulo: "Unidade e responsável (cabeçalho / Anexo I)" },
   { token: "[VALOR_DIVIDA_ORIGINAL]", rotulo: "Dívida original" },
   { token: "[VALOR_NEGOCIADO]", rotulo: "Valor negociado" },
   { token: "[VALOR_NEGOCIADO_EXTENSO]", rotulo: "Valor por extenso" },
@@ -23,7 +23,7 @@ export const MARCADORES_MINUTA_UI = [
   { token: "[COMPOSICAO_DEBITOS]", rotulo: "Composição débitos (texto)" },
   {
     token: "[ANEXO_COMPOSICAO_DEBITOS]",
-    rotulo: "Anexo I – tabela de composição (substituída pelo Apps Script)",
+    rotulo: "Anexo I – tabela de composição (montada na geração)",
   },
   { token: "[PERIODO_DEBITOS]", rotulo: "Período débitos (junho/2026 a setembro/2026)" },
   { token: "[DATA_ATUAL]", rotulo: "Data atual" },

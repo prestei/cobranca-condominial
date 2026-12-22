@@ -18,8 +18,21 @@ import {
   nextCondominiumId,
   updateCondominium,
 } from "@/lib/db/repositories/condominium-repository";
+import {
+  cadastroCondominioTemEnderecoParcial,
+  resolverBairroCondominioParaSalvar,
+} from "@/lib/cep";
 
 export type CondominioInput = Omit<Condominio, "id"> & { id?: number };
+
+export type CriarCondominioOpcoes = {
+  /** Cadastro automático na importação: campos opcionais ausentes viram vazio; advogados podem ficar em branco. */
+  provisionamentoImportacao?: boolean;
+};
+
+function trimCampo(valor: string | null | undefined): string {
+  return (valor ?? "").trim();
+}
 
 export class CondominioServiceError extends Error {
   constructor(
@@ -51,15 +64,26 @@ async function validarAdvogados(nomes: string[]) {
   }
 }
 
-async function validarEntrada(input: CondominioInput, editingId: number | null): Promise<Omit<Condominio, "id">> {
-  const nome = input.nome.trim();
+async function validarEntrada(
+  input: CondominioInput,
+  editingId: number | null,
+  opcoes?: CriarCondominioOpcoes,
+): Promise<Omit<Condominio, "id">> {
+  const nome = trimCampo(input.nome);
   if (!nome) {
     throw new CondominioServiceError("Informe o nome do condomínio.", 400);
   }
-  await validarAdvogados(input.advogados);
+  const advogados = [...(input.advogados ?? [])];
+  if (opcoes?.provisionamentoImportacao) {
+    if (advogados.length > 0) {
+      await validarAdvogados(advogados);
+    }
+  } else {
+    await validarAdvogados(advogados);
+  }
 
-  const identificadorExterno = input.identificadorExterno.trim();
-  const cnpjCredor = input.cnpjCredor.trim();
+  const identificadorExterno = trimCampo(input.identificadorExterno);
+  const cnpjCredor = trimCampo(input.cnpjCredor);
   if (cnpjCredor) {
     const digitos = cnpjCredor.replace(/\D/g, "");
     if (digitos.length !== 14) {
@@ -84,20 +108,31 @@ async function validarEntrada(input: CondominioInput, editingId: number | null):
     throw new CondominioServiceError(prazoParsed.message, 400);
   }
 
+  const cep = trimCampo(input.cep);
+  const logradouro = trimCampo(input.logradouro);
+  const cidade = trimCampo(input.cidade);
+  let complemento = trimCampo(input.complemento);
+  if (!opcoes?.provisionamentoImportacao && cadastroCondominioTemEnderecoParcial({ logradouro, cep, cidade })) {
+    complemento = await resolverBairroCondominioParaSalvar(complemento, cep);
+    if (!complemento) {
+      throw new CondominioServiceError("Informe o bairro do condomínio.", 400);
+    }
+  }
+
   return {
     nome,
     identificadorExterno,
     cnpjCredor,
     status,
-    advogados: [...input.advogados],
-    administradora: input.administradora.trim(),
-    cep: input.cep.trim(),
-    logradouro: input.logradouro.trim(),
-    numero: input.numero.trim(),
-    complemento: input.complemento.trim(),
-    cidade: input.cidade.trim(),
-    estado: input.estado.trim(),
-    observacao: input.observacao.trim(),
+    advogados,
+    administradora: trimCampo(input.administradora),
+    cep,
+    logradouro,
+    numero: trimCampo(input.numero),
+    complemento,
+    cidade,
+    estado: trimCampo(input.estado),
+    observacao: trimCampo(input.observacao),
     delinquencyTrackingDays: prazoParsed.value,
     issuedAmountsByMonth: input.issuedAmountsByMonth ?? {},
   };
@@ -111,8 +146,9 @@ export async function criarCondominio(
   userId: number,
   input: CondominioInput,
   meta?: { ip?: string; userAgent?: string },
+  opcoes?: CriarCondominioOpcoes,
 ) {
-  const dados = await validarEntrada(input, null);
+  const dados = await validarEntrada(input, null, opcoes);
   let nextId = input.id;
   if (nextId !== undefined) {
     if (!Number.isFinite(nextId) || nextId <= 0) {

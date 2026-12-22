@@ -98,7 +98,13 @@ import {
   type Condominio,
 } from "@/data/catalogo";
 import { issuedAmountForMonth, mergeIssuedAmount, parseIssuedAmountInput } from "@/lib/condominios/issued-amounts";
-import { buscarCep, CEP_TIMEOUT_MS, digitosCep, formatarCep } from "@/lib/cep";
+import {
+  buscarCep,
+  CEP_TIMEOUT_MS,
+  complementoCadastroDeEnderecoCep,
+  digitosCep,
+  formatarCep,
+} from "@/lib/cep";
 import { formatarCnpjInput } from "@/lib/documento-input";
 import { garantirCondominiosPersistidosNoServidor } from "@/lib/condominios/issued-amounts";
 import {
@@ -236,7 +242,7 @@ export default function CondominiosPage() {
   const [errors, setErrors] = useState<
     Partial<
       Record<
-        "nome" | "advogados" | "identificadorExterno" | "cnpjCredor" | "delinquencyTrackingDays" | "issuedAmount",
+        "nome" | "advogados" | "identificadorExterno" | "cnpjCredor" | "delinquencyTrackingDays" | "issuedAmount" | "bairro",
         string
       >
     >
@@ -285,13 +291,16 @@ export default function CondominiosPage() {
       .then((endereco) => {
         if (!ativo) return;
         ultimoCepBuscado.current = digitos;
-        setForm((current) => ({
-          ...current,
-          logradouro: endereco.logradouro,
-          complemento: endereco.complemento,
-          cidade: endereco.cidade,
-          estado: endereco.estado,
-        }));
+        setForm((current) => {
+          const bairroCep = complementoCadastroDeEnderecoCep(endereco);
+          return {
+            ...current,
+            logradouro: endereco.logradouro,
+            complemento: bairroCep || current.complemento,
+            cidade: endereco.cidade,
+            estado: endereco.estado,
+          };
+        });
         setEnderecoLiberado(true);
       })
       .catch((error: unknown) => {
@@ -660,7 +669,7 @@ export default function CondominiosPage() {
     const cnpjCredor = form.cnpjCredor.trim();
     const nextErrors: Partial<
       Record<
-        "nome" | "advogados" | "identificadorExterno" | "cnpjCredor" | "delinquencyTrackingDays" | "issuedAmount",
+        "nome" | "advogados" | "identificadorExterno" | "cnpjCredor" | "delinquencyTrackingDays" | "issuedAmount" | "bairro",
         string
       >
     > = {};
@@ -717,9 +726,16 @@ export default function CondominiosPage() {
       return;
     }
 
+    const enderecoInformado =
+      form.logradouro.trim() || form.cidade.trim() || digitosCep(form.cep).length === 8;
+    if (enderecoInformado && !form.complemento.trim()) {
+      nextErrors.bairro = "Informe o bairro. Se o CEP não trouxe, preencha manualmente.";
+    }
+
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) {
-      if (nextErrors.cnpjCredor) setStep(1);
+      if (nextErrors.bairro) setStep(1);
+      else if (nextErrors.cnpjCredor) setStep(1);
       else setStep(0);
       return;
     }
@@ -1440,16 +1456,18 @@ export default function CondominiosPage() {
                         />
                       </FormField>
                     </div>
-                    <FormField label="Complemento" htmlFor={`${formId}-complemento`}>
+                    <FormField label="Bairro" htmlFor={`${formId}-complemento`} error={errors.bairro}>
                       <Input
                         id={`${formId}-complemento`}
                         icon={Hash}
-                        placeholder="Ex.: Bloco A, apto 101"
+                        placeholder="Ex.: Chácara São Cosme"
                         value={form.complemento}
+                        invalid={Boolean(errors.bairro)}
                         disabled={editingId === null && !enderecoLiberado}
-                        onChange={(event) =>
-                          setForm((current) => ({ ...current, complemento: event.target.value }))
-                        }
+                        onChange={(event) => {
+                          setErrors((current) => ({ ...current, bairro: undefined }));
+                          setForm((current) => ({ ...current, complemento: event.target.value }));
+                        }}
                       />
                     </FormField>
                     <div className="grid grid-cols-[minmax(0,1fr)_9rem] gap-md">
@@ -1580,7 +1598,7 @@ export default function CondominiosPage() {
                     <DetalheCampo label="Número" value={detalhe.numero} />
                   </div>
                   <DetalheCampo label="Logradouro" value={detalhe.logradouro} />
-                  <DetalheCampo label="Complemento" value={detalhe.complemento} />
+                  <DetalheCampo label="Bairro" value={detalhe.complemento} />
                   <div className="grid grid-cols-2 gap-md">
                     <DetalheCampo label="Cidade" value={detalhe.cidade} />
                     <DetalheCampo label="Estado" value={detalhe.estado} />

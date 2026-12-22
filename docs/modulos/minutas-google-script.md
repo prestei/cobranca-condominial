@@ -91,4 +91,4 @@ Usuários logados no sistema podem chamar a mesma URL com cookie de sessão (tes
 
 ## Marcadores suportados
 
-Os mesmos de `src/server/services/minutas/marcadores.ts` e `preencher-variaveis.ts` (formato `[NOME_DA_CHAVE]` no documento).
+Os mesmos de `src/server/services/minutas/modelo.ts` (`MARCADORES_MINUTA`) e `variaveis.ts` (formato `[NOME_DA_CHAVE]` no documento).

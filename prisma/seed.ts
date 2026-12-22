@@ -10,8 +10,7 @@ import {
   PERMISSAO_JSON_ADVOGADO,
   PERMISSAO_JSON_ATENDENTE,
 } from "../src/server/services/permissions/seeds";
-import { extrairIdGoogleDocumento } from "../src/server/services/minutas/google-document";
-import { MINUTA_PADRAO_FABRICA_ID } from "../src/server/services/minutas/ids";
+import { extrairIdGoogleDocumento, MINUTA_PADRAO_FABRICA_ID } from "../src/server/services/minutas/modelo";
 import {
   CHAVE_APP_SETTING_DISTRIBUICAO_AUTOMATICA,
   CONFIG_DISTRIBUICAO_AUTOMATICA_PADRAO,
@@ -188,14 +187,14 @@ async function main() {
     where: { id: MINUTA_PADRAO_FABRICA_ID },
     create: {
       id: MINUTA_PADRAO_FABRICA_ID,
-      titulo: "Termo de acordo extrajudicial e confissão de dívida",
+      titulo: "minuta-oficial",
       tipo: "termo_acordo_extrajudicial",
       id_documento_google: MINUTA_PADRAO_GOOGLE_DOCUMENT_ID,
       padrao: true,
       criado_por_id: 1,
     },
     update: {
-      titulo: "Termo de acordo extrajudicial e confissão de dívida",
+      titulo: "minuta-oficial",
       tipo: "termo_acordo_extrajudicial",
       id_documento_google: MINUTA_PADRAO_GOOGLE_DOCUMENT_ID,
       padrao: true,

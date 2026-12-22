@@ -118,7 +118,6 @@ async function provisionarCondominiosImportacaoContatos(
   if (nomes.length === 0) return [];
 
   const advogadosPadrao = resolverAdvogadosProvisionamento(userId, leitura);
-  if (advogadosPadrao.length === 0) return [];
 
   const administradora = origem.trim() || "Importação";
   const criados: Condominio[] = [];
@@ -152,10 +151,11 @@ async function provisionarCondominiosImportacaoContatos(
       );
       criados.push(condominio);
     } catch (error) {
-      if (error instanceof CondominioServiceError && (error.status === 409 || error.status === 400)) {
+      if (error instanceof CondominioServiceError || error instanceof UnidadeServiceError) {
         continue;
       }
-      throw error;
+      console.error("[importacao] provisionamento de condomínio (contatos) ignorado:", error);
+      continue;
     }
   }
 

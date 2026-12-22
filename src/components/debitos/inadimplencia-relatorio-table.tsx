@@ -51,6 +51,7 @@ import {
   codigoComposicaoDebito,
   competenciaComposicaoDebito,
   componentesComposicaoDebito,
+  largurasPercentuaisColunasAnexo,
   vencimentoComposicaoDebito,
 } from "@/lib/minutas/composicao-anexo-debitos";
 import {
@@ -250,16 +251,6 @@ function CelulaAcoesDebitoVazia() {
   return <CelulaAcaoRelatorio ariaHidden />;
 }
 
-function rotuloCabecalhoComposicao(coluna: (typeof COLUNAS_ANEXO_COMPOSICAO_DEBITOS)[number]) {
-  return coluna === "Total" ? (
-    <TableHead key={coluna} className="font-bold">
-      {coluna}
-    </TableHead>
-  ) : (
-    <TableHead key={coluna}>{coluna}</TableHead>
-  );
-}
-
 function acoesMenuRelatorioUnidade(
   grupo: GrupoUnidadeInadimplencia,
   acoes: (item: Debito) => TableAction[],
@@ -301,12 +292,13 @@ export function InadimplenciaRelatorioDesktop({
     [grupos, edicao],
   );
   let condominioAnterior: number | null = null;
+  const largurasColunas = largurasPercentuaisColunasAnexo();
 
   return (
     <Table
       aria-label="Inadimplência por condomínio"
       showExport={false}
-      fitContainer={embutida}
+      fitContainer
       containerClassName={
         embutida
           ? rolagemInterna
@@ -315,24 +307,23 @@ export function InadimplenciaRelatorioDesktop({
           : undefined
       }
     >
-      {embutida ? (
-        <colgroup>
-          <col className="w-[9%]" />
-          <col className="w-[9%]" />
-          <col className="w-[7%]" />
-          <col className="w-[16%]" />
-          <col className="w-[9%]" />
-          <col className="w-[8%]" />
-          <col className="w-[8%]" />
-          <col className="w-[9%]" />
-          <col className="w-[9%]" />
-          <col className="w-[10%]" />
-          {comColunaExcluir ? <col className="w-10" /> : null}
-        </colgroup>
-      ) : null}
+      <colgroup>
+        {largurasColunas.map((largura, indice) => (
+          <col key={COLUNAS_ANEXO_COMPOSICAO_DEBITOS[indice]} style={{ width: largura }} />
+        ))}
+        {comColunaExcluir ? <col className="w-10" /> : null}
+      </colgroup>
       <TableHeader className={inadimplenciaRelatorioEmbeddedTableHeaderClassName}>
-        <TableRow className="border-0 hover:bg-transparent">
-          {COLUNAS_ANEXO_COMPOSICAO_DEBITOS.map((coluna) => rotuloCabecalhoComposicao(coluna))}
+        <TableRow className="border-0 hover:bg-transparent [&_th]:border-x-0">
+          {COLUNAS_ANEXO_COMPOSICAO_DEBITOS.map((coluna, indice) => (
+            <TableHead
+              key={coluna}
+              align={indice >= 4 ? "right" : "left"}
+              className={coluna === "Total" ? "font-bold" : undefined}
+            >
+              {coluna}
+            </TableHead>
+          ))}
           {comColunaExcluir ? (
             <TableHead align="right" className="w-10 !p-0 align-middle">
               <RelatorioColunaAcaoConteudo>

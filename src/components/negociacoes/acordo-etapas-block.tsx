@@ -235,6 +235,8 @@ export function AcordoEtapasBlock({ proposta, resumoAcordo, podeRegistrar, onCha
                     ) : null}
                     <MinutaGerarBaixarButton
                       propostaId={proposta.id}
+                      unidadeId={proposta.unidadeId}
+                      condominioId={proposta.condominioId}
                       minutaGoogleDocumentId={proposta.minutaGoogleDocumentId}
                       disabled={salvando != null}
                     >
