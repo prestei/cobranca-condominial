@@ -10,7 +10,7 @@ import { openAssignmentForUnit } from "../src/server/repositories/service-contex
 import { criarAtendimentoRegistroDisparoWhatsapp } from "../src/server/services/service-tickets/service.ts";
 
 const prisma = new PrismaClient();
-const ASSUNTO_PALITAGEM = "Cobrança";
+const ASSUNTO_PALITAGEM = "Disparo de cobrança";
 
 function args(nome: string): string[] {
   const valores: string[] = [];

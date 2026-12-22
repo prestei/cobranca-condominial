@@ -6,7 +6,9 @@ import {
   type MinutasListagemInicial,
 } from "@/components/minutas/minutas-list-page";
 
-function paraItemLista(minuta: Awaited<ReturnType<typeof listarMinutasDoGoogleDrive>>[number]): MinutaListItem {
+function paraItemLista(
+  minuta: Awaited<ReturnType<typeof listarMinutasDoGoogleDrive>>["minutas"][number],
+): MinutaListItem {
   return {
     id: minuta.id,
     titulo: minuta.titulo,
@@ -25,7 +27,7 @@ export default async function MinutasPage() {
   const sessao = await getSession();
   if (sessao?.userId) {
     try {
-      const minutas = await listarMinutasDoGoogleDrive(sessao.userId);
+      const { minutas } = await listarMinutasDoGoogleDrive(sessao.userId);
       inicial = { status: "ok", minutas: minutas.map(paraItemLista) };
     } catch (error) {
       const mensagem =

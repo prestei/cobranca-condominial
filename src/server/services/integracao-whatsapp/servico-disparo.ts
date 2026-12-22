@@ -480,7 +480,7 @@ async function sincronizarStatusMensagemComMeta(config: DisparoWhatsappConfig): 
 const LIMITE_HISTORICO_ENVIO_DISPARO_WHATSAPP = 500;
 
 /** Mesmo rótulo da palitagem manual (ex.: tentativa WhatsApp no histórico da unidade). */
-const ASSUNTO_PALITAGEM_DISPARO_WHATSAPP = "Cobrança";
+const ASSUNTO_PALITAGEM_DISPARO_WHATSAPP = "Disparo de cobrança";
 
 type SnapshotRegistroHistoricoDisparo = {
   id: number;
@@ -2141,8 +2141,20 @@ export async function registrarEnvioManualDisparoWhatsapp(
     },
   });
   await registrarHistoricoEnvioDisparoWhatsapp(atualizado, "enviado", null, agora);
-  if (opcoes?.usuarioId != null) {
-    await registrarPalitagemEnvioDisparoWhatsapp(opcoes.usuarioId, atualizado, "manual", opcoes.meta);
+
+  let autorPalitagem = opcoes?.usuarioId ?? null;
+  if (autorPalitagem == null) {
+    const vigente = await openAssignmentForUnit(atualizado.unidade_id);
+    autorPalitagem = vigente?.atendenteId ?? null;
+  }
+  if (autorPalitagem != null) {
+    await registrarPalitagemEnvioDisparoWhatsapp(
+      autorPalitagem,
+      atualizado,
+      "manual",
+      opcoes?.meta,
+      agora,
+    );
   }
 
   const restantes = await prisma.whatsapp_disparo_item.count({

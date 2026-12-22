@@ -81,7 +81,7 @@ import {
   SheetHeaderText,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { ResponsiveTable, TableDataBar, type TableExportFormat } from "@/components/ui/table";
+import { ResponsiveTable, TableDataBar, type TableAction, type TableExportFormat } from "@/components/ui/table";
 import { useToast } from "@/components/ui/toast";
 import { WorkspaceShell } from "@/components/layout/workspace-shell";
 import {
@@ -758,6 +758,20 @@ function DebitosPage() {
     setSheetOpen(true);
   }
 
+  function openCreateParaUnidade(condominioId: number, unidadeId: number) {
+    const inicial: FormDebitoState = {
+      ...formularioVazio,
+      condominioId: String(condominioId),
+      unidadeId: String(unidadeId),
+    };
+    setEditingId(null);
+    setForm(inicial);
+    setBaseline(inicial);
+    setErrors({});
+    setStep(0);
+    setSheetOpen(true);
+  }
+
   async function openEdit(item: Debito) {
     setCarregandoEdicao(true);
     setSheetOpen(true);
@@ -956,8 +970,8 @@ function DebitosPage() {
     router.push(`/atendimentos?${params.toString()}`);
   }
 
-  function acoes(item: Debito) {
-    const lista = [];
+  function acoes(item: Debito): TableAction[] {
+    const lista: TableAction[] = [];
     if (pode("atendimentos", "criar")) {
       lista.push({
         label: "Iniciar atendimento",
@@ -975,6 +989,14 @@ function DebitosPage() {
             condominioId: item.condominioId,
             tituloUnidade: nomeUnidade(item.unidadeId, cadastros),
           }),
+      });
+    }
+    if (pode("debitos", "criar")) {
+      lista.push({
+        label: "Adicionar débitos",
+        icon: Plus,
+        escopo: "unidade",
+        onSelect: () => openCreateParaUnidade(item.condominioId, item.unidadeId),
       });
     }
     if (pode("debitos", "editar")) lista.push({ label: "Editar", icon: Pencil, onSelect: () => openEdit(item) });

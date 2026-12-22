@@ -5,6 +5,7 @@ import { entradaLoginCoincideCodigo } from "@/lib/auth/codigo";
 import { permissoesPadraoPorNome } from "@/lib/permissions/seeds";
 import {
   cargoTemAlgumaPermissao,
+  garantirPermissaoVisualizarInicio,
   parsePermissoesJson,
   permissoesVazias,
   serializarPermissoes,
@@ -126,13 +127,16 @@ export async function ensureIdentitySeed(): Promise<{ cargos: Cargo[]; usuarios:
   const cargos = await listRoles();
   for (const cargo of cargos) {
     const padrao = permissoesPadraoPorNome(cargo.nome);
-    if (!padrao) continue;
     const atual = parsePermissoesJson(cargo.permissaoJson);
     if (!cargoTemAlgumaPermissao(atual)) {
-      await upsertRole({ ...cargo, permissaoJson: serializarPermissoes(padrao) });
+      if (padrao) {
+        await upsertRole({ ...cargo, permissaoJson: serializarPermissoes(padrao) });
+      }
       continue;
     }
-    const mesclado = unirPermissoesCargo(atual, padrao);
+    const mesclado = garantirPermissaoVisualizarInicio(
+      padrao ? unirPermissoesCargo(atual, padrao) : atual,
+    );
     const proximoJson = serializarPermissoes(mesclado);
     if (proximoJson !== (cargo.permissaoJson ?? "{}")) {
       await upsertRole({ ...cargo, permissaoJson: proximoJson });

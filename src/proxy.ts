@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { SESSION_COOKIE_NAME } from "@/lib/auth/constants";
 import { readSessionToken } from "@/lib/auth/jwt";
+import { destinoSeguroAposLogin } from "@/lib/auth/destino-pos-login";
 import { resolverPermissoesUsuario } from "@/lib/permissions/access";
 import { podeAcessarRota } from "@/lib/permissions/check";
 import { moduloDaRota } from "@/lib/permissions/modulos";
@@ -47,7 +48,9 @@ export async function proxy(request: NextRequest) {
       if (token) {
         const session = await readSessionToken(token);
         if (session) {
-          return NextResponse.redirect(new URL("/", request.url));
+          const permissoes = await resolverPermissoesUsuario(session.userId);
+          const destino = destinoSeguroAposLogin("/", permissoes);
+          return NextResponse.redirect(new URL(destino, request.url));
         }
       }
     }

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ExternalLink, FileText, Pencil, RefreshCw, Trash2 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -14,7 +15,7 @@ import { WorkspaceShell } from "@/components/layout/workspace-shell";
 import { useAuth } from "@/context/auth-context";
 import { usePermissao } from "@/hooks/use-permissao";
 import { MinutaEditarSheet } from "@/components/minutas/minuta-editar-sheet";
-import { MinutasGuiaInterativo } from "@/components/minutas/minutas-guia-interativo";
+import { ClicksignIntegracaoCard } from "@/components/minutas/clicksign-integracao-card";
 import { TIPOS_MINUTA_UI } from "@/shared/constants/minuta-marcadores";
 
 export type MinutaListItem = {
@@ -182,92 +183,115 @@ export function MinutasListPage({ inicial }: MinutasListPageProps) {
         }
       />
       <PageContent className="relative flex min-h-[calc(100dvh-12.5rem)] flex-col gap-md">
-        <MinutasGuiaInterativo />
-        {exibirSkeleton ?
-          <SkeletonListPage rows={3} showMetrics={false} showFilters={false} label="Carregando minutas" />
-        : erroListagem ?
-          <div className="flex min-h-[calc(100dvh-12.5rem)] w-full flex-col items-center justify-center">
+        <ClicksignIntegracaoCard
+          podeLer={podeLer}
+          podeEditar={podeEditar}
+          sessaoPronta={!sessaoCarregando}
+        />
+        <div className="flex flex-col gap-md">
+          {exibirSkeleton ?
+            <SkeletonListPage rows={3} showMetrics={false} showFilters={false} label="Carregando minutas" />
+          : erroListagem ?
+            <div className="flex min-h-[12rem] w-full flex-col items-center justify-center min-[900px]:min-h-[220px]">
+              <EmptyState
+                icon={<Icon icon={FileText} size="lg" />}
+                title="Não foi possível carregar"
+                description={
+                  erroListagem.includes("permissão") ?
+                    "Peça ao administrador do escritório para liberar o módulo Minutas no seu cargo."
+                  : erroListagem
+                }
+                className="py-md"
+              />
+            </div>
+          : minutas.length === 0 ?
             <EmptyState
               icon={<Icon icon={FileText} size="lg" />}
-              title="Não foi possível carregar"
-              description={
-                erroListagem.includes("permissão") ?
-                  "Peça ao administrador do escritório para liberar o módulo Minutas no seu cargo."
-                : erroListagem
-              }
-              className="py-md"
+              title="Nenhum documento encontrado"
+              description="Crie Docs do Google com o nome começando por minuta (ex.: minuta-oficial). Eles aparecem nesta lista quando estiverem na conta do escritório."
             />
-          </div>
-        : minutas.length === 0 ?
-          <EmptyState
-            icon={<Icon icon={FileText} size="lg" />}
-            title="Nenhum documento encontrado"
-            description="Crie Docs do Google com o nome começando por minuta (ex.: minuta-oficial). Eles aparecem nesta lista quando estiverem na conta do escritório."
-          />
-        : <ul
-            className="grid list-none gap-md p-0 min-[640px]:grid-cols-2 min-[1200px]:grid-cols-3"
-            aria-label="Docs do Google"
-          >
-            {minutas.map((item) => (
-              <li key={item.googleDocumentId}>
-                <article className="flex h-full min-h-[220px] flex-col rounded-xl border border-border-subtle bg-surface-card p-md shadow-card min-[768px]:p-lg">
-                  <div className="flex items-start gap-sm">
-                    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary-fixed/40 text-primary-container">
-                      <Icon icon={FileText} size="sm" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <h2 className="text-label-lg font-semibold leading-snug text-on-surface">{item.titulo}</h2>
-                      <p className="mt-xs text-body-sm text-on-surface-variant">{rotuloTipo(item.tipo)}</p>
+          : <ul
+              className={
+                minutas.length === 1 ?
+                  "grid list-none gap-md p-0 grid-cols-1"
+                : "grid list-none gap-md p-0 min-[640px]:grid-cols-2 min-[1200px]:grid-cols-3"
+              }
+              aria-label="Docs do Google"
+            >
+              {minutas.map((item) => (
+                <li key={item.googleDocumentId}>
+                  <article className="flex h-full min-h-[220px] flex-col rounded-xl border border-border-subtle bg-surface-card p-md shadow-card min-[768px]:p-lg">
+                    <div className="flex items-start gap-sm">
+                      <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary-fixed/40 text-primary-container">
+                        <Icon icon={FileText} size="sm" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <h2 className="text-label-lg font-semibold leading-snug text-on-surface">{item.titulo}</h2>
+                        <p className="mt-xs text-body-sm text-on-surface-variant">{rotuloTipo(item.tipo)}</p>
+                      </div>
                     </div>
-                  </div>
-                  <p className="mt-md line-clamp-2 flex-1 text-body-sm leading-relaxed text-on-surface-variant">
-                    {item.vinculada ?
-                      "Usada nas negociações conforme tipo, padrão e condomínios configurados."
-                    : "Configure para usar este documento nas negociações. O texto é editado nos Docs do Google."}
-                  </p>
-                  <div className="mt-md flex flex-wrap gap-sm border-t border-border-subtle/40 pt-md">
-                    {item.urlGoogleDocs ?
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => window.open(item.urlGoogleDocs!, "_blank", "noopener,noreferrer")}
-                      >
-                        <Icon icon={ExternalLink} size="sm" />
-                        Abrir documento
-                      </Button>
-                    : null}
-                    {podeEditar ?
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => abrirEditar(item)}
-                      >
-                        <Icon icon={Pencil} size="sm" />
-                        {item.padrao ? "Configurar padrão" : item.vinculada ? "Editar configuração" : "Configurar uso"}
-                      </Button>
-                    : null}
-                    {podeExcluir && item.vinculada && !item.padrao ?
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => {
-                          setExcluirId(item.id);
-                          setExcluirGoogleDocumentId(item.googleDocumentId);
-                        }}
-                      >
-                        <Icon icon={Trash2} size="sm" />
-                        Desvincular
-                      </Button>
-                    : null}
-                  </div>
-                </article>
-              </li>
-            ))}
-          </ul>
-        }
+                    <div className="mt-md flex flex-wrap gap-xs">
+                      {item.padrao ?
+                        <Badge variant="secondary">Padrão</Badge>
+                      : <Badge variant="neutral">Específica</Badge>}
+                      <Badge variant="neutral">Google Docs</Badge>
+                      <Badge variant="neutral">
+                        {item.padrao ?
+                          "Todos os condomínios"
+                        : item.condominioIds.length === 0 ?
+                          "Sem condomínio vinculado"
+                        : `${item.condominioIds.length} condomínio${item.condominioIds.length === 1 ? "" : "s"}`}
+                      </Badge>
+                    </div>
+                    <p className="mt-md line-clamp-2 flex-1 text-body-sm leading-relaxed text-on-surface-variant">
+                      {item.vinculada ?
+                        "Usada nas negociações conforme tipo, padrão e condomínios configurados."
+                      : "Configure para usar este documento nas negociações. O texto é editado nos Docs do Google."}
+                    </p>
+                    <div className="mt-md flex flex-wrap gap-sm border-t border-border-subtle/40 pt-md">
+                      {item.urlGoogleDocs ?
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => window.open(item.urlGoogleDocs!, "_blank", "noopener,noreferrer")}
+                        >
+                          <Icon icon={ExternalLink} size="sm" />
+                          Abrir documento
+                        </Button>
+                      : null}
+                      {podeEditar ?
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => abrirEditar(item)}
+                        >
+                          <Icon icon={Pencil} size="sm" />
+                          {item.padrao ? "Configurar padrão" : item.vinculada ? "Editar configuração" : "Configurar uso"}
+                        </Button>
+                      : null}
+                      {podeExcluir && item.vinculada && !item.padrao ?
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => {
+                            setExcluirId(item.id);
+                            setExcluirGoogleDocumentId(item.googleDocumentId);
+                          }}
+                        >
+                          <Icon icon={Trash2} size="sm" />
+                          Desvincular
+                        </Button>
+                      : null}
+                    </div>
+                  </article>
+                </li>
+              ))}
+            </ul>
+          }
+        </div>
       </PageContent>
 
       <ConfirmDialog
