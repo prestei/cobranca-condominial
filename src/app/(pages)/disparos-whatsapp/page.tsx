@@ -846,7 +846,7 @@ export default function DisparosWhatsappPage() {
   const condominioPaginaAtual = gruposCondominioPagina[0];
   useEffect(() => {
     if (carregando || !condominioPaginaAtual) return;
-    if (condominioPaginaAtual.itens.length >= condominioPaginaAtual.qtdUnidades) return;
+    if (condominioPaginaAtual.itens.length === condominioPaginaAtual.qtdUnidades) return;
     void carregarItensCondominio(condominioPaginaAtual.nome, { silencioso: true });
   }, [
     carregando,

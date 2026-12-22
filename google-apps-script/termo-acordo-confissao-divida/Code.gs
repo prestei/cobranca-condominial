@@ -675,6 +675,7 @@ function inserirDocxComoGoogleDocs_(blob, tituloArquivo) {
 }
 
 function prepararMinutaPropostaExport_(propostaId, googleDocumentId, corpo) {
+  definirContextoTamanhoFonteTabelaAnexo_("pdf");
   var tituloArquivo = tituloArquivoMinuta_(propostaId, corpo);
   var qtdLinhasAnexo = (corpo.anexoComposicaoDebitos && corpo.anexoComposicaoDebitos.linhas && corpo.anexoComposicaoDebitos.linhas.length) || 0;
   var forcarCopiaNova = regenerarMinutaSolicitado_(corpo) || qtdLinhasAnexo > 0;
@@ -709,6 +710,7 @@ function metaAnexoFromCorpo_(corpo) {
 }
 
 function gerarArquivoMinutaProposta_(propostaId, googleDocumentId, corpo, formato) {
+  definirContextoTamanhoFonteTabelaAnexo_(formato);
   var criado = criarCopiaPreenchidaMinuta_(propostaId, googleDocumentId, corpo);
   try {
     var arquivo = DriveApp.getFileById(criado.docId);
@@ -1808,7 +1810,21 @@ var COR_LINHA_ZEBRA_ANEXO_ = "#edf1f4";
 var COR_RODAPE_TOTAL_ANEXO_ = "#ffffff";
 var COR_BORDA_LINHA_ANEXO_ = "#e4e6e8";
 var FONTE_TABELA_ANEXO_ = "Arial";
-var TAMANHO_FONTE_TABELA_ANEXO_PT_ = 4;
+var TAMANHO_FONTE_TABELA_ANEXO_DOCX_PT_ = 4;
+var TAMANHO_FONTE_TABELA_ANEXO_PDF_PT_ = 3.5;
+/** Definido em {@link definirContextoTamanhoFonteTabelaAnexo_} antes de montar o anexo. */
+var tamanhoFonteTabelaAnexoContextoPt_ = TAMANHO_FONTE_TABELA_ANEXO_DOCX_PT_;
+
+function definirContextoTamanhoFonteTabelaAnexo_(formato) {
+  tamanhoFonteTabelaAnexoContextoPt_ =
+    String(formato || "").toLowerCase() === "pdf"
+      ? TAMANHO_FONTE_TABELA_ANEXO_PDF_PT_
+      : TAMANHO_FONTE_TABELA_ANEXO_DOCX_PT_;
+}
+
+function tamanhoFonteTabelaAnexoPtAtivo_() {
+  return tamanhoFonteTabelaAnexoContextoPt_;
+}
 /** Docs costuma não desenhar menos que ~0,75 pt; mantém linha fina visível. */
 var LARGURA_BORDA_HORIZONTAL_ANEXO_PT_ = 0.75;
 /** Modelo do escritório: sem grade; só o traço horizontal entre as linhas. */
@@ -2478,7 +2494,7 @@ function rgbAnexo_(hex) {
   };
 }
 
-/** Grade só horizontal, Arial 5 pt e faixas — igual ao relatório de composição. */
+/** Grade só horizontal, Arial (tamanho conforme DOCX/PDF) e faixas — igual ao relatório de composição. */
 function aplicarEstiloVisualAnexoViaApi_(docId) {
   var estrutura = Docs.Documents.get(docId);
   var blocos = (estrutura.body && estrutura.body.content) || [];
@@ -2543,7 +2559,7 @@ function aplicarEstiloVisualAnexoViaApi_(docId) {
         if (bloco.endIndex - bloco.startIndex <= 1) continue;
         var estiloTexto = {
           bold: cabecalho || total,
-          fontSize: { magnitude: TAMANHO_FONTE_TABELA_ANEXO_PT_, unit: "PT" },
+          fontSize: { magnitude: tamanhoFonteTabelaAnexoPtAtivo_(), unit: "PT" },
           weightedFontFamily: {
             fontFamily: FONTE_TABELA_ANEXO_,
             weight: cabecalho || total ? 700 : 400,
@@ -2644,7 +2660,7 @@ function estiloFonteCelula_(celula) {
   var texto = celula.editAsText();
   if (texto.getText().length > 0) {
     texto.setFontFamily(FONTE_TABELA_ANEXO_);
-    texto.setFontSize(0, texto.getText().length - 1, TAMANHO_FONTE_TABELA_ANEXO_PT_);
+    texto.setFontSize(0, texto.getText().length - 1, tamanhoFonteTabelaAnexoPtAtivo_());
   }
 }
 

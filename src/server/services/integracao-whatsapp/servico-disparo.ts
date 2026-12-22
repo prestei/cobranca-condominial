@@ -1296,6 +1296,16 @@ function normalizarNomeCondominioDisparo(nome: string | null | undefined) {
   return (nome ?? "").trim() || "Sem condomínio";
 }
 
+/** Destinos já aprovados para envio aparecem no histórico, não na fila de revisão. */
+function itemVisivelNaFilaRevisaoDisparoWhatsapp(
+  item: { incluido: boolean; situacao: string },
+  situacaoLote: string,
+) {
+  if (item.situacao !== "pendente_revisao") return false;
+  if (situacaoLote === "enviando" && item.incluido) return false;
+  return true;
+}
+
 function montarResumoFilaDisparo(
   itens: Array<{ incluido: boolean; nome_condominio: string | null }>,
 ): ResumoFilaDisparoWhatsapp {
@@ -1411,11 +1421,15 @@ async function montarPainelDisparoWhatsapp(
     },
   });
   const escopo = await unidadeIdsEscopoDisparoWhatsapp(opcoes?.usuarioId);
-  const itensLote = lote
+  const itensLoteBrutos = lote
     ? escopo
       ? lote.itens.filter((item) => escopo.has(item.unidade_id))
       : lote.itens
     : [];
+  const situacaoLote = lote?.situacao ?? "";
+  const itensLote = itensLoteBrutos.filter((item) =>
+    itemVisivelNaFilaRevisaoDisparoWhatsapp(item, situacaoLote),
+  );
 
   const resumoFila = itensLote.length > 0 ? montarResumoFilaDisparo(itensLote) : null;
   const filtroNome = opcoes?.filtroCondominioNome?.trim();

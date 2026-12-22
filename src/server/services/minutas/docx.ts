@@ -612,8 +612,9 @@ export async function preencherMarcadoresNoDocx(
 // --- docx-anexo-injetar.ts ---
 /** Espelha google-apps-script/termo-acordo-confissao-divida/Code.gs (Anexo I). */
 const FONTE_TABELA_ANEXO = "Arial";
-const TAMANHO_FONTE_TABELA_PT = 4;
-const TAMANHO_FONTE_TABELA_HALF_PT = TAMANHO_FONTE_TABELA_PT * 2;
+/** DOCX baixado pelo usuário; PDF usa {@link TAMANHO_FONTE_TABELA_ANEXO_PDF_PT}. */
+export const TAMANHO_FONTE_TABELA_ANEXO_DOCX_PT = 4;
+export const TAMANHO_FONTE_TABELA_ANEXO_PDF_PT = 3.5;
 const COR_FAIXA_TITULO_UNIDADE = "E4E8EB";
 const COR_LINHA_ZEBRA = "EDF1F4";
 const COR_FUNDO_CLARO = "FFFFFF";
@@ -660,11 +661,16 @@ function larguraCelulaAnexoDxa(indiceColuna: number, gridSpan = 1): number {
   return total;
 }
 
-function propriedadesRunOoxml(opcoes: { negrito?: boolean; cor?: string }): string {
+function halfPointsFonteOoxml(tamanhoPt: number): number {
+  return Math.round(tamanhoPt * 2);
+}
+
+function propriedadesRunOoxml(opcoes: { negrito?: boolean; cor?: string; tamanhoFontePt?: number }): string {
+  const half = halfPointsFonteOoxml(opcoes.tamanhoFontePt ?? TAMANHO_FONTE_TABELA_ANEXO_DOCX_PT);
   const partes = [
     `<w:rFonts w:ascii="${FONTE_TABELA_ANEXO}" w:hAnsi="${FONTE_TABELA_ANEXO}" w:cs="${FONTE_TABELA_ANEXO}"/>`,
-    `<w:sz w:val="${TAMANHO_FONTE_TABELA_HALF_PT}"/>`,
-    `<w:szCs w:val="${TAMANHO_FONTE_TABELA_HALF_PT}"/>`,
+    `<w:sz w:val="${half}"/>`,
+    `<w:szCs w:val="${half}"/>`,
   ];
   if (opcoes.negrito) partes.push("<w:b/>");
   if (opcoes.cor) partes.push(`<w:color w:val="${opcoes.cor}"/>`);
@@ -679,6 +685,7 @@ type OpcoesCelulaAnexo = {
   gridSpan?: number;
   indiceColuna?: number;
   corTexto?: string;
+  tamanhoFontePt?: number;
 };
 
 function celulaAnexoOoxml(opcoes: OpcoesCelulaAnexo): string {
@@ -695,6 +702,7 @@ function celulaAnexoOoxml(opcoes: OpcoesCelulaAnexo): string {
   const rPr = propriedadesRunOoxml({
     negrito: opcoes.negrito,
     cor: opcoes.corTexto,
+    tamanhoFontePt: opcoes.tamanhoFontePt,
   });
   const run = `<w:r>${rPr}<w:t xml:space="preserve">${t}</w:t></w:r>`;
   return `<w:tc>
@@ -726,17 +734,18 @@ function linhaDadosComFaixa(indiceLinhaDado: number): boolean {
   return indiceLinhaDado % 2 === 0;
 }
 
-function linhaTituloUnidadeOoxml(titulo: string): string {
+function linhaTituloUnidadeOoxml(titulo: string, tamanhoFontePt: number): string {
   return `<w:tr>${celulaAnexoOoxml({
     texto: titulo,
     alinhamento: JC_CENTER,
     fundo: COR_FAIXA_TITULO_UNIDADE,
     gridSpan: NUM_COLUNAS,
     indiceColuna: 0,
+    tamanhoFontePt,
   })}</w:tr>`;
 }
 
-function linhaCabecalhoColunasOoxml(): string {
+function linhaCabecalhoColunasOoxml(tamanhoFontePt: number): string {
   const colunas = ["Venc.", "Comp.", "Cód.", "Descrição", "Valor", "Juros", "Multa", "Atualiz.", "Honor.", "Total"];
   const celulas = colunas.map((texto, indice) =>
     celulaAnexoOoxml({
@@ -746,12 +755,13 @@ function linhaCabecalhoColunasOoxml(): string {
       alinhamento: indice >= INDICE_COLUNAS_MOEDA ? JC_RIGHT : JC_LEFT,
       fundo: COR_FUNDO_CLARO,
       indiceColuna: indice,
+      tamanhoFontePt,
     }),
   );
   return `<w:tr>${celulas.join("")}</w:tr>`;
 }
 
-function linhaDebitoOoxml(valores: string[], indiceLinhaDado: number): string {
+function linhaDebitoOoxml(valores: string[], indiceLinhaDado: number, tamanhoFontePt: number): string {
   const zebra = linhaDadosComFaixa(indiceLinhaDado);
   const fundo = zebra ? COR_LINHA_ZEBRA : COR_FUNDO_CLARO;
   const celulas = valores.map((texto, indice) =>
@@ -760,12 +770,13 @@ function linhaDebitoOoxml(valores: string[], indiceLinhaDado: number): string {
       alinhamento: indice >= INDICE_COLUNAS_MOEDA ? JC_RIGHT : JC_LEFT,
       fundo,
       indiceColuna: indice,
+      tamanhoFontePt,
     }),
   );
   return `<w:tr>${celulas.join("")}</w:tr>`;
 }
 
-function linhaTotalOoxml(totais: string[]): string {
+function linhaTotalOoxml(totais: string[], tamanhoFontePt: number): string {
   const celulas = [
     celulaAnexoOoxml({
       texto: "Total",
@@ -774,6 +785,7 @@ function linhaTotalOoxml(totais: string[]): string {
       indiceColuna: 0,
       alinhamento: JC_LEFT,
       fundo: COR_FUNDO_CLARO,
+      tamanhoFontePt,
     }),
     ...totais.slice(INDICE_COLUNAS_MOEDA).map((texto, offset) =>
       celulaAnexoOoxml({
@@ -782,6 +794,7 @@ function linhaTotalOoxml(totais: string[]): string {
         alinhamento: JC_RIGHT,
         fundo: COR_FUNDO_CLARO,
         indiceColuna: INDICE_COLUNAS_MOEDA + offset,
+        tamanhoFontePt,
       }),
     ),
   ];
@@ -837,13 +850,21 @@ export function matrizAnexoParaDocx(anexo: AnexoComposicaoDebitos): string[][] {
   return matriz;
 }
 
-export function gerarOoxmlTabelaAnexo(anexo: AnexoComposicaoDebitos): string {
+export type OpcoesOoxmlTabelaAnexo = {
+  tamanhoFontePt?: number;
+};
+
+export function gerarOoxmlTabelaAnexo(
+  anexo: AnexoComposicaoDebitos,
+  opcoes?: OpcoesOoxmlTabelaAnexo,
+): string {
+  const tamanhoFontePt = opcoes?.tamanhoFontePt ?? TAMANHO_FONTE_TABELA_ANEXO_DOCX_PT;
   const linhasXml: string[] = [];
   const titulo = anexo.tituloUnidade?.trim();
   if (titulo) {
-    linhasXml.push(linhaTituloUnidadeOoxml(titulo));
+    linhasXml.push(linhaTituloUnidadeOoxml(titulo, tamanhoFontePt));
   }
-  linhasXml.push(linhaCabecalhoColunasOoxml());
+  linhasXml.push(linhaCabecalhoColunasOoxml(tamanhoFontePt));
   anexo.linhas.forEach((linha, indice) => {
     linhasXml.push(
       linhaDebitoOoxml(
@@ -860,6 +881,7 @@ export function gerarOoxmlTabelaAnexo(anexo: AnexoComposicaoDebitos): string {
           linha.total,
         ],
         indice,
+        tamanhoFontePt,
       ),
     );
   });
@@ -876,7 +898,7 @@ export function gerarOoxmlTabelaAnexo(anexo: AnexoComposicaoDebitos): string {
       t.atualiz,
       t.honor,
       t.total,
-    ]),
+    ], tamanhoFontePt),
   );
 
   const gridCols = LARGURAS_COLUNAS_DXA.map((largura) => `<w:gridCol w:w="${largura}"/>`).join("");
@@ -1008,8 +1030,12 @@ function indiceAposFechamentoParagrafoDoAnexo(xml: string, indiceAposTitulo: num
 }
 
 /** Substitui a tabela do Anexo I no document.xml (ou insere após o título do anexo). */
-export function substituirTabelaAnexoNoDocumentXml(xml: string, anexo: AnexoComposicaoDebitos): string {
-  const novaTabela = gerarOoxmlTabelaAnexo(anexo);
+export function substituirTabelaAnexoNoDocumentXml(
+  xml: string,
+  anexo: AnexoComposicaoDebitos,
+  opcoes?: OpcoesOoxmlTabelaAnexo,
+): string {
+  const novaTabela = gerarOoxmlTabelaAnexo(anexo, opcoes);
   const matchAnexo = REGEX_TITULO_ANEXO_I_XML.exec(xml);
 
   if (matchAnexo) {
@@ -1050,6 +1076,7 @@ export function substituirTabelaAnexoNoDocumentXml(xml: string, anexo: AnexoComp
 export async function aplicarAnexoComposicaoNoDocx(
   docxBytes: ArrayBuffer,
   anexo: AnexoComposicaoDebitos,
+  opcoes?: OpcoesOoxmlTabelaAnexo,
 ): Promise<ArrayBuffer> {
   if (!anexo.linhas.length) return docxBytes;
   const zip = await JSZip.loadAsync(docxBytes);
@@ -1058,7 +1085,7 @@ export async function aplicarAnexoComposicaoNoDocx(
     throw new Error("DOCX inválido: falta word/document.xml.");
   }
   const xmlOriginal = await entry.async("string");
-  const xmlNovo = substituirTabelaAnexoNoDocumentXml(xmlOriginal, anexo);
+  const xmlNovo = substituirTabelaAnexoNoDocumentXml(xmlOriginal, anexo, opcoes);
   zip.file("word/document.xml", xmlNovo);
   return zip.generateAsync({ type: "arraybuffer", compression: "DEFLATE" });
 }
@@ -1120,7 +1147,9 @@ export async function gerarMinutaArquivoLocal(input: {
 }): Promise<{ bytes: ArrayBuffer; nomeArquivo: string; contentType: string }> {
   const modelo = await baixarGoogleDocumentoComoDocx(input.googleDocumentId);
   let docx = await preencherMarcadoresNoDocx(modelo, input.variaveis);
-  docx = await aplicarAnexoComposicaoNoDocx(docx, input.anexo);
+  const tamanhoFonteTabelaAnexo =
+    input.formato === "pdf" ? TAMANHO_FONTE_TABELA_ANEXO_PDF_PT : TAMANHO_FONTE_TABELA_ANEXO_DOCX_PT;
+  docx = await aplicarAnexoComposicaoNoDocx(docx, input.anexo, { tamanhoFontePt: tamanhoFonteTabelaAnexo });
   docx = reaplicarNormalizacaoMoedaDocx(docx);
 
   if (input.formato === "docx") {

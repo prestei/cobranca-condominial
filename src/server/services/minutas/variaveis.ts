@@ -195,6 +195,13 @@ function complementoEnderecoCredorMinuta(complemento: string | undefined): strin
   return `Bairro ${t}`;
 }
 
+/** Número do imóvel no termo: ausente ou zerado → S/N (nunca vazio nem «0»). */
+export function numeroEnderecoParaMinuta(numero: string | undefined): string {
+  const t = (numero ?? "").trim();
+  if (!t || t === "0") return "S/N";
+  return t;
+}
+
 /** Nome do condomínio credor no corpo do termo (maiúsculas, como no modelo). */
 export function nomeCredorCondominioParaMinuta(nome: string | undefined): string {
   const t = nome?.trim() ?? "";
@@ -298,8 +305,7 @@ export function enderecoDevedorParaMinuta(
   }
 
   const segmentos: string[] = [];
-  const numero = condominio.numero?.trim() ?? "";
-  segmentos.push(numero ? `${logradouro}, n.º ${numero}` : logradouro);
+  segmentos.push(`${logradouro}, n.º ${numeroEnderecoParaMinuta(condominio.numero)}`);
 
   const nomeCond = rotuloCondominioEnderecoDevedor(condominio.nome);
   if (nomeCond) segmentos.push(nomeCond);
@@ -468,8 +474,7 @@ export function enderecoCondominio(item: Condominio | undefined): string {
   if (!item.complemento?.trim()) return "";
 
   const segmentos: string[] = [];
-  const numero = item.numero?.trim() ?? "";
-  segmentos.push(numero ? `${logradouro}, n.º ${numero}` : logradouro);
+  segmentos.push(`${logradouro}, n.º ${numeroEnderecoParaMinuta(item.numero)}`);
 
   const complemento = complementoEnderecoCredorMinuta(item.complemento);
   if (complemento) segmentos.push(complemento);

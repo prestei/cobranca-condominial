@@ -1,8 +1,11 @@
 import { parsePropostaNegociacaoId } from "@/lib/api/parse-proposta-id";
 import { isErrorResponse, requireSession } from "@/lib/api/require-auth";
-import { requestMeta } from "@/lib/negociacoes/service";
+import { CondominioServiceError } from "@/lib/condominios/service";
 import { complementarMinutaProposta, MinutaServiceError } from "@/lib/minutas/service";
 import type { MinutaComplementoInput } from "@/lib/minutas/complementar-cadastro-minuta";
+import { PropostaNegociacaoServiceError, requestMeta } from "@/lib/negociacoes/service";
+import { registrarErroSistema } from "@/server/lib/log-sistema";
+import { UnidadeServiceError } from "@/lib/unidades/service";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -76,9 +79,15 @@ export async function POST(request: Request, context: RouteContext) {
     const resultado = await complementarMinutaProposta(session.userId, id, input, requestMeta(request));
     return Response.json(resultado);
   } catch (error) {
-    if (error instanceof MinutaServiceError) {
+    if (
+      error instanceof MinutaServiceError ||
+      error instanceof CondominioServiceError ||
+      error instanceof UnidadeServiceError ||
+      error instanceof PropostaNegociacaoServiceError
+    ) {
       return Response.json({ error: error.message }, { status: error.status });
     }
+    registrarErroSistema("api/minuta/complementar", error);
     return Response.json({ error: "Não foi possível salvar os dados do termo." }, { status: 500 });
   }
 }
