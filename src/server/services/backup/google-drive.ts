@@ -28,7 +28,7 @@ export async function enviarDumpParaGoogleDrive(
     return { enviado: false, motivo: "nao_configurado" };
   }
 
-  const timeoutMs = Number(process.env.BACKUP_GOOGLE_SCRIPT_TIMEOUT_MS ?? process.env.MINUTA_GOOGLE_SCRIPT_TIMEOUT_MS ?? "600000");
+  const timeoutMs = Number(process.env.BACKUP_GOOGLE_SCRIPT_TIMEOUT_MS ?? "600000");
   const conteudoBase64 = buffer.toString("base64");
 
   try {

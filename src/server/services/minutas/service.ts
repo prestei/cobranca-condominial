@@ -60,6 +60,7 @@ import {
   type MinutaDownloadFormato,
   type MinutaExportLinks,
   resolverUrlWebAppMinutaScript,
+  MINUTA_GOOGLE_SCRIPT_TIMEOUT_MS,
 } from "@/lib/minutas/modelo";
 import { lancarErroPdfMinutaUsuario } from "@/lib/minutas/erro-pdf";
 import { converterDocxParaPdfLocal } from "@/lib/minutas/docx-para-pdf-local";
@@ -452,7 +453,7 @@ export async function listarMinutasDoGoogleDrive(
       minutas,
       avisoListagemDrive:
         "Não foi possível sincronizar com o Google Drive neste momento. Exibindo os modelos já cadastrados no sistema. " +
-        "Para listar todos os Docs do Drive, reimplante o Apps Script (ação listarModelosGoogleDocs) ou configure MINUTA_GOOGLE_DOCS_LIST_WEB_APP_URL.",
+        "Para listar todos os Docs do Drive, reimplante o Apps Script (ação listarModelosGoogleDocs) ou confira MINUTA_GOOGLE_SCRIPT_WEB_APP_URL.",
     };
   }
 }
@@ -988,7 +989,7 @@ async function postMinutaGoogleScriptWebAppInterno(corpo: Record<string, unknown
     detalhe: webAppUrl,
   });
   const token = tokenMinutaScriptParaPdf(webAppUrl);
-  const timeoutMs = Number(process.env.MINUTA_GOOGLE_SCRIPT_TIMEOUT_MS?.trim() || 600_000);
+  const timeoutMs = MINUTA_GOOGLE_SCRIPT_TIMEOUT_MS;
   let response: Response;
   try {
     response = await fetch(webAppUrl.replace(/\/$/, ""), {
@@ -1052,7 +1053,7 @@ function parecePdfValido(bytes: ArrayBuffer): boolean {
 }
 
 async function baixarExportacaoNativaGoogle(url: string): Promise<ArrayBuffer> {
-  const timeoutMs = Number(process.env.MINUTA_GOOGLE_SCRIPT_TIMEOUT_MS?.trim() || 600_000);
+  const timeoutMs = MINUTA_GOOGLE_SCRIPT_TIMEOUT_MS;
   let response: Response;
   try {
     response = await fetch(url, {
@@ -1351,7 +1352,7 @@ async function getMinutaGoogleScriptListagem(
   const params = new URLSearchParams({ token, acao: "listarModelosGoogleDocs" });
   if (options.busca) params.set("busca", options.busca);
   if (options.limite != null) params.set("limite", String(options.limite));
-  const timeoutMs = Number(process.env.MINUTA_GOOGLE_SCRIPT_TIMEOUT_MS?.trim() || 10 * 60 * 1000);
+  const timeoutMs = MINUTA_GOOGLE_SCRIPT_TIMEOUT_MS;
   const url = `${webAppUrl.replace(/\/$/, "")}?${params.toString()}`;
   let response: Response;
   try {
@@ -1363,7 +1364,7 @@ async function getMinutaGoogleScriptListagem(
     });
   } catch {
     throw new MinutaServiceError(
-      "O aplicativo da Web que lista os documentos no Google Drive não respondeu. Confira MINUTA_GOOGLE_DOCS_LIST_WEB_APP_URL e a implantação.",
+      "O aplicativo da Web que lista os documentos no Google Drive não respondeu. Confira MINUTA_GOOGLE_SCRIPT_WEB_APP_URL e a implantação.",
       502,
     );
   }

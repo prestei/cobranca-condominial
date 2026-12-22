@@ -40,11 +40,7 @@ function hydrateOpenRouterEnvFromDotEnv(): void {
       const eq = trimmed.indexOf("=");
       if (eq <= 0) continue;
       const key = trimmed.slice(0, eq).trim();
-      if (
-        key !== "OPENROUTER_API_KEY" &&
-        key !== "OPENROUTER_MODEL" &&
-        key !== "OPENROUTER_SITE_URL"
-      ) {
+      if (key !== "OPENROUTER_API_KEY" && key !== "OPENROUTER_MODEL") {
         continue;
       }
       let value = trimmed.slice(eq + 1).trim();
@@ -88,14 +84,12 @@ export async function chatCompletion(messages: ChatMessage[]): Promise<string> {
   }
 
   const model = resolveAssistenteModel(process.env.OPENROUTER_MODEL);
-  const siteUrl = process.env.OPENROUTER_SITE_URL?.trim();
 
   const headers: Record<string, string> = {
     Authorization: `Bearer ${apiKey}`,
     "Content-Type": "application/json",
     "X-Title": "Cobrança Condominial",
   };
-  if (siteUrl) headers["HTTP-Referer"] = siteUrl;
 
   const response = await fetch(OPENROUTER_URL, {
     method: "POST",

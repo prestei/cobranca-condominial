@@ -32,9 +32,10 @@ Variável de ambiente (mesmo valor configurado no script):
 
 ```bash
 MINUTA_GOOGLE_SCRIPT_TOKEN=<string longa aleatória>
-MINUTA_GOOGLE_SCRIPT_WEB_APP_URL=https://script.google.com/macros/s/AKfycbxR8MSwn-jIdYHFX-ZcnkY_DffB_Kjg5cTb9KsuHCYEMf_qg1FCNfvXoGuwb_H494B95Q/exec
-MINUTA_GOOGLE_SCRIPT_TIMEOUT_MS=600000
+MINUTA_GOOGLE_SCRIPT_WEB_APP_URL=https://script.google.com/macros/s/AKfycbypkehhOVFftIufx7J0zKxms9ddZDGbTXmfAvS4QvUg20Lf3JzwtXgdqBVIXZaEUNzXDg/exec
 ```
+
+Timeout das chamadas ao Apps Script: **10 minutos**, constante `MINUTA_GOOGLE_SCRIPT_TIMEOUT_MS` em `modelo.ts` (não vai no `.env`).
 
 No seed (`prisma/seed.ts`) e no `.env` inicial do `deploy/vps.py` a URL do Apps Script já vem preenchida; o token precisa ser o mesmo das propriedades do script (`COBRANCA_MINUTA_TOKEN`). No GitHub Actions, cadastre os secrets `MINUTA_GOOGLE_SCRIPT_TOKEN` e `MINUTA_GOOGLE_SCRIPT_WEB_APP_URL`.
 

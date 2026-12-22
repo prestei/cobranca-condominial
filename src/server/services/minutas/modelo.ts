@@ -130,6 +130,12 @@ export function urlExportarGoogleDocumento(
   return `https://docs.google.com/document/d/${documentId}/export?format=${formato}`;
 }
 
+/** Timeout das chamadas ao Apps Script (PDF, listagem, importardocx). */
+export const MINUTA_GOOGLE_SCRIPT_TIMEOUT_MS = 600_000;
+
+/** Timeout do export nativo do Google Docs (download do modelo DOCX). */
+export const MINUTA_GOOGLE_EXPORT_DOCX_TIMEOUT_MS = 120_000;
+
 /** URL do aplicativo da Web (termo) — alinhada ao seed e ao deploy na VPS. */
 export const MINUTA_GOOGLE_SCRIPT_WEB_APP_URL_PADRAO =
   "https://script.google.com/macros/s/AKfycbxR8MSwn-jIdYHFX-ZcnkY_DffB_Kjg5cTb9KsuHCYEMf_qg1FCNfvXoGuwb_H494B95Q/exec";
@@ -164,7 +170,7 @@ function pareceDocxZip(bytes: ArrayBuffer): boolean {
 
 /** Export nativo do Google Docs (sem Apps Script). Exige link com permissão de leitura. */
 async function baixarModeloDocxViaExportacaoDrive(documentId: string): Promise<ArrayBuffer | null> {
-  const timeoutMs = Number(process.env.MINUTA_GOOGLE_SCRIPT_TIMEOUT_MS?.trim() || 120_000);
+  const timeoutMs = MINUTA_GOOGLE_EXPORT_DOCX_TIMEOUT_MS;
   const url = urlExportarGoogleDocumento(documentId, "docx");
   try {
     const response = await fetch(url, {

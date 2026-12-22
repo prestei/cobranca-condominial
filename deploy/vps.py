@@ -709,8 +709,6 @@ def prepare_local_env_for_subir(
         updates["MINUTA_GOOGLE_SCRIPT_WEB_APP_URL"] = DEFAULT_MINUTA_GOOGLE_SCRIPT_WEB_APP_URL
     if not (current.get("MINUTA_GOOGLE_SCRIPT_TOKEN") or "").strip():
         updates["MINUTA_GOOGLE_SCRIPT_TOKEN"] = secrets_mod.token_hex(32)
-    if not (current.get("MINUTA_GOOGLE_SCRIPT_TIMEOUT_MS") or "").strip():
-        updates["MINUTA_GOOGLE_SCRIPT_TIMEOUT_MS"] = "600000"
     if not (current.get("WHATSAPP_ASSISTANT_API_URL") or "").strip():
         updates["WHATSAPP_ASSISTANT_API_URL"] = "https://assistente.prestei.com"
     if not (current.get("NODE_OPTIONS") or "").strip():
@@ -754,7 +752,6 @@ def write_env_file(
         "POSTGRES_PASSWORD": db_password,
         "MINUTA_GOOGLE_SCRIPT_WEB_APP_URL": minuta_url,
         "MINUTA_GOOGLE_SCRIPT_TOKEN": minuta_token,
-        "MINUTA_GOOGLE_SCRIPT_TIMEOUT_MS": "600000",
         "WHATSAPP_ASSISTANT_API_URL": "https://assistente.prestei.com",
     }
     rewrite_env_file(values)
