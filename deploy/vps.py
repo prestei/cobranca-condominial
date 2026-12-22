@@ -26,6 +26,7 @@ import shlex
 import shutil
 import subprocess
 import time
+from urllib.parse import quote
 
 DEPLOY = _DEPLOY
 
@@ -346,6 +347,26 @@ def rewrite_env_file(values: dict[str, str]) -> None:
         encoding="utf-8",
     )
     ENV_FILE.chmod(0o600)
+
+
+def sync_database_url_in_env() -> bool:
+    """Alinha DATABASE_URL a POSTGRES_* antes do upload (evita P1000 no migrate)."""
+    if not ENV_FILE.is_file():
+        return False
+    current = load_local_env()
+    pg_pass = (current.get("POSTGRES_PASSWORD") or "").strip()
+    if not pg_pass:
+        return False
+    db_user = current.get("POSTGRES_USER") or DEFAULT_DB_USER
+    db_name = current.get("POSTGRES_DB") or DEFAULT_DB_NAME
+    expected_db_url = (
+        f"postgresql://{quote(db_user, safe='')}:{quote(pg_pass, safe='')}"
+        f"@127.0.0.1:5432/{db_name}"
+    )
+    if (current.get("DATABASE_URL") or "").strip() == expected_db_url:
+        return False
+    rewrite_env_file({"DATABASE_URL": expected_db_url})
+    return True
 
 
 DEFAULT_USER = "root"
@@ -675,16 +696,7 @@ def prepare_local_env_for_subir(
         updates["NODE_OPTIONS"] = "--max-old-space-size=768"
 
     rewrite_env_file(updates)
-    fresh = load_local_env()
-    pg_pass = (fresh.get("POSTGRES_PASSWORD") or "").strip()
-    if pg_pass:
-        db_user = fresh.get("POSTGRES_USER") or DEFAULT_DB_USER
-        db_name = fresh.get("POSTGRES_DB") or DEFAULT_DB_NAME
-        expected_db_url = (
-            f"postgresql://{db_user}:{pg_pass}@127.0.0.1:5432/{db_name}"
-        )
-        if (fresh.get("DATABASE_URL") or "").strip() != expected_db_url:
-            rewrite_env_file({"DATABASE_URL": expected_db_url})
+    sync_database_url_in_env()
 
 
 def write_env_file(
@@ -874,6 +886,7 @@ def cmd_subir(argv: list[str]) -> int:
     print("\n==> 3/7 Atualizando código na VPS (git)")
     git_sync_on_host(app_dir, remote_url, branch, github_token, **ssh_kw)
 
+    sync_database_url_in_env()
     print("\n==> 4/7 Enviando .env")
     upload_env_to_host(app_dir, **ssh_kw)
 
@@ -956,6 +969,8 @@ def cmd_push(argv: list[str]) -> int:
     token = secrets.get("GITHUB_DEPLOY_TOKEN", "").strip() or None
     git_sync_on_host(app_dir, remote_url, branch, token)
 
+    if sync_database_url_in_env():
+        print("==> .env: DATABASE_URL alinhada a POSTGRES_PASSWORD")
     print("==> Enviando .env para a VPS")
     upload_env_to_host(app_dir)
 
