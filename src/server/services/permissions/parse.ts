@@ -170,6 +170,16 @@ export function cargoTemAlgumaPermissao(permissoes: PermissoesCargo): boolean {
   });
 }
 
+/** Cargo com acesso ao sistema precisa de Início — evita loop em `/` após login. */
+export function garantirPermissaoVisualizarInicio(permissoes: PermissoesCargo): PermissoesCargo {
+  if (!cargoTemAlgumaPermissao(permissoes)) return permissoes;
+  if (permissoes.dashboard?.ler === true) return permissoes;
+  return {
+    ...permissoes,
+    dashboard: { ...permissoes.dashboard, ler: true },
+  };
+}
+
 /** Todas as ações disponíveis em cada módulo (atalho para perfil administrador). */
 export function permissoesAcessoCompleto(): PermissoesCargo {
   const out: PermissoesCargo = {};

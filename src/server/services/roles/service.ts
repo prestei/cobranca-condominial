@@ -9,7 +9,12 @@ import {
   upsertRole,
 } from "@/lib/db/repositories/identity-repository";
 import { temPermissao } from "@/lib/permissions/check";
-import { cargoTemAlgumaPermissao, parsePermissoesJson, serializarPermissoes } from "@/lib/permissions/parse";
+import {
+  cargoTemAlgumaPermissao,
+  garantirPermissaoVisualizarInicio,
+  parsePermissoesJson,
+  serializarPermissoes,
+} from "@/lib/permissions/parse";
 import type { PermissoesCargo } from "@/lib/permissions/modulos";
 
 export class CargoServiceError extends Error {
@@ -82,7 +87,7 @@ async function validarEntrada(input: CargoInput, cargoId?: number): Promise<Carg
   return {
     nome,
     descricao: input.descricao.trim(),
-    permissoes: input.permissoes,
+    permissoes: garantirPermissaoVisualizarInicio(input.permissoes),
     ativo: input.ativo,
   };
 }

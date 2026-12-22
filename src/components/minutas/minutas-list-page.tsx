@@ -14,7 +14,8 @@ import { WorkspaceShell } from "@/components/layout/workspace-shell";
 import { useAuth } from "@/context/auth-context";
 import { usePermissao } from "@/hooks/use-permissao";
 import { MinutaEditarSheet } from "@/components/minutas/minuta-editar-sheet";
-import { MinutasGuiaInterativo } from "@/components/minutas/minutas-guia-interativo";
+import { ClicksignIntegracaoCard } from "@/components/minutas/clicksign-integracao-card";
+import { MinutaNovoSheet } from "@/components/minutas/minuta-novo-sheet";
 import { TIPOS_MINUTA_UI } from "@/shared/constants/minuta-marcadores";
 
 export type MinutaListItem = {
@@ -181,8 +182,17 @@ export function MinutasListPage({ inicial }: MinutasListPageProps) {
           </Button>
         }
       />
+<<<<<<< HEAD
+      <PageContent className="relative min-h-[calc(100dvh-12.5rem)]">
+        <ClicksignIntegracaoCard
+          podeLer={podeLer}
+          podeEditar={podeEditar}
+          sessaoPronta={!sessaoCarregando}
+        />
+=======
       <PageContent className="relative flex min-h-[calc(100dvh-12.5rem)] flex-col gap-md">
         <MinutasGuiaInterativo />
+>>>>>>> origin/main
         {exibirSkeleton ?
           <SkeletonListPage rows={3} showMetrics={false} showFilters={false} label="Carregando minutas" />
         : erroListagem ?
