@@ -122,9 +122,16 @@ export async function consultarSaudeIntegracaoWhatsapp() {
   return request<WhatsappAssistantHealth>(`${ASSISTENTE_WHATSAPP_API_V1}/health`);
 }
 
-export async function listarTemplatesIntegracaoWhatsapp(options?: { connectionId?: string }) {
+export async function listarTemplatesIntegracaoWhatsapp(options?: {
+  connectionId?: string;
+  /** Quando true (padrão), o assistente consulta a Graph API da Meta. */
+  sync?: boolean;
+}) {
+  const params = new URLSearchParams();
   const connectionId = options?.connectionId?.trim();
-  const query = connectionId ? `?connection_id=${encodeURIComponent(connectionId)}` : "";
+  if (connectionId) params.set("connection_id", connectionId);
+  if (options?.sync === false) params.set("sync", "0");
+  const query = params.toString() ? `?${params.toString()}` : "";
   return request<WhatsappAssistantTemplate[]>(`${ASSISTENTE_WHATSAPP_API_V1}/templates${query}`);
 }
 

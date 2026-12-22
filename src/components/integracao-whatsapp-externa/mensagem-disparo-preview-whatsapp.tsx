@@ -10,9 +10,11 @@ import {
 type Props = {
   texto: string;
   nomeColaborador?: string;
+  /** Oculta o rótulo «Exemplo no WhatsApp» (ex.: dentro de modal). */
+  ocultarTitulo?: boolean;
 };
 
-export function MensagemDisparoPreviewWhatsapp({ texto, nomeColaborador }: Props) {
+export function MensagemDisparoPreviewWhatsapp({ texto, nomeColaborador, ocultarTitulo }: Props) {
   const corpo = useMemo(
     () => textoPreviewMensagemDisparoWhatsapp(texto, { nomeColaborador }),
     [texto, nomeColaborador],
@@ -24,7 +26,9 @@ export function MensagemDisparoPreviewWhatsapp({ texto, nomeColaborador }: Props
 
   return (
     <div className="flex shrink-0 flex-col gap-xs">
-      <p className="text-label-lg text-primary-container">Exemplo no WhatsApp</p>
+      {ocultarTitulo ? null : (
+        <p className="text-label-lg text-primary-container">Exemplo no WhatsApp</p>
+      )}
       <div
         className="overflow-hidden rounded-xl border border-border-subtle shadow-sm"
         aria-label="Pré-visualização da mensagem no WhatsApp"

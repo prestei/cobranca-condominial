@@ -743,8 +743,15 @@ export default function DisparosWhatsappPage() {
         (typeof form.processoEdicaoMensagem === "string" && form.processoEdicaoMensagem.trim()) ||
         PROCESSO_DISPARO_USADO_NA_FILA;
       const statusSalvo = data.config?.mensagensPorProcesso?.[processo]?.mensagemStatus;
-      const tituloToast =
-        statusSalvo === "em_aprovacao"
+      const vinculouTemplate =
+        typeof form.templateName === "string" && form.templateName.trim() !== "" && form.mensagem === undefined;
+      const tituloToast = vinculouTemplate
+        ? statusSalvo === "aprovada"
+          ? "Template vinculado"
+          : statusSalvo === "em_aprovacao"
+            ? "Template vinculado (em análise na Meta)"
+            : "Template vinculado"
+        : statusSalvo === "em_aprovacao"
           ? "Enviado para aprovação na Meta"
           : statusSalvo === "aprovada"
             ? "Mensagem aprovada"

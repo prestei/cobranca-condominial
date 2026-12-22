@@ -66,6 +66,19 @@ export function rotuloTemplateMetaWhatsappNaLista(template: { name: string; stat
   return `${template.name} · ${status}`;
 }
 
+/** Converte status bruto da Meta no status persistido da config de disparo. */
+export function mensagemStatusDisparoDeStatusMeta(status: string): MensagemStatusDisparoWhatsapp {
+  if (statusTemplateMetaWhatsappAprovado(status)) return "aprovada";
+  if (statusTemplateMetaWhatsappRejeitadoOuInativo(status)) return "recusada";
+  const valor = status.trim().toUpperCase();
+  if (valor === "PENDING" || valor === "IN_APPEAL") return "em_aprovacao";
+  return "rascunho";
+}
+
+export function corpoMetaNormalizadoComparacao(corpo: string) {
+  return corpo.replace(/\s+/g, " ").trim();
+}
+
 export const PROCESSO_DISPARO_USADO_NA_FILA = PROCESSO_DISPARO_COBRANCA_PRAZO;
 
 export type MensagemStatusDisparoWhatsapp = "aprovada" | "em_aprovacao" | "rascunho" | "recusada";

@@ -8,6 +8,7 @@ import {
   Calendar,
   Clock,
   DoorOpen,
+  Eye,
   FileText,
   Hash,
   Italic,
@@ -21,11 +22,19 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/context/auth-context";
 import { useCadastros } from "@/context/cadastros-context";
 import { condominioAtivo, primeiroNome } from "@/data/catalogo";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Icon } from "@/components/ui/icon";
 import { Switch, Textarea } from "@/components/ui/input";
 import {
@@ -34,6 +43,7 @@ import {
   SheetClose,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetFooterForm,
   SheetForm,
   SheetHeader,
@@ -57,11 +67,15 @@ import { formatarTelefone } from "@/lib/telefone";
 import { MensagemDisparoPreviewWhatsapp } from "@/components/integracao-whatsapp-externa/mensagem-disparo-preview-whatsapp";
 import {
   CATALOGO_PROCESSOS_DISPARO_WHATSAPP,
+  corpoMetaNormalizadoComparacao,
   corpoMetaParaMensagemDisparo,
   envolverFormatacaoWhatsappEditor,
   mensagemModeloExibicaoDisparo,
+  mensagemStatusDisparoDeStatusMeta,
+  nomeTemplateDisparoCobrancaPrazo,
+  prepararCorpoMetaDisparo,
   PROCESSO_DISPARO_COBRANCA_PRAZO,
-  ROTULO_STATUS_MENSAGEM_DISPARO_WHATSAPP,
+  rotuloTemplateMetaWhatsappNaLista,
   VARIAVEIS_INSERCAO_TEMPLATE_DISPARO_WHATSAPP,
   type MensagemStatusDisparoWhatsapp,
 } from "@/shared/constants/disparo-whatsapp-mensagem";
@@ -87,6 +101,35 @@ export type ConfigDisparoWhatsappForm = {
 
 const CHAVE_CONEXAO_PADRAO_DISPARO = "__default__";
 const API_CONEXAO_WHATSAPP = "/api/integracao-whatsapp-externa/conexao";
+
+type TemplateMetaDisparo = {
+  name: string;
+  status: string;
+  body: string;
+  language: string;
+};
+
+function textoEditorCorrespondeCorpoMeta(editor: string, corpoMeta: string) {
+  const prep = prepararCorpoMetaDisparo(editor.trim());
+  return corpoMetaNormalizadoComparacao(prep.corpo) === corpoMetaNormalizadoComparacao(corpoMeta);
+}
+
+function ordenarTemplatesMetaDisparo(lista: TemplateMetaDisparo[]) {
+  const peso = (status: string) => {
+    const valor = status.trim().toUpperCase();
+    if (valor === "APPROVED" || valor === "ACTIVE") return 0;
+    if (valor === "PENDING") return 1;
+    return 2;
+  };
+  return [...lista].sort((a, b) => {
+    const diff = peso(a.status) - peso(b.status);
+    if (diff !== 0) return diff;
+    const aCobranca = nomeTemplateDisparoCobrancaPrazo(a.name) ? 0 : 1;
+    const bCobranca = nomeTemplateDisparoCobrancaPrazo(b.name) ? 0 : 1;
+    if (aCobranca !== bCobranca) return aCobranca - bCobranca;
+    return a.name.localeCompare(b.name, "pt-BR");
+  });
+}
 
 function chaveConexaoDisparoWhatsapp(connectionId: string) {
   const id = connectionId.trim();
@@ -192,25 +235,6 @@ function iconeVariavelTemplate(chave: string): LucideIcon {
   return ICONE_VARIAVEL_DISPARO[chave] ?? Variable;
 }
 
-function variantBadgeStatusMensagemDisparo(
-  status: MensagemStatusDisparoWhatsapp,
-): "secondary" | "success" | "error" | "neutral" {
-  switch (status) {
-    case "aprovada":
-      return "success";
-    case "em_aprovacao":
-      return "secondary";
-    case "recusada":
-      return "error";
-    default:
-      return "neutral";
-  }
-}
-
-function statusPermiteEnvioMeta(status: MensagemStatusDisparoWhatsapp) {
-  return status === "rascunho" || status === "recusada";
-}
-
 type AbaCondominiosProps = {
   condominiosListagem: Array<{ id: number; nome: string }>;
   condominiosAtivos: number[];
@@ -310,6 +334,11 @@ export function ConfigDisparoWhatsappBotaoSheet({
   const usuarioEditouMensagemRef = useRef(false);
   const [condominiosAtivos, setCondominiosAtivos] = useState<number[]>([]);
   const [conexoesPorCondominio, setConexoesPorCondominio] = useState<Record<string, string>>({});
+  const [templatesMeta, setTemplatesMeta] = useState<TemplateMetaDisparo[]>([]);
+  const [carregandoTemplatesMeta, setCarregandoTemplatesMeta] = useState(false);
+  const [templateSelecionado, setTemplateSelecionado] = useState("");
+  const [erroTemplatesMeta, setErroTemplatesMeta] = useState<string | null>(null);
+  const [previewWhatsappAberto, setPreviewWhatsappAberto] = useState(false);
 
   const chaveConexaoAtual = chaveConexaoDisparoWhatsapp(conexaoEdicaoMensagem);
 
@@ -318,8 +347,17 @@ export function ConfigDisparoWhatsappBotaoSheet({
     [config, chaveConexaoAtual],
   );
 
-  const mensagemStatusAtual: MensagemStatusDisparoWhatsapp =
+  const mensagemStatusSalvo: MensagemStatusDisparoWhatsapp =
     mapaSalvo[processoId]?.mensagemStatus ?? "rascunho";
+
+  const templateMetaSelecionado = useMemo(
+    () => templatesMeta.find((item) => item.name === templateSelecionado.trim()),
+    [templatesMeta, templateSelecionado],
+  );
+
+  const mensagemStatusAtual: MensagemStatusDisparoWhatsapp = templateMetaSelecionado
+    ? mensagemStatusDisparoDeStatusMeta(templateMetaSelecionado.status)
+    : mensagemStatusSalvo;
 
   const textoProcessoAtual =
     rascunhoMensagem ?? textoExibicaoProcesso(processoId, mapaSalvo);
@@ -347,6 +385,9 @@ export function ConfigDisparoWhatsappBotaoSheet({
     if (abrindoConfig) {
       setAba("mensagens");
       usuarioEditouMensagemRef.current = false;
+      setTemplateSelecionado(mapaMensagensConexao(config, chaveConexaoDisparoWhatsapp(conexaoEdicaoMensagem))[
+        processoId
+      ]?.templateName?.trim() ?? "");
     }
     if (config) {
       setCondominiosAtivos([...config.condominiosAtivos]);
@@ -397,63 +438,115 @@ export function ConfigDisparoWhatsappBotaoSheet({
     }
     if (chaveConexaoEdicaoAnterior.current === chaveConexaoAtual) return;
     chaveConexaoEdicaoAnterior.current = chaveConexaoAtual;
-  if (!usuarioEditouMensagemRef.current) {
-      setRascunhoMensagem(textoExibicaoProcesso(processoId, mapaSalvo));
-    }
+    usuarioEditouMensagemRef.current = false;
+    const salvo = mapaSalvo[processoId];
+    setTemplateSelecionado(salvo?.templateName?.trim() ?? "");
+    setRascunhoMensagem(textoExibicaoProcesso(processoId, mapaSalvo));
   }, [sheetConfigAberto, chaveConexaoAtual, processoId, mapaSalvo]);
 
   useEffect(() => {
     if (!sheetConfigAberto) return;
-    const salva = mapaSalvo[processoId];
-    const mensagemSalva = salva.mensagem.trim();
-    if (mensagemSalva && !mensagemDisparoTemParagrafoLancamentoObsoleto(mensagemSalva)) return;
-    const templateName = salva.templateName.trim();
-    if (!templateName) return;
-
     let cancelado = false;
+    setCarregandoTemplatesMeta(true);
+    setErroTemplatesMeta(null);
     const connectionQuery = connectionIdApiTemplates(chaveConexaoAtual);
-    const urlTemplates = connectionQuery
-      ? `/api/integracao-whatsapp/templates?connectionId=${encodeURIComponent(connectionQuery)}`
-      : "/api/integracao-whatsapp/templates";
-    void fetch(urlTemplates, { credentials: "same-origin" })
+    const params = new URLSearchParams({ sync: "1" });
+    if (connectionQuery) params.set("connectionId", connectionQuery);
+    void fetch(`/api/integracao-whatsapp/templates?${params.toString()}`, { credentials: "same-origin" })
       .then(async (response) => {
-        if (!response.ok) return [];
-        const data = (await response.json()) as {
-          templates?: Array<{ name: string; body: string }>;
+        if (!response.ok) {
+          const data = (await response.json().catch(() => ({}))) as { error?: string };
+          throw new Error(data.error ?? "Não foi possível carregar os templates da Meta.");
+        }
+        return (await response.json()) as {
+          templates?: TemplateMetaDisparo[];
+          erro?: string;
         };
-        return data.templates ?? [];
       })
-      .then((lista) => {
+      .then((data) => {
         if (cancelado) return;
-        const template = lista.find((item) => item.name === templateName);
-        if (template?.body.trim() && !usuarioEditouMensagemRef.current) {
-          setRascunhoMensagem(corpoMetaParaMensagemDisparo(template.body));
+        if (data.erro) {
+          setTemplatesMeta([]);
+          setErroTemplatesMeta("Falha ao sincronizar com a Meta. Tente novamente.");
+          return;
+        }
+        const lista = ordenarTemplatesMetaDisparo(
+          (data.templates ?? []).filter((item) => item.name?.trim() && item.body?.trim()),
+        );
+        setTemplatesMeta(lista);
+        const salvoNome = mapaSalvo[processoId]?.templateName?.trim() ?? "";
+        if (!usuarioEditouMensagemRef.current) {
+          const nome =
+            (salvoNome && lista.some((item) => item.name === salvoNome) ? salvoNome : "") ||
+            lista.find((item) => nomeTemplateDisparoCobrancaPrazo(item.name))?.name ||
+            "";
+          if (nome) {
+            setTemplateSelecionado(nome);
+            const template = lista.find((item) => item.name === nome);
+            if (template) {
+              const salva = mapaSalvo[processoId]?.mensagem?.trim() ?? "";
+              if (!salva || mensagemDisparoTemParagrafoLancamentoObsoleto(salva)) {
+                setRascunhoMensagem(corpoMetaParaMensagemDisparo(template.body));
+              }
+            }
+          }
         }
       })
-      .catch(() => undefined);
+      .catch((error: unknown) => {
+        if (cancelado) return;
+        setTemplatesMeta([]);
+        setErroTemplatesMeta(
+          error instanceof Error ? error.message : "Não foi possível listar templates na Meta.",
+        );
+      })
+      .finally(() => {
+        if (!cancelado) setCarregandoTemplatesMeta(false);
+      });
 
     return () => {
       cancelado = true;
     };
-  }, [sheetConfigAberto, mapaSalvo, processoId, chaveConexaoAtual]);
+  }, [sheetConfigAberto, chaveConexaoAtual, mapaSalvo, processoId]);
 
   const textoSalvoComparacao = textoSalvoParaComparacao(processoId, mapaSalvo);
   const textoMensagemAlterado =
     textoSalvoComparacao !== ""
       ? textoProcessoAtual.trim() !== textoSalvoComparacao
       : textoProcessoAtual.trim() !== mensagemModeloExibicaoDisparo(processoId).trim();
-  const submeterMensagemParaMeta =
+  const templateSalvoNome = mapaSalvo[processoId]?.templateName?.trim() ?? "";
+  const templateSelecionadoNome = templateSelecionado.trim();
+  const textoIgualTemplateMeta = templateMetaSelecionado
+    ? textoEditorCorrespondeCorpoMeta(textoProcessoAtual, templateMetaSelecionado.body)
+    : false;
+  const vincularTemplateSalvo =
+    Boolean(templateSelecionadoNome) &&
+    textoIgualTemplateMeta &&
+    templateSelecionadoNome !== templateSalvoNome;
+  const enviarNovoTemplateMeta =
     textoProcessoAtual.trim() !== "" &&
-    (textoMensagemAlterado || statusPermiteEnvioMeta(mensagemStatusAtual));
+    textoMensagemAlterado &&
+    (!templateSelecionadoNome || !textoIgualTemplateMeta);
   const condominiosSalvos = config?.condominiosAtivos ?? [];
   const conexoesSalvas = config?.conexoesPorCondominio ?? {};
   const alteracaoCondominios =
     !conjuntosCondominiosIguais(condominiosAtivos, condominiosSalvos) ||
     !mapasConexoesIguais(conexoesPorCondominio, conexoesSalvas);
-  const temAlteracaoConfig =
-    textoMensagemAlterado ||
-    (textoProcessoAtual.trim() !== "" && statusPermiteEnvioMeta(mensagemStatusAtual));
+  const temAlteracaoConfig = vincularTemplateSalvo || enviarNovoTemplateMeta;
   const temAlteracaoCondominios = alteracaoCondominios;
+
+  function escolherTemplateMeta(nome: string) {
+    const valor = nome.trim();
+    setTemplateSelecionado(valor);
+    if (!valor) {
+      usuarioEditouMensagemRef.current = false;
+      return;
+    }
+    const template = templatesMeta.find((item) => item.name === valor);
+    if (template?.body.trim()) {
+      usuarioEditouMensagemRef.current = false;
+      setRascunhoMensagem(corpoMetaParaMensagemDisparo(template.body));
+    }
+  }
 
   function atualizarTextoProcesso(texto: string) {
     usuarioEditouMensagemRef.current = true;
@@ -546,6 +639,31 @@ export function ConfigDisparoWhatsappBotaoSheet({
     });
   }
 
+  function rotuloSalvarTemplateMensagem() {
+    if (salvando) return "Salvando…";
+    if (vincularTemplateSalvo) return "Usar template";
+    if (enviarNovoTemplateMeta) return "Enviar para aprovação";
+    return "Salvar template";
+  }
+
+  function salvarTemplateMensagem() {
+    if (!podeEditar || salvando || !temAlteracaoConfig) return;
+    const payload: ConfigDisparoWhatsappForm = {
+      condominiosAtivos,
+      conexoesPorCondominio,
+      processoEdicaoMensagem: processoId,
+      conexaoEdicaoMensagem: conexaoEdicaoMensagemSalvar(),
+    };
+    if (vincularTemplateSalvo) {
+      payload.templateName = templateSelecionadoNome;
+    } else if (enviarNovoTemplateMeta) {
+      payload.mensagem = textoProcessoAtual;
+    }
+    void onSalvar(payload)
+      .then(() => setSheetConfigAberto(false))
+      .catch(() => undefined);
+  }
+
   return (
     <>
       <Button
@@ -629,18 +747,6 @@ export function ConfigDisparoWhatsappBotaoSheet({
           <SheetForm
             onSubmit={(event) => {
               event.preventDefault();
-              const payload: ConfigDisparoWhatsappForm = {
-                condominiosAtivos,
-                conexoesPorCondominio,
-                processoEdicaoMensagem: processoId,
-              };
-              if (aba === "mensagens" && submeterMensagemParaMeta) {
-                payload.mensagem = textoProcessoAtual;
-                payload.conexaoEdicaoMensagem = conexaoEdicaoMensagemSalvar();
-              }
-              void onSalvar(payload)
-                .then(() => setSheetConfigAberto(false))
-                .catch(() => undefined);
             }}
           >
             <SheetHeader>
@@ -673,33 +779,71 @@ export function ConfigDisparoWhatsappBotaoSheet({
                         Nenhum WhatsApp conectado. Associe um número na aba Conexão; cada número precisa do seu
                         template em Mensagens.
                       </Alert>
-                    ) : contasWhatsappConfig.length === 1 ? (
-                      <p className="text-body-sm text-on-surface-variant">
-                        Template do número:{" "}
-                        <span className="font-medium text-on-surface">
-                          {rotuloContaWhatsapp(contasWhatsappConfig[0])}
-                        </span>
-                      </p>
                     ) : (
-                      <div className="flex flex-col gap-xs">
-                        <label htmlFor="disparo-whatsapp-conexao-mensagem" className="text-label-lg text-primary-container">
-                          Número WhatsApp
-                        </label>
-                        <Select
-                          id="disparo-whatsapp-conexao-mensagem"
-                          value={conexaoEdicaoMensagem}
-                          disabled={!podeEditar}
-                          onChange={(event) => setConexaoEdicaoMensagem(event.target.value)}
-                        >
-                          {contasWhatsappConfig.map((conta) => (
-                            <option key={conta.id} value={conta.id}>
-                              {rotuloContaWhatsapp(conta)}
+                      <div
+                        className={
+                          contasWhatsappConfig.length > 1
+                            ? "grid grid-cols-1 gap-md md:grid-cols-2 md:items-start"
+                            : "flex flex-col gap-md"
+                        }
+                      >
+                        {contasWhatsappConfig.length === 1 ? (
+                          <p className="text-body-sm text-on-surface-variant md:col-span-2">
+                            Template do número:{" "}
+                            <span className="font-medium text-on-surface">
+                              {rotuloContaWhatsapp(contasWhatsappConfig[0])}
+                            </span>
+                          </p>
+                        ) : (
+                          <div className="flex min-w-0 flex-col gap-xs">
+                            <label
+                              htmlFor="disparo-whatsapp-conexao-mensagem"
+                              className="text-label-lg text-primary-container"
+                            >
+                              Número WhatsApp
+                            </label>
+                            <Select
+                              id="disparo-whatsapp-conexao-mensagem"
+                              value={conexaoEdicaoMensagem}
+                              disabled={!podeEditar}
+                              onChange={(event) => setConexaoEdicaoMensagem(event.target.value)}
+                            >
+                              {contasWhatsappConfig.map((conta) => (
+                                <option key={conta.id} value={conta.id}>
+                                  {rotuloContaWhatsapp(conta)}
+                                </option>
+                              ))}
+                            </Select>
+                          </div>
+                        )}
+                        <div className="flex min-w-0 flex-col gap-xs">
+                          <label
+                            htmlFor="disparo-whatsapp-template-meta"
+                            className="text-label-lg text-primary-container"
+                          >
+                            Template na Meta
+                          </label>
+                          <Select
+                            id="disparo-whatsapp-template-meta"
+                            value={templateSelecionado}
+                            disabled={!podeEditar || carregandoTemplatesMeta || contasWhatsappConfig.length === 0}
+                            onChange={(event) => escolherTemplateMeta(event.target.value)}
+                          >
+                            <option value="">
+                              {carregandoTemplatesMeta
+                                ? "Carregando modelos da Meta…"
+                                : "Novo texto (editar abaixo e enviar à Meta)"}
                             </option>
-                          ))}
-                        </Select>
-                        <p className="text-body-sm text-on-surface-variant">
-                          Cada número conectado tem template e aprovação próprios na Meta.
-                        </p>
+                            {templatesMeta.map((template) => (
+                              <option key={template.name} value={template.name}>
+                                {rotuloTemplateMetaWhatsappNaLista(template)}
+                              </option>
+                            ))}
+                          </Select>
+                          {erroTemplatesMeta ? (
+                            <Alert variant="warning">{erroTemplatesMeta}</Alert>
+                          ) : null}
+                        </div>
                       </div>
                     )}
                     <div className="flex items-center justify-between gap-sm">
@@ -777,20 +921,29 @@ export function ConfigDisparoWhatsappBotaoSheet({
                       icon={FileText}
                       value={textoProcessoAtual}
                       disabled={!podeEditar}
-                      rows={20}
-                      className="min-h-[min(18rem,36vh)] shrink-0 resize-y text-body-md leading-relaxed"
-                      placeholder="Escreva o texto do template; ao salvar, enviamos para aprovação na Meta quando necessário."
+                      rows={17}
+                      className="min-h-[min(calc(18rem-50px),calc(36vh-50px))] shrink-0 resize-y text-body-md leading-relaxed"
+                      placeholder='Texto do modelo. Se alterar em relação ao template escolhido acima, use "Enviar para aprovação" abaixo para criar um novo na Meta.'
                       onChange={(event) => atualizarTextoProcesso(event.target.value)}
                     />
                     <div className="flex flex-wrap items-center justify-end gap-sm">
-                      <Badge variant={variantBadgeStatusMensagemDisparo(mensagemStatusAtual)}>
-                        {ROTULO_STATUS_MENSAGEM_DISPARO_WHATSAPP[mensagemStatusAtual]}
-                      </Badge>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={!textoProcessoAtual.trim()}
+                        onClick={() => setPreviewWhatsappAberto(true)}
+                      >
+                        <Eye className="size-4" aria-hidden />
+                        Visualizar
+                      </Button>
+                      <Button
+                        type="button"
+                        disabled={!podeEditar || salvando || !temAlteracaoConfig || contasWhatsappConfig.length === 0}
+                        onClick={() => salvarTemplateMensagem()}
+                      >
+                        {rotuloSalvarTemplateMensagem()}
+                      </Button>
                     </div>
-                    <MensagemDisparoPreviewWhatsapp
-                      texto={textoProcessoAtual}
-                      nomeColaborador={nomeColaboradorPreview}
-                    />
                     {mensagemStatusAtual === "aprovada" ? (
                       <Alert variant="success">
                         Este texto está aprovado. Você pode disparar mensagens na fila. Se alterar o texto, será
@@ -802,13 +955,19 @@ export function ConfigDisparoWhatsappBotaoSheet({
                       </Alert>
                     ) : mensagemStatusAtual === "em_aprovacao" ? (
                       <Alert variant="warning">
-                        Em aprovação na Meta. Você pode alterar o texto; ao salvar, enviamos um novo modelo para
-                        aprovação. A situação atualiza ao reabrir esta tela ou ao atualizar a lista de disparos.
+                        Em aprovação na Meta. Você pode alterar o texto; use &quot;Enviar para aprovação&quot; abaixo
+                        para submeter um novo modelo. A situação atualiza ao reabrir esta tela ou ao atualizar a lista
+                        de disparos.
+                      </Alert>
+                    ) : templateSelecionadoNome && textoIgualTemplateMeta ? (
+                      <Alert variant="info">
+                        Este texto é o do template selecionado. Use o botão &quot;Usar template&quot; abaixo do texto
+                        para vincular à fila. Se editar, use &quot;Enviar para aprovação&quot;.
                       </Alert>
                     ) : (
                       <Alert variant="info">
-                        Revise o texto e use &quot;Enviar para aprovação&quot; para criar o template na Meta (pode levar
-                        até 24 horas).
+                        Escolha um template na Meta ou edite o texto e use &quot;Enviar para aprovação&quot; para criar
+                        um novo (pode levar até 24 horas).
                       </Alert>
                     )}
                   </div>
@@ -827,22 +986,39 @@ export function ConfigDisparoWhatsappBotaoSheet({
                 onFechar={() => setSheetConfigAberto(false)}
               />
             ) : (
-              <SheetFooterForm
-                onClose={() => setSheetConfigAberto(false)}
-                saveLabel={
-                  salvando
-                    ? "Salvando…"
-                    : submeterMensagemParaMeta
-                      ? "Enviar para aprovação"
-                      : "Salvar"
-                }
-                saveDisabled={!podeEditar || salvando || !temAlteracaoConfig}
-              />
+              <SheetFooter>
+                <Button type="button" variant="outline" className="gap-sm" onClick={() => setSheetConfigAberto(false)}>
+                  Fechar
+                </Button>
+              </SheetFooter>
             )}
           </SheetForm>
           </ConexaoWhatsappExternaProvider>
         </SheetContent>
       </Sheet>
+
+      <Dialog open={previewWhatsappAberto} onOpenChange={setPreviewWhatsappAberto}>
+        <DialogContent className="open:w-[min(26rem,calc(100%-var(--spacing-xl)))] sm:max-w-none">
+          <DialogHeader>
+            <DialogTitle>Visualização no WhatsApp</DialogTitle>
+            <DialogDescription>
+              Prévia com dados de exemplo (nome, condomínio, unidade, etc.).
+            </DialogDescription>
+          </DialogHeader>
+          <DialogBody className="overflow-y-auto pt-sm">
+            <MensagemDisparoPreviewWhatsapp
+              texto={textoProcessoAtual}
+              nomeColaborador={nomeColaboradorPreview}
+              ocultarTitulo
+            />
+          </DialogBody>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setPreviewWhatsappAberto(false)}>
+              Fechar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

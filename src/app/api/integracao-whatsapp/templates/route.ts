@@ -15,10 +15,15 @@ export async function GET(request: Request) {
   }
 
   const url = new URL(request.url);
-  const connectionId = url.searchParams.get("connectionId")?.trim() || undefined;
+  const connectionId =
+    url.searchParams.get("connectionId")?.trim() ||
+    url.searchParams.get("connection_id")?.trim() ||
+    undefined;
+  const syncParam = url.searchParams.get("sync");
+  const sync = syncParam !== "0" && syncParam !== "false";
 
   try {
-    const templates = await listarTemplatesIntegracaoWhatsapp({ connectionId });
+    const templates = await listarTemplatesIntegracaoWhatsapp({ connectionId, sync });
     return Response.json({ templates, integracaoConfigurada: true });
   } catch {
     return Response.json({ templates: [], integracaoConfigurada: true, erro: "falha_listagem" });

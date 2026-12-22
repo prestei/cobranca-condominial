@@ -59,6 +59,7 @@ import {
   ordemVariaveisParaCorpoMetaAprovado,
   prepararCorpoMetaDisparo,
   saudacaoHorarioDisparoWhatsapp,
+  mensagemStatusDisparoDeStatusMeta,
   statusTemplateMetaWhatsappAprovado,
   statusTemplateMetaWhatsappVinculavelDisparo,
 } from "@/shared/constants/disparo-whatsapp-mensagem";
@@ -1604,7 +1605,7 @@ export async function atualizarConfigDisparoWhatsapp(patch: AtualizarConfigDispa
         {
           mensagem: corpoMetaParaMensagemDisparo(template.body, ordem),
           templateName: template.name,
-          mensagemStatus: "aprovada",
+          mensagemStatus: mensagemStatusDisparoDeStatusMeta(template.status),
         },
         {
           variaveisOrdem: ordem,

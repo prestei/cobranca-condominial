@@ -11,6 +11,7 @@ import {
   corpoMetaParaMensagemDisparo,
   prepararCorpoMetaDisparo,
   ordemVariaveisParaCorpoMetaAprovado,
+  mensagemStatusDisparoDeStatusMeta,
   rotuloStatusTemplateMetaWhatsapp,
   rotuloTemplateMetaWhatsappNaLista,
   textoMensagemDisparoWhatsappComVariaveis,
@@ -411,6 +412,12 @@ describe("disparo-whatsapp conversão de variáveis no texto", () => {
     assert.equal(unicos.length, max);
     assert.ok(max <= ordemUsada.length);
     assert.ok(ordemUsada.length >= 4);
+  });
+
+  it("mapeia status Meta para mensagemStatus do disparo", () => {
+    assert.equal(mensagemStatusDisparoDeStatusMeta("APPROVED"), "aprovada");
+    assert.equal(mensagemStatusDisparoDeStatusMeta("PENDING"), "em_aprovacao");
+    assert.equal(mensagemStatusDisparoDeStatusMeta("REJECTED"), "recusada");
   });
 
   it("traduz status de template Meta para rótulo na lista", () => {
