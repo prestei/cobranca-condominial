@@ -52,7 +52,7 @@ Listar os **Google Docs** já existentes na conta do escritório e configurar qu
 ## Stack
 
 - Cadastro: `agreement_minuta_template.google_document_id` (modelo editável no Google Docs)
-- Geração: Node (`montarMapaVariaveisMinuta` em `variaveis.ts` + pipeline em `docx.ts`: docxtemplater, anexo I). **DOCX** sai direto do servidor; **PDF** republica o DOCX no Google Docs (`modo: importarDocx` no Apps Script) e baixa `…/export?format=pdf` (layout nativo do Docs).
+- Geração: Node (`montarMapaVariaveisMinuta` em `variaveis.ts` + pipeline em `docx.ts`: docxtemplater, anexo I). **DOCX** sai direto do servidor; **PDF** converte **esse mesmo DOCX** (`modo: importardocx` no Apps Script, `DriveApp.getAs(PDF)`), sem repreencher o modelo no Google Docs.
 - Apps Script: opcional — só [listagem de modelos no Drive](minutas-google-script.md), não entra na geração do termo
 
 ## API (dados para o script)

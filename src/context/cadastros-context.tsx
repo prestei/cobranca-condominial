@@ -13,6 +13,7 @@ import {
 import type { Cadastros, PropostaNegociacao } from "@/data/catalogo";
 import { useAuth } from "@/context/auth-context";
 import {
+  fetchDebitosPorCondominio,
   fetchModuloDadosOperacionais,
   fetchReferenciasOperacionais,
   type ModuloDadosOperacionais,
@@ -59,6 +60,12 @@ type CadastrosContextValue = {
   sincronizarAposNegociacao: () => Promise<void>;
   ensureModulo: (modulo: ModuloDadosOperacionais) => Promise<void>;
   ensureModulos: (modulos: ModuloDadosOperacionais[]) => Promise<void>;
+  /** Condomínios cujo `/api/debitos?condominioId=` já foi mesclado (carga incremental). */
+  debitosCondominiosCarregados: ReadonlySet<number>;
+  debitosCondominioCarregado: (condominioId: number) => boolean;
+  /** Enfileira condomínios em série; `prioridadeId` vai para o início da fila. */
+  enfileirarDebitosCondominios: (ids: number[], prioridadeId?: number) => void;
+  refetchDebitosCondominio: (condominioId: number) => Promise<void>;
 };
 
 const CadastrosContext = createContext<CadastrosContextValue | null>(null);
@@ -70,6 +77,8 @@ function mesclarCadastros(base: Cadastros, parcial: Partial<Cadastros>): Cadastr
 export function CadastrosProvider({ children }: { children: ReactNode }) {
   const { user, permissoes, loading: sessaoCarregando } = useAuth();
   const [cadastros, setCadastros] = useState<Cadastros>(cadastrosVazios);
+  const cadastrosRef = useRef<Cadastros>(cadastrosVazios);
+  cadastrosRef.current = cadastros;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [modulosCarregados, setModulosCarregados] = useState<Set<ModuloDadosOperacionais>>(() => new Set());
@@ -77,12 +86,30 @@ export function CadastrosProvider({ children }: { children: ReactNode }) {
   const referenciasEmAndamento = useRef<Promise<void> | null>(null);
   const modulosEmAndamento = useRef<Map<ModuloDadosOperacionais, Promise<void>>>(new Map());
   const modulosCarregadosRef = useRef<Set<ModuloDadosOperacionais>>(new Set());
+  const [debitosCondominiosCarregados, setDebitosCondominiosCarregados] = useState<Set<number>>(
+    () => new Set(),
+  );
+  const debitosCondominiosRef = useRef<Set<number>>(new Set());
+  const filaDebitosCondominioRef = useRef<number[]>([]);
+  const processandoFilaDebitosRef = useRef(false);
+  const forcarDebitosCondominioRef = useRef<Set<number>>(new Set());
+  const refetchDebitosPendentesRef = useRef<Map<number, Array<() => void>>>(new Map());
+  const enfileirarDebitosCondominiosRef = useRef<(ids: number[], prioridadeId?: number) => void>(
+    () => undefined,
+  );
 
   const carregarReferencias = useCallback(async () => {
     if (!user?.userId) {
       setCadastros(cadastrosVazios);
       setModulosCarregados(new Set());
       modulosCarregadosRef.current = new Set();
+      debitosCondominiosRef.current = new Set();
+      setDebitosCondominiosCarregados(new Set());
+      filaDebitosCondominioRef.current = [];
+      for (const pendentes of refetchDebitosPendentesRef.current.values()) {
+        for (const resolver of pendentes) resolver();
+      }
+      refetchDebitosPendentesRef.current.clear();
       setError(null);
       setLoading(false);
       return;
@@ -115,6 +142,11 @@ export function CadastrosProvider({ children }: { children: ReactNode }) {
   const ensureModulo = useCallback(
     async (modulo: ModuloDadosOperacionais) => {
       if (!user?.userId) return;
+      if (modulo === "debitos") {
+        const ids = cadastrosRef.current.condominios.map((item) => item.id).filter((id) => id > 0);
+        enfileirarDebitosCondominiosRef.current(ids);
+        return;
+      }
       if (modulosCarregadosRef.current.has(modulo)) {
         return;
       }
@@ -162,9 +194,136 @@ export function CadastrosProvider({ children }: { children: ReactNode }) {
 
   const ensureModulos = useCallback(
     async (modulos: ModuloDadosOperacionais[]) => {
-      await Promise.all(modulos.map((modulo) => ensureModulo(modulo)));
+      for (const modulo of modulos) {
+        await ensureModulo(modulo);
+      }
     },
     [ensureModulo],
+  );
+
+  const concluirRefetchDebitosCondominio = useCallback((condominioId: number) => {
+    const pendentes = refetchDebitosPendentesRef.current.get(condominioId);
+    if (!pendentes || pendentes.length === 0) return;
+    refetchDebitosPendentesRef.current.delete(condominioId);
+    for (const resolver of pendentes) resolver();
+  }, []);
+
+  const marcarDebitosCondominioCarregado = useCallback((condominioId: number) => {
+    debitosCondominiosRef.current.add(condominioId);
+    setDebitosCondominiosCarregados(new Set(debitosCondominiosRef.current));
+    concluirRefetchDebitosCondominio(condominioId);
+    const ids = cadastrosRef.current.condominios.map((item) => item.id).filter((id) => id > 0);
+    if (ids.length > 0 && ids.every((id) => debitosCondominiosRef.current.has(id))) {
+      modulosCarregadosRef.current.add("debitos");
+      setModulosCarregados(new Set(modulosCarregadosRef.current));
+    }
+  }, [concluirRefetchDebitosCondominio]);
+
+  const carregarDebitosCondominio = useCallback(
+    async (condominioId: number, forcar = false) => {
+      if (!user?.userId) return;
+      if (modulosCarregadosRef.current.has("debitos") && !forcar) {
+        concluirRefetchDebitosCondominio(condominioId);
+        return;
+      }
+      if (!forcar && debitosCondominiosRef.current.has(condominioId)) {
+        concluirRefetchDebitosCondominio(condominioId);
+        return;
+      }
+      try {
+        const parcial = await fetchDebitosPorCondominio(condominioId);
+        if (!parcial) {
+          throw new Error(`fetch_debitos_condominio_${condominioId}_falhou`);
+        }
+        const debitosNovos = parcial.debitos ?? [];
+        setCadastros((atual) => ({
+          ...atual,
+          debitos: [
+            ...atual.debitos.filter((item) => item.condominioId !== condominioId),
+            ...debitosNovos,
+          ],
+        }));
+      } catch {
+        setError((atual) => atual ?? "Não foi possível carregar os débitos do condomínio.");
+      } finally {
+        marcarDebitosCondominioCarregado(condominioId);
+      }
+    },
+    [concluirRefetchDebitosCondominio, marcarDebitosCondominioCarregado, user?.userId],
+  );
+
+  const processarFilaDebitosCondominio = useCallback(async () => {
+    if (processandoFilaDebitosRef.current) return;
+    processandoFilaDebitosRef.current = true;
+    try {
+      while (filaDebitosCondominioRef.current.length > 0) {
+        if (modulosCarregadosRef.current.has("debitos")) {
+          const restantes = filaDebitosCondominioRef.current;
+          filaDebitosCondominioRef.current = [];
+          for (const id of restantes) concluirRefetchDebitosCondominio(id);
+          break;
+        }
+        const condominioId = filaDebitosCondominioRef.current.shift();
+        if (condominioId == null) break;
+        const forcar = forcarDebitosCondominioRef.current.delete(condominioId);
+        await carregarDebitosCondominio(condominioId, forcar);
+      }
+    } finally {
+      processandoFilaDebitosRef.current = false;
+      if (filaDebitosCondominioRef.current.length > 0) {
+        void processarFilaDebitosCondominio();
+      }
+    }
+  }, [carregarDebitosCondominio, concluirRefetchDebitosCondominio]);
+
+  const enfileirarDebitosCondominios = useCallback(
+    (ids: number[], prioridadeId?: number) => {
+      if (!user?.userId || modulosCarregadosRef.current.has("debitos")) return;
+      const validos = [...new Set(ids.filter((id) => Number.isFinite(id) && id > 0))];
+      const fila = filaDebitosCondominioRef.current.filter(
+        (id) => !validos.includes(id) && id !== prioridadeId,
+      );
+      const resto = validos.filter(
+        (id) => id !== prioridadeId && !debitosCondominiosRef.current.has(id),
+      );
+      const frente =
+        prioridadeId &&
+        prioridadeId > 0 &&
+        !debitosCondominiosRef.current.has(prioridadeId)
+          ? [prioridadeId]
+          : [];
+      filaDebitosCondominioRef.current = [...frente, ...fila, ...resto];
+      void processarFilaDebitosCondominio();
+    },
+    [processarFilaDebitosCondominio, user?.userId],
+  );
+  enfileirarDebitosCondominiosRef.current = enfileirarDebitosCondominios;
+
+  const refetchDebitosCondominio = useCallback(
+    async (condominioId: number) => {
+      if (!user?.userId || !Number.isFinite(condominioId) || condominioId <= 0) return;
+      debitosCondominiosRef.current.delete(condominioId);
+      setDebitosCondominiosCarregados(new Set(debitosCondominiosRef.current));
+      forcarDebitosCondominioRef.current.add(condominioId);
+      filaDebitosCondominioRef.current = filaDebitosCondominioRef.current.filter(
+        (id) => id !== condominioId,
+      );
+      const espera = new Promise<void>((resolver) => {
+        const lista = refetchDebitosPendentesRef.current.get(condominioId) ?? [];
+        lista.push(resolver);
+        refetchDebitosPendentesRef.current.set(condominioId, lista);
+      });
+      filaDebitosCondominioRef.current.unshift(condominioId);
+      void processarFilaDebitosCondominio();
+      await espera;
+    },
+    [processarFilaDebitosCondominio, user?.userId],
+  );
+
+  const debitosCondominioCarregado = useCallback(
+    (condominioId: number) =>
+      modulosCarregados.has("debitos") || debitosCondominiosCarregados.has(condominioId),
+    [debitosCondominiosCarregados, modulosCarregados],
   );
 
   const refetchReferencias = useCallback(async () => {
@@ -175,12 +334,28 @@ export function CadastrosProvider({ children }: { children: ReactNode }) {
   const refetchModulos = useCallback(
     async (modulos: ModuloDadosOperacionais[]) => {
       if (!user?.userId || modulos.length === 0) return;
+      const demais: ModuloDadosOperacionais[] = [];
       for (const modulo of modulos) {
+        if (modulo === "debitos") {
+          const ids = cadastrosRef.current.condominios.map((item) => item.id).filter((id) => id > 0);
+          for (const id of ids) {
+            debitosCondominiosRef.current.delete(id);
+            forcarDebitosCondominioRef.current.add(id);
+          }
+          setDebitosCondominiosCarregados(new Set());
+          modulosCarregadosRef.current.delete("debitos");
+          setModulosCarregados(new Set(modulosCarregadosRef.current));
+          enfileirarDebitosCondominiosRef.current(ids);
+          continue;
+        }
         modulosCarregadosRef.current.delete(modulo);
         modulosEmAndamento.current.delete(modulo);
+        demais.push(modulo);
       }
       setModulosCarregados(new Set(modulosCarregadosRef.current));
-      await Promise.all(modulos.map((modulo) => ensureModulo(modulo)));
+      for (const modulo of demais) {
+        await ensureModulo(modulo);
+      }
     },
     [ensureModulo, user?.userId],
   );
@@ -208,15 +383,19 @@ export function CadastrosProvider({ children }: { children: ReactNode }) {
     setModulosCarregados(new Set());
     modulosEmAndamento.current.clear();
     await carregarReferencias();
-    await Promise.all(
-      modulos.map(async (modulo) => {
-        const parcial = await fetchModuloDadosOperacionais(modulo);
-        if (parcial) {
-          setCadastros((atual) => mesclarCadastros(atual, parcial));
-          modulosCarregadosRef.current.add(modulo);
-        }
-      }),
-    );
+    for (const modulo of modulos) {
+      if (modulo === "debitos") {
+        enfileirarDebitosCondominiosRef.current(
+          cadastrosRef.current.condominios.map((item) => item.id).filter((id) => id > 0),
+        );
+        continue;
+      }
+      const parcial = await fetchModuloDadosOperacionais(modulo);
+      if (parcial) {
+        setCadastros((atual) => mesclarCadastros(atual, parcial));
+        modulosCarregadosRef.current.add(modulo);
+      }
+    }
     setModulosCarregados(new Set(modulosCarregadosRef.current));
   }, [carregarReferencias, user?.userId]);
 
@@ -260,6 +439,10 @@ export function CadastrosProvider({ children }: { children: ReactNode }) {
       sincronizarAposNegociacao,
       ensureModulo,
       ensureModulos,
+      debitosCondominiosCarregados,
+      debitosCondominioCarregado,
+      enfileirarDebitosCondominios,
+      refetchDebitosCondominio,
     }),
     [
       cadastros,
@@ -274,6 +457,10 @@ export function CadastrosProvider({ children }: { children: ReactNode }) {
       sincronizarAposNegociacao,
       ensureModulo,
       ensureModulos,
+      debitosCondominiosCarregados,
+      debitosCondominioCarregado,
+      enfileirarDebitosCondominios,
+      refetchDebitosCondominio,
     ],
   );
 

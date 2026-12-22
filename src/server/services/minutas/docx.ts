@@ -12,9 +12,10 @@ import {
 } from "@/lib/minutas/modelo";
 import { lancarErroPdfMinutaUsuario } from "@/lib/minutas/erro-pdf";
 import { colapsarCifroesDuplicados, formatarMoedaMinuta } from "@/lib/minutas/variaveis";
+import { manterBlocoAssinaturaNaMesmaPaginaXml } from "@/lib/minutas/bloco-assinatura-pagina";
 
 
-/** Envia o DOCX gerado no servidor ao Google e baixa o PDF nativo (`…/export?format=pdf`). */
+/** Converte o mesmo DOCX já preenchido no servidor em PDF (sem repreencher o modelo no Google Docs). */
 export type ExportarMinutaPdf = (docx: ArrayBuffer) => Promise<ArrayBuffer>;
 
 // --- docx-normalizar-moeda.ts ---
@@ -83,6 +84,15 @@ function adicionarNegritoAoRPr(rPr: string): string {
   return `<w:rPr><w:b/></w:rPr>${rPr}`;
 }
 
+function removerNegritoDoRPr(rPr: string): string {
+  if (!rPr) return "";
+  return rPr
+    .replace(/<w:bCs\b[^/]*\/>/gi, "")
+    .replace(/<w:b\b[^/]*\/>/gi, "")
+    .replace(/<w:bCs\b[^>]*>[\s\S]*?<\/w:bCs>/gi, "")
+    .replace(/<w:b\b[^>]*>[\s\S]*?<\/w:b>/gi, "");
+}
+
 function extrairRPrDeInteriorRun(interior: string): string {
   const m = interior.match(/<w:rPr\b[\s\S]*?<\/w:rPr>/);
   return m?.[0] ?? "";
@@ -103,6 +113,11 @@ function montarRunTexto(attrs: string, rPr: string, texto: string, negrito: bool
   const esc = escaparTextoWt(texto);
   const sp = atributosPreservacaoWt(texto);
   return `<w:r${attrs}>${pr}<w:t${sp}>${esc}</w:t></w:r>`;
+}
+
+function montarRunTextoNegritoExato(attrs: string, rPr: string, texto: string, negrito: boolean): string {
+  const base = removerNegritoDoRPr(rPr);
+  return montarRunTexto(attrs, base, texto, negrito);
 }
 
 function segmentosComMoedaNegrito(texto: string): Array<{ texto: string; negrito: boolean }> {
@@ -181,6 +196,85 @@ export function negritarValoresReaisNoXml(xml: string): string {
     const abre = paragrafo.match(/^<w:p\b[^>]*>/)?.[0] ?? "<w:p>";
     const interior = paragrafo.slice(abre.length, paragrafo.length - "</w:p>".length);
     const processado = processarInteriorParagrafoMoeda(interior);
+    if (processado === interior) return paragrafo;
+    return `${abre}${processado}</w:p>`;
+  });
+}
+
+const RE_TITULO_CLAUSULA_1 =
+  /CLÁUSULA\s*1ª\s*[–—-]\s*(?:A\s+COND[ÔO]MINA\s+DEVEDORA|O?\s*COND[ÔO]MINO\s+DEVEDOR)/i;
+
+function textoEhClausula1(texto: string): boolean {
+  return /CLÁUSULA\s*1ª/i.test(texto);
+}
+
+function segmentosNegritoClausula1(texto: string): Array<{ texto: string; negrito: boolean }> {
+  const faixas: Array<{ inicio: number; fim: number }> = [];
+  const titulo = texto.match(RE_TITULO_CLAUSULA_1);
+  if (titulo && titulo.index != null) {
+    faixas.push({ inicio: titulo.index, fim: titulo.index + titulo[0].length });
+  }
+  const aposTitulo = faixas[0]?.fim ?? 0;
+  const reMoeda = new RegExp(PADRAO_MOEDA_NO_TEXTO.source, "g");
+  reMoeda.lastIndex = aposTitulo;
+  const moeda = reMoeda.exec(texto);
+  if (moeda && moeda.index != null) {
+    faixas.push({ inicio: moeda.index, fim: moeda.index + moeda[0].length });
+  }
+  faixas.sort((a, b) => a.inicio - b.inicio);
+
+  const partes: Array<{ texto: string; negrito: boolean }> = [];
+  let ultimo = 0;
+  for (const faixa of faixas) {
+    if (faixa.inicio > ultimo) {
+      partes.push({ texto: texto.slice(ultimo, faixa.inicio), negrito: false });
+    }
+    partes.push({ texto: texto.slice(faixa.inicio, faixa.fim), negrito: true });
+    ultimo = faixa.fim;
+  }
+  if (ultimo < texto.length) {
+    partes.push({ texto: texto.slice(ultimo), negrito: false });
+  }
+  return partes;
+}
+
+function removerNegritoDePPrNoInterior(interior: string): string {
+  return interior.replace(/<w:pPr\b[\s\S]*?<\/w:pPr>/i, (pPr) =>
+    pPr
+      .replace(/<w:bCs\b[^/]*\/>/gi, "")
+      .replace(/<w:b\b[^/]*\/>/gi, "")
+      .replace(/<w:bCs\b[^>]*>[\s\S]*?<\/w:bCs>/gi, "")
+      .replace(/<w:b\b[^>]*>[\s\S]*?<\/w:b>/gi, ""),
+  );
+}
+
+function processarInteriorParagrafoClausula1(interior: string): string {
+  const runRe = /<w:r\b([^>]*)>([\s\S]*?)<\/w:r>/g;
+  const runs = [...interior.matchAll(runRe)];
+  if (!runs.length) return removerNegritoDePPrNoInterior(interior);
+
+  const textoParagrafo = runs.map((r) => textoDeInteriorRun(r[2])).join("");
+  if (!textoEhClausula1(textoParagrafo)) return interior;
+
+  const segmentos = segmentosNegritoClausula1(textoParagrafo);
+  const rPr = extrairRPrDeInteriorRun(runs[0]![2]);
+  const attrs = runs[0]![1] ?? "";
+  const novosRuns = segmentos
+    .filter((s) => s.texto.length > 0)
+    .map((s) => montarRunTextoNegritoExato(attrs, rPr, s.texto, s.negrito))
+    .join("");
+  const primeiro = runs[0]!;
+  const ultimo = runs[runs.length - 1]!;
+  const reconstruido = `${interior.slice(0, primeiro.index)}${novosRuns}${interior.slice(ultimo.index! + ultimo[0].length)}`;
+  return removerNegritoDePPrNoInterior(reconstruido);
+}
+
+/** Na cláusula 1ª, negrito só em «CLÁUSULA 1ª – A CONDÔMINA DEVEDORA» e no valor em R$. */
+export function limitarNegritoClausula1NoXml(xml: string): string {
+  return xml.replace(/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g, (paragrafo) => {
+    const abre = paragrafo.match(/^<w:p\b[^>]*>/)?.[0] ?? "<w:p>";
+    const interior = paragrafo.slice(abre.length, paragrafo.length - "</w:p>".length);
+    const processado = processarInteriorParagrafoClausula1(interior);
     if (processado === interior) return paragrafo;
     return `${abre}${processado}</w:p>`;
   });
@@ -290,12 +384,72 @@ export function preprocessarXmlModeloLegadoMinuta(xml: string): string {
     /DANIEL CÂMERA JORGE\s*\(OAB\/BA 23\.242\)\s*-\s*CPF:\s*/gi,
     "",
   );
+  t = t.replace(
+    /DANIEL CÂMERA JORGE\s+OAB-BA 23-242,\s+brasileiro,\s+inscrito no CPF sob o n[°ºo]\s*/gi,
+    "",
+  );
+  return t;
+}
+
+/** Word esconde `w:del`; o Google Docs mostra exclusão e inserção — texto duplicado no PDF. */
+export function removerMarcasDeRevisaoWordXml(xml: string): string {
+  let t = xml.replace(/<w:del\b[^>]*>[\s\S]*?<\/w:del>/g, "");
+  t = t.replace(/<w:delText\b[^>]*>[\s\S]*?<\/w:delText>/g, "");
+  t = t.replace(/<\/?w:ins\b[^>]*>/g, "");
+  t = t.replace(/<w:moveFrom\b[^>]*>[\s\S]*?<\/w:moveFrom>/g, "");
+  t = t.replace(/<\/?w:moveTo\b[^>]*>/g, "");
+  t = t.replace(/<w:rPrChange\b[^>]*>[\s\S]*?<\/w:rPrChange>/g, "");
+  t = t.replace(/<w:pPrChange\b[^>]*>[\s\S]*?<\/w:pPrChange>/g, "");
+  return t;
+}
+
+/** Google Docs importa Choice e Fallback e duplica o parágrafo. */
+export function achatarAlternateContentWordXml(xml: string): string {
+  return xml.replace(/<mc:AlternateContent\b[^>]*>[\s\S]*?<\/mc:AlternateContent>/g, (bloco) => {
+    const choice = bloco.match(/<mc:Choice\b[^>]*>([\s\S]*?)<\/mc:Choice>/);
+    if (choice?.[1]) return choice[1];
+    const fallback = bloco.match(/<mc:Fallback\b[^>]*>([\s\S]*?)<\/mc:Fallback>/);
+    return fallback?.[1] ?? "";
+  });
+}
+
+const FRASE_ADVOGADO_HONORARIOS =
+  "DANIEL CÂMERA JORGE OAB-BA 23-242, brasileiro, inscrito no CPF sob o n°";
+
+/** Colapsa «DANIEL… n°» repetido no mesmo parágrafo (mesmo com runs quebrados). */
+export function colapsarIdentificacaoAdvogadoRepetidaNoXml(xml: string): string {
+  const repeticao = new RegExp(
+    `(?:${FRASE_ADVOGADO_HONORARIOS.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*){2,}`,
+    "gi",
+  );
+  return xml.replace(/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g, (paragrafo) => {
+    const visivel = textoVisivelXml(paragrafo).replace(/\s+/g, " ");
+    repeticao.lastIndex = 0;
+    if (!repeticao.test(visivel)) return paragrafo;
+    repeticao.lastIndex = 0;
+    return paragrafo.replace(repeticao, `${FRASE_ADVOGADO_HONORARIOS} `);
+  });
+}
+
+/** Evita o Docs tratar `R$57` como equação (`$…$`) na conversão para PDF. */
+export function protegerSimboloRealContraEquacaoGoogleXml(xml: string): string {
+  return xml.replace(/(<w:t[^>]*>)([^<]*)(<\/w:t>)/g, (_, abre: string, texto: string, fecha: string) => {
+    return abre + texto.replace(/R\$/g, "R$\u2060") + fecha;
+  });
+}
+
+export function sanitizarXmlWordParaPdf(xml: string): string {
+  let t = removerMarcasDeRevisaoWordXml(xml);
+  t = achatarAlternateContentWordXml(t);
+  t = colapsarIdentificacaoAdvogadoRepetidaNoXml(t);
+  t = colapsarCifroesDuplicadosNoXml(t);
+  t = protegerSimboloRealContraEquacaoGoogleXml(t);
   return t;
 }
 
 export function ajustarVariaveisHonorariosAdvogadoDocx(
   variaveis: Record<string, string>,
-  _xmlModelo: string,
+  xmlModelo: string,
 ): Record<string, string> {
   const dados = { ...variaveis };
   const venc = dados.VENCIMENTO_BOLETO_HONORARIOS?.trim() ?? "";
@@ -303,7 +457,9 @@ export function ajustarVariaveisHonorariosAdvogadoDocx(
     const soData = venc.replace(/^com\s+vencimento\s+para\s+o\s+dia\s+/i, "").trim();
     dados.VENCIMENTO_BOLETO_HONORARIOS = fraseVencimentoBoletoHonorarios(soData);
   }
-  dados.ADVOGADO_CPF = ADVOGADO_IDENTIFICACAO_MINUTA;
+  dados.ADVOGADO_CPF = modeloTemTextoAdvogadoAntesMarcador(xmlModelo)
+    ? "005.625.515-22"
+    : ADVOGADO_IDENTIFICACAO_MINUTA;
   return dados;
 }
 
@@ -389,11 +545,19 @@ function aplicarNormalizacoesPosPreenchimentoNasPartesWord(
     const entry = zip.file(nome);
     if (!entry) continue;
     let xml = entry.asText();
+    xml = removerMarcasDeRevisaoWordXml(xml);
+    xml = achatarAlternateContentWordXml(xml);
     xml = colapsarCifroesDuplicadosNoXml(xml);
+    xml = colapsarIdentificacaoAdvogadoRepetidaNoXml(xml);
     if (dataVenc) xml = normalizarVencimentoHonorariosNoXml(xml, dataVenc);
     xml = negritarValoresReaisNoXml(xml);
+    xml = limitarNegritoClausula1NoXml(xml);
     if (/^word\/header\d*\.xml$/i.test(nome)) {
       xml = normalizarCabecalhoDuplaLinhaMinutaXml(xml);
+    }
+    if (/^word\/document\.xml$/i.test(nome)) {
+      xml = colapsarEspacoParagrafoUnicoAnexoINoXml(xml);
+      xml = manterBlocoAssinaturaNaMesmaPaginaXml(xml);
     }
     zip.file(nome, xml);
   }
@@ -444,7 +608,8 @@ export async function preencherMarcadoresNoDocx(
 // --- docx-anexo-injetar.ts ---
 /** Espelha google-apps-script/termo-acordo-confissao-divida/Code.gs (Anexo I). */
 const FONTE_TABELA_ANEXO = "Arial";
-const TAMANHO_FONTE_TABELA_PT = 5;
+const TAMANHO_FONTE_TABELA_PT = 4;
+const TAMANHO_FONTE_TABELA_HALF_PT = TAMANHO_FONTE_TABELA_PT * 2;
 const COR_FAIXA_TITULO_UNIDADE = "E4E8EB";
 const COR_LINHA_ZEBRA = "EDF1F4";
 const COR_FUNDO_CLARO = "FFFFFF";
@@ -493,9 +658,9 @@ function larguraCelulaAnexoDxa(indiceColuna: number, gridSpan = 1): number {
 
 function propriedadesRunOoxml(opcoes: { negrito?: boolean; cor?: string }): string {
   const partes = [
-    `<w:rFonts w:ascii="${FONTE_TABELA_ANEXO}" w:hAnsi="${FONTE_TABELA_ANEXO}"/>`,
-    `<w:sz w:val="${TAMANHO_FONTE_TABELA_PT * 2}"/>`,
-    `<w:szCs w:val="${TAMANHO_FONTE_TABELA_PT * 2}"/>`,
+    `<w:rFonts w:ascii="${FONTE_TABELA_ANEXO}" w:hAnsi="${FONTE_TABELA_ANEXO}" w:cs="${FONTE_TABELA_ANEXO}"/>`,
+    `<w:sz w:val="${TAMANHO_FONTE_TABELA_HALF_PT}"/>`,
+    `<w:szCs w:val="${TAMANHO_FONTE_TABELA_HALF_PT}"/>`,
   ];
   if (opcoes.negrito) partes.push("<w:b/>");
   if (opcoes.cor) partes.push(`<w:color w:val="${opcoes.cor}"/>`);
@@ -523,10 +688,11 @@ function celulaAnexoOoxml(opcoes: OpcoesCelulaAnexo): string {
       ? LARGURAS_COLUNAS_DXA.reduce((acc, n) => acc + n, 0)
       : larguraCelulaAnexoDxa(indice, gridSpan);
   const t = escaparXml(opcoes.texto ?? "");
-  const run = `<w:r>${propriedadesRunOoxml({
+  const rPr = propriedadesRunOoxml({
     negrito: opcoes.negrito,
     cor: opcoes.corTexto,
-  })}<w:t xml:space="preserve">${t}</w:t></w:r>`;
+  });
+  const run = `<w:r>${rPr}<w:t xml:space="preserve">${t}</w:t></w:r>`;
   return `<w:tc>
   <w:tcPr>
     ${span}
@@ -542,7 +708,11 @@ function celulaAnexoOoxml(opcoes: OpcoesCelulaAnexo): string {
     <w:vAlign w:val="center"/>
   </w:tcPr>
   <w:p>
-    <w:pPr><w:jc w:val="${alinh}"/></w:pPr>
+    <w:pPr>
+      <w:spacing w:before="0" w:after="0"/>
+      <w:jc w:val="${alinh}"/>
+      ${rPr}
+    </w:pPr>
     ${run}
   </w:p>
 </w:tc>`;
@@ -730,7 +900,83 @@ export function gerarOoxmlTabelaAnexo(anexo: AnexoComposicaoDebitos): string {
 </w:tbl>`;
 }
 
+const REGEX_BLOCO_P_OU_TBL = /<w:p\b[\s\S]*?<\/w:p>|<w:tbl\b[\s\S]*?<\/w:tbl>/g;
 const REGEX_TABELA_ANEXO = /<w:tbl\b[^>]*>[\s\S]*?<\/w:tbl>/g;
+
+function blocoWordXmlSemTextoVisivel(bloco: string): boolean {
+  if (/<w:drawing\b/.test(bloco)) return false;
+  return bloco.replace(/<[^>]+>/g, "").replace(/\s+/g, "").length === 0;
+}
+
+function zerarEspacoAntesDepoisNoParagrafoWordXml(paragrafo: string): string {
+  let p = paragrafo.replace(/<w:spacing\b[^/]*\/>/gi, (tag) => {
+    const resto = tag
+      .replace(/^<w:spacing\b/i, "")
+      .replace(/\s*\/>$/, "")
+      .replace(/\sw:before="[^"]*"/gi, "")
+      .replace(/\sw:after="[^"]*"/gi, "")
+      .replace(/\sw:beforeAutospacing="[^"]*"/gi, "")
+      .replace(/\sw:afterAutospacing="[^"]*"/gi, "");
+    return `<w:spacing w:before="0" w:after="0"${resto}/>`;
+  });
+  if (!/<w:spacing\b/i.test(p)) {
+    if (/<w:pPr\b[^>]*>/i.test(p)) {
+      p = p.replace(/<w:pPr\b([^>]*)>/i, '<w:pPr$1><w:spacing w:before="0" w:after="0"/>');
+    } else {
+      p = p.replace(/<w:p\b([^>]*)>/i, '<w:p$1><w:pPr><w:spacing w:before="0" w:after="0"/></w:pPr>');
+    }
+  }
+  return p;
+}
+
+/**
+ * Entre o Parágrafo Único e o título do Anexo I: só uma quebra de linha
+ * (remove parágrafos/tabelas vazios e zera espaço antes/depois).
+ */
+export function colapsarEspacoParagrafoUnicoAnexoINoXml(xml: string): string {
+  const blocos = [...xml.matchAll(new RegExp(REGEX_BLOCO_P_OU_TBL.source, "g"))];
+  if (!blocos.length) return xml;
+
+  let iUnico = -1;
+  let iAnexo = -1;
+  for (let i = 0; i < blocos.length; i++) {
+    const texto = textoVisivelParagrafoWordXml(blocos[i]![0]);
+    if (iUnico < 0 && /Par[aá]grafo\s+[ÚUu]nico/i.test(texto)) iUnico = i;
+    if (iUnico >= 0 && REGEX_TITULO_ANEXO_I_XML.test(texto)) {
+      iAnexo = i;
+      break;
+    }
+  }
+  if (iUnico < 0 || iAnexo < 0 || iAnexo <= iUnico) return xml;
+
+  const manter = blocos.map(() => true);
+  for (let i = iUnico + 1; i < iAnexo; i++) {
+    if (blocoWordXmlSemTextoVisivel(blocos[i]![0])) manter[i] = false;
+  }
+
+  const novoUnico = zerarEspacoAntesDepoisNoParagrafoWordXml(blocos[iUnico]![0]);
+  const novoAnexo = zerarEspacoAntesDepoisNoParagrafoWordXml(blocos[iAnexo]![0]);
+  const removeuVazio = manter.some((ok, i) => !ok);
+  if (!removeuVazio && novoUnico === blocos[iUnico]![0] && novoAnexo === blocos[iAnexo]![0]) {
+    return xml;
+  }
+
+  let saida = "";
+  let cursor = 0;
+  for (let i = 0; i < blocos.length; i++) {
+    const match = blocos[i]!;
+    const inicio = match.index ?? 0;
+    saida += xml.slice(cursor, inicio);
+    if (manter[i]) {
+      let bloco = match[0];
+      if (i === iUnico) bloco = novoUnico;
+      if (i === iAnexo) bloco = novoAnexo;
+      saida += bloco;
+    }
+    cursor = inicio + match[0].length;
+  }
+  return saida + xml.slice(cursor);
+}
 
 function tabelaXmlPareceAnexo(tabelaXml: string): boolean {
   const texto = tabelaXml.replace(/<[^>]+>/g, "");
@@ -772,12 +1018,16 @@ export function substituirTabelaAnexoNoDocumentXml(xml: string, anexo: AnexoComp
       const restante = xml.slice(globalIdx);
       const fechamento = restante.match(/^<w:tbl\b[^>]*>[\s\S]*?<\/w:tbl>/);
       if (fechamento) {
-        return removerMarcadoresAnexoDoXml(
-          xml.slice(0, globalIdx) + novaTabela + xml.slice(globalIdx + fechamento[0].length),
+        return colapsarEspacoParagrafoUnicoAnexoINoXml(
+          removerMarcadoresAnexoDoXml(
+            xml.slice(0, globalIdx) + novaTabela + xml.slice(globalIdx + fechamento[0].length),
+          ),
         );
       }
     }
-    return removerMarcadoresAnexoDoXml(`${xml.slice(0, inicioBusca)}${novaTabela}${xml.slice(inicioBusca)}`);
+    return colapsarEspacoParagrafoUnicoAnexoINoXml(
+      removerMarcadoresAnexoDoXml(`${xml.slice(0, inicioBusca)}${novaTabela}${xml.slice(inicioBusca)}`),
+    );
   }
 
   xml = removerMarcadoresAnexoDoXml(xml);
@@ -788,7 +1038,7 @@ export function substituirTabelaAnexoNoDocumentXml(xml: string, anexo: AnexoComp
     substituiu = true;
     return novaTabela;
   });
-  if (substituiu) return atualizado;
+  if (substituiu) return colapsarEspacoParagrafoUnicoAnexoINoXml(atualizado);
 
   throw new Error("Não foi possível localizar a tabela do Anexo I no DOCX.");
 }
@@ -816,12 +1066,33 @@ function reaplicarNormalizacaoMoedaDocx(docx: ArrayBuffer): ArrayBuffer {
     const entry = zip.file(nome);
     if (!entry) continue;
     const xml = entry.asText();
-    let normalizado = colapsarCifroesDuplicadosNoXml(xml);
+    let normalizado = removerMarcasDeRevisaoWordXml(xml);
+    normalizado = achatarAlternateContentWordXml(normalizado);
+    normalizado = colapsarCifroesDuplicadosNoXml(normalizado);
+    normalizado = colapsarIdentificacaoAdvogadoRepetidaNoXml(normalizado);
     normalizado = negritarValoresReaisNoXml(normalizado);
+    normalizado = limitarNegritoClausula1NoXml(normalizado);
     if (/^word\/header\d*\.xml$/i.test(nome)) {
       normalizado = normalizarCabecalhoDuplaLinhaMinutaXml(normalizado);
     }
+    if (/^word\/document\.xml$/i.test(nome)) {
+      normalizado = colapsarEspacoParagrafoUnicoAnexoINoXml(normalizado);
+      normalizado = manterBlocoAssinaturaNaMesmaPaginaXml(normalizado);
+    }
     if (normalizado !== xml) zip.file(nome, normalizado);
+  }
+  return zip.generate({ type: "arraybuffer", compression: "DEFLATE" });
+}
+
+/** Ajustes só na cópia enviada ao conversor de PDF (o DOCX baixado permanece sem U+2060). */
+export function prepararDocxParaConversaoPdf(docx: ArrayBuffer): ArrayBuffer {
+  const zip = new PizZip(Buffer.from(docx));
+  for (const nome of listarPartesWordXmlNoZip(zip.files as Record<string, unknown>)) {
+    const entry = zip.file(nome);
+    if (!entry) continue;
+    const xml = entry.asText();
+    const preparado = sanitizarXmlWordParaPdf(xml);
+    if (preparado !== xml) zip.file(nome, preparado);
   }
   return zip.generate({ type: "arraybuffer", compression: "DEFLATE" });
 }
@@ -860,7 +1131,7 @@ export async function gerarMinutaArquivoLocal(input: {
     lancarErroPdfMinutaUsuario("gerarMinutaArquivoLocal: exportarPdf não configurado para formato PDF.");
   }
   const nomePdf = input.nomeArquivo.replace(/\.docx$/i, ".pdf");
-  const pdf = await input.exportarPdf(docx);
+  const pdf = await input.exportarPdf(prepararDocxParaConversaoPdf(docx));
   return {
     bytes: pdf,
     nomeArquivo: nomePdf,

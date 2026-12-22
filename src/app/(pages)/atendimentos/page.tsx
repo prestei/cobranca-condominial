@@ -34,11 +34,8 @@ function AtendimentosPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const cadastros = useCadastros();
-  const { refetch, loading: referenciasCarregando, moduloCarregando } = useCadastrosStatus();
-  const cadastrosCarregando =
-    referenciasCarregando ||
-    moduloCarregando("atendimentos") ||
-    moduloCarregando("debitos");
+  const { refetch, loading: referenciasCarregando } = useCadastrosStatus();
+  const cadastrosCarregando = referenciasCarregando;
   const { pode } = usePermissao();
   const { visao, copy } = useVisaoAtendimentosOperacao();
   const visaoGestao = pode("usuarios", "criar");

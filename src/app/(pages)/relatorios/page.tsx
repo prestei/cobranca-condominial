@@ -65,6 +65,7 @@ import {
 } from "@/components/relatorios/relatorio-ui";
 import { WorkspaceShell } from "@/components/layout/workspace-shell";
 import { useCadastros } from "@/context/cadastros-context";
+import { useDebitosIncrementais } from "@/hooks/use-debitos-incrementais";
 import { usePermissao } from "@/hooks/use-permissao";
 import { downloadBlob } from "@/lib/download-blob";
 import { exportarPdf } from "@/lib/exportar";
@@ -419,6 +420,10 @@ function RelatoriosPage() {
   const chave = `${relatorio ?? "hub"}|${periodo.inicio}|${periodo.fim}|${aplicado.advogado}|${aplicado.condominio}|${aplicado.codigoRe}|${aplicado.respondeu}|${aplicado.motivo}|${aplicado.canal}|${busca}|${comparativo}`;
 
   const condominiosEscopo = escopoCondominios(cadastros, userId || undefined);
+  useDebitosIncrementais(
+    condominiosEscopo.map((item) => item.id),
+    aplicado.condominio !== "todos" ? Number(aplicado.condominio) : undefined,
+  );
   const atendentesRe = listarAtendentesComRe(cadastros);
   const podeFiltrarPorRe = pode("usuarios", "criar");
   const relatoriosHub = RELATORIOS;

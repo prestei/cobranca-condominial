@@ -66,7 +66,7 @@ import { FormField, Input, Select, Textarea } from "@/components/ui/input";
 import { PAGE_SIZE, Pagination } from "@/components/ui/pagination";
 import { PageContent, PageHeader } from "@/components/layout/page-header";
 import { resolverPeriodo, type PeriodValue } from "@/components/ui/period-input";
-import { SkeletonListPage } from "@/components/ui/skeleton";
+import { SkeletonListPage, SkeletonTable } from "@/components/ui/skeleton";
 import {
   Sheet,
   SheetBody,
@@ -268,12 +268,17 @@ function DebitosPage() {
   const formId = useId();
   const importacaoWizardRef = useRef<ImportacaoWizardHandle>(null);
   const cadastros = useCadastros();
-  const { refetch, refetchReferencias, refetchModulos, loading: referenciasCarregando, moduloCarregando } =
-    useCadastrosStatus();
+  const {
+    refetch,
+    refetchReferencias,
+    loading: referenciasCarregando,
+    debitosCondominioCarregado,
+    enfileirarDebitosCondominios,
+    refetchDebitosCondominio,
+  } = useCadastrosStatus();
   const debitos = cadastros.debitos;
   const [painelPronto, setPainelPronto] = useState(false);
-  const debitosCarregando = moduloCarregando("debitos");
-  const paginaCarregando = authLoading || referenciasCarregando || debitosCarregando || !painelPronto;
+  const paginaCarregando = authLoading || referenciasCarregando || !painelPronto;
   const [search, setSearch] = useState("");
   const [periodo, setPeriodo] = useState(periodoTodos);
   const [dataBase, setDataBase] = useState(hojeIso);
@@ -327,8 +332,19 @@ function DebitosPage() {
     await refetchReferencias();
   }
 
-  async function recarregarDebitosDoServidor() {
-    await refetchModulos(["debitos"]);
+  async function recarregarDebitosDoServidor(condominioId?: number) {
+    const ids =
+      condominioId != null && condominioId > 0
+        ? [condominioId]
+        : condominiosVisiveis.map((item) => item.id);
+    if (ids.length === 0) return;
+    if (ids.length === 1) {
+      await refetchDebitosCondominio(ids[0]!);
+      return;
+    }
+    for (const id of ids) {
+      await refetchDebitosCondominio(id);
+    }
   }
 
   type DebitoComNegociacaoApi = Debito & { negociacaoFinanceira?: DebitoNegociacaoFinanceira };
@@ -351,25 +367,9 @@ function DebitosPage() {
   }, [debitos]);
 
   useEffect(() => {
-    if (authLoading || referenciasCarregando || !sessao?.userId) return;
-    if (debitosCarregando) return;
-    if (debitos.length > 0) return;
-    if (condominiosVisiveis.length === 0) return;
-    void refetchModulos(["debitos"]);
-  }, [
-    authLoading,
-    condominiosVisiveis.length,
-    debitos.length,
-    debitosCarregando,
-    referenciasCarregando,
-    refetchModulos,
-    sessao?.userId,
-  ]);
-
-  useEffect(() => {
-    const pronto = !authLoading && !referenciasCarregando && !debitosCarregando && Boolean(sessao?.userId);
+    const pronto = !authLoading && !referenciasCarregando && Boolean(sessao?.userId);
     setPainelPronto(pronto);
-  }, [sessao?.userId, authLoading, referenciasCarregando, debitosCarregando]);
+  }, [sessao?.userId, authLoading, referenciasCarregando]);
 
   useEffect(() => {
     if (!searchParams) return;
@@ -571,10 +571,6 @@ function DebitosPage() {
   const descricaoPrazoCondominio = (condominioId: number) =>
     delinquencyTrackingDaysCaptionForCondominiumId(condominioId, cadastros);
   const itensRecorteListagem = visibleComRe;
-
-  const pageCount = Math.max(1, Math.ceil(itensRecorteListagem.length / PAGE_SIZE));
-  const currentPage = Math.min(page, pageCount);
-  const pageRows = itensRecorteListagem.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
   const condominioFiltrado =
     appliedCondominioId !== "todos"
       ? cadastros.condominios.find((item) => String(item.id) === appliedCondominioId)
@@ -598,6 +594,41 @@ function DebitosPage() {
       }),
     [cadastros.condominios, appliedCondominioId, appliedCidade],
   );
+  const condominiosListagem = useMemo(
+    () => [...condominiosNoFiltro].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")),
+    [condominiosNoFiltro],
+  );
+  const pageCount = Math.max(1, condominiosListagem.length);
+  const currentPage = Math.min(page, pageCount);
+  const condominioPagina = condominiosListagem[currentPage - 1];
+  const condominioPaginaCarregado =
+    condominioPagina == null || debitosCondominioCarregado(condominioPagina.id);
+  const gruposCondominioPagina = useMemo(
+    () =>
+      condominioPagina
+        ? gruposCondominio.filter((grupo) => grupo.condominioId === condominioPagina.id)
+        : [],
+    [condominioPagina, gruposCondominio],
+  );
+  const pageRows = itensRecorteListagem.slice(0, PAGE_SIZE);
+  const debitosRecorteCarregados = condominiosListagem.filter((item) =>
+    debitosCondominioCarregado(item.id),
+  ).length;
+
+  useEffect(() => {
+    if (authLoading || referenciasCarregando || !sessao?.userId) return;
+    const ids = condominiosListagem.map((item) => item.id);
+    if (ids.length === 0) return;
+    enfileirarDebitosCondominios(ids, condominioPagina?.id);
+  }, [
+    authLoading,
+    condominioPagina?.id,
+    condominiosListagem,
+    enfileirarDebitosCondominios,
+    referenciasCarregando,
+    sessao?.userId,
+  ]);
+
   const unidadeIdsComDebitoFiltrado = useMemo(
     () => new Set(debitosFiltrados.map((item) => item.unidadeId)),
     [debitosFiltrados],
@@ -891,7 +922,7 @@ function DebitosPage() {
       if (atual) void refetch()
     }
     toast({ variant: "success", title: "Unidade marcada como quitada" });
-    await recarregarDebitosDoServidor();
+    await recarregarDebitosDoServidor(item.condominioId);
   }
 
   function abrirDialogPrescricao(item: Debito) {
@@ -935,7 +966,7 @@ function DebitosPage() {
     }
     toast({ variant: "success", title: "Inadimplência marcada como prescrita" });
     fecharDialogPrescricao();
-    await recarregarDebitosDoServidor();
+    await recarregarDebitosDoServidor(prescricaoTarget.condominioId);
   }
 
   async function confirmarRemoverPrescricao() {
@@ -958,7 +989,7 @@ function DebitosPage() {
     }
     toast({ variant: "success", title: "Prescrição removida; inadimplência ativa novamente" });
     setRemoverPrescricaoTarget(null);
-    await recarregarDebitosDoServidor();
+    await recarregarDebitosDoServidor(removerPrescricaoTarget.condominioId);
   }
 
   function iniciarAtendimento(item: Debito) {
@@ -1158,7 +1189,7 @@ function DebitosPage() {
       toast({ variant: "error", title: body.error ?? "Não foi possível salvar o débito." });
       return;
     }
-    if (body.debito) await recarregarDebitosDoServidor();
+    if (body.debito) await recarregarDebitosDoServidor(body.debito.condominioId ?? saved.condominioId);
     toast({ variant: "success", title: editingId === null ? "Débito cadastrado" : "Débito atualizado" });
     setSheetOpen(false);
   }
@@ -1298,7 +1329,10 @@ function DebitosPage() {
             return false;
           }
         }
-        await recarregarDebitosDoServidor();
+        const ids = [...new Set(alteracoes.map((item) => item.debito.condominioId))];
+        for (const id of ids) {
+          await recarregarDebitosDoServidor(id);
+        }
         toast({ variant: "success", title: "Salvo com sucesso." });
         return true;
       } catch {
@@ -1324,7 +1358,7 @@ function DebitosPage() {
           setSheetOpen(false);
           setLeaveConfirmOpen(false);
         }
-        await recarregarDebitosDoServidor();
+        await recarregarDebitosDoServidor(item.condominioId);
         toast({ variant: "success", title: "Excluído com sucesso." });
         return true;
       } catch {
@@ -1356,7 +1390,7 @@ function DebitosPage() {
 
   const desktopTableCondominio = (
     <InadimplenciaPorCondominioLista
-      condominios={gruposCondominio}
+      condominios={gruposCondominioPagina}
       emptyState={emptyState}
       acoes={acoes}
       dataBase={appliedDataBase}
@@ -1369,7 +1403,7 @@ function DebitosPage() {
 
   const mobileTableCondominio = (
     <InadimplenciaPorCondominioLista
-      condominios={gruposCondominio}
+      condominios={gruposCondominioPagina}
       emptyState={emptyState}
       acoes={acoes}
       dataBase={appliedDataBase}
@@ -1625,7 +1659,14 @@ function DebitosPage() {
           ) : null}
 
           <div className="flex flex-col gap-md">
-            {usarRelatorioCondominio ? (
+            {debitosRecorteCarregados < condominiosListagem.length ? (
+              <p className="text-body-sm text-on-surface-variant tabular-nums">
+                Carregando condomínios {debitosRecorteCarregados} de {condominiosListagem.length}…
+              </p>
+            ) : null}
+            {!condominioPaginaCarregado ? (
+              <SkeletonTable rows={6} cols={6} label="Carregando condomínio" />
+            ) : usarRelatorioCondominio ? (
               <ResponsiveTable
                 desktop={desktopTableCondominio}
                 mobile={mobileTableCondominio}
@@ -1639,7 +1680,7 @@ function DebitosPage() {
                 <div className="hidden min-[768px]:block">
                   <InadimplenciaRecortePorCondominioLista
                     recorte={recorteSituacao}
-                    condominios={gruposCondominio}
+                    condominios={gruposCondominioPagina}
                     cadastros={cadastros}
                     dataBase={appliedDataBase}
                     negociacaoPorDebito={negociacaoPorDebito}
@@ -1654,7 +1695,7 @@ function DebitosPage() {
                 <div className="min-[768px]:hidden">
                   <InadimplenciaRecortePorCondominioLista
                     recorte={recorteSituacao}
-                    condominios={gruposCondominio}
+                    condominios={gruposCondominioPagina}
                     cadastros={cadastros}
                     dataBase={appliedDataBase}
                     negociacaoPorDebito={negociacaoPorDebito}
@@ -1685,11 +1726,18 @@ function DebitosPage() {
                     recorteSituacao === "historico" ? (id) => setHistoricoUnidadeId(id) : undefined
                   }
                 />
-                {itensRecorteListagem.length > 0 ? (
-                  <Pagination page={currentPage} total={itensRecorteListagem.length} onPageChange={setPage} />
-                ) : null}
               </>
             )}
+            {condominiosListagem.length > 0 ? (
+              <Pagination
+                page={currentPage}
+                total={condominiosListagem.length}
+                pageCount={pageCount}
+                onPageChange={setPage}
+                itemLabel={condominiosListagem.length === 1 ? "condomínio" : "condomínios"}
+                summaryMode="total"
+              />
+            ) : null}
           </div>
         </section>
         </>

@@ -9,16 +9,16 @@ import type { ModuloDadosOperacionais } from "@/lib/client/dados-operacionais-fe
 
 function modulosParaPathname(pathname: string): ModuloDadosOperacionais[] {
   if (pathname === "/" || pathname.startsWith("/dashboard")) {
-    return ["atendimentos", "debitos"];
+    return [];
   }
   if (pathname.startsWith("/debitos")) {
-    return ["debitos"];
+    return [];
   }
   if (pathname.startsWith("/importacoes")) {
-    return ["debitos", "negociacoes"];
+    return ["negociacoes"];
   }
   if (pathname.startsWith("/atendimentos") || pathname.startsWith("/minha-agenda")) {
-    return ["debitos", "atendimentos", "negociacoes", "juridico"];
+    return ["atendimentos", "negociacoes", "juridico"];
   }
   if (pathname.startsWith("/negociacoes")) {
     return ["negociacoes"];
@@ -27,10 +27,10 @@ function modulosParaPathname(pathname: string): ModuloDadosOperacionais[] {
     return ["juridico"];
   }
   if (pathname.startsWith("/relatorios")) {
-    return ["atendimentos", "debitos", "usuarios"];
+    return ["atendimentos", "usuarios"];
   }
   if (pathname.startsWith("/unidades") || pathname.startsWith("/condominios")) {
-    return ["debitos"];
+    return [];
   }
   if (pathname.startsWith("/cargos")) {
     return ["cargos", "usuarios"];
@@ -45,7 +45,7 @@ function modulosParaPathname(pathname: string): ModuloDadosOperacionais[] {
     return ["negociacoes"];
   }
   if (pathname.startsWith("/integracao-whatsapp") || pathname.includes("disparo")) {
-    return ["debitos"];
+    return [];
   }
   return [];
 }

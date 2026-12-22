@@ -62,6 +62,7 @@ import {
   resolverUrlWebAppMinutaScript,
 } from "@/lib/minutas/modelo";
 import { lancarErroPdfMinutaUsuario } from "@/lib/minutas/erro-pdf";
+import { converterDocxParaPdfLocal } from "@/lib/minutas/docx-para-pdf-local";
 import { registrarLogSistema } from "@/server/lib/log-sistema";
 
 export { MinutaServiceError };
@@ -1124,7 +1125,7 @@ async function exportarMinutaPdfLegadoAppsScript(
   return pdfDaRespostaAppsScript(json, `PDF legado formato=pdf proposta ${propostaId}`);
 }
 
-/** Publica o DOCX corrigido (anexo no Node) como Google Doc e baixa o PDF nativo. */
+/** Converte o DOCX já preenchido no servidor em PDF (sem repreencher o modelo no Google Docs). */
 async function exportarMinutaPdfViaGoogleDocs(
   propostaId: number,
   docx: ArrayBuffer,
@@ -1152,25 +1153,26 @@ async function exportarMinutaPdfViaGoogleDocs(
     });
     return pdfDaRespostaAppsScript(json, `importardocx proposta ${propostaId}`);
   } catch (error) {
-    if (error instanceof MinutaServiceError) throw error;
     const detalhe =
-      error instanceof MinutaScriptCallError ? error.message : error instanceof Error ? error.message : String(error);
+      error instanceof MinutaScriptCallError
+        ? error.message
+        : error instanceof Error
+          ? error.message
+          : String(error);
     const buildScript = error instanceof MinutaScriptCallError ? error.build : undefined;
-    if (!deveTentarPdfLegadoAppsScript(detalhe)) {
-      lancarErroPdfMinutaUsuario(detalhe);
-    }
     void registrarLogSistema({
-      nivel: "warn",
+      nivel: "aviso",
       origem: "minutas/pdf",
-      mensagem: "importardocx indisponível; usando exportação legada no Apps Script (reimplante o Code.gs com Drive API)",
+      mensagem: `Apps Script não converteu o DOCX (proposta ${propostaId}); tentando PDF local`,
       detalhe: `${detalhe}${buildScript ? ` | build=${buildScript}` : ""}`,
     });
     try {
-      return await exportarMinutaPdfLegadoAppsScript(propostaId, opcoes);
-    } catch (legado) {
-      if (legado instanceof MinutaServiceError) throw legado;
-      const msgLegado = legado instanceof Error ? legado.message : String(legado);
-      lancarErroPdfMinutaUsuario(`${detalhe} | fallback legado: ${msgLegado}`);
+      return await converterDocxParaPdfLocal(docx);
+    } catch (local) {
+      const msgLocal = local instanceof Error ? local.message : String(local);
+      lancarErroPdfMinutaUsuario(
+        `PDF a partir do DOCX falhou (proposta ${propostaId}): ${detalhe}${buildScript ? ` | build=${buildScript}` : ""} | local: ${msgLocal}`,
+      );
     }
   }
 }

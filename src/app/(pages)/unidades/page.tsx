@@ -124,6 +124,7 @@ import { rotuloSituacaoListagemUnidade } from "@/lib/unidades/situacao-listagem"
 import { delinquencyTrackingDaysCaptionForCondominiumId } from "@/lib/inadimplencia/delinquency-tracking";
 import { useCadastros, useCadastrosStatus } from "@/context/cadastros-context";
 import { usePermissao } from "@/hooks/use-permissao";
+import { useDebitosIncrementais } from "@/hooks/use-debitos-incrementais";
 import { exportarCsv, exportarExcel, exportarPdf } from "@/lib/exportar";
 
 type SortKey =
@@ -185,14 +186,15 @@ function UnidadesPage() {
   const formId = useId();
   const importacaoWizardRef = useRef<ImportacaoWizardHandle>(null);
   const cadastros = useCadastros();
-  const { refetch, refetchReferencias, refetchModulos, loading: referenciasCarregando, moduloCarregando } =
+  const { refetch, refetchReferencias, refetchModulos, loading: referenciasCarregando } =
     useCadastrosStatus();
-  const catalogLoading = referenciasCarregando || moduloCarregando("debitos");
+  const catalogLoading = referenciasCarregando;
   const userIdEscopo = user?.userId;
   const condominiosVisiveis = useMemo(
     () => (userIdEscopo == null ? [] : escopoCondominios(cadastros, userIdEscopo)),
     [cadastros, userIdEscopo],
   );
+  useDebitosIncrementais(condominiosVisiveis.map((item) => item.id));
   const unidades = useMemo(
     () => (userIdEscopo == null ? [] : unidadesDosCondominiosNoEscopo(cadastros, userIdEscopo)),
     [cadastros, userIdEscopo],

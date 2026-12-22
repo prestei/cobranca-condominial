@@ -4,6 +4,8 @@ import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { Briefcase, Building2, ChevronDown, DoorOpen, MapPin } from "lucide-react";
 import { Icon } from "@/components/ui/icon";
 import { PAGE_SIZE, Pagination } from "@/components/ui/pagination";
+import { useDebitosIncrementais } from "@/hooks/use-debitos-incrementais";
+import { abrirSomente, usePaginaUmGrupo } from "@/hooks/use-pagina-um-grupo";
 import {
   Table,
   TableActionsButton,
@@ -434,11 +436,18 @@ export function CondominiosPorCondominioLista({
   acoesCondominio,
   descricaoPrazoCondominio,
 }: ListaProps) {
+  const pagina = usePaginaUmGrupo(grupos);
+  const visiveis = pagina.visiveis;
+  useDebitosIncrementais(
+    grupos.map((item) => item.condominioId),
+    visiveis[0]?.condominioId,
+  );
   const [abertos, setAbertos] = useState<Set<number>>(() => new Set());
 
+  const grupoVisivelId = visiveis[0]?.condominioId;
   useEffect(() => {
-    setAbertos(new Set(grupos.map((item) => item.condominioId)));
-  }, [grupos]);
+    setAbertos(abrirSomente(grupoVisivelId));
+  }, [grupoVisivelId]);
 
   if (grupos.length === 0) {
     return (
@@ -459,7 +468,7 @@ export function CondominiosPorCondominioLista({
 
   return (
     <div className="flex flex-col gap-lg" aria-label="Condomínios por condomínio">
-      {grupos.map((grupo) => (
+      {visiveis.map((grupo) => (
         <PainelCondominio
           key={grupo.condominioId}
           grupo={grupo}
@@ -475,6 +484,16 @@ export function CondominiosPorCondominioLista({
           descricaoPrazoCondominio={descricaoPrazoCondominio}
         />
       ))}
+      {pagina.total > 0 ? (
+        <Pagination
+          page={pagina.page}
+          total={pagina.total}
+          pageCount={pagina.pageCount}
+          onPageChange={pagina.setPage}
+          itemLabel={pagina.total === 1 ? "condomínio" : "condomínios"}
+          summaryMode="total"
+        />
+      ) : null}
     </div>
   );
 }

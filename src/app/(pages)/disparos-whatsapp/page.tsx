@@ -60,6 +60,9 @@ import { corpoMetaParaMensagemDisparo } from "@/shared/constants/disparo-whatsap
 import { hrefWhatsApp } from "@/lib/contato-responsavel";
 import { digitosTelefone, formatarTelefone } from "@/lib/telefone";
 import { Skeleton, SkeletonDisparoWhatsapp } from "@/components/ui/skeleton";
+import { Pagination } from "@/components/ui/pagination";
+import { useDebitosIncrementais } from "@/hooks/use-debitos-incrementais";
+import { usePaginaUmGrupo } from "@/hooks/use-pagina-um-grupo";
 import {
   ConfigDisparoWhatsappBotaoSheet,
   type ConfigDisparoWhatsappForm,
@@ -559,9 +562,15 @@ export default function DisparosWhatsappPage() {
     [painel?.lote?.itens],
   );
   const gruposCondominio = useMemo(() => agruparItensDisparoPorCondominio(itens), [itens]);
+  const paginaCondominio = usePaginaUmGrupo(gruposCondominio);
+  const gruposCondominioPagina = paginaCondominio.visiveis;
   const chavesCondominios = useMemo(
-    () => gruposCondominio.map((grupo) => grupo.chave).join("\u0000"),
-    [gruposCondominio],
+    () => gruposCondominioPagina.map((grupo) => grupo.chave).join("\u0000"),
+    [gruposCondominioPagina],
+  );
+  useDebitosIncrementais(
+    gruposCondominio.flatMap((grupo) => grupo.itens.map((item) => item.condominioId)),
+    gruposCondominioPagina[0]?.itens[0]?.condominioId,
   );
   const selecionados = itens.filter((item) => item.incluido).length;
   const primeiroPacote = Math.min(selecionados, 25);
@@ -633,10 +642,9 @@ export default function DisparosWhatsappPage() {
     }
     const chaves = chavesCondominios.split("\u0000");
     setCondominiosAbertos((atual) => {
-      if (atual.size === chaves.length && chaves.every((chave) => atual.has(chave))) {
-        return atual;
-      }
-      return new Set(chaves);
+      const primeira = chaves[0];
+      if (primeira && atual.size === 1 && atual.has(primeira)) return atual;
+      return primeira ? new Set([primeira]) : new Set();
     });
   }, [chavesCondominios]);
 
@@ -1255,7 +1263,7 @@ export default function DisparosWhatsappPage() {
           emptyState
         ) : (
           <div className="flex flex-col gap-lg" aria-label="Fila de disparos por condomínio">
-            {gruposCondominio.map((grupo) => {
+            {gruposCondominioPagina.map((grupo) => {
               const aberto = condominiosAbertos.has(grupo.chave);
               const painelId = `disparo-condo-${grupo.chave.replace(/\s+/g, "-").toLowerCase()}`;
               const qtdUnidades = grupo.itens.length;
@@ -1566,6 +1574,16 @@ export default function DisparosWhatsappPage() {
                 </section>
               );
             })}
+            {paginaCondominio.total > 0 ? (
+              <Pagination
+                page={paginaCondominio.page}
+                total={paginaCondominio.total}
+                pageCount={paginaCondominio.pageCount}
+                onPageChange={paginaCondominio.setPage}
+                itemLabel={paginaCondominio.total === 1 ? "condomínio" : "condomínios"}
+                summaryMode="total"
+              />
+            ) : null}
           </div>
         )}
         </>

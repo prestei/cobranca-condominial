@@ -12,6 +12,7 @@ import {
 
 const negociacoesGrupoToggleClassName = `${listGroupAccordionToggleClassName} !py-sm`;
 import { PAGE_SIZE, Pagination } from "@/components/ui/pagination";
+import { abrirSomente, usePaginaUmGrupo } from "@/hooks/use-pagina-um-grupo";
 import { PropostaNegociacaoCard } from "@/components/negociacoes/proposta-negociacao-card";
 import {
   formatarMoeda,
@@ -200,22 +201,14 @@ export function NegociacoesPorCondominioLista({
   onSelecionar,
   onEncaminharJuridico,
 }: Props) {
+  const pagina = usePaginaUmGrupo(grupos);
+  const visiveis = pagina.visiveis;
   const [abertos, setAbertos] = useState<Set<number>>(() => new Set());
 
+  const grupoVisivelId = visiveis[0]?.condominioId;
   useEffect(() => {
-    if (grupos.length === 0) {
-      setAbertos(new Set());
-      return;
-    }
-    if (expandirTodos) {
-      setAbertos(new Set(grupos.map((grupo) => grupo.condominioId)));
-      return;
-    }
-    setAbertos((atual) => {
-      if (atual.size > 0) return atual;
-      return new Set([grupos[0]!.condominioId]);
-    });
-  }, [expandirTodos, grupos]);
+    setAbertos(abrirSomente(grupoVisivelId));
+  }, [grupoVisivelId]);
 
   if (grupos.length === 0) {
     return <>{emptyState}</>;
@@ -223,7 +216,7 @@ export function NegociacoesPorCondominioLista({
 
   return (
     <div className="flex flex-col gap-lg">
-      {grupos.map((grupo) => (
+      {visiveis.map((grupo) => (
         <PainelCondominio
           key={grupo.condominioId}
           grupo={grupo}
@@ -242,6 +235,16 @@ export function NegociacoesPorCondominioLista({
           onEncaminharJuridico={onEncaminharJuridico}
         />
       ))}
+      {pagina.total > 0 ? (
+        <Pagination
+          page={pagina.page}
+          total={pagina.total}
+          pageCount={pagina.pageCount}
+          onPageChange={pagina.setPage}
+          itemLabel={pagina.total === 1 ? "condomínio" : "condomínios"}
+          summaryMode="total"
+        />
+      ) : null}
     </div>
   );
 }

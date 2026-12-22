@@ -24,6 +24,8 @@ import {
   inadimplenciaUnitGroupRowClassName,
 } from "@/components/ui/list-group-accordion";
 import { PAGE_SIZE, Pagination } from "@/components/ui/pagination";
+import { useDebitosIncrementais } from "@/hooks/use-debitos-incrementais";
+import { abrirSomente, usePaginaUmGrupo } from "@/hooks/use-pagina-um-grupo";
 import {
   Table,
   TableActionsButton,
@@ -585,11 +587,22 @@ export function JuridicoPorGruposLista({
   acoesLinha,
   variante,
 }: ListaProps) {
+  const pagina = usePaginaUmGrupo(grupos);
+  const visiveis = pagina.visiveis;
+  const idsCondominio =
+    modo === "condominio"
+      ? grupos.map((item) => Number(item.id)).filter((id) => Number.isFinite(id) && id > 0)
+      : [];
+  useDebitosIncrementais(
+    idsCondominio,
+    modo === "condominio" ? Number(visiveis[0]?.id) : undefined,
+  );
   const [abertos, setAbertos] = useState<Set<string>>(() => new Set());
 
+  const grupoVisivelId = visiveis[0]?.id;
   useEffect(() => {
-    setAbertos(new Set(grupos.map((item) => item.id)));
-  }, [grupos]);
+    setAbertos(abrirSomente(grupoVisivelId));
+  }, [grupoVisivelId]);
 
   if (grupos.length === 0) {
     return (
@@ -613,7 +626,7 @@ export function JuridicoPorGruposLista({
       className="flex flex-col gap-lg"
       aria-label={modo === "advogado" ? "Jurídico por advogado" : "Jurídico por condomínio"}
     >
-      {grupos.map((grupo) => (
+      {visiveis.map((grupo) => (
         <PainelGrupo
           key={grupo.id}
           grupo={grupo}
@@ -625,6 +638,24 @@ export function JuridicoPorGruposLista({
           variante={variante}
         />
       ))}
+      {pagina.total > 0 ? (
+        <Pagination
+          page={pagina.page}
+          total={pagina.total}
+          pageCount={pagina.pageCount}
+          onPageChange={pagina.setPage}
+          itemLabel={
+            modo === "condominio"
+              ? pagina.total === 1
+                ? "condomínio"
+                : "condomínios"
+              : pagina.total === 1
+                ? "advogado"
+                : "advogados"
+          }
+          summaryMode="total"
+        />
+      ) : null}
     </div>
   );
 }

@@ -123,3 +123,13 @@ export async function fetchModuloDadosOperacionais(
       return {};
   }
 }
+
+/** Débitos de um condomínio — usado na inadimplência para não baixar a carteira inteira de uma vez. */
+export async function fetchDebitosPorCondominio(
+  condominioId: number,
+): Promise<Partial<Cadastros> | null> {
+  if (!Number.isFinite(condominioId) || condominioId <= 0) return { debitos: [] };
+  const body = await fetchJson(`/api/debitos?condominioId=${condominioId}`);
+  if (!body) return null;
+  return { debitos: (body.debitos as Cadastros["debitos"]) ?? [] };
+}

@@ -13,7 +13,7 @@
 
 var MENU_TITULO_ = "Termo de acordo e confissão da dívida";
 /** Identificador da lógica do anexo (mesclagem DocumentApp, sem batchUpdate de borda). */
-var SCRIPT_BUILD_MINUTA_ = "frase-venc-honorarios-2026-12-21h";
+var SCRIPT_BUILD_MINUTA_ = "pdf-from-docx-nativo-2026-12-22";
 var DOC_MODELO_MINUTA_ID_ = "1WGNvfWvoK_hcJEnBDirHDbEXhEzzBS55fADYC8kNANE";
 
 function onOpen() {
@@ -213,7 +213,7 @@ function doPost(e) {
   }
   var modo = String(corpo.modo || "exportar").trim().toLowerCase();
   var googleDocumentId = String(corpo.googleDocumentId || "").trim();
-  if (modo === "importardocx") {
+  if (modo === "importardocx" || String(corpo.contentBase64 || "").trim()) {
     var importado = importarDocxCorrigidoParaExport_(propostaId, corpo);
     return ContentService.createTextOutput(JSON.stringify(importado)).setMimeType(ContentService.MimeType.JSON);
   }
@@ -566,7 +566,8 @@ function atualizarVariaveisDocumentoMinuta_(docId, corpo) {
 
 /** Preenche cópia do modelo e devolve links de exportação nativos do Google Docs (download no navegador). */
 /**
- * Publica DOCX já corrigido no servidor (tabela do Anexo com todas as linhas) como Google Doc para exportar PDF.
+ * Converte o DOCX já preenchido no servidor em PDF.
+ * Não reabre o modelo do Google Docs e não roda replaceText (isso gerava R$$, $128/12 e nome duplicado).
  * Corpo: contentBase64 — DOCX binário em base64.
  */
 function importarDocxCorrigidoParaExport_(propostaId, corpo) {
@@ -577,6 +578,30 @@ function importarDocxCorrigidoParaExport_(propostaId, corpo) {
   var tituloArquivo = tituloArquivoMinuta_(propostaId, corpo);
   var bytes = Utilities.base64Decode(b64);
   var blob = Utilities.newBlob(bytes, MIME_DOCX_MINUTA_, tituloArquivo + ".docx");
+  var metaAnexo = {
+    linhasPayload: corpo.linhasAnexoEsperadas || 0,
+    linhasInseridas: corpo.linhasAnexoEsperadas || 0,
+    inserido: true,
+  };
+  var pdfBlob = converterDocxNativoParaPdf_(blob, tituloArquivo);
+  if (pdfBlob) {
+    var pdfBytes = pdfBlob.getBytes();
+    var pdfB64 = Utilities.base64Encode(pdfBytes);
+    var resposta = {
+      ok: true,
+      build: SCRIPT_BUILD_MINUTA_,
+      reutilizado: false,
+      fileName: tituloArquivo + ".pdf",
+      pdfBase64: pdfB64,
+      contentBase64: pdfB64,
+      mimeType: MimeType.PDF,
+      formato: "pdf",
+    };
+    resposta.linhasAnexoPayload = metaAnexo.linhasPayload;
+    resposta.linhasAnexoInseridas = metaAnexo.linhasInseridas;
+    resposta.anexoInserido = metaAnexo.inserido;
+    return resposta;
+  }
   var arquivo = inserirDocxComoGoogleDocs_(blob, tituloArquivo);
   var fileId = arquivo && (arquivo.id || arquivo.fileId);
   if (!fileId) {
@@ -586,11 +611,29 @@ function importarDocxCorrigidoParaExport_(propostaId, corpo) {
   }
   var file = DriveApp.getFileById(fileId);
   file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-  return respostaExportacaoMinuta_(fileId, tituloArquivo, false, {
-    linhasPayload: corpo.linhasAnexoEsperadas || 0,
-    linhasInseridas: corpo.linhasAnexoEsperadas || 0,
-    inserido: true,
-  });
+  return respostaExportacaoMinuta_(fileId, tituloArquivo, false, metaAnexo);
+}
+
+/** PDF a partir do DOCX nativo (sem virar Google Doc — o Docs reinterpreta $ e duplica runs). */
+function converterDocxNativoParaPdf_(blob, tituloArquivo) {
+  var docxFile = null;
+  try {
+    docxFile = DriveApp.createFile(blob);
+    var pdf = docxFile.getAs(MimeType.PDF);
+    if (!pdf || typeof pdf.getBytes !== "function") return null;
+    var bytesPdf = pdf.getBytes();
+    if (!bytesPdf || bytesPdf.length < 100) return null;
+    return pdf.setName(String(tituloArquivo || "termo") + ".pdf");
+  } catch (err) {
+    Logger.log("converterDocxNativoParaPdf_: " + (err && err.message ? err.message : err));
+    return null;
+  } finally {
+    if (docxFile) {
+      try {
+        docxFile.setTrashed(true);
+      } catch (ignore) {}
+    }
+  }
 }
 
 /** Drive API v2 (`insert`) ou v3 (`create`) — converte o DOCX corrigido em Google Doc. */
@@ -1765,7 +1808,7 @@ var COR_LINHA_ZEBRA_ANEXO_ = "#edf1f4";
 var COR_RODAPE_TOTAL_ANEXO_ = "#ffffff";
 var COR_BORDA_LINHA_ANEXO_ = "#e4e6e8";
 var FONTE_TABELA_ANEXO_ = "Arial";
-var TAMANHO_FONTE_TABELA_ANEXO_PT_ = 5;
+var TAMANHO_FONTE_TABELA_ANEXO_PT_ = 4;
 /** Docs costuma não desenhar menos que ~0,75 pt; mantém linha fina visível. */
 var LARGURA_BORDA_HORIZONTAL_ANEXO_PT_ = 0.75;
 /** Modelo do escritório: sem grade; só o traço horizontal entre as linhas. */

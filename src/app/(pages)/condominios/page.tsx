@@ -114,6 +114,7 @@ import {
 } from "@/lib/inadimplencia/delinquency-tracking";
 import { useAuth } from "@/context/auth-context";
 import { useCadastros, useCadastrosStatus } from "@/context/cadastros-context";
+import { useDebitosIncrementais } from "@/hooks/use-debitos-incrementais";
 import { usePermissao } from "@/hooks/use-permissao";
 import { contatoResponsavelDaUnidade } from "@/lib/contato-responsavel";
 
@@ -206,6 +207,7 @@ export default function CondominiosPage() {
     () => (userIdEscopo == null ? [] : escopoCondominios(cadastros, userIdEscopo)),
     [cadastros, userIdEscopo],
   );
+  useDebitosIncrementais(condominios.map((item) => item.id));
   const unidadesEscopo = useMemo(
     () => (userIdEscopo == null ? [] : unidadesDosCondominiosNoEscopo(cadastros, userIdEscopo)),
     [cadastros, userIdEscopo],

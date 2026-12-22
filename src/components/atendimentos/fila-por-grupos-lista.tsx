@@ -27,6 +27,8 @@ import {
   listGroupEmbeddedTableScrollClassName,
 } from "@/components/ui/list-group-accordion";
 import { PAGE_SIZE, Pagination } from "@/components/ui/pagination";
+import { useDebitosIncrementais } from "@/hooks/use-debitos-incrementais";
+import { abrirSomente, usePaginaUmGrupo } from "@/hooks/use-pagina-um-grupo";
 import {
   Table,
   TableActionsButton,
@@ -815,11 +817,18 @@ export function FilaPorGruposLista({
   onVerDetalhesUnidade,
   podeProposta = false,
 }: ListaProps) {
+  const pagina = usePaginaUmGrupo(grupos);
+  const visiveis = pagina.visiveis;
+  useDebitosIncrementais(
+    modo === "condominio" ? grupos.map((item) => item.id) : [],
+    modo === "condominio" ? visiveis[0]?.id : undefined,
+  );
   const [abertos, setAbertos] = useState<Set<number>>(() => new Set());
 
+  const grupoVisivelId = visiveis[0]?.id;
   useEffect(() => {
-    setAbertos(new Set(grupos.map((item) => item.id)));
-  }, [grupos]);
+    setAbertos(abrirSomente(grupoVisivelId));
+  }, [grupoVisivelId]);
 
   if (grupos.length === 0) {
     return (
@@ -843,7 +852,7 @@ export function FilaPorGruposLista({
       className="flex min-w-0 w-full max-w-full flex-col gap-lg"
       aria-label={modo === "condominio" ? "Fila por condomínio" : "Fila por atendente"}
     >
-      {grupos.map((grupo) => (
+      {visiveis.map((grupo) => (
         <PainelGrupo
           key={grupo.id}
           grupo={grupo}
@@ -863,6 +872,24 @@ export function FilaPorGruposLista({
           podeProposta={podeProposta}
         />
       ))}
+      {pagina.total > 0 ? (
+        <Pagination
+          page={pagina.page}
+          total={pagina.total}
+          pageCount={pagina.pageCount}
+          onPageChange={pagina.setPage}
+          itemLabel={
+            modo === "condominio"
+              ? pagina.total === 1
+                ? "condomínio"
+                : "condomínios"
+              : pagina.total === 1
+                ? "atendente"
+                : "atendentes"
+          }
+          summaryMode="total"
+        />
+      ) : null}
     </div>
   );
 }

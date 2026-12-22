@@ -19,6 +19,7 @@ import {
   listGroupEmbeddedTableScrollClassName,
 } from "@/components/ui/list-group-accordion";
 import { PAGE_SIZE, Pagination } from "@/components/ui/pagination";
+import { abrirSomente, usePaginaUmGrupo } from "@/hooks/use-pagina-um-grupo";
 import {
   Table,
   TableActionsCell,
@@ -296,11 +297,14 @@ export function ColaboradoresPorCargoLista({
   renderSituacao,
   acoes,
 }: ListaProps) {
+  const pagina = usePaginaUmGrupo(grupos);
+  const visiveis = pagina.visiveis;
   const [abertos, setAbertos] = useState<Set<number>>(() => new Set());
 
+  const grupoVisivelId = visiveis[0]?.cargoId;
   useEffect(() => {
-    setAbertos(new Set(grupos.map((item) => item.cargoId)));
-  }, [grupos]);
+    setAbertos(abrirSomente(grupoVisivelId));
+  }, [grupoVisivelId]);
 
   if (grupos.length === 0) {
     return (
@@ -321,7 +325,7 @@ export function ColaboradoresPorCargoLista({
 
   return (
     <div className="flex flex-col gap-lg" aria-label="Colaboradores por cargo">
-      {grupos.map((grupo) => (
+      {visiveis.map((grupo) => (
         <PainelCargo
           key={grupo.cargoId}
           grupo={grupo}
@@ -334,6 +338,16 @@ export function ColaboradoresPorCargoLista({
           acoes={acoes}
         />
       ))}
+      {pagina.total > 0 ? (
+        <Pagination
+          page={pagina.page}
+          total={pagina.total}
+          pageCount={pagina.pageCount}
+          onPageChange={pagina.setPage}
+          itemLabel={pagina.total === 1 ? "cargo" : "cargos"}
+          summaryMode="total"
+        />
+      ) : null}
     </div>
   );
 }

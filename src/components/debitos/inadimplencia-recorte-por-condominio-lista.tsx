@@ -224,9 +224,14 @@ export function InadimplenciaRecortePorCondominioLista({
 }: ListaProps) {
   const [abertos, setAbertos] = useState<Set<number>>(() => new Set());
 
+  const grupoVisivelId = condominios[0]?.condominioId;
   useEffect(() => {
-    setAbertos(new Set(condominios.map((item) => item.condominioId)));
-  }, [condominios]);
+    setAbertos((atual) => {
+      if (grupoVisivelId == null) return atual.size === 0 ? atual : new Set();
+      if (atual.size === 1 && atual.has(grupoVisivelId)) return atual;
+      return new Set([grupoVisivelId]);
+    });
+  }, [grupoVisivelId]);
 
   if (condominios.length === 0) {
     return (

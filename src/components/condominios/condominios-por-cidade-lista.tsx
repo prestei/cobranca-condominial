@@ -20,6 +20,7 @@ import {
   listGroupEmbeddedTableScrollClassName,
 } from "@/components/ui/list-group-accordion";
 import { PAGE_SIZE, Pagination } from "@/components/ui/pagination";
+import { abrirSomente, usePaginaUmGrupo } from "@/hooks/use-pagina-um-grupo";
 import {
   Table,
   TableActionsButton,
@@ -355,11 +356,14 @@ export function CondominiosPorCidadeLista({
   rotuloAdvogados,
   acoes,
 }: ListaProps) {
+  const pagina = usePaginaUmGrupo(grupos);
+  const visiveis = pagina.visiveis;
   const [abertos, setAbertos] = useState<Set<string>>(() => new Set());
 
+  const grupoVisivelId = visiveis[0]?.cidade;
   useEffect(() => {
-    setAbertos(new Set(grupos.map((item) => item.cidade)));
-  }, [grupos]);
+    setAbertos(abrirSomente(grupoVisivelId));
+  }, [grupoVisivelId]);
 
   if (grupos.length === 0) {
     return (
@@ -380,7 +384,7 @@ export function CondominiosPorCidadeLista({
 
   return (
     <div className="flex flex-col gap-lg" aria-label="Condomínios por cidade">
-      {grupos.map((grupo) => (
+      {visiveis.map((grupo) => (
         <PainelCidade
           key={grupo.cidade}
           grupo={grupo}
@@ -393,6 +397,16 @@ export function CondominiosPorCidadeLista({
           acoes={acoes}
         />
       ))}
+      {pagina.total > 0 ? (
+        <Pagination
+          page={pagina.page}
+          total={pagina.total}
+          pageCount={pagina.pageCount}
+          onPageChange={pagina.setPage}
+          itemLabel={pagina.total === 1 ? "cidade" : "cidades"}
+          summaryMode="total"
+        />
+      ) : null}
     </div>
   );
 }
