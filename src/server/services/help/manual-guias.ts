@@ -51,7 +51,7 @@ export const GUIAS_MANUAL: GuiaManual[] = [
     objetivo:
       "Ver um resumo do dia ou da carteira antes de ir para atendimentos, débitos ou relatórios — não é onde se registra contato.",
     regras: [
-      "Cada perfil vê um recorte diferente: administradora a carteira ampla, atendente o foco do dia, advogado os condomínios sob sua responsabilidade.",
+      "Cada perfil vê um recorte diferente: administradora a carteira ampla, negociador o foco do dia, advogado os condomínios sob sua responsabilidade.",
       "Os números no topo refletem só o que seu cargo pode consultar; se algo não aparecer no menu, normalmente é falta de permissão.",
       "Card com link leva para outra tela já com o filtro adequado — o valor do card não muda só porque você filtrou outra lista.",
       "O painel não substitui a fila de atendimentos nem a lista de débitos: é orientação, não operação.",
@@ -63,7 +63,7 @@ export const GUIAS_MANUAL: GuiaManual[] = [
         descricao: "Se algo chamar atenção, abra a tela indicada pelo card ou pelo menu lateral.",
       },
       {
-        titulo: "Atendente: priorize agenda e retornos",
+        titulo: "Negociador: priorize agenda e retornos",
         descricao: "Antes de puxar caso novo, veja compromissos do dia e alertas no sino.",
       },
     ],
@@ -84,7 +84,7 @@ export const GUIAS_MANUAL: GuiaManual[] = [
       "Quem está logado é sempre o autor do registro — não é permitido registrar em nome de outro colega.",
       "Só entra na fila unidade em cobrança, em acordo, notificada ou ajuizada; quitada, inativa ou prescrita ficam de fora.",
       "O valor em aberto exibido vem dos débitos cadastrados daquela unidade.",
-      "A unidade fica na carteira de um atendente (código RE); redistribuir muda o responsável atual, mas não altera quem registrou contatos antigos.",
+      "A unidade fica na carteira de um negociador (código RE); redistribuir muda o responsável atual, mas não altera quem registrou contatos antigos.",
       "Distribuir várias unidades de uma vez: se uma falhar, nenhuma daquele lote é atribuída.",
       "Data de retorno combinada com o devedor deve ser concluída após o contato — senão a agenda e os indicadores ficam desatualizados.",
       "Proposta de negociação e encaminhamento jurídico são ações da unidade; negócio de acordo e pagamento ficam em Negociações.",
@@ -100,13 +100,13 @@ export const GUIAS_MANUAL: GuiaManual[] = [
       },
     ],
     dicas: [
-      "Administradora enxerga a carteira da equipe e pode distribuir unidades; atendente vê só a própria carteira.",
+      "Administradora enxerga a carteira da equipe e pode distribuir unidades; negociador vê só a própria carteira.",
     ],
   },
   {
     id: "agenda",
     titulo: "Minha agenda",
-    resumo: "Como retornos e contatos aparecem no calendário do atendente.",
+    resumo: "Como retornos e contatos aparecem no calendário do negociador.",
     href: "/minha-agenda",
     icon: CalendarClock,
     modulo: "atendimentos",
@@ -197,7 +197,7 @@ export const GUIAS_MANUAL: GuiaManual[] = [
       "O sistema não envia petição nem protocolo a tribunal — só organiza andamento interno.",
       "Encaminhamento nasce na unidade em cobrança; o advogado sugerido vem do cadastro do condomínio.",
       "Advogado só enxerga condomínios em que está vinculado no cadastro.",
-      "Atendente solicita encaminhamento na fila; a gestão aprova ou rejeita antes do advogado acompanhar.",
+      "Negociador solicita encaminhamento na fila; a gestão aprova ou rejeita antes do advogado acompanhar.",
       "Mudanças de status e observações ficam visíveis para quem tem permissão; eventos também aparecem no histórico da unidade.",
     ],
     passos: [
@@ -266,10 +266,10 @@ export const GUIAS_MANUAL: GuiaManual[] = [
     objetivo: "Medir produtividade, retornos e carteira em um período e gerar arquivo para arquivo ou assembleia.",
     regras: [
       "Números seguem a mesma lógica das telas operacionais — não há ‘segundo cálculo’ escondido.",
-      "Filtros respeitam o escopo do cargo: advogado vê condomínios dele; atendente costuma não ter este módulo.",
+      "Filtros respeitam o escopo do cargo: advogado vê condomínios dele; negociador costuma não ter este módulo.",
       "Exportar planilha ou PDF pode exigir permissão específica no cargo.",
       "Valores de inadimplência no relatório de carteira obedecem aos débitos gravados, como na tela de Inadimplência.",
-      "Administradora pode comparar atendentes por código RE; demais perfis veem só recortes permitidos.",
+      "Administradora pode comparar negociadores por código RE; demais perfis veem só recortes permitidos.",
     ],
     passos: [
       { titulo: "Escolha o relatório", descricao: "Produtividade, retornos, efetividade ou carteira — cada um responde uma pergunta diferente." },
@@ -290,7 +290,7 @@ export const GUIAS_MANUAL: GuiaManual[] = [
       "Cada tipo (débitos, condomínios, unidades, responsáveis) tem colunas obrigatórias; linha inválida não entra.",
       "Débitos aprovados podem colocar a unidade em cobrança automaticamente, conforme regras do escritório.",
       "Fica registrado quem enviou e quem aprovou, para consulta em auditoria.",
-      "Com distribuição automática ativa, unidades novas podem ganhar atendente (RE) sem passo manual.",
+      "Com distribuição automática ativa, unidades novas podem ganhar negociador (RE) sem passo manual.",
       "Excluir histórico de importação é restrito — em dúvida, converse com a administradora.",
     ],
     passos: [
@@ -313,7 +313,7 @@ export const GUIAS_MANUAL: GuiaManual[] = [
       "Cada pessoa entra com código e senha próprios — contas não devem ser compartilhadas.",
       "Inativar colaborador bloqueia login na hora.",
       "Cargo define o que a pessoa vê e pode fazer; mudança de cargo exige novo login para valer no navegador.",
-      "Código RE identifica o atendente na fila e nos relatórios, no formato combinado pelo escritório.",
+      "Código RE identifica o negociador na fila e nos relatórios, no formato combinado pelo escritório.",
       "Advogado pode ter condomínios vinculados no cadastro — isso limita o que ele enxerga.",
       "Atendimento registrado na sessão fica sempre ligado ao colaborador logado.",
     ],
@@ -330,14 +330,14 @@ export const GUIAS_MANUAL: GuiaManual[] = [
     href: "/cargos",
     icon: Shield,
     modulo: "cargos",
-    palavrasChave: ["permissão", "perfil", "atendente", "advogado"],
+    palavrasChave: ["permissão", "perfil", "negociador", "advogado"],
     perfis: ["administradora"],
     objetivo: "Alinhar acesso ao sistema às funções do escritório sem depender de suporte técnico.",
     regras: [
       "Quem não pode ver um módulo não deve receber orientação para usá-lo — a matriz aqui é a referência.",
       "Ver é pré-requisito para criar, editar ou excluir naquele módulo.",
       "Liberar criar ou editar em Importações permite mudar a carteira inteira — conceda com critério.",
-      "Perfis padrão (administradora, atendente, advogado) vêm com conjunto inicial; ajustes devem refletir o combinado com o cliente.",
+      "Perfis padrão (administradora, negociador, advogado) vêm com conjunto inicial; ajustes devem refletir o combinado com o cliente.",
       "Auditoria de leitura costuma ficar só com a gestão.",
     ],
     passos: [

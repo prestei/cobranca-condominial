@@ -448,7 +448,7 @@ describe("config disparo whatsapp app_setting", () => {
     });
     assert.deepEqual(config.variaveisOrdem, [
       "saudacao",
-      "nome_atendente",
+      "nome_negociador",
       "condominio",
       "unidade",
       "mes_ano_vencimento",

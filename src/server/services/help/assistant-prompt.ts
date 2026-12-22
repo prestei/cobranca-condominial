@@ -19,7 +19,7 @@ export function montarMensagensAssistente(input: {
       ? "Administradora / gestão"
       : input.perfil === "advogado"
         ? "Advogado"
-        : "Atendente";
+        : "Negociador";
 
   const system = [
     "Você é o assistente de ajuda do Painel jurídico de cobrança condominial (sistema interno do escritório).",

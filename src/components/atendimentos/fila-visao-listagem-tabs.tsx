@@ -17,7 +17,7 @@ type Props = {
 };
 
 const ITEM_CONDOMINIO = criarListagemRecorteVisaoTab("condominio", "Por condomínio", Building2);
-const ITEM_ATENDENTE = criarListagemRecorteVisaoTab("atendente", "Por atendente", User);
+const ITEM_ATENDENTE = criarListagemRecorteVisaoTab("atendente", "Por negociador", User);
 const ITEM_GERAL = criarListagemRecorteVisaoTab("geral", "Geral", List);
 
 export function FilaVisaoListagemTabs({

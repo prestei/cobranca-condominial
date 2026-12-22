@@ -42,9 +42,9 @@ export const REGRA_NEGOCIACAO_FILA =
 
 export const PERMISSOES_JURIDICO = [
   { perfil: "Administradora", encaminhar: true, acompanhar: true },
-  { perfil: "Atendente", encaminhar: true, acompanhar: false },
+  { perfil: "Negociador", encaminhar: true, acompanhar: false },
   { perfil: "Advogado", encaminhar: false, acompanhar: true },
 ] as const;
 
 export const NOTA_JURIDICO =
-  "Atendente solicita encaminhamento; administradora aprova ou rejeita. Após aprovação, o advogado acompanha. Não remove da fila — palitagem, propostas e auditoria permanecem consultáveis.";
+  "Negociador solicita encaminhamento; administradora aprova ou rejeita. Após aprovação, o advogado acompanha. Não remove da fila — palitagem, propostas e auditoria permanecem consultáveis.";

@@ -719,7 +719,7 @@ export default function CargosPage() {
                 <FormField label="Nome do cargo" htmlFor={`${formId}-nome`} required error={errors.nome}>
                   <Input
                     id={`${formId}-nome`}
-                    placeholder="Ex.: Atendente, Advogado, Administrador"
+                    placeholder="Ex.: Negociador, Advogado, Administrador"
                     value={form.nome}
                     invalid={Boolean(errors.nome)}
                     onChange={(event) => setForm((current) => ({ ...current, nome: event.target.value }))}

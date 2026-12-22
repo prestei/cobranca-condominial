@@ -119,7 +119,13 @@ function rotuloErroHistorico(erro: string | null) {
   const texto = erro.trim();
   if (texto === "missing_connection") return "Sem conexão WhatsApp no condomínio";
   if (texto === "send_failed") return "Falha no assistente";
+  if (texto === "assistente_timeout") {
+    return "Tempo esgotado com o assistente (confira se chegou no WhatsApp e tente de novo)";
+  }
   if (texto === "whatsapp_official_disconnected") return "WhatsApp oficial desconectado";
+  if (/operation was aborted/i.test(texto)) {
+    return "Tempo esgotado com o assistente (confira se chegou no WhatsApp e tente de novo)";
+  }
   return texto.length > 48 ? `${texto.slice(0, 45)}…` : texto;
 }
 

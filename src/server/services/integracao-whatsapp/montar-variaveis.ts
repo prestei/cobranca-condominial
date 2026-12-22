@@ -48,13 +48,23 @@ export function montarVariaveisDisparo(params: {
   };
 }
 
+function textoVariavelDisparoMeta(vars: Record<string, string>, chave: string): string {
+  const direto = vars[chave]?.trim();
+  if (direto) return direto.slice(0, 1024);
+  if (chave === "nome_negociador") {
+    const legado = vars.nome_atendente?.trim();
+    if (legado) return legado.slice(0, 1024);
+  }
+  return "";
+}
+
 export function montarComponentsMeta(
   variaveisOrdem: string[],
   vars: Record<string, string>,
 ): Record<string, unknown>[] {
   const parameters = variaveisOrdem.map((chave) => ({
     type: "text",
-    text: (vars[chave] ?? "").slice(0, 1024),
+    text: textoVariavelDisparoMeta(vars, chave),
   }));
   if (parameters.length === 0) return [];
   return [{ type: "body", parameters }];

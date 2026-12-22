@@ -17,6 +17,10 @@ export const rotuloTipoRegistro: Record<string, string> = {
   legal_case_referral: "Encaminhamento jurídico",
   legal_document: "Documento jurídico",
   audit_log: "Histórico",
+  agreement_minuta_template: "Modelo de minuta",
+  whatsapp_disparo_config: "Disparo WhatsApp",
+  whatsapp_disparo_lote: "Disparo WhatsApp",
+  whatsapp_disparo_item: "Disparo WhatsApp",
 };
 
 const rotuloCampo: Record<string, string> = {
@@ -29,8 +33,8 @@ const rotuloCampo: Record<string, string> = {
   data_vencimento: "vencimento",
   origem: "origem",
   fonte_valores: "origem dos valores",
-  atendente_id: "atendente",
-  anterior_atendente_id: "atendente anterior",
+  atendente_id: "negociador",
+  anterior_atendente_id: "negociador anterior",
   motivo: "motivo",
   nome: "nome",
   email: "e-mail",

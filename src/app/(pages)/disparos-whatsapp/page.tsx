@@ -403,10 +403,13 @@ function agruparItensDisparoPorCondominio(itens: ItemDisparo[]): GrupoDisparoCon
     .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 }
 
-function rotuloStatusItemDisparoWhatsapp(status: string): string {
+function rotuloStatusItemDisparoWhatsapp(
+  status: string,
+  opcoes?: { enviandoPacote?: boolean },
+): string {
   switch (status) {
     case "pendente_revisao":
-      return "Aguardando envio";
+      return opcoes?.enviandoPacote ? "Enviando" : "Aguardando envio";
     case "enviado":
       return "Enviado";
     case "falha":
@@ -452,10 +455,11 @@ function variantBadgeStatusLoteDisparoWhatsapp(
 
 function variantBadgeStatusItemDisparoWhatsapp(
   status: string,
+  enviandoPacote?: boolean,
 ): "primary" | "secondary" | "neutral" | "success" | "error" {
   switch (status) {
     case "pendente_revisao":
-      return "secondary";
+      return enviandoPacote ? "primary" : "secondary";
     case "enviado":
       return "success";
     case "falha":
@@ -524,7 +528,7 @@ function normalizarMensagensConfigPainel(config: PainelDisparo["config"]): Recor
 }
 
 export default function DisparosWhatsappPage() {
-  const { toast } = useToast();
+  const { toast, dismiss } = useToast();
   const { user } = useAuth();
   const { pode } = usePermissao();
   const primeiroNomeColaborador = useMemo(
@@ -556,7 +560,10 @@ export default function DisparosWhatsappPage() {
     Record<string, Record<string, string>>
   >({});
 
-  const envioEmAndamento = painel?.lote?.status === "enviando";
+  const pacoteDisparoRodando =
+    painel?.lote?.status === "enviando" &&
+    (painel.lote.itens?.some((item) => item.incluido && item.status === "pendente_revisao") ?? false);
+  const bloqueioBotaoEnviar = acao === "enviar" || pacoteDisparoRodando;
   const itens = useMemo(
     () => painel?.lote?.itens.filter((item) => item.status === "pendente_revisao") ?? [],
     [painel?.lote?.itens],
@@ -701,32 +708,46 @@ export default function DisparosWhatsappPage() {
     return updates;
   }, [itens, rascunhosTelefone, rascunhosEmail, rascunhosResponsavelId]);
 
-  const carregar = useCallback(async () => {
-    setCarregando(true);
-    try {
-      const resDisparos = await fetch("/api/integracao-whatsapp/disparos", { credentials: "same-origin" });
-      const data = (await resDisparos.json()) as PainelDisparo & { error?: string };
-      if (!resDisparos.ok) {
-        throw new Error(data.error ?? "Não foi possível carregar os disparos.");
+  const carregar = useCallback(
+    async (opcoes?: { silencioso?: boolean }) => {
+      if (!opcoes?.silencioso) setCarregando(true);
+      try {
+        const resDisparos = await fetch("/api/integracao-whatsapp/disparos", {
+          credentials: "same-origin",
+        });
+        const data = (await resDisparos.json()) as PainelDisparo & { error?: string };
+        if (!resDisparos.ok) {
+          throw new Error(data.error ?? "Não foi possível carregar os disparos.");
+        }
+        setPainel(data);
+        setRascunhosTelefone({});
+        setRascunhosEmail({});
+        setRascunhosResponsavelId({});
+      } catch (error) {
+        toast({
+          variant: "error",
+          title: "Disparo de cobrança",
+          description: error instanceof Error ? error.message : "Falha ao carregar a tela.",
+        });
+      } finally {
+        if (!opcoes?.silencioso) setCarregando(false);
       }
-      setPainel(data);
-      setRascunhosTelefone({});
-      setRascunhosEmail({});
-      setRascunhosResponsavelId({});
-    } catch (error) {
-      toast({
-        variant: "error",
-        title: "Disparo de cobrança",
-        description: error instanceof Error ? error.message : "Falha ao carregar a tela.",
-      });
-    } finally {
-      setCarregando(false);
-    }
-  }, [toast]);
+    },
+    [toast],
+  );
 
   useEffect(() => {
     void carregar();
   }, [carregar]);
+
+  useEffect(() => {
+    if (painel?.lote?.status !== "enviando") return;
+    const intervalo = window.setInterval(() => {
+      void carregar({ silencioso: true });
+      setHistoricoVersao((atual) => atual + 1);
+    }, 3000);
+    return () => window.clearInterval(intervalo);
+  }, [painel?.lote?.status, painel?.lote?.id, carregar]);
 
   async function salvarConfig(form: ConfigDisparoWhatsappForm) {
     setAcao("config");
@@ -831,7 +852,7 @@ export default function DisparosWhatsappPage() {
   }
 
   async function alternarInclusaoTodos() {
-    if (!podeEditar || envioEmAndamento || itens.length === 0) return;
+    if (!podeEditar || pacoteDisparoRodando || itens.length === 0) return;
 
     if (selecionados > 0) {
       const updates = itens
@@ -1088,31 +1109,73 @@ export default function DisparosWhatsappPage() {
   async function enviarSelecionados() {
     setConfirmarEnvio(false);
     setAcao("enviar");
+    const toastId = toast({
+      variant: "info",
+      title: "Enviando mensagens",
+      description:
+        selecionados <= 25
+          ? `Processando ${selecionados} destino(s) pelo assistente. Isso pode levar alguns minutos.`
+          : `Processando o primeiro grupo de até ${primeiroPacote} destino(s). Isso pode levar alguns minutos.`,
+      loading: true,
+      duration: 0,
+    });
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 45_000);
     try {
       const response = await fetch("/api/integracao-whatsapp/disparos/aprovar", {
         method: "POST",
         credentials: "same-origin",
+        signal: controller.signal,
       });
-      const data = await response.json();
+      const data = (await response.json()) as {
+        error?: string;
+        iniciado?: boolean;
+        destinos?: number;
+        enviados?: number;
+        falhas?: number;
+        restantes?: number;
+      };
       if (!response.ok) throw new Error(data.error ?? "Falha no envio");
+      const destinos = Number(data.destinos ?? 0);
       const restantes = Number(data.restantes ?? 0);
-      toast({
-        variant: "success",
-        title: restantes > 0 ? "Envio iniciado" : "Envio concluído",
-        description:
-          restantes > 0
-            ? `${data.enviados ?? 0} mensagem(ns) no primeiro grupo. Atualize o painel após 5 minutos para o próximo grupo de até 25 (${restantes} ainda na fila).`
-            : `${data.enviados ?? 0} enviada(s), ${data.falhas ?? 0} falha(s).`,
-      });
-      await carregar();
+      const iniciado = data.iniciado === true;
+      dismiss(toastId);
+      if (iniciado) {
+        toast({
+          variant: "success",
+          title: "Envio iniciado",
+          description:
+            destinos > 25
+              ? `Primeiro grupo de até 25 em processamento (${restantes} ainda aguardam o próximo envio). Acompanhe em Histórico de envio.`
+              : `${destinos} destino(s) com o assistente. Acompanhe em Histórico de envio; a fila atualiza a cada poucos segundos.`,
+        });
+      } else {
+        toast({
+          variant: "success",
+          title: restantes > 0 ? "Envio iniciado" : "Envio concluído",
+          description:
+            restantes > 0
+              ? `${data.enviados ?? 0} mensagem(ns) no primeiro grupo. Atualize o painel após 5 minutos para o próximo grupo de até 25 (${restantes} ainda na fila).`
+              : `${data.enviados ?? 0} enviada(s), ${data.falhas ?? 0} falha(s).`,
+        });
+      }
+      await carregar({ silencioso: true });
       setHistoricoVersao((atual) => atual + 1);
     } catch (error) {
+      dismiss(toastId);
+      const abortado = error instanceof DOMException && error.name === "AbortError";
       toast({
         variant: "error",
         title: "Envio",
-        description: error instanceof Error ? error.message : "Não foi possível enviar.",
+        description: abortado
+          ? "A requisição demorou demais. Atualize o painel (ícone ao lado de Configuração) para ver se o envio foi registrado ou tente novamente."
+          : error instanceof Error
+            ? error.message
+            : "Não foi possível enviar.",
       });
+      await carregar({ silencioso: true });
     } finally {
+      window.clearTimeout(timeoutId);
       setAcao(null);
     }
   }
@@ -1229,7 +1292,7 @@ export default function DisparosWhatsappPage() {
                 variant="ghost"
                 size="sm"
                 onClick={() => void alternarInclusaoTodos()}
-                disabled={envioEmAndamento || acao === "incluir-massa"}
+                disabled={pacoteDisparoRodando || acao === "incluir-massa"}
               >
                 {selecionados > 0 ? (
                   <>
@@ -1258,10 +1321,15 @@ export default function DisparosWhatsappPage() {
             <Button
               type="button"
               onClick={() => setConfirmarEnvio(true)}
-              disabled={selecionados === 0 || acao === "enviar" || envioEmAndamento}
+              disabled={selecionados === 0 || bloqueioBotaoEnviar}
+              aria-busy={acao === "enviar"}
             >
-              <Send className="size-4" />
-              Enviar selecionados
+              {acao === "enviar" ? (
+                <Loader2 className="size-4 animate-spin" aria-hidden />
+              ) : (
+                <Send className="size-4" aria-hidden />
+              )}
+              {acao === "enviar" ? "Enviando…" : "Enviar selecionados"}
             </Button>
           ) : null}
         </div>
@@ -1414,7 +1482,7 @@ export default function DisparosWhatsappPage() {
                                     <Switch
                                       id={`incluir-disparo-${item.id}`}
                                       checked={item.incluido}
-                                      disabled={!podeEditar || envioEmAndamento}
+                                      disabled={!podeEditar || acao === "enviar"}
                                       onChange={(event) => {
                                         const incluir = event.target.checked;
                                         if (incluir && digitosTelefoneEfetivos(item).length < 10) {
@@ -1477,7 +1545,7 @@ export default function DisparosWhatsappPage() {
                                   <SeletorInquilinoDisparo
                                     inquilinos={inquilinos}
                                     valor={responsavelIdAtual}
-                                    disabled={!podeEditar || envioEmAndamento}
+                                    disabled={!podeEditar || acao === "enviar"}
                                     ariaLabel={`Proprietário da unidade ${unidade}`}
                                     onChange={(responsavelId) => {
                                       selecionarInquilinoDisparo(item, responsavelId);
@@ -1498,7 +1566,7 @@ export default function DisparosWhatsappPage() {
                                     valor={telefoneExibido(item)}
                                     placeholder="(00) 00000-0000"
                                     ariaLabel={`WhatsApp da unidade ${unidade}`}
-                                    disabled={!podeEditar || envioEmAndamento}
+                                    disabled={!podeEditar || acao === "enviar"}
                                     ativa={celulaAtiva === `${item.id}:telefone`}
                                     comRascunho={item.id in rascunhosTelefone}
                                     type="tel"
@@ -1519,7 +1587,7 @@ export default function DisparosWhatsappPage() {
                                     valor={emailExibido(item)}
                                     placeholder="nome@email.com"
                                     ariaLabel={`E-mail da unidade ${unidade}`}
-                                    disabled={!podeEditar || envioEmAndamento}
+                                    disabled={!podeEditar || acao === "enviar"}
                                     ativa={celulaAtiva === `${item.id}:email`}
                                     comRascunho={item.id in rascunhosEmail}
                                     type="email"
@@ -1538,8 +1606,16 @@ export default function DisparosWhatsappPage() {
                                 <TableCell>{item.diasAtraso}d</TableCell>
                                 <TableCell>{item.referenciaDebito || "—"}</TableCell>
                                 <TableCell>
-                                  <Badge variant={variantBadgeStatusItemDisparoWhatsapp(item.status)}>
-                                    {rotuloStatusItemDisparoWhatsapp(item.status)}
+                                  <Badge
+                                    variant={variantBadgeStatusItemDisparoWhatsapp(
+                                      item.status,
+                                      painel?.lote?.status === "enviando" && item.incluido,
+                                    )}
+                                  >
+                                    {rotuloStatusItemDisparoWhatsapp(item.status, {
+                                      enviandoPacote:
+                                        painel?.lote?.status === "enviando" && item.incluido,
+                                    })}
                                   </Badge>
                                 </TableCell>
                                 <TableCell align="center">
@@ -1664,7 +1740,7 @@ export default function DisparosWhatsappPage() {
               </button>
               <button
                 type="button"
-                disabled={salvandoAlteracoes || envioEmAndamento}
+                disabled={salvandoAlteracoes || acao === "enviar"}
                 className={fabFlutuantePrimarioClassName}
                 onClick={() => void salvarAlteracoesPendentes()}
               >

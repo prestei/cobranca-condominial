@@ -7,7 +7,7 @@ export function iconeCargoListagem(nome: string): LucideIcon {
   const chave = nome.trim().toLocaleLowerCase("pt-BR");
   if (chave === "administrador") return Settings;
   if (chave === "advogado") return UserRound;
-  if (chave === "atendente") return Lock;
+  if (chave === "negociador" || chave === "atendente") return Lock;
   return Shield;
 }
 

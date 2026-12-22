@@ -227,7 +227,7 @@ const ICONE_VARIAVEL_DISPARO: Record<string, LucideIcon> = {
   descricao_debito: FileText,
   mes_ano_vencimento: Calendar,
   tipo_lancamento: Tag,
-  nome_atendente: Briefcase,
+  nome_negociador: Briefcase,
   tipo_lancamento_opcao: ListChecks,
 };
 

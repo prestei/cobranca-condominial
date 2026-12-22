@@ -35,8 +35,8 @@ const ROLES = [
   },
   {
     id: 2,
-    nome: "Atendente",
-    descricao: "Registra atendimentos e acompanha os próprios retornos.",
+    nome: "Negociador",
+    descricao: "Negocia cobranças na carteira e acompanha retornos.",
     permissao_json: PERMISSAO_JSON_ATENDENTE,
     ativo: true,
   },

@@ -501,7 +501,7 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
   async function confirmarAtribuicaoManual(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (selecionadas.size === 0 || !codigoReAtribuir) {
-      toast({ variant: "error", title: "Selecione unidades e o RE do atendente." });
+      toast({ variant: "error", title: "Selecione unidades e o RE do negociador." });
       return;
     }
     setSalvandoAtribuir(true);
@@ -1259,7 +1259,7 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
               <SheetClose />
             </SheetHeader>
             <SheetBody>
-              <FormField label="RE do atendente" htmlFor="fila-atribuir-re" required>
+              <FormField label="RE do negociador" htmlFor="fila-atribuir-re" required>
                 <Select
                   id="fila-atribuir-re"
                   value={codigoReAtribuir}
@@ -1267,7 +1267,7 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
                   onChange={(event) => setCodigoReAtribuir(event.target.value)}
                 >
                   <option value="">
-                    {carregandoAtendentes ? "Carregando atendentes…" : "Selecione"}
+                    {carregandoAtendentes ? "Carregando negociadores…" : "Selecione"}
                   </option>
                   {atendentes.map((item) => (
                     <option key={item.id} value={item.codigoRe}>

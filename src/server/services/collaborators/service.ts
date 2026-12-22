@@ -131,7 +131,10 @@ export function migrarCodigosReUsuarios<T extends UsuarioMigracaoRe>(usuarios: T
 }
 
 export function cargoAtendenteId(cadastros: Pick<Cadastros, "cargos">) {
-  return cadastros.cargos.find((item) => item.nome === "Atendente")?.id ?? null;
+  return (
+    cadastros.cargos.find((item) => item.nome === "Negociador" || item.nome === "Atendente")?.id ??
+    null
+  );
 }
 
 export function usuarioEhAtendente(usuario: Usuario, cadastros: Pick<Cadastros, "cargos">) {

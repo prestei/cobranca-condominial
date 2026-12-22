@@ -14,7 +14,7 @@ export type ListagemRecorteTabItem = {
   inactiveHoverClassName: string;
 };
 
-/** Por condomínio / Por atendente / Geral — cores fixas em todas as listagens. */
+/** Por condomínio / Por negociador / Geral — cores fixas em todas as listagens. */
 export const listagemRecorteVisaoIconBadgeClassName = "bg-primary-fixed/50 text-primary-container";
 export const listagemRecorteVisaoAbaAtivaBorderClassName = "border-brass";
 export const listagemRecorteVisaoAbaInativaHoverClassName =

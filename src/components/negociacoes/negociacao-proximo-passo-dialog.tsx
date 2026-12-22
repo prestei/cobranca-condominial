@@ -265,7 +265,7 @@ export function NegociacaoProximoPassoDialog({
             <ResumoLinha rotulo="Unidade" valor={resumo?.unidadeIdentificacao ?? "—"} />
             <ResumoLinha rotulo="Condomínio" valor={resumo?.condominioNome ?? "—"} />
             <ResumoLinha rotulo="Valor negociado" valor={resumo ? formatarMoeda(resumo.valorNegociado) : "—"} />
-            <ResumoLinha rotulo="Atendente (RE)" valor={resumo?.atendenteRe ?? "—"} />
+            <ResumoLinha rotulo="Negociador (RE)" valor={resumo?.atendenteRe ?? "—"} />
             <ResumoLinha rotulo="Ação" valor={resumo?.acaoRotulo ?? "—"} />
             <ResumoLinha rotulo="Destino" valor={resumo?.destino ?? "—"} destaque />
           </div>

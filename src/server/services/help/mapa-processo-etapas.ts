@@ -102,7 +102,7 @@ export const ETAPAS_FLUXO_PRINCIPAL: readonly EtapaFluxoPrincipal[] = [
     titulo: "Fila e palitagem",
     resumo: "Cada contato é um registro",
     detalhe:
-      "Atendente registra tentativa na carteira vigente. WhatsApp, telefone e e-mail; resposta, motivo e próximo retorno. Um ticket por tentativa — sem apagar histórico.",
+      "Negociador registra tentativa na carteira vigente. WhatsApp, telefone e e-mail; resposta, motivo e próximo retorno. Um ticket por tentativa — sem apagar histórico.",
     icone: "clipboard",
     href: "/atendimentos",
     modulo: "atendimentos",
@@ -143,7 +143,7 @@ export const RAMIFICACOES_DURANTE_COBRANCA: readonly RamificacaoProcesso[] = [
   {
     id: "juridico",
     titulo: "Jurídico",
-    resumo: "Atendente solicita; administrador aprova o envio ao advogado",
+    resumo: "Negociador solicita; administrador aprova o envio ao advogado",
     icone: "scale",
     href: "/juridico",
     modulo: "juridico",

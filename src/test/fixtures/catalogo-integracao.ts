@@ -72,7 +72,7 @@ export const cargosIntegracao: Cargo[] = [
   },
   {
     id: 2,
-    nome: "Atendente",
+    nome: "Negociador",
     descricao: "Registra atendimentos e acompanha os próprios retornos.",
     permissaoJson: PERMISSAO_JSON_ATENDENTE,
   },

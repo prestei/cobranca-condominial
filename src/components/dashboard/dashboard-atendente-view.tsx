@@ -41,7 +41,7 @@ function saudacaoHorario() {
 
 function primeiroNome(nome: string) {
   const parte = nome.trim().split(/\s+/)[0];
-  return parte || "Atendente";
+  return parte || "Negociador";
 }
 
 export function DashboardAtendenteView({ dados, nomeUsuario }: Props) {

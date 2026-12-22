@@ -1,6 +1,38 @@
 import "server-only";
 
 const DEFAULT_TIMEOUT_MS = 60_000;
+/**
+ * O assistente envia em sequência (sem pausa fixa), limitando 25/min na janela móvel.
+ * O POST /messages só responde quando termina o pacote.
+ */
+const MARGEM_CHAMADA_META_ASSISTENTE_MS = 15_000;
+const MARGEM_TIMEOUT_ENVIO_ASSISTENTE_MS = 20_000;
+const TIMEOUT_MINIMO_ENVIO_MENSAGENS_MS = 40_000;
+const TIMEOUT_MAXIMO_ENVIO_MENSAGENS_MS = 360_000;
+
+export function timeoutEnvioMensagensAssistenteMs(quantidadeItens: number): number {
+  const n = Math.max(1, quantidadeItens);
+  const estimado = MARGEM_TIMEOUT_ENVIO_ASSISTENTE_MS + n * MARGEM_CHAMADA_META_ASSISTENTE_MS;
+  return Math.min(
+    TIMEOUT_MAXIMO_ENVIO_MENSAGENS_MS,
+    Math.max(TIMEOUT_MINIMO_ENVIO_MENSAGENS_MS, estimado),
+  );
+}
+
+/** Código gravado no histórico quando a chamada ao assistente expira ou é abortada. */
+export const CODIGO_ERRO_ASSISTENTE_TIMEOUT = "assistente_timeout";
+
+export function normalizarErroChamadaAssistenteWhatsapp(error: unknown): string {
+  if (error instanceof Error) {
+    if (error.name === "AbortError" || /operation was aborted/i.test(error.message)) {
+      return CODIGO_ERRO_ASSISTENTE_TIMEOUT;
+    }
+    const msg = error.message.trim();
+    if (msg === "integracao_whatsapp_nao_configurada") return msg;
+    return msg || "send_failed";
+  }
+  return "send_failed";
+}
 
 /** Prefixo da API genérica M2M no assistente (qualquer app cliente). */
 export const ASSISTENTE_WHATSAPP_API_V1 = "/api/integrations/v1/whatsapp";
@@ -40,7 +72,11 @@ export function integracaoWhatsappAssistenteConfigurada(): boolean {
 /** @deprecated Use integracaoWhatsappAssistenteConfigurada — alias para o módulo de disparos. */
 export const integracaoWhatsappConfigurada = integracaoWhatsappAssistenteConfigurada;
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function request<T>(
+  path: string,
+  init?: RequestInit,
+  opcoes?: { timeoutMs?: number },
+): Promise<T> {
   const url = `${baseUrl()}${path.startsWith("/") ? path : `/${path}`}`;
   const secret = integrationSecret();
   if (!url || !secret) {
@@ -48,7 +84,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), DEFAULT_TIMEOUT_MS);
+  const timeoutMs = opcoes?.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetch(url, {
       ...init,
@@ -225,11 +262,15 @@ export async function enviarMensagensIntegracaoWhatsapp(
   }>,
   options?: { connectionId?: string },
 ) {
-  return request<{ results: WhatsappAssistantSendResult[] }>(`${ASSISTENTE_WHATSAPP_API_V1}/messages`, {
-    method: "POST",
-    body: JSON.stringify({
-      items,
-      ...(options?.connectionId?.trim() ? { connection_id: options.connectionId.trim() } : {}),
-    }),
-  });
+  return request<{ results: WhatsappAssistantSendResult[] }>(
+    `${ASSISTENTE_WHATSAPP_API_V1}/messages`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        items,
+        ...(options?.connectionId?.trim() ? { connection_id: options.connectionId.trim() } : {}),
+      }),
+    },
+    { timeoutMs: timeoutEnvioMensagensAssistenteMs(items.length) },
+  );
 }

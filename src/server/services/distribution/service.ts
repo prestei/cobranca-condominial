@@ -170,7 +170,7 @@ export async function contarUnidadesAguardandoAtribuicao(userId: number): Promis
 function listarAtendentesAtivosComRe(): AtendenteComRe[] {
   const atendentes = listarAtendentesComRe(cadastrosAtual());
   if (atendentes.length === 0) {
-    throw new DistribuicaoServiceError("Não há atendentes com RE cadastrado.", 400);
+    throw new DistribuicaoServiceError("Não há negociadores com RE cadastrado.", 400);
   }
   return atendentes;
 }
@@ -557,13 +557,13 @@ function normalizarRe(codigoRe: string) {
 function resolverAtendentePorRe(codigoRe: string) {
   const alvo = normalizarRe(codigoRe);
   if (!alvo) {
-    throw new DistribuicaoServiceError("Informe o RE do atendente.", 400);
+    throw new DistribuicaoServiceError("Informe o RE do negociador.", 400);
   }
   const usuario = cadastrosAtual().usuarios.find(
     (item) => codigoReDoUsuario(item)?.toUpperCase() === alvo,
   );
   if (!usuario || !usuarioEhAtendente(usuario, cadastrosAtual())) {
-    throw new DistribuicaoServiceError("RE não encontrado ou colaborador não é atendente.", 404);
+    throw new DistribuicaoServiceError("RE não encontrado ou colaborador não é negociador.", 404);
   }
   return usuario;
 }

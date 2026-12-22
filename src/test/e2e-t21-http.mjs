@@ -111,7 +111,9 @@ async function main() {
   let novoRe;
   {
     const cargoList = await api(admin.cookie, "/api/cargos");
-    const atendenteCargo = cargoList.json?.cargos?.find((c) => c.nome === "Atendente");
+    const atendenteCargo = cargoList.json?.cargos?.find(
+      (c) => c.nome === "Negociador" || c.nome === "Atendente",
+    );
     const created = await api(admin.cookie, "/api/usuarios", {
       method: "POST",
       body: JSON.stringify({

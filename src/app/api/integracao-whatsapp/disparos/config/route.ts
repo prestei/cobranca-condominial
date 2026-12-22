@@ -1,4 +1,5 @@
 import { isErrorResponse, requirePermissao, requireSession } from "@/lib/api/require-auth";
+import { requestMeta } from "@/lib/atendimentos/service";
 import {
   atualizarConfigDisparoWhatsapp,
   IntegracaoWhatsappServiceError,
@@ -29,7 +30,10 @@ export async function PATCH(request: Request) {
   }
 
   try {
-    const config = await atualizarConfigDisparoWhatsapp(body);
+    const config = await atualizarConfigDisparoWhatsapp(body, {
+      usuarioId: session.userId,
+      meta: requestMeta(request),
+    });
     return Response.json({ config });
   } catch (error) {
     if (error instanceof IntegracaoWhatsappServiceError) {

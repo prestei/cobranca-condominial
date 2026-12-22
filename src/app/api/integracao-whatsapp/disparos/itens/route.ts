@@ -1,4 +1,5 @@
 import { isErrorResponse, requirePermissao, requireSession } from "@/lib/api/require-auth";
+import { requestMeta } from "@/lib/atendimentos/service";
 import {
   IntegracaoWhatsappServiceError,
   atualizarItensDisparoWhatsapp,
@@ -30,7 +31,10 @@ export async function PATCH(request: Request) {
   }
 
   try {
-    const painel = await atualizarItensDisparoWhatsapp(body.itens, session.userId);
+    const painel = await atualizarItensDisparoWhatsapp(body.itens, {
+      usuarioId: session.userId,
+      meta: requestMeta(request),
+    });
     return Response.json(painel);
   } catch (error) {
     if (error instanceof IntegracaoWhatsappServiceError) {

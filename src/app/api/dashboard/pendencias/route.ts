@@ -40,7 +40,7 @@ export async function GET(request: Request) {
   const cadastrosEscopo = await loadCadastrosForScope();
   const perfil = resolverPerfilOperacional(permissoesDoUsuarioId(session.userId, cadastrosEscopo));
   if (perfil !== "atendente") {
-    return Response.json({ error: "Central de pendências disponível apenas para atendentes." }, { status: 403 });
+    return Response.json({ error: "Central de pendências disponível apenas para negociadores." }, { status: 403 });
   }
 
   const { searchParams } = new URL(request.url);

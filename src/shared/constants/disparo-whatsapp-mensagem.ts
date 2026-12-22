@@ -149,10 +149,19 @@ export const CATALOGO_PROCESSOS_DISPARO_WHATSAPP: DefinicaoProcessoDisparoWhatsa
   },
 ];
 
+/** Chave legada (configs salvas antes da renomeação). */
+export const CHAVE_LEGADA_VARIAVEL_NOME_ATENDENTE_DISPARO = "nome_atendente";
+
+export function normalizarChaveVariavelDisparoWhatsapp(chave: string): string {
+  const id = chave.trim();
+  if (id === CHAVE_LEGADA_VARIAVEL_NOME_ATENDENTE_DISPARO) return "nome_negociador";
+  return id;
+}
+
 /** Ordem dos parâmetros do template Meta no disparo de cobrança. */
 export const ORDEM_VARIAVEIS_DISPARO_WHATSAPP = [
   "saudacao",
-  "nome_atendente",
+  "nome_negociador",
   "nome",
   "condominio",
   "unidade",
@@ -165,7 +174,7 @@ export const ORDEM_VARIAVEIS_DISPARO_WHATSAPP = [
 
 const ROTULOS_VARIAVEL_DISPARO: Record<(typeof ORDEM_VARIAVEIS_DISPARO_WHATSAPP)[number], string> = {
   saudacao: "Saudação (horário)",
-  nome_atendente: "Nome do colaborador (quem envia)",
+  nome_negociador: "Nome do negociador (quem envia)",
   nome: "Nome do condômino",
   condominio: "Condomínio",
   unidade: "Unidade",
@@ -182,7 +191,7 @@ export const TOKEN_EDITOR_VARIAVEL_DISPARO_WHATSAPP: Record<
   string
 > = {
   saudacao: "[SAUDAÇÃO]",
-  nome_atendente: "[NOME DO COLABORADOR]",
+  nome_negociador: "[NOME DO COLABORADOR]",
   nome: "[NOME DO CONDOMÍNO]",
   condominio: "[NOME DO CONDOMÍNIO]",
   unidade: "[UNIDADE]",
@@ -206,7 +215,7 @@ function substituirMarcadoresCorpoMetaBruto(
     const marcador = TOKEN_EDITOR_VARIAVEL_DISPARO_WHATSAPP[chave];
     const meta = `{{${indice + 1}}}`;
     if (marcador) substituicoes.push({ de: marcador, para: meta });
-    if (chave === "nome_atendente") substituicoes.push({ de: "[NOME]", para: meta });
+    if (chave === "nome_negociador") substituicoes.push({ de: "[NOME]", para: meta });
     if (chave === "unidade") substituicoes.push({ de: "[XXX]", para: meta });
   }
   substituicoes.sort((a, b) => b.de.length - a.de.length);
@@ -360,7 +369,7 @@ export function saudacaoHorarioDisparoWhatsapp(agora = new Date()): string {
 const EXEMPLO_VARIAVEIS_PREVIEW_DISPARO: Record<(typeof ORDEM_VARIAVEIS_DISPARO_WHATSAPP)[number], string> =
   {
     saudacao: "bom dia",
-    nome_atendente: "Ana",
+    nome_negociador: "Ana",
     nome: "Maria",
     condominio: "Residencial Horizonte",
     unidade: "101",
@@ -422,13 +431,16 @@ export function textoMensagemDisparoWhatsappComVariaveis(
   opcoes?: { agora?: Date; nomeColaborador?: string },
 ): string {
   const agora = opcoes?.agora ?? new Date();
-  const nomeAtendente =
-    opcoes?.nomeColaborador?.trim() || variaveis.nome_atendente?.trim() || "";
+  const nomeNegociador =
+    opcoes?.nomeColaborador?.trim() ||
+    variaveis.nome_negociador?.trim() ||
+    variaveis.nome_atendente?.trim() ||
+    "";
   const saudacao = variaveis.saudacao?.trim() || saudacaoHorarioDisparoWhatsapp(agora);
   const vars: Record<string, string> = {
     ...variaveis,
     saudacao,
-    nome_atendente: nomeAtendente,
+    nome_negociador: nomeNegociador,
   };
 
   let resultado = texto
@@ -442,8 +454,8 @@ export function textoMensagemDisparoWhatsappComVariaveis(
     const valor = (vars[chave] ?? "").trim();
     if (marcador) resultado = resultado.split(marcador).join(valor);
   }
-  if (nomeAtendente) {
-    resultado = resultado.replace(REGEX_MARCADOR_LEGADO_NOME_COLABORADOR, nomeAtendente);
+  if (nomeNegociador) {
+    resultado = resultado.replace(REGEX_MARCADOR_LEGADO_NOME_COLABORADOR, nomeNegociador);
   }
   resultado = resultado.replace(/bom dia\/boa tarde/gi, saudacao);
   const unidade = vars.unidade?.trim();
@@ -464,14 +476,14 @@ export function textoPreviewMensagemDisparoWhatsapp(
 ): string {
   const agora = opcoes?.agora ?? new Date();
   let resultado = texto;
-  let valorColaboradorPreview = EXEMPLO_VARIAVEIS_PREVIEW_DISPARO.nome_atendente;
+  let valorColaboradorPreview = EXEMPLO_VARIAVEIS_PREVIEW_DISPARO.nome_negociador;
   if (opcoes?.nomeColaborador?.trim()) valorColaboradorPreview = opcoes.nomeColaborador.trim();
 
   for (const chave of ORDEM_VARIAVEIS_DISPARO_WHATSAPP) {
     const marcador = TOKEN_EDITOR_VARIAVEL_DISPARO_WHATSAPP[chave];
     let valor = EXEMPLO_VARIAVEIS_PREVIEW_DISPARO[chave];
     if (chave === "saudacao") valor = saudacaoHorarioDisparoWhatsapp(agora);
-    if (chave === "nome_atendente") valor = valorColaboradorPreview;
+    if (chave === "nome_negociador") valor = valorColaboradorPreview;
     if (marcador) resultado = resultado.split(marcador).join(valor);
   }
   resultado = resultado.replace(REGEX_MARCADOR_LEGADO_NOME_COLABORADOR, valorColaboradorPreview);

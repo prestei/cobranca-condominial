@@ -146,7 +146,7 @@ export function DistribuicaoPanel() {
       return;
     }
     if (!codigoRe) {
-      toast({ variant: "error", title: "Selecione o RE do atendente." });
+      toast({ variant: "error", title: "Selecione o RE do negociador." });
       return;
     }
 
@@ -299,7 +299,7 @@ export function DistribuicaoPanel() {
           </Button>
         </div>
         <p className="text-body-sm text-on-surface-variant">
-          Selecione unidades da fila ativa e atribua a um atendente pelo RE. Redistribuições preservam o histórico;
+          Selecione unidades da fila ativa e atribua a um negociador pelo RE. Redistribuições preservam o histórico;
           atendimentos anteriores continuam com o autor original.
         </p>
 
@@ -435,14 +435,14 @@ export function DistribuicaoPanel() {
                 <SheetHeaderText>
                   <SheetTitle id="distribuir-sheet-title">Atribuir cobranças</SheetTitle>
                   <SheetDescription>
-                    {selecionadas.size} unidade(s) selecionada(s). Informe o RE do atendente.
+                    {selecionadas.size} unidade(s) selecionada(s). Informe o RE do negociador.
                   </SheetDescription>
                 </SheetHeaderText>
               </SheetHeaderLead>
               <SheetClose />
             </SheetHeader>
             <SheetBody>
-              <FormField label="RE do atendente" htmlFor="distribuir-re" required>
+              <FormField label="RE do negociador" htmlFor="distribuir-re" required>
                 <Select id="distribuir-re" value={codigoRe} onChange={(event) => setCodigoRe(event.target.value)}>
                   <option value="">Selecione</option>
                   {atendentes.map((item) => (

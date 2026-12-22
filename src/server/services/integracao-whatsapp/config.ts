@@ -9,6 +9,7 @@ import {
   ORDEM_VARIAVEIS_DISPARO_WHATSAPP,
   PROCESSO_DISPARO_COBRANCA_PRAZO,
   PROCESSO_DISPARO_USADO_NA_FILA,
+  normalizarChaveVariavelDisparoWhatsapp,
   type MensagemStatusDisparoWhatsapp,
 } from "@/shared/constants/disparo-whatsapp-mensagem";
 
@@ -213,7 +214,7 @@ function normalizarVariaveisOrdem(ordem: string[]): string[] {
   const vistos = new Set<string>();
   const resultado: string[] = [];
   for (const chave of ordem) {
-    const id = chave.trim();
+    const id = normalizarChaveVariavelDisparoWhatsapp(chave);
     if (!id || vistos.has(id) || !padraoSet.has(id)) continue;
     vistos.add(id);
     resultado.push(id);

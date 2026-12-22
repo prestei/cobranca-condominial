@@ -126,7 +126,7 @@ export function agruparFilaPorAtendente(itens: FilaCobrancaItem[], cadastros: Ca
           ? "Sem responsável"
           : [amostra?.nomeAtendente?.trim(), amostra?.codigoRe?.trim() || null]
               .filter(Boolean)
-              .join(" · ") || `Atendente #${atendenteId}`;
+              .join(" · ") || `Negociador #${atendenteId}`;
       return {
         id: atendenteId,
         nome,
@@ -283,7 +283,7 @@ function TabelaDesktop({
 
   return (
     <Table
-      aria-label={modo === "condominio" ? "Fila do condomínio" : "Fila do atendente"}
+      aria-label={modo === "condominio" ? "Fila do condomínio" : "Fila do negociador"}
       showExport={false}
       fitContainer
       containerClassName={embutida ? listGroupEmbeddedTableContainerClassName : undefined}
@@ -454,7 +454,7 @@ function TabelaMobile({
   const mostraContato = !visaoGeral && Boolean(onIniciarCanal);
 
   return (
-    <TableMobileList aria-label={modo === "condominio" ? "Fila do condomínio" : "Fila do atendente"}>
+    <TableMobileList aria-label={modo === "condominio" ? "Fila do condomínio" : "Fila do negociador"}>
       {itens.map((item, index) => {
         const expandido = expandidas.has(item.unidadeId);
         const acoes = acoesLinha(item);
@@ -850,7 +850,7 @@ export function FilaPorGruposLista({
   return (
     <div
       className="flex min-w-0 w-full max-w-full flex-col gap-lg"
-      aria-label={modo === "condominio" ? "Fila por condomínio" : "Fila por atendente"}
+      aria-label={modo === "condominio" ? "Fila por condomínio" : "Fila por negociador"}
     >
       {visiveis.map((grupo) => (
         <PainelGrupo
@@ -884,8 +884,8 @@ export function FilaPorGruposLista({
                 ? "condomínio"
                 : "condomínios"
               : pagina.total === 1
-                ? "atendente"
-                : "atendentes"
+                ? "negociador"
+                : "negociadores"
           }
           summaryMode="total"
         />

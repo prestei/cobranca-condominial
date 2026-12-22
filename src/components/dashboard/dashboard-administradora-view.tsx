@@ -331,7 +331,7 @@ export function DashboardAdministradoraView({
           </PainelGrafico>
           <PainelGrafico
             icone={Trophy}
-            titulo="Ranking de atendentes"
+            titulo="Ranking de negociadores"
             descricao={`No período: ${rotuloPeriodo(periodo).toLowerCase()}.`}
             acao={
               <Button
@@ -385,14 +385,14 @@ export function DashboardAdministradoraView({
           </PainelGrafico>
         </div>
 
-        <PainelGrafico icone={Users} titulo="Detalhamento por atendente">
+        <PainelGrafico icone={Users} titulo="Detalhamento por negociador">
           {dados.operacao.colaboradores.length === 0 ? (
             vazioGrafico
           ) : (
-            <Table aria-label="Detalhamento por atendente" showExport={false} fitContainer containerClassName="border-0 shadow-none">
+            <Table aria-label="Detalhamento por negociador" showExport={false} fitContainer containerClassName="border-0 shadow-none">
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
-                  <TableHead>Atendente</TableHead>
+                  <TableHead>Negociador</TableHead>
                   <TableHead align="right">Atendimentos</TableHead>
                   <TableHead align="right">Responderam</TableHead>
                   <TableHead align="right">Taxa de resposta</TableHead>

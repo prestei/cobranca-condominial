@@ -105,7 +105,9 @@ describe("T21 — cadastro administradora + RE único", () => {
     });
     assert.equal(unidade.condominioId, condo.id);
 
-    const cargoAtendente = getCadastros().cargos.find((item) => item.nome === "Atendente");
+    const cargoAtendente = getCadastros().cargos.find(
+      (item) => item.nome === "Negociador" || item.nome === "Atendente",
+    );
     assert.ok(cargoAtendente);
 
     const antes = getCadastros().usuarios.filter((u) => u.codigoRe).map((u) => u.codigoRe);

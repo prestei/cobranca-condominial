@@ -211,7 +211,7 @@ function AtendimentosPage() {
             <PageHeader
               icon={ClipboardList}
               title="Atendimentos"
-              description="Fila de cobrança da carteira: retornos, distribuição por RE e visão por condomínio ou atendente."
+              description="Fila de cobrança da carteira: retornos, distribuição por RE e visão por condomínio ou negociador."
               className="bg-surface-card max-md:py-sm max-md:[&_h1]:leading-tight max-md:[&_p]:leading-snug"
               actions={
                 <Button size="md" onClick={() => setDistribuicaoSheetOpen(true)}>
