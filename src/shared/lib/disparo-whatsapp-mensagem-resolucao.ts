@@ -68,6 +68,18 @@ export function connectionIdParaCondominioDisparo(
   return undefined;
 }
 
+/** Chave em `mensagensPorConexao` usada no envio do condomínio (igual ao agrupamento do servidor). */
+export function chaveConexaoDisparoParaCondominio(
+  config: ConfigMensagensDisparo,
+  condominioId: number | null | undefined,
+): string {
+  if (condominioId == null) return CHAVE_CONEXAO_PADRAO_DISPARO_WHATSAPP;
+  const connectionId = connectionIdParaCondominioDisparo(config, condominioId);
+  const id = connectionId?.trim();
+  if (!id || id === "legacy") return CHAVE_CONEXAO_PADRAO_DISPARO_WHATSAPP;
+  return id;
+}
+
 export function connectionIdQueryTemplatesApi(chaveConexao: string): string {
   if (!chaveConexao || chaveConexao === CHAVE_CONEXAO_PADRAO_DISPARO_WHATSAPP) return "";
   return chaveConexao;

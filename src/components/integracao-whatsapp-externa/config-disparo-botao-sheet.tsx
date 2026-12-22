@@ -73,16 +73,14 @@ import {
   mensagemModeloExibicaoDisparo,
   mensagemStatusDisparoDeStatusMeta,
   nomeTemplateDisparoCobrancaPrazo,
+  ordemVariaveisParaCorpoMetaAprovado,
   prepararCorpoMetaDisparo,
   PROCESSO_DISPARO_COBRANCA_PRAZO,
   rotuloTemplateMetaWhatsappNaLista,
   VARIAVEIS_INSERCAO_TEMPLATE_DISPARO_WHATSAPP,
   type MensagemStatusDisparoWhatsapp,
 } from "@/shared/constants/disparo-whatsapp-mensagem";
-import {
-  mensagemDisparoTemParagrafoLancamentoObsoleto,
-  textoExibicaoMensagemDisparoProcesso,
-} from "@/shared/lib/disparo-whatsapp-mensagem-resolucao";
+import { textoExibicaoMensagemDisparoProcesso } from "@/shared/lib/disparo-whatsapp-mensagem-resolucao";
 
 export type MensagemDisparoSalva = {
   mensagem: string;
@@ -332,6 +330,7 @@ export function ConfigDisparoWhatsappBotaoSheet({
   const [menuVariavelAberto, setMenuVariavelAberto] = useState(false);
   const menuVariavelRef = useRef<HTMLDivElement>(null);
   const usuarioEditouMensagemRef = useRef(false);
+  const usuarioSelecionouTemplateRef = useRef(false);
   const [condominiosAtivos, setCondominiosAtivos] = useState<number[]>([]);
   const [conexoesPorCondominio, setConexoesPorCondominio] = useState<Record<string, string>>({});
   const [templatesMeta, setTemplatesMeta] = useState<TemplateMetaDisparo[]>([]);
@@ -385,6 +384,7 @@ export function ConfigDisparoWhatsappBotaoSheet({
     if (abrindoConfig) {
       setAba("mensagens");
       usuarioEditouMensagemRef.current = false;
+      usuarioSelecionouTemplateRef.current = false;
       setTemplateSelecionado(mapaMensagensConexao(config, chaveConexaoDisparoWhatsapp(conexaoEdicaoMensagem))[
         processoId
       ]?.templateName?.trim() ?? "");
@@ -439,6 +439,7 @@ export function ConfigDisparoWhatsappBotaoSheet({
     if (chaveConexaoEdicaoAnterior.current === chaveConexaoAtual) return;
     chaveConexaoEdicaoAnterior.current = chaveConexaoAtual;
     usuarioEditouMensagemRef.current = false;
+    usuarioSelecionouTemplateRef.current = false;
     const salvo = mapaSalvo[processoId];
     setTemplateSelecionado(salvo?.templateName?.trim() ?? "");
     setRascunhoMensagem(textoExibicaoProcesso(processoId, mapaSalvo));
@@ -450,7 +451,7 @@ export function ConfigDisparoWhatsappBotaoSheet({
     setCarregandoTemplatesMeta(true);
     setErroTemplatesMeta(null);
     const connectionQuery = connectionIdApiTemplates(chaveConexaoAtual);
-    const params = new URLSearchParams({ sync: "1" });
+    const params = new URLSearchParams({ sync: "0" });
     if (connectionQuery) params.set("connectionId", connectionQuery);
     void fetch(`/api/integracao-whatsapp/templates?${params.toString()}`, { credentials: "same-origin" })
       .then(async (response) => {
@@ -474,22 +475,13 @@ export function ConfigDisparoWhatsappBotaoSheet({
           (data.templates ?? []).filter((item) => item.name?.trim() && item.body?.trim()),
         );
         setTemplatesMeta(lista);
-        const salvoNome = mapaSalvo[processoId]?.templateName?.trim() ?? "";
-        if (!usuarioEditouMensagemRef.current) {
+        if (!usuarioSelecionouTemplateRef.current && !usuarioEditouMensagemRef.current) {
+          const salvoNome = mapaSalvo[processoId]?.templateName?.trim() ?? "";
           const nome =
             (salvoNome && lista.some((item) => item.name === salvoNome) ? salvoNome : "") ||
             lista.find((item) => nomeTemplateDisparoCobrancaPrazo(item.name))?.name ||
             "";
-          if (nome) {
-            setTemplateSelecionado(nome);
-            const template = lista.find((item) => item.name === nome);
-            if (template) {
-              const salva = mapaSalvo[processoId]?.mensagem?.trim() ?? "";
-              if (!salva || mensagemDisparoTemParagrafoLancamentoObsoleto(salva)) {
-                setRascunhoMensagem(corpoMetaParaMensagemDisparo(template.body));
-              }
-            }
-          }
+          if (nome) setTemplateSelecionado(nome);
         }
       })
       .catch((error: unknown) => {
@@ -508,6 +500,17 @@ export function ConfigDisparoWhatsappBotaoSheet({
     };
   }, [sheetConfigAberto, chaveConexaoAtual, mapaSalvo, processoId]);
 
+  useEffect(() => {
+    if (!sheetConfigAberto) return;
+    if (usuarioEditouMensagemRef.current) return;
+    const nome = templateSelecionado.trim();
+    if (!nome) return;
+    const template = templatesMeta.find((item) => item.name === nome);
+    if (!template?.body.trim()) return;
+    const ordem = ordemVariaveisParaCorpoMetaAprovado(template.body);
+    setRascunhoMensagem(corpoMetaParaMensagemDisparo(template.body, ordem));
+  }, [sheetConfigAberto, templateSelecionado, templatesMeta]);
+
   const textoSalvoComparacao = textoSalvoParaComparacao(processoId, mapaSalvo);
   const textoMensagemAlterado =
     textoSalvoComparacao !== ""
@@ -518,14 +521,16 @@ export function ConfigDisparoWhatsappBotaoSheet({
   const textoIgualTemplateMeta = templateMetaSelecionado
     ? textoEditorCorrespondeCorpoMeta(textoProcessoAtual, templateMetaSelecionado.body)
     : false;
+  const usarTemplateMetaExistente =
+    Boolean(templateSelecionadoNome) && textoIgualTemplateMeta;
   const vincularTemplateSalvo =
-    Boolean(templateSelecionadoNome) &&
-    textoIgualTemplateMeta &&
-    templateSelecionadoNome !== templateSalvoNome;
+    usarTemplateMetaExistente &&
+    (templateSelecionadoNome !== templateSalvoNome ||
+      textoMensagemAlterado);
   const enviarNovoTemplateMeta =
     textoProcessoAtual.trim() !== "" &&
     textoMensagemAlterado &&
-    (!templateSelecionadoNome || !textoIgualTemplateMeta);
+    !usarTemplateMetaExistente;
   const condominiosSalvos = config?.condominiosAtivos ?? [];
   const conexoesSalvas = config?.conexoesPorCondominio ?? {};
   const alteracaoCondominios =
@@ -536,16 +541,13 @@ export function ConfigDisparoWhatsappBotaoSheet({
 
   function escolherTemplateMeta(nome: string) {
     const valor = nome.trim();
+    usuarioSelecionouTemplateRef.current = true;
     setTemplateSelecionado(valor);
     if (!valor) {
       usuarioEditouMensagemRef.current = false;
       return;
     }
-    const template = templatesMeta.find((item) => item.name === valor);
-    if (template?.body.trim()) {
-      usuarioEditouMensagemRef.current = false;
-      setRascunhoMensagem(corpoMetaParaMensagemDisparo(template.body));
-    }
+    usuarioEditouMensagemRef.current = false;
   }
 
   function atualizarTextoProcesso(texto: string) {
@@ -654,7 +656,7 @@ export function ConfigDisparoWhatsappBotaoSheet({
       processoEdicaoMensagem: processoId,
       conexaoEdicaoMensagem: conexaoEdicaoMensagemSalvar(),
     };
-    if (vincularTemplateSalvo) {
+    if (usarTemplateMetaExistente && vincularTemplateSalvo) {
       payload.templateName = templateSelecionadoNome;
     } else if (enviarNovoTemplateMeta) {
       payload.mensagem = textoProcessoAtual;

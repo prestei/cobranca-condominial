@@ -338,6 +338,19 @@ export function definirMensagemProcessoDisparo(
   );
 }
 
+function listarMensagensProcessoConexoesEspecificas(
+  cfg: DisparoWhatsappConfig,
+  processoId: string,
+): MensagemDisparoProcesso[] {
+  const lista: MensagemDisparoProcesso[] = [];
+  for (const [chave, processos] of Object.entries(cfg.mensagensPorConexao ?? {})) {
+    if (chave === CHAVE_CONEXAO_PADRAO_DISPARO_WHATSAPP) continue;
+    const row = processos[processoId];
+    if (row && (row.mensagem.trim() || row.templateName.trim())) lista.push(row);
+  }
+  return lista;
+}
+
 export function obterMensagemDisparoParaConexao(
   config: DisparoWhatsappConfig,
   connectionId: string | undefined | null,
@@ -346,6 +359,10 @@ export function obterMensagemDisparoParaConexao(
   const id = processoId.trim() || PROCESSO_DISPARO_COBRANCA_PRAZO;
   const chave = chaveConexaoConfigDisparoWhatsapp(connectionId);
   const cfg = garantirMensagensPorConexao(config);
+  if (chave === CHAVE_CONEXAO_PADRAO_DISPARO_WHATSAPP) {
+    const especificas = listarMensagensProcessoConexoesEspecificas(cfg, id);
+    if (especificas.length === 1) return especificas[0]!;
+  }
   const direto = cfg.mensagensPorConexao[chave]?.[id];
   if (direto && (direto.mensagem.trim() || direto.templateName.trim())) return direto;
   if (chave !== CHAVE_CONEXAO_PADRAO_DISPARO_WHATSAPP) {

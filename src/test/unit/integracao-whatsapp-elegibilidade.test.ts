@@ -20,7 +20,15 @@ import {
   envolverFormatacaoWhatsappEditor,
   trechosFormatacaoWhatsappPreview,
 } from "@/shared/constants/disparo-whatsapp-mensagem";
-import { normalizarDisparoWhatsappConfig, configPadraoDisparoWhatsapp } from "@/lib/integracao-whatsapp/config";
+import {
+  normalizarDisparoWhatsappConfig,
+  configPadraoDisparoWhatsapp,
+  obterMensagemDisparoParaConexao,
+} from "@/lib/integracao-whatsapp/config";
+import {
+  chaveConexaoDisparoParaCondominio,
+  obterMensagemDisparoResolvidaCliente,
+} from "@/shared/lib/disparo-whatsapp-mensagem-resolucao";
 import { montarComponentsMeta, montarVariaveisDisparo } from "@/lib/integracao-whatsapp/montar-variaveis";
 import type { Cadastros } from "@/data/catalogo";
 
@@ -275,6 +283,45 @@ describe("disparo-whatsapp envio manual", () => {
       },
     });
     assert.equal(texto, "Versão curta [UNIDADE] — sem trecho legado.");
+  });
+
+  it("envio resolve conexão e templateName da única conta sem mapa por condomínio", () => {
+    const processo = "cobranca_prazo";
+    const config = {
+      mensagensPorProcesso: {
+        [processo]: {
+          mensagem: "Legado",
+          templateName: "cobranca_legado",
+          mensagemStatus: "aprovada" as const,
+        },
+      },
+      mensagensPorConexao: {
+        "conn-unica": {
+          [processo]: {
+            mensagem: "Atual",
+            templateName: "cobranca_prazo_mxxfce8l",
+            mensagemStatus: "aprovada" as const,
+          },
+        },
+      },
+    };
+    assert.equal(chaveConexaoDisparoParaCondominio(config, 42), "conn-unica");
+    const cliente = obterMensagemDisparoResolvidaCliente(config, undefined, processo);
+    assert.equal(cliente?.templateName, "cobranca_prazo_mxxfce8l");
+    const servidor = obterMensagemDisparoParaConexao(
+      normalizarDisparoWhatsappConfig({ ...configPadraoDisparoWhatsapp(), ...config }),
+      undefined,
+      processo,
+    );
+    assert.equal(servidor.templateName, "cobranca_prazo_mxxfce8l");
+    assert.equal(
+      obterMensagemDisparoParaConexao(
+        normalizarDisparoWhatsappConfig({ ...configPadraoDisparoWhatsapp(), ...config }),
+        "conn-unica",
+        processo,
+      ).templateName,
+      "cobranca_prazo_mxxfce8l",
+    );
   });
 
   it("ignora parágrafo de lançamento obsoleto e usa o modelo atual", async () => {

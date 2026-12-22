@@ -374,7 +374,44 @@ type GrupoDisparoCondominio = {
   chave: string;
   nome: string;
   itens: ItemDisparo[];
+  qtdUnidades: number;
+  qtdIncluidos: number;
 };
+
+type ResumoFilaDisparo = {
+  totalItens: number;
+  totalIncluidos: number;
+  grupos: Array<{
+    nome: string;
+    qtdUnidades: number;
+    qtdIncluidos: number;
+  }>;
+};
+
+function mesclarPainelDisparoItens(
+  anterior: PainelDisparo | null,
+  novo: PainelDisparo,
+  nomeCondominioEnriquecido?: string,
+): PainelDisparo {
+  if (!anterior?.lote?.itens?.length) return novo;
+  const nomeFiltro = nomeCondominioEnriquecido?.trim();
+  const itensNovos = novo.lote?.itens ?? [];
+  if (nomeFiltro) {
+    const restantes = anterior.lote.itens.filter((item) => item.nomeCondominio.trim() !== nomeFiltro);
+    return {
+      ...novo,
+      lote: novo.lote
+        ? { ...novo.lote, itens: [...restantes, ...itensNovos] }
+        : null,
+    };
+  }
+  const idsNovos = new Set(itensNovos.map((item) => item.id));
+  const restantes = anterior.lote.itens.filter((item) => !idsNovos.has(item.id));
+  return {
+    ...novo,
+    lote: novo.lote ? { ...novo.lote, itens: [...restantes, ...itensNovos] } : null,
+  };
+}
 
 function identificacaoUnidadeDisparo(item: ItemDisparo) {
   if (item.rotuloUnidade.includes(" · ")) {
@@ -393,13 +430,18 @@ function agruparItensDisparoPorCondominio(itens: ItemDisparo[]): GrupoDisparoCon
   }
 
   return [...mapa.entries()]
-    .map(([nome, lista]) => ({
-      chave: nome,
-      nome,
-      itens: [...lista].sort((a, b) =>
+    .map(([nome, lista]) => {
+      const ordenados = [...lista].sort((a, b) =>
         identificacaoUnidadeDisparo(a).localeCompare(identificacaoUnidadeDisparo(b), "pt-BR"),
-      ),
-    }))
+      );
+      return {
+        chave: nome,
+        nome,
+        itens: ordenados,
+        qtdUnidades: ordenados.length,
+        qtdIncluidos: ordenados.filter((item) => item.incluido).length,
+      };
+    })
     .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 }
 
@@ -492,6 +534,7 @@ type PainelDisparo = {
     >;
   };
   integracaoConfigurada: boolean;
+  resumoFila?: ResumoFilaDisparo | null;
   lote: {
     id: number;
     status: string;
@@ -538,6 +581,7 @@ export default function DisparosWhatsappPage() {
   const podeEditar = pode("disparos_whatsapp", "editar");
 
   const [carregando, setCarregando] = useState(true);
+  const [carregandoCondominio, setCarregandoCondominio] = useState<string | null>(null);
   const [painel, setPainel] = useState<PainelDisparo | null>(null);
   const [confirmarEnvio, setConfirmarEnvio] = useState(false);
   const [acao, setAcao] = useState<string | null>(null);
@@ -568,18 +612,38 @@ export default function DisparosWhatsappPage() {
     () => painel?.lote?.itens.filter((item) => item.status === "pendente_revisao") ?? [],
     [painel?.lote?.itens],
   );
-  const gruposCondominio = useMemo(() => agruparItensDisparoPorCondominio(itens), [itens]);
+  const gruposCondominio = useMemo((): GrupoDisparoCondominio[] => {
+    if (painel?.resumoFila?.grupos?.length) {
+      return painel.resumoFila.grupos.map((grupo) => {
+        const itensGrupo = itens
+          .filter((item) => (item.nomeCondominio.trim() || "Sem condomínio") === grupo.nome)
+          .sort((a, b) =>
+            identificacaoUnidadeDisparo(a).localeCompare(identificacaoUnidadeDisparo(b), "pt-BR"),
+          );
+        return {
+          chave: grupo.nome,
+          nome: grupo.nome,
+          itens: itensGrupo,
+          qtdUnidades: grupo.qtdUnidades,
+          qtdIncluidos: grupo.qtdIncluidos,
+        };
+      });
+    }
+    return agruparItensDisparoPorCondominio(itens);
+  }, [itens, painel?.resumoFila]);
   const paginaCondominio = usePaginaUmGrupo(gruposCondominio);
   const gruposCondominioPagina = paginaCondominio.visiveis;
+  const totalItensFila = painel?.resumoFila?.totalItens ?? itens.length;
   const chavesCondominios = useMemo(
     () => gruposCondominioPagina.map((grupo) => grupo.chave).join("\u0000"),
     [gruposCondominioPagina],
   );
   useDebitosIncrementais(
-    gruposCondominio.flatMap((grupo) => grupo.itens.map((item) => item.condominioId)),
+    gruposCondominioPagina.flatMap((grupo) => grupo.itens.map((item) => item.condominioId)),
     gruposCondominioPagina[0]?.itens[0]?.condominioId,
   );
-  const selecionados = itens.filter((item) => item.incluido).length;
+  const selecionados =
+    painel?.resumoFila?.totalIncluidos ?? itens.filter((item) => item.incluido).length;
   const primeiroPacote = Math.min(selecionados, 25);
 
   const configSheetDisparo = useMemo(
@@ -708,21 +772,60 @@ export default function DisparosWhatsappPage() {
     return updates;
   }, [itens, rascunhosTelefone, rascunhosEmail, rascunhosResponsavelId]);
 
+  const carregarItensCondominio = useCallback(
+    async (nomeCondominio: string, opcoes?: { silencioso?: boolean }) => {
+      const nome = nomeCondominio.trim();
+      if (!nome) return;
+      if (!opcoes?.silencioso) setCarregandoCondominio(nome);
+      try {
+        const resDisparos = await fetch(
+          `/api/integracao-whatsapp/disparos?condominio=${encodeURIComponent(nome)}`,
+          { credentials: "same-origin" },
+        );
+        const data = (await resDisparos.json()) as PainelDisparo & { error?: string };
+        if (!resDisparos.ok) {
+          throw new Error(data.error ?? "Não foi possível carregar os destinos do condomínio.");
+        }
+        setPainel((atual) => mesclarPainelDisparoItens(atual, data, nome));
+      } catch (error) {
+        toast({
+          variant: "error",
+          title: "Disparo de cobrança",
+          description: error instanceof Error ? error.message : "Falha ao carregar destinos.",
+        });
+      } finally {
+        if (!opcoes?.silencioso) setCarregandoCondominio((atual) => (atual === nome ? null : atual));
+      }
+    },
+    [toast],
+  );
+
   const carregar = useCallback(
-    async (opcoes?: { silencioso?: boolean }) => {
+    async (opcoes?: { silencioso?: boolean; manterItens?: boolean }) => {
       if (!opcoes?.silencioso) setCarregando(true);
       try {
-        const resDisparos = await fetch("/api/integracao-whatsapp/disparos", {
+        const resDisparos = await fetch("/api/integracao-whatsapp/disparos?resumo=1", {
           credentials: "same-origin",
         });
         const data = (await resDisparos.json()) as PainelDisparo & { error?: string };
         if (!resDisparos.ok) {
           throw new Error(data.error ?? "Não foi possível carregar os disparos.");
         }
-        setPainel(data);
-        setRascunhosTelefone({});
-        setRascunhosEmail({});
-        setRascunhosResponsavelId({});
+        setPainel((atual) => ({
+          ...data,
+          lote: data.lote
+            ? {
+                ...data.lote,
+                itens:
+                  opcoes?.manterItens || opcoes?.silencioso ? (atual?.lote?.itens ?? []) : [],
+              }
+            : null,
+        }));
+        if (!opcoes?.silencioso) {
+          setRascunhosTelefone({});
+          setRascunhosEmail({});
+          setRascunhosResponsavelId({});
+        }
       } catch (error) {
         toast({
           variant: "error",
@@ -740,10 +843,24 @@ export default function DisparosWhatsappPage() {
     void carregar();
   }, [carregar]);
 
+  const condominioPaginaAtual = gruposCondominioPagina[0];
+  useEffect(() => {
+    if (carregando || !condominioPaginaAtual) return;
+    if (condominioPaginaAtual.itens.length >= condominioPaginaAtual.qtdUnidades) return;
+    void carregarItensCondominio(condominioPaginaAtual.nome, { silencioso: true });
+  }, [
+    carregando,
+    carregarItensCondominio,
+    condominioPaginaAtual,
+    condominioPaginaAtual?.itens.length,
+    condominioPaginaAtual?.nome,
+    condominioPaginaAtual?.qtdUnidades,
+  ]);
+
   useEffect(() => {
     if (painel?.lote?.status !== "enviando") return;
     const intervalo = window.setInterval(() => {
-      void carregar({ silencioso: true });
+      void carregar({ silencioso: true, manterItens: true });
       setHistoricoVersao((atual) => atual + 1);
     }, 3000);
     return () => window.clearInterval(intervalo);
@@ -848,86 +965,62 @@ export default function DisparosWhatsappPage() {
       throw new Error(data.error ?? "Falha ao atualizar item");
     }
     const data = (await response.json()) as PainelDisparo;
-    setPainel(data);
+    const nomeCondominioPatch =
+      painel?.lote?.itens.find((item) => updates.some((patch) => patch.id === item.id))
+        ?.nomeCondominio ??
+      condominioPaginaAtual?.nome ??
+      "";
+    setPainel((atual) =>
+      mesclarPainelDisparoItens(atual, data, nomeCondominioPatch.trim() || undefined),
+    );
+  }
+
+  async function alternarInclusaoMassa(selecaoMassa: "incluir" | "excluir") {
+    const response = await fetch("/api/integracao-whatsapp/disparos/itens", {
+      method: "PATCH",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ selecaoMassa }),
+    });
+    if (!response.ok) {
+      const data = await response.json();
+      throw new Error(data.error ?? "Falha ao atualizar seleção");
+    }
+    const data = (await response.json()) as PainelDisparo;
+    setPainel((atual) => ({
+      ...data,
+      lote: data.lote ? { ...data.lote, itens: atual?.lote?.itens ?? [] } : null,
+    }));
+    if (condominioPaginaAtual) {
+      void carregarItensCondominio(condominioPaginaAtual.nome, { silencioso: true });
+    }
+    return data;
   }
 
   async function alternarInclusaoTodos() {
-    if (!podeEditar || pacoteDisparoRodando || itens.length === 0) return;
-
-    if (selecionados > 0) {
-      const updates = itens
-        .filter((item) => item.incluido)
-        .map((item) => ({ id: item.id, incluido: false }));
-      if (updates.length === 0) return;
-      setAcao("incluir-massa");
-      try {
-        await patchItens(updates);
-      } catch (error) {
-        toast({
-          variant: "error",
-          title: "Seleção",
-          description:
-            error instanceof Error ? error.message : "Não foi possível desmarcar os destinos.",
-        });
-      } finally {
-        setAcao(null);
-      }
-      return;
-    }
-
-    const updates: Array<{ id: number; incluido: boolean; telefone?: string }> = [];
-    let ignoradosSemWhatsapp = 0;
-    const idsTelefoneAplicado = new Set<number>();
-
-    for (const item of itens) {
-      if (item.incluido) continue;
-      if (digitosTelefoneEfetivos(item).length < 10) {
-        ignoradosSemWhatsapp += 1;
-        continue;
-      }
-      const patch: { id: number; incluido: boolean; telefone?: string } = {
-        id: item.id,
-        incluido: true,
-      };
-      if (item.id in rascunhosTelefone) {
-        patch.telefone = rascunhosTelefone[item.id];
-        idsTelefoneAplicado.add(item.id);
-      }
-      updates.push(patch);
-    }
-
-    if (updates.length === 0) {
-      toast({
-        variant: "error",
-        title: "WhatsApp",
-        description:
-          ignoradosSemWhatsapp > 0
-            ? "Nenhum destino tem WhatsApp válido para incluir."
-            : "Não há destinos para incluir.",
-      });
-      return;
-    }
+    if (!podeEditar || pacoteDisparoRodando || totalItensFila === 0) return;
 
     setAcao("incluir-massa");
     try {
-      await patchItens(updates);
-      if (idsTelefoneAplicado.size > 0) {
-        setRascunhosTelefone((atual) => {
-          let mudou = false;
-          const proximo = { ...atual };
-          for (const id of idsTelefoneAplicado) {
-            if (!(id in proximo)) continue;
-            delete proximo[id];
-            mudou = true;
-          }
-          return mudou ? proximo : atual;
-        });
+      if (selecionados > 0) {
+        await alternarInclusaoMassa("excluir");
+        return;
       }
-      if (ignoradosSemWhatsapp > 0) {
+      const incluidosAntes = painel?.resumoFila?.totalIncluidos ?? selecionados;
+      const data = await alternarInclusaoMassa("incluir");
+      const incluidosDepois = data?.resumoFila?.totalIncluidos ?? incluidosAntes;
+      const ignorados = (data?.resumoFila?.totalItens ?? totalItensFila) - incluidosDepois;
+      if (incluidosDepois === incluidosAntes) {
+        toast({
+          variant: "error",
+          title: "WhatsApp",
+          description: "Nenhum destino com WhatsApp válido para incluir na fila inteira.",
+        });
+      } else if (ignorados > 0) {
         toast({
           variant: "error",
           title: "Seleção parcial",
-          description: `${ignoradosSemWhatsapp} destino(s) sem WhatsApp válido foram ignorados.`,
+          description: `${ignorados} destino(s) sem WhatsApp válido foram ignorados.`,
         });
       }
     } catch (error) {
@@ -935,7 +1028,7 @@ export default function DisparosWhatsappPage() {
         variant: "error",
         title: "Seleção",
         description:
-          error instanceof Error ? error.message : "Não foi possível selecionar os destinos.",
+          error instanceof Error ? error.message : "Não foi possível atualizar a seleção.",
       });
     } finally {
       setAcao(null);
@@ -1086,7 +1179,10 @@ export default function DisparosWhatsappPage() {
       });
       const data = (await response.json()) as PainelDisparo & { error?: string };
       if (!response.ok) throw new Error(data.error ?? "Falha ao registrar o envio manual.");
-      setPainel(data);
+      await carregar({ silencioso: true, manterItens: true });
+      if (condominioPaginaAtual) {
+        void carregarItensCondominio(condominioPaginaAtual.nome, { silencioso: true });
+      }
       setHistoricoVersao((atual) => atual + 1);
       setRascunhosTelefone((atual) => {
         if (!(item.id in atual)) return atual;
@@ -1159,7 +1255,7 @@ export default function DisparosWhatsappPage() {
               : `${data.enviados ?? 0} enviada(s), ${data.falhas ?? 0} falha(s).`,
         });
       }
-      await carregar({ silencioso: true });
+      await carregar({ silencioso: true, manterItens: true });
       setHistoricoVersao((atual) => atual + 1);
     } catch (error) {
       dismiss(toastId);
@@ -1173,7 +1269,7 @@ export default function DisparosWhatsappPage() {
             ? error.message
             : "Não foi possível enviar.",
       });
-      await carregar({ silencioso: true });
+      await carregar({ silencioso: true, manterItens: true });
     } finally {
       window.clearTimeout(timeoutId);
       setAcao(null);
@@ -1286,7 +1382,7 @@ export default function DisparosWhatsappPage() {
         <>
         <div className="flex flex-wrap items-center justify-between gap-md rounded-xl border border-border-subtle bg-surface-subtle px-md py-sm">
           <div className="flex flex-wrap items-center gap-sm">
-            {podeEditar && itens.length > 0 ? (
+            {podeEditar && totalItensFila > 0 ? (
               <Button
                 type="button"
                 variant="ghost"
@@ -1334,15 +1430,16 @@ export default function DisparosWhatsappPage() {
           ) : null}
         </div>
 
-        {itens.length === 0 ? (
+        {totalItensFila === 0 ? (
           emptyState
         ) : (
           <div className="flex flex-col gap-lg" aria-label="Fila de disparos por condomínio">
             {gruposCondominioPagina.map((grupo) => {
               const aberto = condominiosAbertos.has(grupo.chave);
               const painelId = `disparo-condo-${grupo.chave.replace(/\s+/g, "-").toLowerCase()}`;
-              const qtdUnidades = grupo.itens.length;
-              const qtdIncluidos = grupo.itens.filter((item) => item.incluido).length;
+              const qtdUnidades = grupo.qtdUnidades;
+              const qtdIncluidos = grupo.qtdIncluidos;
+              const carregandoGrupo = carregandoCondominio === grupo.nome;
 
               return (
                 <section
@@ -1427,6 +1524,11 @@ export default function DisparosWhatsappPage() {
                       aria-label={`Destinos de ${grupo.nome}`}
                       className={listGroupAccordionPanelClassName}
                     >
+                      {carregandoGrupo && grupo.itens.length < qtdUnidades ? (
+                        <div className="px-md pb-md">
+                          <SkeletonDisparoWhatsapp label={`Carregando unidades de ${grupo.nome}`} />
+                        </div>
+                      ) : (
                       <Table
                         aria-label={`Unidades de ${grupo.nome}`}
                         showExport={false}
@@ -1652,6 +1754,7 @@ export default function DisparosWhatsappPage() {
                           })}
                         </TableBody>
                       </Table>
+                      )}
                     </div>
                   ) : null}
                 </section>

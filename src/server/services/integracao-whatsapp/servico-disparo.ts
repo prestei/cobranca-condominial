@@ -28,6 +28,7 @@ import {
   type CandidatoDisparoWhatsapp,
 } from "@/lib/integracao-whatsapp/elegibilidade";
 import { montarComponentsMeta, montarVariaveisDisparo } from "@/lib/integracao-whatsapp/montar-variaveis";
+import { chaveConexaoDisparoParaCondominio } from "@/shared/lib/disparo-whatsapp-mensagem-resolucao";
 import { contatoResponsavelDaUnidade, numeroWhatsAppPreferido } from "@/shared/lib/contato-responsavel";
 import {
   enviarMensagensIntegracaoWhatsapp,
@@ -1281,30 +1282,77 @@ export async function executarManutencaoDisparoWhatsapp() {
   }
 }
 
-async function montarPainelDisparoWhatsapp(config: DisparoWhatsappConfig, usuarioId?: number) {
-  const lote = await prisma.whatsapp_disparo_lote.findFirst({
-    where: { situacao: { in: ["em_revisao", "enviando"] } },
-    orderBy: { gerado_em: "desc" },
-    include: {
-      itens: {
-        where: { situacao: "pendente_revisao" },
-        orderBy: { dias_atraso: "desc" },
-      },
-    },
-  });
-  const escopo = await unidadeIdsEscopoDisparoWhatsapp(usuarioId);
-  const itensLote = lote
-    ? escopo
-      ? lote.itens.filter((item) => escopo.has(item.unidade_id))
-      : lote.itens
-    : [];
+export type ResumoFilaDisparoWhatsapp = {
+  totalItens: number;
+  totalIncluidos: number;
+  grupos: Array<{
+    nome: string;
+    qtdUnidades: number;
+    qtdIncluidos: number;
+  }>;
+};
 
-  const dadosPorUnidade: Map<number, DadosResponsaveisUnidadeDisparo> = lote
-    ? await dadosResponsaveisPorUnidades(itensLote.map((item) => item.unidade_id))
-    : new Map();
+function normalizarNomeCondominioDisparo(nome: string | null | undefined) {
+  return (nome ?? "").trim() || "Sem condomínio";
+}
+
+function montarResumoFilaDisparo(
+  itens: Array<{ incluido: boolean; nome_condominio: string | null }>,
+): ResumoFilaDisparoWhatsapp {
+  const mapa = new Map<string, { qtdUnidades: number; qtdIncluidos: number }>();
+  let totalIncluidos = 0;
+  for (const item of itens) {
+    const nome = normalizarNomeCondominioDisparo(item.nome_condominio);
+    const grupo = mapa.get(nome) ?? { qtdUnidades: 0, qtdIncluidos: 0 };
+    grupo.qtdUnidades += 1;
+    if (item.incluido) {
+      grupo.qtdIncluidos += 1;
+      totalIncluidos += 1;
+    }
+    mapa.set(nome, grupo);
+  }
+  const grupos = [...mapa.entries()]
+    .map(([nome, stats]) => ({ nome, ...stats }))
+    .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  return {
+    totalItens: itens.length,
+    totalIncluidos,
+    grupos,
+  };
+}
+
+type MontarPainelDisparoWhatsappOpcoes = {
+  usuarioId?: number;
+  /** Só metadados da fila (grupos/contagens), sem enriquecer vínculos. */
+  somenteResumo?: boolean;
+  /** Enriquece apenas itens deste condomínio (nome salvo no item). */
+  filtroCondominioNome?: string;
+};
+
+async function enriquecerItensDisparoWhatsapp(
+  itensLote: Array<{
+    id: number;
+    lote_id: number;
+    unidade_id: number;
+    debito_id: number;
+    telefone: string;
+    incluido: boolean;
+    situacao: string;
+    chave_idempotencia: string;
+    erro: string | null;
+    enviado_em: Date | null;
+    nome_titular: string | null;
+    nome_condominio: string | null;
+    rotulo_unidade: string | null;
+    dias_atraso: number | null;
+    referencia_debito: string | null;
+    variaveis_template: unknown;
+  }>,
+) {
+  const dadosPorUnidade = await dadosResponsaveisPorUnidades(itensLote.map((item) => item.unidade_id));
 
   const condominioPorUnidade = new Map<number, number>();
-  if (lote && itensLote.length > 0) {
+  if (itensLote.length > 0) {
     const unidadeIds = [...new Set(itensLote.map((item) => item.unidade_id))];
     const unidades = await prisma.unidade.findMany({
       where: { id: { in: unidadeIds } },
@@ -1315,45 +1363,86 @@ async function montarPainelDisparoWhatsapp(config: DisparoWhatsappConfig, usuari
     }
   }
 
+  return itensLote.map((item) => {
+    const dados = dadosPorUnidade.get(item.unidade_id);
+    const vinculos = dados?.vinculos ?? [];
+    const candidatos = candidatosContatoDisparo(vinculos);
+    const vinculoTitular = escolherVinculoDisparo(vinculos, item.nome_titular);
+    const escolhido = vinculoTitular
+      ? {
+          responsavelId: vinculoTitular.responsavelId,
+          nome: vinculoTitular.nome,
+          email: vinculoTitular.email,
+          telefone: vinculoTitular.telefone,
+          whatsapp: vinculoTitular.whatsapp,
+        }
+      : dados?.contato
+        ? {
+            responsavelId: dados.contato.responsavelId,
+            nome: dados.contato.nome,
+            email: dados.contato.email,
+            telefone: dados.contato.telefone,
+            whatsapp: dados.contato.whatsapp,
+          }
+        : null;
+    return mapItem(item, {
+      email: escolhido?.email ?? "",
+      telefone: escolhido?.whatsapp || escolhido?.telefone || "",
+      responsavelId: escolhido?.responsavelId ?? null,
+      nomeTitular: escolhido?.nome || item.nome_titular || "",
+      vinculos: candidatos,
+      condominioId: condominioPorUnidade.get(item.unidade_id) ?? 0,
+    });
+  });
+}
+
+async function montarPainelDisparoWhatsapp(
+  config: DisparoWhatsappConfig,
+  opcoes?: MontarPainelDisparoWhatsappOpcoes,
+) {
+  const lote = await prisma.whatsapp_disparo_lote.findFirst({
+    where: { situacao: { in: ["em_revisao", "enviando"] } },
+    orderBy: { gerado_em: "desc" },
+    include: {
+      itens: {
+        where: { situacao: "pendente_revisao" },
+        orderBy: { dias_atraso: "desc" },
+      },
+    },
+  });
+  const escopo = await unidadeIdsEscopoDisparoWhatsapp(opcoes?.usuarioId);
+  const itensLote = lote
+    ? escopo
+      ? lote.itens.filter((item) => escopo.has(item.unidade_id))
+      : lote.itens
+    : [];
+
+  const resumoFila = itensLote.length > 0 ? montarResumoFilaDisparo(itensLote) : null;
+  const filtroNome = opcoes?.filtroCondominioNome?.trim();
+  const somenteResumo = opcoes?.somenteResumo === true;
+
+  let itensParaEnriquecer = itensLote;
+  if (somenteResumo && !filtroNome) {
+    itensParaEnriquecer = [];
+  } else if (filtroNome) {
+    itensParaEnriquecer = itensLote.filter(
+      (item) => normalizarNomeCondominioDisparo(item.nome_condominio) === filtroNome,
+    );
+  }
+
+  const itens =
+    itensParaEnriquecer.length > 0 ? await enriquecerItensDisparoWhatsapp(itensParaEnriquecer) : [];
+
   return {
     config,
     integracaoConfigurada: integracaoWhatsappConfigurada(),
+    resumoFila,
     lote: lote
       ? {
           id: lote.id,
           status: lote.situacao,
           geradoEm: lote.gerado_em.toISOString(),
-          itens: itensLote.map((item) => {
-            const dados = dadosPorUnidade.get(item.unidade_id);
-            const vinculos = dados?.vinculos ?? [];
-            const candidatos = candidatosContatoDisparo(vinculos);
-            const vinculoTitular = escolherVinculoDisparo(vinculos, item.nome_titular);
-            const escolhido = vinculoTitular
-              ? {
-                  responsavelId: vinculoTitular.responsavelId,
-                  nome: vinculoTitular.nome,
-                  email: vinculoTitular.email,
-                  telefone: vinculoTitular.telefone,
-                  whatsapp: vinculoTitular.whatsapp,
-                }
-              : dados?.contato
-                ? {
-                    responsavelId: dados.contato.responsavelId,
-                    nome: dados.contato.nome,
-                    email: dados.contato.email,
-                    telefone: dados.contato.telefone,
-                    whatsapp: dados.contato.whatsapp,
-                  }
-                : null;
-            return mapItem(item, {
-              email: escolhido?.email ?? "",
-              telefone: escolhido?.whatsapp || escolhido?.telefone || "",
-              responsavelId: escolhido?.responsavelId ?? null,
-              nomeTitular: escolhido?.nome || item.nome_titular || "",
-              vinculos: candidatos,
-              condominioId: condominioPorUnidade.get(item.unidade_id) ?? 0,
-            });
-          }),
+          itens,
         }
       : null,
   };
@@ -1364,6 +1453,10 @@ export type ObterPainelDisparoWhatsappOpcoes = {
   agendarManutencao?: boolean;
   /** Quando informado, a fila exibida ao atendente fica restrita à carteira vigente. */
   usuarioId?: number;
+  /** Só metadados da fila (grupos/contagens), sem enriquecer vínculos. */
+  somenteResumo?: boolean;
+  /** Enriquece apenas itens deste condomínio (nome salvo no item). */
+  filtroCondominioNome?: string;
 };
 
 export async function obterPainelDisparoWhatsapp(opcoes?: ObterPainelDisparoWhatsappOpcoes) {
@@ -1373,7 +1466,7 @@ export async function obterPainelDisparoWhatsapp(opcoes?: ObterPainelDisparoWhat
     agendarSincronizacaoCandidatosDisparoWhatsapp();
   }
   const config = await carregarConfigDisparoWhatsappDoPostgres();
-  return montarPainelDisparoWhatsapp(config, opcoes?.usuarioId);
+  return montarPainelDisparoWhatsapp(config, opcoes);
 }
 
 async function obterOuCriarLoteEmRevisao() {
@@ -1559,13 +1652,6 @@ function ordensVariaveisDisparoIguais(a: readonly string[], b: readonly string[]
   return a.length === b.length && a.every((chave, indice) => chave === b[indice]);
 }
 
-/** `legacy` ou vazio → conexão padrão do assistente (sem `connection_id` na API). */
-function connectionIdEnvioDisparoWhatsapp(raw: string | undefined): string | undefined {
-  const id = raw?.trim();
-  if (!id || id === "legacy") return undefined;
-  return id;
-}
-
 async function alinharVariaveisOrdemComTemplateMetaDisparo(
   config: DisparoWhatsappConfig,
 ): Promise<DisparoWhatsappConfig> {
@@ -1678,7 +1764,10 @@ export async function atualizarConfigDisparoWhatsapp(
     } else {
       let templates: Awaited<ReturnType<typeof listarTemplatesIntegracaoWhatsapp>>;
       try {
-        templates = await listarTemplatesIntegracaoWhatsapp({ connectionId: connectionIdApi });
+        templates = await listarTemplatesIntegracaoWhatsapp({
+          connectionId: connectionIdApi,
+          sync: false,
+        });
       } catch (error) {
         throw new IntegracaoWhatsappServiceError(
           error instanceof Error ? error.message : "Não foi possível listar templates na Meta.",
@@ -1844,6 +1933,83 @@ function resolverResponsavelIdAtualizacaoContatoDisparo(
   return porNome ?? dados?.contato?.responsavelId ?? undefined;
 }
 
+export async function alterarInclusaoMassaItensDisparoWhatsapp(
+  modo: "incluir" | "excluir",
+  contexto?: ContextoAuditoriaDisparo,
+) {
+  const lote = await prisma.whatsapp_disparo_lote.findFirst({
+    where: { situacao: "em_revisao" },
+    orderBy: { gerado_em: "desc" },
+  });
+  if (!lote) throw new IntegracaoWhatsappServiceError("Não há lote em revisão.", 404);
+
+  if (modo === "excluir") {
+    const resultado = await prisma.whatsapp_disparo_item.updateMany({
+      where: { lote_id: lote.id, situacao: "pendente_revisao", incluido: true },
+      data: { incluido: false },
+    });
+    if (contexto && resultado.count > 0) {
+      await auditarDisparoWhatsapp(contexto, {
+        entity: "whatsapp_disparo_lote",
+        recordId: String(lote.id),
+        action: "UPDATE",
+        previousData: "",
+        newData: JSON.stringify({ loteId: lote.id, destinosDesmarcados: resultado.count }),
+        changedFields: "destinos_revisao",
+      });
+    }
+    return obterPainelDisparoWhatsapp({
+      agendarManutencao: false,
+      usuarioId: contexto?.usuarioId,
+      somenteResumo: true,
+    });
+  }
+
+  const itens = await prisma.whatsapp_disparo_item.findMany({
+    where: { lote_id: lote.id, situacao: "pendente_revisao", incluido: false },
+    select: { id: true, telefone: true, unidade_id: true },
+  });
+
+  const precisamContato = itens.filter((item) => digitosTelefone(item.telefone).length < 10);
+  const contatos =
+    precisamContato.length > 0
+      ? await contatoResponsavelPorUnidades(precisamContato.map((item) => item.unidade_id))
+      : new Map<number, ContatoResponsavelDisparo>();
+
+  const idsIncluir: number[] = [];
+  for (const item of itens) {
+    let tel = digitosTelefone(item.telefone);
+    if (tel.length < 10) {
+      const contato = contatos.get(item.unidade_id);
+      tel = digitosTelefone(contato?.whatsapp || contato?.telefone || "");
+    }
+    if (tel.length >= 10) idsIncluir.push(item.id);
+  }
+
+  if (idsIncluir.length > 0) {
+    await prisma.whatsapp_disparo_item.updateMany({
+      where: { id: { in: idsIncluir }, lote_id: lote.id, situacao: "pendente_revisao" },
+      data: { incluido: true },
+    });
+    if (contexto) {
+      await auditarDisparoWhatsapp(contexto, {
+        entity: "whatsapp_disparo_lote",
+        recordId: String(lote.id),
+        action: "UPDATE",
+        previousData: "",
+        newData: JSON.stringify({ loteId: lote.id, destinosMarcados: idsIncluir.length }),
+        changedFields: "destinos_revisao",
+      });
+    }
+  }
+
+  return obterPainelDisparoWhatsapp({
+    agendarManutencao: false,
+    usuarioId: contexto?.usuarioId,
+    somenteResumo: true,
+  });
+}
+
 export async function atualizarItensDisparoWhatsapp(
   updates: Array<{
     id: number;
@@ -1986,7 +2152,22 @@ export async function atualizarItensDisparoWhatsapp(
     });
   }
 
-  return obterPainelDisparoWhatsapp({ agendarManutencao: false, usuarioId: contexto?.usuarioId });
+  const primeiroId = updates.find((item) => Number.isInteger(item.id) && item.id > 0)?.id;
+  let filtroCondominioNome: string | undefined;
+  if (primeiroId) {
+    const referencia = await prisma.whatsapp_disparo_item.findFirst({
+      where: { id: primeiroId, lote_id: lote.id },
+      select: { nome_condominio: true },
+    });
+    filtroCondominioNome = normalizarNomeCondominioDisparo(referencia?.nome_condominio);
+  }
+
+  return obterPainelDisparoWhatsapp({
+    agendarManutencao: false,
+    usuarioId: contexto?.usuarioId,
+    somenteResumo: true,
+    filtroCondominioNome,
+  });
 }
 
 function usuarioVeCarteiraGeralDisparo(userId: number, cadastros: Cadastros) {
@@ -2580,24 +2761,21 @@ async function enviarPacoteDisparoWhatsapp(loteId: number, usuario_id: number) {
   const grupos = new Map<string, typeof itens>();
   for (const item of itens) {
     const condominioId = condominioPorUnidade.get(item.unidade_id);
-    const rawConnection =
-      condominioId != null
-        ? configRascunho.conexoesPorCondominio[String(condominioId)]
-        : undefined;
-    const resolved = connectionIdEnvioDisparoWhatsapp(rawConnection);
-    const chave = resolved ?? "__default__";
+    const chave = chaveConexaoDisparoParaCondominio(configRascunho, condominioId ?? null);
     const lista = grupos.get(chave) ?? [];
     lista.push(item);
     grupos.set(chave, lista);
   }
 
   const chavesPacote = [...grupos.keys()].map((chave) =>
-    chave === "__default__" ? CHAVE_CONEXAO_PADRAO_DISPARO_WHATSAPP : chaveConexaoConfigDisparoWhatsapp(chave),
+    chave === CHAVE_CONEXAO_PADRAO_DISPARO_WHATSAPP
+      ? chave
+      : chaveConexaoConfigDisparoWhatsapp(chave),
   );
   const config = await validarConfigParaEnvioDisparoWhatsapp({ chavesConexao: chavesPacote });
 
   for (const [chave, grupo] of grupos) {
-    const connectionId = chave === "__default__" ? undefined : chave;
+    const connectionId = connectionIdApiDisparoWhatsapp(chave);
     const mensagemConexao = obterMensagemDisparoParaConexao(
       config,
       connectionId,
@@ -2755,14 +2933,7 @@ export async function aprovarEnvioDisparoWhatsapp(
   const chavesEnvio = new Set<string>();
   for (const item of lote.itens) {
     const condominioId = condominioPorUnidadeEnvio.get(item.unidade_id);
-    const raw =
-      condominioId != null ? configEnvio.conexoesPorCondominio[String(condominioId)] : undefined;
-    const resolved = connectionIdEnvioDisparoWhatsapp(raw);
-    const chave =
-      resolved == null
-        ? CHAVE_CONEXAO_PADRAO_DISPARO_WHATSAPP
-        : chaveConexaoConfigDisparoWhatsapp(resolved);
-    chavesEnvio.add(chave);
+    chavesEnvio.add(chaveConexaoDisparoParaCondominio(configEnvio, condominioId ?? null));
   }
   await validarConfigParaEnvioDisparoWhatsapp({ chavesConexao: [...chavesEnvio] });
 
