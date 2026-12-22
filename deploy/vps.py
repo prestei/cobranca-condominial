@@ -85,11 +85,38 @@ def env_pairs_from_text(text: str, *, label: str = "entrada") -> list[tuple[str,
     return pairs
 
 
+def postgres_database_url(env: dict[str, str]) -> str | None:
+    pg_pass = (env.get("POSTGRES_PASSWORD") or "").strip()
+    if not pg_pass:
+        return None
+    db_user = env.get("POSTGRES_USER") or DEFAULT_DB_USER
+    db_name = env.get("POSTGRES_DB") or DEFAULT_DB_NAME
+    return (
+        f"postgresql://{quote(db_user, safe='')}:{quote(pg_pass, safe='')}"
+        f"@127.0.0.1:5432/{db_name}"
+    )
+
+
 def env_pairs_for_vps(path: Path | None = None) -> list[tuple[str, str]]:
     source = path or ENV_FILE
     if not source.is_file():
         die(f"Arquivo env ausente: {source}")
-    return env_pairs_from_text(source.read_text(encoding="utf-8"), label=str(source))
+    pairs = env_pairs_from_text(source.read_text(encoding="utf-8"), label=str(source))
+    merged = dict(pairs)
+    expected = postgres_database_url(merged)
+    if expected:
+        merged["DATABASE_URL"] = expected
+    seen: set[str] = set()
+    ordered: list[tuple[str, str]] = []
+    for key, _ in pairs:
+        if key not in merged:
+            continue
+        ordered.append((key, merged[key]))
+        seen.add(key)
+    for key, value in merged.items():
+        if key not in seen:
+            ordered.append((key, value))
+    return ordered
 
 
 def env_bytes_from_pairs(pairs: list[tuple[str, str]]) -> bytes:
@@ -350,19 +377,13 @@ def rewrite_env_file(values: dict[str, str]) -> None:
 
 
 def sync_database_url_in_env() -> bool:
-    """Alinha DATABASE_URL a POSTGRES_* antes do upload (evita P1000 no migrate)."""
+    """Alinha DATABASE_URL a POSTGRES_* no .env local (só na geração inicial de env de produção)."""
     if not ENV_FILE.is_file():
         return False
     current = load_local_env()
-    pg_pass = (current.get("POSTGRES_PASSWORD") or "").strip()
-    if not pg_pass:
+    expected_db_url = postgres_database_url(current)
+    if not expected_db_url:
         return False
-    db_user = current.get("POSTGRES_USER") or DEFAULT_DB_USER
-    db_name = current.get("POSTGRES_DB") or DEFAULT_DB_NAME
-    expected_db_url = (
-        f"postgresql://{quote(db_user, safe='')}:{quote(pg_pass, safe='')}"
-        f"@127.0.0.1:5432/{db_name}"
-    )
     if (current.get("DATABASE_URL") or "").strip() == expected_db_url:
         return False
     rewrite_env_file({"DATABASE_URL": expected_db_url})
@@ -969,9 +990,7 @@ def cmd_push(argv: list[str]) -> int:
     token = secrets.get("GITHUB_DEPLOY_TOKEN", "").strip() or None
     git_sync_on_host(app_dir, remote_url, branch, token)
 
-    if sync_database_url_in_env():
-        print("==> .env: DATABASE_URL alinhada a POSTGRES_PASSWORD")
-    print("==> Enviando .env para a VPS")
+    print("==> Enviando .env para a VPS (DATABASE_URL alinhada a POSTGRES_PASSWORD no upload)")
     upload_env_to_host(app_dir)
 
     print("==> Bootstrap remoto (idempotente)")

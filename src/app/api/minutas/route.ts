@@ -19,11 +19,11 @@ export async function GET(request: Request) {
   const limite = limiteParam ? Number(limiteParam) : undefined;
 
   try {
-    const minutas = await listarMinutasDoGoogleDrive(session.userId, {
+    const { minutas, avisoListagemDrive } = await listarMinutasDoGoogleDrive(session.userId, {
       busca: busca || undefined,
       limite: limite != null && !Number.isNaN(limite) ? limite : undefined,
     });
-    return Response.json({ minutas });
+    return Response.json({ minutas, avisoListagemDrive });
   } catch (error) {
     if (error instanceof MinutaServiceError) {
       return Response.json({ error: error.message }, { status: error.status });
