@@ -16,6 +16,7 @@ import { identificadorColaboradorPorId } from "@/lib/colaboradores/re";
 import { useCadastros } from "@/context/cadastros-context";
 import { useToast } from "@/components/ui/toast";
 import { MinutaGerarBaixarButton } from "./minuta-gerar-baixar-button";
+import { StatusAssinaturaClicksignBadge } from "./status-assinatura-clicksign-badge";
 import {
   agreementPipelineProgress,
   agreementPipelineStepByKey,
@@ -215,9 +216,18 @@ export function AcordoEtapasBlock({ proposta, resumoAcordo, podeRegistrar, onCha
               <div className="min-w-0 flex-1">
                 {!cartaoEnvioDocumentos ? (
                   <>
-                    <p className="text-body-sm font-medium text-on-surface">
-                      {index + 1}. {step.label}
-                    </p>
+                    <div className="flex min-w-0 flex-wrap items-center gap-sm">
+                      <p className="text-body-sm font-medium text-on-surface">
+                        {index + 1}. {step.label}
+                      </p>
+                      {step.key === "confirmation" && proposta.status === "Aceita" ? (
+                        <StatusAssinaturaClicksignBadge
+                          propostaId={proposta.id}
+                          envelopeExiste={Boolean(proposta.minutaClicksignEnvelopeId?.trim())}
+                          etapaAtual={atual}
+                        />
+                      ) : null}
+                    </div>
                     <p className="text-body-sm text-on-surface-variant">{step.description}</p>
                   </>
                 ) : null}

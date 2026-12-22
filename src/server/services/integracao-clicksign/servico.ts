@@ -24,9 +24,11 @@ import { pendenciasMinutaBloqueiamDownload } from "@/lib/minutas/variaveis";
 import { registrarErroSistema } from "@/server/lib/log-sistema";
 import type {
   ClicksignAmbiente,
+  ClicksignEnvelopeStatusUi,
   IntegracaoClicksignErroCodigo,
   IntegracaoClicksignStatus,
   MinutaAssinaturaClicksignResultado,
+  StatusAssinaturaDigitalClicksign,
 } from "@/lib/integracao-clicksign";
 import {
   hostClicksignApi,
@@ -234,6 +236,110 @@ function listaSignatariosComUrl(json: unknown): Array<{ id: string; url: string;
     if (id) saida.push({ id, url, email });
   }
   return saida;
+}
+
+type RequisitoAssinaturaClicksign = {
+  id: string;
+  signerId: string;
+  action: string;
+  role: string;
+  status: string;
+};
+
+function requisitoClicksignCumprido(status: string): boolean {
+  const s = status.trim().toLowerCase();
+  return s === "fulfilled" || s === "completed" || s === "done" || s === "finished";
+}
+
+export function parseEnvelopeStatusClicksignJson(json: unknown): ClicksignEnvelopeStatusUi {
+  if (!json || typeof json !== "object") return "desconhecido";
+  const bruto =
+    typeof (json as { data?: { attributes?: { status?: string } } }).data?.attributes?.status === "string"
+      ? (json as { data: { attributes: { status: string } } }).data.attributes.status.trim().toLowerCase()
+      : "";
+  if (bruto === "draft" || bruto === "running" || bruto === "closed") return bruto;
+  if (bruto === "canceled" || bruto === "cancelled") return "canceled";
+  return "desconhecido";
+}
+
+export function parseRequisitosAssinaturaClicksignJson(json: unknown): RequisitoAssinaturaClicksign[] {
+  if (!json || typeof json !== "object") return [];
+  const data = (json as { data?: unknown }).data;
+  const itens = Array.isArray(data) ? data : [];
+  const saida: RequisitoAssinaturaClicksign[] = [];
+  for (const item of itens) {
+    if (!item || typeof item !== "object") continue;
+    const rec = item as {
+      id?: string;
+      attributes?: { action?: string; role?: string; status?: string };
+      relationships?: { signer?: { data?: { id?: string } } };
+    };
+    const id = typeof rec.id === "string" ? rec.id.trim() : "";
+    const signerId =
+      typeof rec.relationships?.signer?.data?.id === "string" ? rec.relationships.signer.data.id.trim() : "";
+    const action = typeof rec.attributes?.action === "string" ? rec.attributes.action.trim() : "";
+    const role = typeof rec.attributes?.role === "string" ? rec.attributes.role.trim() : "";
+    const status = typeof rec.attributes?.status === "string" ? rec.attributes.status.trim() : "";
+    if (id && signerId) saida.push({ id, signerId, action, role, status });
+  }
+  return saida;
+}
+
+export function signatarioAssinouNoEnvelopeClicksign(
+  requisitos: RequisitoAssinaturaClicksign[],
+  signerId: string,
+): boolean {
+  const id = signerId.trim();
+  if (!id) return false;
+  const doSignatario = requisitos.filter((item) => item.signerId === id);
+  if (doSignatario.length === 0) return false;
+  const concordancia = doSignatario.find((item) => item.action === "agree");
+  if (!concordancia) return false;
+  return requisitoClicksignCumprido(concordancia.status);
+}
+
+export function montarStatusAssinaturaDigitalClicksign(input: {
+  envelopeStatus: ClicksignEnvelopeStatusUi;
+  requisitos: RequisitoAssinaturaClicksign[];
+  signerDevedorId: string;
+  signerEscritorioId: string;
+  consultadoEm: string;
+}): StatusAssinaturaDigitalClicksign {
+  if (input.envelopeStatus === "closed") {
+    return {
+      envelopeStatus: input.envelopeStatus,
+      devedorAssinado: true,
+      escritorioAssinado: true,
+      consultadoEm: input.consultadoEm,
+    };
+  }
+  return {
+    envelopeStatus: input.envelopeStatus,
+    devedorAssinado: signatarioAssinouNoEnvelopeClicksign(input.requisitos, input.signerDevedorId),
+    escritorioAssinado: signatarioAssinouNoEnvelopeClicksign(input.requisitos, input.signerEscritorioId),
+    consultadoEm: input.consultadoEm,
+  };
+}
+
+async function consultarStatusAssinaturaDigitalClicksign(
+  ambiente: ClicksignAmbiente,
+  accessToken: string,
+  envelopeId: string,
+  signerDevedorId: string,
+  signerEscritorioId: string,
+): Promise<StatusAssinaturaDigitalClicksign> {
+  const consultadoEm = agoraIso();
+  const [envelopeJson, requisitosJson] = await Promise.all([
+    getJsonClicksign(ambiente, accessToken, `/api/v3/envelopes/${encodeURIComponent(envelopeId)}`),
+    getJsonClicksign(ambiente, accessToken, `/api/v3/envelopes/${encodeURIComponent(envelopeId)}/requirements`),
+  ]);
+  return montarStatusAssinaturaDigitalClicksign({
+    envelopeStatus: parseEnvelopeStatusClicksignJson(envelopeJson),
+    requisitos: parseRequisitosAssinaturaClicksignJson(requisitosJson),
+    signerDevedorId,
+    signerEscritorioId,
+    consultadoEm,
+  });
 }
 
 /** Monta links locais a partir dos IDs dos signatários (envio manual; sem buscar URL na API). */
@@ -567,6 +673,12 @@ function montarSignatarioEscritorio(nome: string, email: string): DadosSignatari
   };
 }
 
+async function getJsonClicksign(ambiente: ClicksignAmbiente, token: string, path: string): Promise<unknown> {
+  const response = await requisicaoClicksignApi(ambiente, path, token, { method: "GET" });
+  await assertRespostaClicksign(response, `Falha na Clicksign em ${path}`);
+  return response.json();
+}
+
 async function postJsonClicksign(
   ambiente: ClicksignAmbiente,
   token: string,
@@ -656,7 +768,11 @@ async function adicionarSignatario(
 export async function obterAssinaturaClicksignMinutaProposta(
   userId: number,
   propostaId: number,
-): Promise<{ integracao: IntegracaoClicksignStatus; assinatura: MinutaAssinaturaClicksignResultado | null }> {
+): Promise<{
+  integracao: IntegracaoClicksignStatus;
+  assinatura: MinutaAssinaturaClicksignResultado | null;
+  statusAssinatura: StatusAssinaturaDigitalClicksign | null;
+}> {
   const perm = await permissionsForUserId(userId);
   if (!temPermissao(perm, "negociacoes", "ler") && !temPermissao(perm, "atendimentos", "ler")) {
     throw new MinutaServiceError("Sem permissão.", 403);
@@ -667,7 +783,29 @@ export async function obterAssinaturaClicksignMinutaProposta(
   const armazenado = await lerArmazenado();
   const integracao = statusPublico(armazenado);
   const assinatura = montarResultadoAssinaturaProposta(proposta, armazenado?.ambiente ?? null);
-  if (!assinatura) return { integracao, assinatura: null };
+  if (!assinatura) return { integracao, assinatura: null, statusAssinatura: null };
+
+  let statusAssinatura: StatusAssinaturaDigitalClicksign | null = null;
+  if (armazenado?.accessToken) {
+    try {
+      statusAssinatura = await consultarStatusAssinaturaDigitalClicksign(
+        armazenado.ambiente,
+        armazenado.accessToken,
+        assinatura.envelopeId,
+        proposta.minutaClicksignSignerDevedorId?.trim() ?? "",
+        proposta.minutaClicksignSignerEscritorioId?.trim() ?? "",
+      );
+    } catch (error) {
+      registrarErroSistema("integracao-clicksign/status-assinatura", error, `proposta=${propostaId}`);
+      statusAssinatura = {
+        envelopeStatus: "desconhecido",
+        devedorAssinado: false,
+        escritorioAssinado: false,
+        consultadoEm: agoraIso(),
+        indisponivel: true,
+      };
+    }
+  }
 
   const linkSalvo = proposta.minutaClicksignLinkDevedor?.trim() ?? "";
   const linkSalvoEsc = proposta.minutaClicksignLinkEscritorio?.trim() ?? "";
@@ -683,7 +821,7 @@ export async function obterAssinaturaClicksignMinutaProposta(
       minutaClicksignEnviadoEm: assinatura.enviadoEm,
     });
   }
-  return { integracao, assinatura: { ...assinatura, reutilizado: true } };
+  return { integracao, assinatura: { ...assinatura, reutilizado: true }, statusAssinatura };
 }
 
 /** Cria envelope + documento na Clicksign e monta os links; não dispara convite ao signatário. */

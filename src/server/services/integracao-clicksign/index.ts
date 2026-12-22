@@ -104,3 +104,15 @@ export type MinutaAssinaturaClicksignResultado = {
   /** PDF da minuta veio do cache em disco, sem regenerar (só a Clicksign roda de novo). */
   pdfReutilizado?: boolean;
 };
+
+export type ClicksignEnvelopeStatusUi = "draft" | "running" | "closed" | "canceled" | "desconhecido";
+
+/** Situação do envelope e dos dois signatários da minuta, consultada na API v3. */
+export type StatusAssinaturaDigitalClicksign = {
+  envelopeStatus: ClicksignEnvelopeStatusUi;
+  devedorAssinado: boolean;
+  escritorioAssinado: boolean;
+  consultadoEm: string;
+  /** Falha temporária ao consultar a Clicksign (links salvos continuam válidos). */
+  indisponivel?: boolean;
+};
