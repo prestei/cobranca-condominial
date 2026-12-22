@@ -1190,6 +1190,21 @@ export async function listarHistoricoEnvioDisparoWhatsapp(
 }
 
 let manutencaoIntegracaoDisparoEmAndamento: Promise<void> | null = null;
+let sincronizacaoCandidatosDisparoEmAndamento: Promise<unknown> | null = null;
+
+function agendarSincronizacaoCandidatosDisparoWhatsapp() {
+  if (sincronizacaoCandidatosDisparoEmAndamento) return;
+  sincronizacaoCandidatosDisparoEmAndamento = sincronizarCandidatosDisparoWhatsapp()
+    .catch((error) => {
+      console.warn(
+        "[whatsapp-disparo] Falha ao sincronizar candidatos em segundo plano:",
+        error instanceof Error ? error.message : error,
+      );
+    })
+    .finally(() => {
+      sincronizacaoCandidatosDisparoEmAndamento = null;
+    });
+}
 
 function agendarManutencaoIntegracaoDisparoWhatsapp() {
   if (manutencaoIntegracaoDisparoEmAndamento) return;
@@ -1270,7 +1285,12 @@ async function montarPainelDisparoWhatsapp(config: DisparoWhatsappConfig, usuari
   const lote = await prisma.whatsapp_disparo_lote.findFirst({
     where: { situacao: { in: ["em_revisao", "enviando"] } },
     orderBy: { gerado_em: "desc" },
-    include: { itens: { orderBy: { dias_atraso: "desc" } } },
+    include: {
+      itens: {
+        where: { situacao: "pendente_revisao" },
+        orderBy: { dias_atraso: "desc" },
+      },
+    },
   });
   const escopo = await unidadeIdsEscopoDisparoWhatsapp(usuarioId);
   const itensLote = lote
@@ -1350,14 +1370,7 @@ export async function obterPainelDisparoWhatsapp(opcoes?: ObterPainelDisparoWhat
   const agendar = opcoes?.agendarManutencao ?? true;
   if (agendar) {
     agendarManutencaoIntegracaoDisparoWhatsapp();
-    try {
-      await sincronizarCandidatosDisparoWhatsapp();
-    } catch (error) {
-      console.warn(
-        "[whatsapp-disparo] Falha ao sincronizar candidatos:",
-        error instanceof Error ? error.message : error,
-      );
-    }
+    agendarSincronizacaoCandidatosDisparoWhatsapp();
   }
   const config = await carregarConfigDisparoWhatsappDoPostgres();
   return montarPainelDisparoWhatsapp(config, opcoes?.usuarioId);
@@ -1433,12 +1446,22 @@ export async function sincronizarCandidatosDisparoWhatsapp() {
     config.condominiosAtivos,
   );
   const chavesElegiveis = new Set(candidatos.map((item) => item.idempotencyKey));
+  const chavesLista = [...chavesElegiveis];
 
-  const enviados = await prisma.whatsapp_disparo_item.findMany({
-    where: { situacao: "enviado", chave_idempotencia: { in: [...chavesElegiveis] } },
-    select: { chave_idempotencia: true },
-  });
-  const jaEnviados = new Set(enviados.map((row) => row.chave_idempotencia));
+  const existentesPorChave = new Map<
+    string,
+    Awaited<ReturnType<typeof prisma.whatsapp_disparo_item.findFirst>>
+  >();
+  const jaEnviados = new Set<string>();
+  if (chavesLista.length > 0) {
+    const existentes = await prisma.whatsapp_disparo_item.findMany({
+      where: { chave_idempotencia: { in: chavesLista } },
+    });
+    for (const row of existentes) {
+      existentesPorChave.set(row.chave_idempotencia, row);
+      if (row.situacao === "enviado") jaEnviados.add(row.chave_idempotencia);
+    }
+  }
 
   const lote = await obterOuCriarLoteEmRevisao();
   let atualizados = 0;
@@ -1446,9 +1469,7 @@ export async function sincronizarCandidatosDisparoWhatsapp() {
   for (const candidato of candidatos) {
     if (jaEnviados.has(candidato.idempotencyKey)) continue;
 
-    const existente = await prisma.whatsapp_disparo_item.findUnique({
-      where: { chave_idempotencia: candidato.idempotencyKey },
-    });
+    const existente = existentesPorChave.get(candidato.idempotencyKey) ?? null;
 
     if (existente) {
       if (existente.situacao === "enviado") continue;
@@ -1511,17 +1532,20 @@ export async function sincronizarCandidatosDisparoWhatsapp() {
     atualizados += 1;
   }
 
-  const itensLote = await prisma.whatsapp_disparo_item.findMany({
-    where: { lote_id: lote.id, situacao: "pendente_revisao" },
-    select: { id: true, chave_idempotencia: true },
-  });
-  for (const item of itensLote) {
-    if (!chavesElegiveis.has(item.chave_idempotencia)) {
-      await prisma.whatsapp_disparo_item.update({
-        where: { id: item.id },
-        data: { situacao: "excluido", incluido: false },
-      });
-    }
+  if (chavesLista.length > 0) {
+    await prisma.whatsapp_disparo_item.updateMany({
+      where: {
+        lote_id: lote.id,
+        situacao: "pendente_revisao",
+        chave_idempotencia: { notIn: chavesLista },
+      },
+      data: { situacao: "excluido", incluido: false },
+    });
+  } else {
+    await prisma.whatsapp_disparo_item.updateMany({
+      where: { lote_id: lote.id, situacao: "pendente_revisao" },
+      data: { situacao: "excluido", incluido: false },
+    });
   }
 
   return { atualizados, loteId: lote.id };
