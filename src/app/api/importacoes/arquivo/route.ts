@@ -65,7 +65,10 @@ export async function POST(request: Request) {
     return Response.json({ recebimento: recebido });
   } catch (error) {
     if (error instanceof ImportacaoCentroError) {
-      return Response.json({ error: error.message }, { status: error.status });
+      return Response.json(
+        { error: error.message, detalhe: error.detalhe },
+        { status: error.status },
+      );
     }
     registrarErroTecnicoImportacao({ codigo: "recebimento_inesperado", modulo });
     return Response.json({ error: "Não foi possível receber o arquivo." }, { status: 500 });

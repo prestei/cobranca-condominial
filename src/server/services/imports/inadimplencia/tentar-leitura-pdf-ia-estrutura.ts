@@ -1,25 +1,14 @@
-import { textoPareceRelatorioInadimplencia } from "@/lib/importacoes/inadimplencia/detectar-layout-relatorio-pdf";
-import { extrairTextoLegivelPdf } from "@/lib/importacoes/inadimplencia/extrair-texto-pdf";
-import { interpretarTextoInadimplenciaComPerfilLayout } from "@/lib/importacoes/inadimplencia/interpretar-inadimplencia-com-perfil-layout";
+import {
+  classificarEstruturaInadimplenciaPdf,
+  type ResultadoClassificacaoEstruturaInadimplenciaPdf,
+} from "@/lib/importacoes/inadimplencia/classificar-estrutura-inadimplencia-pdf";
+import type { ContextoFalhaLeituraDeterministicaInadimplencia } from "@/lib/importacoes/inadimplencia/contexto-falha-leitura-deterministica";
 import type { MetadadosRelatorioInadimplenciaLido } from "@/lib/importacoes/entrada-arquivo";
 import {
   NOTA_TECNICA_OBSERVACAO_IMPORTACAO_IA_ESTRUTURA,
   type LeituraArquivoObservacaoImportacao,
 } from "@/lib/importacoes/hash-arquivo";
-import { openRouterConfigured } from "@/lib/openrouter/client";
-import {
-  modeloOpenRouterAssistenteAtual,
-  solicitarPerfilLayoutInadimplenciaIa,
-} from "@/lib/importacoes/inadimplencia/solicitar-perfil-layout-inadimplencia-ia";
-
-function contarRegistrosMatriz(matriz: string[][]): number {
-  if (matriz.length <= 1) return 0;
-  let total = 0;
-  for (let i = 1; i < matriz.length; i += 1) {
-    if (matriz[i].some((celula) => celula.trim())) total += 1;
-  }
-  return total;
-}
+import { modeloOpenRouterAssistenteAtual } from "@/lib/importacoes/inadimplencia/solicitar-perfil-layout-inadimplencia-ia";
 
 export type ResultadoLeituraInadimplenciaIaEstrutura = {
   matriz: string[][];
@@ -28,25 +17,9 @@ export type ResultadoLeituraInadimplenciaIaEstrutura = {
   leituraArquivo: LeituraArquivoObservacaoImportacao;
 };
 
-/**
- * Fallback quando o parser determinístico não extrai registros.
- * A IA classifica o formato nas primeiras páginas; o sistema lê o PDF inteiro com parsers fixos.
- */
-export async function tentarLeituraInadimplenciaPdfComIaEstrutura(
-  buffer: Buffer,
-): Promise<ResultadoLeituraInadimplenciaIaEstrutura | null> {
-  if (!openRouterConfigured()) return null;
-
-  const { texto, paginas } = await extrairTextoLegivelPdf(buffer);
-  if (!texto.trim() || !textoPareceRelatorioInadimplencia(texto)) return null;
-
-  const classificado = await solicitarPerfilLayoutInadimplenciaIa(buffer);
-  if (!classificado) return null;
-
-  const relatorio = interpretarTextoInadimplenciaComPerfilLayout(texto, classificado.perfil);
-  const quantidadeRegistros = contarRegistrosMatriz(relatorio.matriz);
-  if (quantidadeRegistros === 0) return null;
-
+export function montarLeituraInadimplenciaComEstruturaIa(
+  classificado: Exclude<ResultadoClassificacaoEstruturaInadimplenciaPdf, { iaIndisponivel: true }>,
+): ResultadoLeituraInadimplenciaIaEstrutura {
   const registradoEm = new Date().toISOString();
   const leituraArquivo: LeituraArquivoObservacaoImportacao = {
     estruturaInferidaPorIa: true,
@@ -54,20 +27,62 @@ export async function tentarLeituraInadimplenciaPdfComIaEstrutura(
     registradoEm,
     notaTecnica: NOTA_TECNICA_OBSERVACAO_IMPORTACAO_IA_ESTRUTURA,
     perfilLayout: classificado.perfil,
-    paginasAmostraIa: classificado.paginasAmostra,
+    paginasAmostraIa: classificado.paginasAmostraIa,
   };
-
+  const relatorio = classificado.relatorio;
   return {
     matriz: relatorio.matriz,
-    quantidadeRegistros,
+    quantidadeRegistros: classificado.quantidadeRegistros,
     metadadosRelatorio: {
       tipo: relatorio.formato,
       condominioNome: relatorio.condominioNome,
-      paginas: paginas ?? relatorio.paginas,
+      paginas: classificado.paginas ?? relatorio.paginas,
       dataBase: relatorio.dataBase,
       inconsistencias: relatorio.inconsistencias,
       leituraArquivo,
+      resumoEstruturaIa: classificado.resumoEstrutura,
     },
     leituraArquivo,
   };
+}
+
+export type DetalheFalhaLeituraPdfImportacao = {
+  resumoEstruturaIa?: string;
+  paginasAnalisadasIa?: number;
+  iaIndisponivel?: boolean;
+};
+
+export function detalheFalhaLeituraPdfInadimplencia(
+  classificado: ResultadoClassificacaoEstruturaInadimplenciaPdf | null,
+): DetalheFalhaLeituraPdfImportacao {
+  if (!classificado) {
+    return {
+      resumoEstruturaIa:
+        "Não foi possível classificar a estrutura: o texto não parece relatório de inadimplência ou a IA não respondeu.",
+    };
+  }
+  if (classificado.iaIndisponivel) {
+    return {
+      iaIndisponivel: true,
+      resumoEstruturaIa:
+        "Classificação por IA indisponível (configure OPENROUTER_API_KEY no servidor). O parser padrão não extraiu registros.",
+    };
+  }
+  return {
+    paginasAnalisadasIa: classificado.paginasAmostraIa,
+    resumoEstruturaIa: `Estrutura definida pela IA nas primeiras ${classificado.paginasAmostraIa} página(s): ${classificado.resumoEstrutura} Mesmo assim, nenhum débito foi extraído — revise o arquivo ou encaminhe para suporte.`,
+  };
+}
+
+/**
+ * Fallback quando o parser determinístico não extrai registros.
+ * A IA classifica o formato nas primeiras páginas; o sistema lê o PDF inteiro com parsers fixos.
+ */
+export async function tentarLeituraInadimplenciaPdfComIaEstrutura(
+  buffer: Buffer,
+  contextoFalhaDeterministica?: ContextoFalhaLeituraDeterministicaInadimplencia,
+): Promise<ResultadoLeituraInadimplenciaIaEstrutura | null> {
+  const classificado = await classificarEstruturaInadimplenciaPdf(buffer, undefined, contextoFalhaDeterministica);
+  if (!classificado || classificado.iaIndisponivel || classificado.quantidadeRegistros === 0) return null;
+  return montarLeituraInadimplenciaComEstruturaIa(classificado);
 }

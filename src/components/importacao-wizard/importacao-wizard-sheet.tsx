@@ -17,7 +17,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { FormSteps } from "@/components/ui/form-steps";
-import { FormField, Select } from "@/components/ui/input";
+import { FormField } from "@/components/ui/input";
 import {
   Sheet,
   SheetBody,
@@ -112,7 +112,6 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
   const [dataHoraPrevia, setDataHoraPrevia] = useState("");
   const [resultado, setResultado] = useState<ResultadoConfirmacaoModulo | null>(null);
   const [processando, setProcessando] = useState(false);
-  const [erroOrigem, setErroOrigem] = useState("");
   const [erroArquivo, setErroArquivo] = useState("");
   const [cienciaParcial, setCienciaParcial] = useState(false);
   const [confirmacaoJaEnviada, setConfirmacaoJaEnviada] = useState(false);
@@ -133,7 +132,6 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
     setPreview(null);
     setDataHoraPrevia("");
     setResultado(null);
-    setErroOrigem("");
     setErroArquivo("");
     setLinhasIgnoradas([]);
     setDecisoesLinha([]);
@@ -281,7 +279,6 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
       setDecisoesLinha([]);
       setCienciaParcial(false);
       setConfirmacaoJaEnviada(false);
-      setErroOrigem("");
       setErroArquivo("");
       setProcessando(true);
       setSheetOpen(true);
@@ -457,13 +454,12 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
   }, [preview, podeAprovarImportacao, confirmacaoJaEnviada]);
 
   async function validarArquivo() {
-    const errosOrigem = !origem ? "Selecione a origem dos dados." : "";
+    const origemEnvio = origem || configModulo.origemPadraoCarteira;
     const errosArquivo = !processoId
       ? `Selecione um arquivo válido para ${ROTULO_MODULO_IMPORTACAO[moduloWizard] ?? "importação"}.`
       : "";
-    setErroOrigem(errosOrigem);
     setErroArquivo(errosArquivo);
-    if (errosOrigem || errosArquivo) return;
+    if (errosArquivo) return;
 
     setProcessando(true);
     try {
@@ -472,7 +468,7 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          origem,
+          origem: origemEnvio,
           arquivo: nomeArquivo,
           processoId,
           hashArquivo: hashRecebimento,
@@ -667,21 +663,6 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
               <SheetBody aria-busy={processando || undefined}>
                 {step === 0 ? (
                   <>
-                    <FormField label="Origem dos dados" htmlFor={`${formId}-origem`} required error={erroOrigem}>
-                      <Select
-                        id={`${formId}-origem`}
-                        value={origem}
-                        invalid={Boolean(erroOrigem)}
-                        onChange={(event) => setOrigem(event.target.value)}
-                      >
-                        <option value="">Selecione</option>
-                        {configModulo.origens.map((item) => (
-                          <option key={item} value={item}>
-                            {item}
-                          </option>
-                        ))}
-                      </Select>
-                    </FormField>
                     <FormField label="Arquivo" required error={erroArquivo}>
                       <ImportacaoArquivoCampo
                         nomeArquivo={nomeArquivo}

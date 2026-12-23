@@ -77,17 +77,27 @@ export function parseCorpoPreviewImportacao(body: unknown): Omit<CorpoPreviewCon
 
 import { interpretarPdfContatosUnidades } from "@/lib/importacoes/contatos-unidades/interpretar-relatorio-contatos";
 import { interpretarPdfInadimplencia } from "@/lib/importacoes/inadimplencia/interpretar-relatorio-gestao-condominial";
-import { tentarLeituraInadimplenciaPdfComIaEstrutura } from "@/lib/importacoes/inadimplencia/tentar-leitura-pdf-ia-estrutura";
+import { tentarLeituraContatosPdfComIaEstrutura } from "@/lib/importacoes/contatos-unidades/tentar-leitura-pdf-contatos-ia-estrutura";
+import { classificarEstruturaInadimplenciaPdf } from "@/lib/importacoes/inadimplencia/classificar-estrutura-inadimplencia-pdf";
+import { montarContextoFalhaLeituraDeterministicaInadimplencia } from "@/lib/importacoes/inadimplencia/contexto-falha-leitura-deterministica";
+import {
+  detalheFalhaLeituraPdfInadimplencia,
+  montarLeituraInadimplenciaComEstruturaIa,
+  type DetalheFalhaLeituraPdfImportacao,
+} from "@/lib/importacoes/inadimplencia/tentar-leitura-pdf-ia-estrutura";
 import type { LeituraArquivoObservacaoImportacao } from "@/lib/importacoes/hash-arquivo";
 import { LIMITES_ARQUIVO_IMPORTACAO, type FormatoArquivoImportacao } from "@/lib/importacoes/limites";
 import { lerMatrizPlanilha, PlanilhaLimiteError } from "@/server/services/spreadsheet";
 import { lerMatrizXlsx } from "@/server/services/spreadsheet";
 import { ZipMinimoError } from "@/server/services/spreadsheet";
 
+export type { DetalheFalhaLeituraPdfImportacao };
+
 export class LeituraArquivoImportacaoError extends Error {
   constructor(
     message: string,
     readonly codigo: string,
+    readonly detalhe?: DetalheFalhaLeituraPdfImportacao,
   ) {
     super(message);
   }
@@ -102,6 +112,8 @@ export type MetadadosRelatorioInadimplenciaLido = {
   inconsistencias: import("@/lib/importacao-centro/motor-validacao/types").InconsistenciaValidacao[];
   /** Observação técnica interna (ex.: estrutura inferida por IA). */
   leituraArquivo?: LeituraArquivoObservacaoImportacao;
+  /** Resumo legível quando a leitura usou perfil inferido por IA. */
+  resumoEstruturaIa?: string;
 };
 
 export type ConteudoPlanilhaLido = {
@@ -134,16 +146,17 @@ export async function lerConteudoPlanilha(
 ): Promise<ConteudoPlanilhaLido> {
   if (formato === "pdf") {
     const contatos = await interpretarPdfContatosUnidades(buffer);
-    if (contatos?.matriz.length) {
+    const registrosContatos = contatos ? contarRegistros(contatos.matriz) : 0;
+    if (contatos && registrosContatos > 0) {
       return {
         formato,
         matriz: contatos.matriz,
-        quantidadeRegistros: contarRegistros(contatos.matriz),
+        quantidadeRegistros: registrosContatos,
         metadadosRelatorio: {
           tipo: contatos.formato,
           condominioNome: contatos.condominioNome,
           paginas: contatos.paginas,
-          inconsistencias: [],
+          inconsistencias: contatos.inconsistencias,
         },
       };
     }
@@ -165,8 +178,31 @@ export async function lerConteudoPlanilha(
       };
     }
 
-    const leituraIa = await tentarLeituraInadimplenciaPdfComIaEstrutura(buffer);
-    if (leituraIa) {
+    const leituraIaContatos = await tentarLeituraContatosPdfComIaEstrutura(buffer);
+    if (leituraIaContatos) {
+      return {
+        formato,
+        matriz: leituraIaContatos.matriz,
+        quantidadeRegistros: leituraIaContatos.quantidadeRegistros,
+        metadadosRelatorio: leituraIaContatos.metadadosRelatorio,
+      };
+    }
+
+    const contextoFalhaDeterministica = montarContextoFalhaLeituraDeterministicaInadimplencia(
+      relatorio,
+      registrosDeterministicos,
+    );
+    const classificacaoInadimplencia = await classificarEstruturaInadimplenciaPdf(
+      buffer,
+      undefined,
+      contextoFalhaDeterministica,
+    );
+    if (
+      classificacaoInadimplencia &&
+      !classificacaoInadimplencia.iaIndisponivel &&
+      classificacaoInadimplencia.quantidadeRegistros > 0
+    ) {
+      const leituraIa = montarLeituraInadimplenciaComEstruturaIa(classificacaoInadimplencia);
       return {
         formato,
         matriz: leituraIa.matriz,
@@ -178,6 +214,7 @@ export async function lerConteudoPlanilha(
     throw new LeituraArquivoImportacaoError(
       "Não foi possível extrair o relatório deste PDF. Envie inadimplência ou contatos das unidades com texto selecionável.",
       "pdf_sem_texto",
+      detalheFalhaLeituraPdfInadimplencia(classificacaoInadimplencia),
     );
   }
 
@@ -337,7 +374,7 @@ export async function resolverEntradaImportacao(
     };
   } catch (error) {
     if (error instanceof RecebimentoArquivoError) {
-      throw new ImportacaoCentroError(error.message, error.status);
+      throw new ImportacaoCentroError(error.message, error.status, error.detalhe);
     }
     throw error;
   }
@@ -359,7 +396,7 @@ export async function receberUploadImportacao(
     });
   } catch (error) {
     if (error instanceof RecebimentoArquivoError) {
-      throw new ImportacaoCentroError(error.message, error.status);
+      throw new ImportacaoCentroError(error.message, error.status, error.detalhe);
     }
     throw error;
   }

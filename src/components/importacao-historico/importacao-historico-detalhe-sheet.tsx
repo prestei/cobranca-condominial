@@ -18,8 +18,9 @@ import {
   SheetHeaderText,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { useCadastros } from "@/context/cadastros-context";
 import type { RetomadaImportacaoHistorico } from "@/shared/types/import-history";
-import { formatarData, nomeUsuario } from "@/data/catalogo";
+import { formatarData, nomeUsuario, type Cadastros } from "@/data/catalogo";
 import type { ImportacaoConsulta } from "@/shared/types/import-history";
 import {
   badgeVariantSituacaoImportacao,
@@ -51,6 +52,31 @@ type Props = {
   retomando?: boolean;
 };
 
+function nomeColaborador(id: number | string | null | undefined, cadastros: Cadastros | undefined) {
+  if (id == null || id === "") return "";
+  const nome = nomeUsuario(id, cadastros);
+  return nome === "—" ? "" : nome;
+}
+
+function textoColaboradorEData(
+  nome: string,
+  dataIso: string | null | undefined,
+) {
+  const quando = dataIso ? formatarData(dataIso) : "";
+  const dataExibicao = quando && quando !== "—" ? quando : "";
+  return (
+    <>
+      {nome ? <span className="font-medium text-on-surface">{nome}</span> : null}
+      {dataExibicao ? (
+        <span className="text-on-surface-variant">
+          {nome ? " · " : ""}
+          {dataExibicao}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
 function linhaMetrica(rotulo: string, valor: string) {
   return (
     <div className="min-w-0">
@@ -71,6 +97,7 @@ export function ImportacaoHistoricoDetalheSheet({
   onExcluir,
   retomando,
 }: Props) {
+  const cadastros = useCadastros();
   const titulo = importacao?.arquivo?.trim() || "Detalhes da importação";
   const pendente =
     importacao &&
@@ -132,19 +159,17 @@ export function ImportacaoHistoricoDetalheSheet({
               <div className="grid grid-cols-1 gap-sm border-t border-border-subtle/40 pt-md text-body-sm">
                 <p>
                   <span className="text-on-surface-variant">Iniciado por:</span>{" "}
-                  <span className="font-medium text-on-surface">{nomeUsuario(importacao.usuarioId)}</span>
-                  {importacao.iniciadoEm ? (
-                    <span className="text-on-surface-variant"> — {formatarData(importacao.iniciadoEm)}</span>
-                  ) : null}
+                  {textoColaboradorEData(
+                    nomeColaborador(importacao.usuarioId, cadastros),
+                    importacao.iniciadoEm,
+                  )}
                 </p>
                 <p>
                   <span className="text-on-surface-variant">Aprovado por:</span>{" "}
-                  <span className="font-medium text-on-surface">
-                    {importacao.usuarioAprovacaoId ? nomeUsuario(importacao.usuarioAprovacaoId) : "—"}
-                  </span>
-                  {importacao.aprovadoEm ? (
-                    <span className="text-on-surface-variant"> — {formatarData(importacao.aprovadoEm)}</span>
-                  ) : null}
+                  {textoColaboradorEData(
+                    nomeColaborador(importacao.usuarioAprovacaoId, cadastros),
+                    importacao.aprovadoEm,
+                  )}
                 </p>
                 {importacao.dataBase ? (
                   <p>
@@ -200,16 +225,30 @@ export function ImportacaoHistoricoDetalheSheet({
                     Ações registradas
                   </h3>
                   <ul className="mt-sm space-y-xs text-body-sm">
-                    {importacao.acoes.map((item, index) => (
-                      <li key={`${item.acao}-${item.em}-${index}`} className="text-on-surface-variant">
-                        <span className="font-medium text-on-surface">
-                          {ROTULO_ACAO[item.acao] ?? item.acao}
-                        </span>
-                        {" — "}
-                        {nomeUsuario(item.usuarioId)}, {formatarData(item.em)}
-                        {item.detalhe ? ` (${item.detalhe})` : null}
-                      </li>
-                    ))}
+                    {importacao.acoes.map((item, index) => {
+                      const autor = nomeColaborador(item.usuarioId, cadastros);
+                      const quando = formatarData(item.em);
+                      return (
+                        <li key={`${item.acao}-${item.em}-${index}`} className="text-on-surface-variant">
+                          <span className="font-medium text-on-surface">
+                            {ROTULO_ACAO[item.acao] ?? item.acao}
+                          </span>
+                          {autor ? (
+                            <>
+                              {" · "}
+                              <span className="text-on-surface">{autor}</span>
+                            </>
+                          ) : null}
+                          {quando && quando !== "—" ? (
+                            <>
+                              {autor ? ", " : " · "}
+                              {quando}
+                            </>
+                          ) : null}
+                          {item.detalhe ? ` (${item.detalhe})` : null}
+                        </li>
+                      );
+                    })}
                   </ul>
                 </section>
               ) : null}

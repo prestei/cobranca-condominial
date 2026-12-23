@@ -54,7 +54,7 @@ const CONFIG: Record<ModuloWizardImportacao, ConfigWizardImportacao> = {
     accept:
       ".csv,.xls,.xlsx,.pdf,.txt,text/csv,application/pdf,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     origens: origensDebito,
-    origemPadraoCarteira: "",
+    origemPadraoCarteira: "PDF",
     apiBase: "/api/importacoes/debitos",
     suportaCorrecaoPrevia: true,
   },

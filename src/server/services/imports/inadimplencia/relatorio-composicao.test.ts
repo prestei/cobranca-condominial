@@ -81,6 +81,44 @@ test("composição lê unidade bloco + apartamento (002 01 - responsável)", () 
   assert.equal(relatorio.linhas[0]?.identificadorExterno, "604156");
 });
 
+test("composição lê tabela sem coluna Comp. (Venc. + Cód. + Descrição)", () => {
+  const texto = `
+W002C Portal das Hortênsias (33)
+Inadimplência com composição (detalhado)
+Valores atualizados até 21/09/2022
+
+118 - Jose Afonso Semolini
+Venc. Cód. Descrição Valor Juros Multa Atualiz. Honor. Total
+10/09/17 6880 Taxa Condominial 729,07 808,28 26,80 610,95 217,51 2.392,61
+10/10/17 6881 Taxa Condominial 729,07 795,08 26,68 604,69 215,55 2.371,07
+Total 1.458,14 1.603,36 53,48 1.215,64 433,06 4.763,68
+`;
+  const relatorio = interpretarTextoRelatorioInadimplenciaComposicao(texto);
+  assert.equal(relatorio.linhas.length, 2);
+  assert.equal(relatorio.linhas[0]?.unidade, "118");
+  assert.equal(relatorio.linhas[0]?.referencia, "09/2017");
+  assert.equal(relatorio.linhas[0]?.identificadorExterno, "6880");
+});
+
+test("composição lê cabeçalho de unidade com responsável PJ (LTDA no nome)", () => {
+  const texto = `
+W002C CENTER LAPA (37)
+Inadimplência com composição (detalhado)
+Valores atualizados até 09/08/2024; Unidade: CJTO 091
+
+CJTO 091 - MOLNAR CONSTRUTORA E INCORPORADORA LTDA
+Venc. Comp. Cód. Descrição Valor Juros Multa Atualiz. Total
+01/03/15 03/2015 100768 Taxa de condominio 595,60 1.138,17 19,89 398,90 2.152,56
+01/01/16 01/2016 100769 Taxa de condominio 634,78 1.005,76 19,56 343,05 2.003,15
+Total 1.230,38 2.143,93 39,45 741,95 4.155,71
+`;
+  const relatorio = interpretarTextoRelatorioInadimplenciaComposicao(texto);
+  assert.equal(relatorio.linhas.length, 2);
+  assert.equal(relatorio.linhas[0]?.unidade, "CJTO-091");
+  assert.match(relatorio.linhas[0]?.responsavel ?? "", /MOLNAR/i);
+  assert.equal(relatorio.linhas[0]?.identificadorExterno, "100768");
+});
+
 test("composição lê unidade bloco-apto com hífen (001-05 - responsável)", () => {
   const texto = `
 W002C CONDOMÍNIO TESTE

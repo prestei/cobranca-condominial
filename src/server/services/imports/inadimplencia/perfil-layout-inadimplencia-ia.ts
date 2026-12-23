@@ -22,6 +22,8 @@ export type PerfilLayoutInadimplenciaIa = {
   responsavelNaLinhaSeguinte: boolean;
   /** `null` = detectar pelo cabeçalho da tabela no texto. */
   indiciosColunaCod: boolean | null;
+  /** `null` = tentar venc.+comp. e venc.+código; `false` = só venc.+código (sem Comp.). */
+  temColunaCompetencia: boolean | null;
 };
 
 export const PERFIL_COMPOSICAO_PADRAO: PerfilLayoutInadimplenciaIa = {
@@ -29,6 +31,7 @@ export const PERFIL_COMPOSICAO_PADRAO: PerfilLayoutInadimplenciaIa = {
   estilosUnidade: [...ESTILOS_UNIDADE_COMPOSICAO_IA],
   responsavelNaLinhaSeguinte: true,
   indiciosColunaCod: null,
+  temColunaCompetencia: null,
 };
 
 export const PAGINAS_AMOSTRA_IA_PADRAO = 6;
@@ -56,10 +59,14 @@ export function normalizarPerfilLayoutInadimplenciaIa(raw: unknown): PerfilLayou
   let indiciosColunaCod: boolean | null = null;
   if (typeof objeto.indiciosColunaCod === "boolean") indiciosColunaCod = objeto.indiciosColunaCod;
 
+  let temColunaCompetencia: boolean | null = null;
+  if (typeof objeto.temColunaCompetencia === "boolean") temColunaCompetencia = objeto.temColunaCompetencia;
+
   return {
     familia,
     estilosUnidade: familia === "gestao" ? [] : estilos,
     responsavelNaLinhaSeguinte,
     indiciosColunaCod,
+    temColunaCompetencia,
   };
 }

@@ -20,6 +20,7 @@ test("perfil IA — composição com estilo numero_rotulo_traco lê PDF inteiro"
     estilosUnidade: ["numero_rotulo_traco", "classico_traco"],
     responsavelNaLinhaSeguinte: true,
     indiciosColunaCod: true,
+    temColunaCompetencia: true,
   });
   assert.ok(perfil);
   const relatorio = interpretarTextoInadimplenciaComPerfilLayout(TEXTO, perfil);

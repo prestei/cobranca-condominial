@@ -16,7 +16,7 @@ import { FiltrosSection } from "@/components/ui/filtros-section";
 import { FormSteps } from "@/components/ui/form-steps";
 import { Icon } from "@/components/ui/icon";
 import { IconChoiceGroup } from "@/components/ui/icon-choice-group";
-import { FormField, Select } from "@/components/ui/input";
+import { FormField } from "@/components/ui/input";
 import { PAGE_SIZE, Pagination } from "@/components/ui/pagination";
 import { PageContent, PageHeader } from "@/components/layout/page-header";
 import {
@@ -159,7 +159,6 @@ function ImportacoesPage() {
   const [dataHoraPrevia, setDataHoraPrevia] = useState("");
   const [resultado, setResultado] = useState<ResultadoConfirmacaoModulo | null>(null);
   const [processando, setProcessando] = useState(false);
-  const [erroOrigem, setErroOrigem] = useState("");
   const [erroArquivo, setErroArquivo] = useState("");
 
   const recarregarImportacoes = useCallback(async () => {
@@ -318,7 +317,6 @@ function ImportacoesPage() {
     setDataBaseImportacao("");
     setDataHoraPrevia("");
     setResultado(null);
-    setErroOrigem("");
     setErroArquivo("");
     setCienciaParcial(false);
     setConfirmacaoJaEnviada(false);
@@ -512,7 +510,6 @@ function ImportacoesPage() {
       setResultado(null);
       setCienciaParcial(false);
       setConfirmacaoJaEnviada(false);
-      setErroOrigem("");
       setErroArquivo("");
       setDetalheOpen(false);
 
@@ -612,9 +609,12 @@ function ImportacoesPage() {
           mensagemModulo?: string;
         };
         error?: string;
+        detalhe?: { resumoEstruturaIa?: string };
       };
       if (!response.ok || !body.recebimento) {
-        setErroArquivo(body.error ?? "Não foi possível validar o arquivo.");
+        const mensagemBase = body.error ?? "Não foi possível validar o arquivo.";
+        const extraIa = body.detalhe?.resumoEstruturaIa?.trim();
+        setErroArquivo(extraIa ? `${mensagemBase} ${extraIa}` : mensagemBase);
         setProcessoId("");
         setHashRecebimento("");
         setNomeArquivo("");
@@ -703,11 +703,10 @@ function ImportacoesPage() {
   }
 
   async function validarArquivo() {
-    const errosOrigem = !origem ? "Selecione a origem dos dados." : "";
+    const origemEnvio = origem || configModulo.origemPadraoCarteira;
     const errosArquivo = !processoId ? `Selecione um arquivo válido para ${ROTULO_MODULO_IMPORTACAO[moduloWizard] ?? "importação"}.` : "";
-    setErroOrigem(errosOrigem);
     setErroArquivo(errosArquivo);
-    if (errosOrigem || errosArquivo) return;
+    if (errosArquivo) return;
 
     setProcessando(true);
     try {
@@ -716,7 +715,7 @@ function ImportacoesPage() {
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          origem,
+          origem: origemEnvio,
           arquivo: nomeArquivo,
           processoId,
           hashArquivo: hashRecebimento,
@@ -1130,21 +1129,6 @@ function ImportacoesPage() {
                           if (arquivoRef.current) arquivoRef.current.value = "";
                         }}
                       />
-                    </FormField>
-                    <FormField label="Origem dos dados" htmlFor={`${formId}-origem`} required error={erroOrigem}>
-                      <Select
-                        id={`${formId}-origem`}
-                        value={origem}
-                        invalid={Boolean(erroOrigem)}
-                        onChange={(event) => setOrigem(event.target.value)}
-                      >
-                        <option value="">Selecione</option>
-                        {configModulo.origens.map((item) => (
-                          <option key={item} value={item}>
-                            {item}
-                          </option>
-                        ))}
-                      </Select>
                     </FormField>
                     <FormField label="Arquivo" required error={erroArquivo}>
                       <ImportacaoArquivoCampo

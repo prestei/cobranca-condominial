@@ -6,7 +6,11 @@ import {
   pdfPareceCorrompido,
   pdfProtegidoOuCriptografado,
 } from "@/lib/importacoes/limites";
-import { LeituraArquivoImportacaoError, lerConteudoPlanilha } from "@/lib/importacoes/entrada-arquivo";
+import {
+  LeituraArquivoImportacaoError,
+  lerConteudoPlanilha,
+  type DetalheFalhaLeituraPdfImportacao,
+} from "@/lib/importacoes/entrada-arquivo";
 import {
   FORMATOS_IMPORTACAO_CONHECIDOS,
   LIMITES_ARQUIVO_IMPORTACAO,
@@ -34,6 +38,7 @@ export class RecebimentoArquivoError extends Error {
     message: string,
     readonly status: number,
     readonly codigo: string,
+    readonly detalhe?: DetalheFalhaLeituraPdfImportacao,
   ) {
     super(message);
   }
@@ -59,14 +64,14 @@ function rejeitar(
   codigo: string,
   mensagem: string,
   status = 400,
-  extra?: { detalhe?: string; modulo?: string },
+  extra?: { detalhe?: string; modulo?: string; detalheLeituraPdf?: DetalheFalhaLeituraPdfImportacao },
 ): never {
   registrarErroTecnicoImportacao({
     codigo,
     detalhe: extra?.detalhe,
     modulo: extra?.modulo,
   });
-  throw new RecebimentoArquivoError(mensagem, status, codigo);
+  throw new RecebimentoArquivoError(mensagem, status, codigo, extra?.detalheLeituraPdf);
 }
 
 export async function receberArquivoImportacao(input: {
@@ -191,7 +196,7 @@ export async function receberArquivoImportacao(input: {
     leitura = await lerConteudoPlanilha(input.buffer, assinatura.formato);
   } catch (error) {
     if (error instanceof LeituraArquivoImportacaoError) {
-      rejeitar(error.codigo, error.message, 400, contextoErro);
+      rejeitar(error.codigo, error.message, 400, { ...contextoErro, detalheLeituraPdf: error.detalhe });
     }
     rejeitar("leitura_falhou", "Não foi possível ler o arquivo.", 400, contextoErro);
   }

@@ -17,6 +17,7 @@ export type ProvisionamentoPreviaImportacao = {
   vinculoIds: number[];
 };
 
+import type { PerfilLayoutContatosUnidadesIa } from "@/lib/importacoes/contatos-unidades/perfil-layout-contatos-unidades-ia";
 import type { PerfilLayoutInadimplenciaIa } from "@/lib/importacoes/inadimplencia/perfil-layout-inadimplencia-ia";
 
 /** Registro técnico (JSON em `import.observacao_interna`); não é exibido ao usuário final. */
@@ -25,13 +26,15 @@ export type LeituraArquivoObservacaoImportacao = {
   modelo: string;
   registradoEm: string;
   notaTecnica: string;
-  /** Perfil fechado escolhido pela IA (amostra do início do PDF). */
+  /** Perfil inadimplência (amostra do início do PDF). */
   perfilLayout?: PerfilLayoutInadimplenciaIa;
+  /** Perfil contatos das unidades (amostra do início do PDF). */
+  perfilLayoutContatos?: PerfilLayoutContatosUnidadesIa;
   paginasAmostraIa?: number;
 };
 
 export const NOTA_TECNICA_OBSERVACAO_IMPORTACAO_IA_ESTRUTURA =
-  "Perfil de layout inferido por IA (OpenRouter) a partir das primeiras páginas do PDF. Leitura integral do arquivo com parsers determinísticos; a IA não informa linhas, blocos, valores nem regex dinâmico.";
+  "Perfil de layout inferido por IA (OpenRouter) a partir das primeiras páginas do PDF (inadimplência ou contatos). Leitura integral do arquivo com parsers determinísticos; a IA não informa linhas, blocos, valores nem regex dinâmico.";
 
 export type MetaObservacaoImportacao = {
   processoId?: string;

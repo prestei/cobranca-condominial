@@ -154,20 +154,24 @@ function extrairValoresFinais(resto: string): { descricao: string; valores: stri
   return { descricao: extraido.prefixo, valores: extraido.valores };
 }
 
-function analisarLancamento(
-  linha: string,
+function competenciaAproximadaDoVencimento(vencimento: string): string {
+  const match = vencimento.trim().match(/^(\d{2})\/(\d{2})\/(\d{2}|\d{4})$/);
+  if (!match) return vencimento.trim();
+  const ano = match[3].length === 2 ? String(2000 + Number(match[3])) : match[3];
+  return `${match[2]}/${ano}`;
+}
+
+function linhaPareceInicioLancamentoComposicao(linha: string): boolean {
+  return /^\d{2}\/\d{2}\/\d{2,4}\s+/.test(compactar(linha));
+}
+
+function parseLancamentoComCompetencia(
+  compacta: string,
   opcoes?: { extrairCodigoAdministradora?: boolean },
-): {
-  vencimento: string;
-  referencia: string;
-  codigo: string;
-  descricao: string;
-  valores: string[];
-} | null {
-  const compacta = compactar(linha);
-  const match = compacta.match(/^(\d{2}\/\d{2}\/\d{2,4})\s+(\d{2}\/\d{2,4})\s+(.+)$/);
-  if (!match) return null;
-  let resto = match[3];
+) {
+  const matchComCompetencia = compacta.match(/^(\d{2}\/\d{2}\/\d{2,4})\s+(\d{2}\/\d{2,4})\s+(.+)$/);
+  if (!matchComCompetencia) return null;
+  let resto = matchComCompetencia[3];
   let codigo = "";
   if (opcoes?.extrairCodigoAdministradora) {
     const codigoMatch = resto.match(/^(\d{4,})\s+(.+)$/);
@@ -179,12 +183,50 @@ function analisarLancamento(
   const partes = extrairValoresFinais(resto);
   if (!partes) return null;
   return {
-    vencimento: match[1],
-    referencia: match[2],
+    vencimento: matchComCompetencia[1],
+    referencia: matchComCompetencia[2],
     codigo,
     descricao: partes.descricao,
     valores: partes.valores,
   };
+}
+
+/** Superlógica sem coluna Comp.: `Venc. Cód. Descrição` → `10/09/17 6880 Taxa…` */
+function parseLancamentoSemColunaCompetencia(compacta: string) {
+  const matchSemCompetencia = compacta.match(/^(\d{2}\/\d{2}\/\d{2,4})\s+(\d{4,})\s+(.+)$/);
+  if (!matchSemCompetencia) return null;
+  const partesSemComp = extrairValoresFinais(matchSemCompetencia[3]);
+  if (!partesSemComp) return null;
+  return {
+    vencimento: matchSemCompetencia[1],
+    referencia: competenciaAproximadaDoVencimento(matchSemCompetencia[1]),
+    codigo: matchSemCompetencia[2],
+    descricao: partesSemComp.descricao,
+    valores: partesSemComp.valores,
+  };
+}
+
+function analisarLancamento(
+  linha: string,
+  opcoes?: {
+    extrairCodigoAdministradora?: boolean;
+    temColunaCompetencia?: boolean | null;
+  },
+): {
+  vencimento: string;
+  referencia: string;
+  codigo: string;
+  descricao: string;
+  valores: string[];
+} | null {
+  const compacta = compactar(linha);
+  if (opcoes?.temColunaCompetencia === false) {
+    return parseLancamentoSemColunaCompetencia(compacta);
+  }
+  if (opcoes?.temColunaCompetencia === true) {
+    return parseLancamentoComCompetencia(compacta, opcoes);
+  }
+  return parseLancamentoComCompetencia(compacta, opcoes) ?? parseLancamentoSemColunaCompetencia(compacta);
 }
 
 function atribuirValores(colunas: ColunaValor[], valores: string[]): ValoresLinha {
@@ -196,9 +238,10 @@ function atribuirValores(colunas: ColunaValor[], valores: string[]): ValoresLinh
   return saida;
 }
 
-function linhaRuido(linha: string): boolean {
+function linhaRuido(linha: string, opcoes?: OpcoesMatchUnidadeComposicao): boolean {
   const s = compactar(linha);
   if (!s) return true;
+  if (matchUnidadeRelatorioComposicao(s, opcoes)) return false;
   if (/^emitido\s+em\b/i.test(s)) return true;
   if (/^rua\s+/i.test(s)) return true;
   if (/\b(ltda|www\.|@)\b/i.test(s)) return true;
@@ -292,7 +335,13 @@ export function interpretarTextoRelatorioInadimplenciaComposicao(
   let responsavelAtual = "";
   let colunasCabecalho: ColunaValor[] | null = null;
   let relatorioTemColunaCod = perfilLayout?.indiciosColunaCod === true;
+  let temColunaCompetencia: boolean | null = perfilLayout?.temColunaCompetencia ?? null;
   let linhaRelatorio = 0;
+
+  const opcoesLancamento = () => ({
+    extrairCodigoAdministradora: relatorioTemColunaCod,
+    temColunaCompetencia,
+  });
 
   for (let i = 0; i < linhasTexto.length; i += 1) {
     let compacta = compactar(linhasTexto[i] ?? "");
@@ -305,12 +354,15 @@ export function interpretarTextoRelatorioInadimplenciaComposicao(
       continue;
     }
 
-    if (linhaRuido(compacta)) continue;
+    if (linhaRuido(compacta, opcoesMatch)) continue;
 
     const cabecalho = cabecalhoTabelaComposicao(compacta);
     if (cabecalho) {
       colunasCabecalho = cabecalho.colunas;
       relatorioTemColunaCod = relatorioTemColunaCod || cabecalho.temColunaCod;
+      if (temColunaCompetencia === null) {
+        temColunaCompetencia = /\bcomp\.?\b/i.test(compacta);
+      }
       continue;
     }
 
@@ -362,15 +414,15 @@ export function interpretarTextoRelatorioInadimplenciaComposicao(
     }
 
     if (
-      /^\d{2}\/\d{2}\/\d{2,4}\s+\d{2}\/\d{2,4}\s+/.test(compacta) &&
-      !analisarLancamento(compacta, { extrairCodigoAdministradora: relatorioTemColunaCod })
+      linhaPareceInicioLancamentoComposicao(compacta) &&
+      !analisarLancamento(compacta, opcoesLancamento())
     ) {
       let unidos = 0;
       while (i + 1 < linhasTexto.length && unidos < 3) {
         const proxima = compactar(linhasTexto[i + 1] ?? "");
         if (
           !proxima ||
-          linhaRuido(proxima) ||
+          linhaRuido(proxima, opcoesMatch) ||
           matchUnidadeRelatorioComposicao(proxima, opcoesMatch) ||
           /^total\b/i.test(proxima) ||
           REGEX_PAGINA.test(proxima)
@@ -380,11 +432,11 @@ export function interpretarTextoRelatorioInadimplenciaComposicao(
         compacta = `${compacta} ${proxima}`;
         i += 1;
         unidos += 1;
-        if (analisarLancamento(compacta, { extrairCodigoAdministradora: relatorioTemColunaCod })) break;
+        if (analisarLancamento(compacta, opcoesLancamento())) break;
       }
     }
 
-    const lancamento = analisarLancamento(compacta, { extrairCodigoAdministradora: relatorioTemColunaCod });
+    const lancamento = analisarLancamento(compacta, opcoesLancamento());
     if (lancamento && unidadeAtual) {
       while (i + 1 < linhasTexto.length && linhaContinuacaoDescricao(linhasTexto[i + 1] ?? "")) {
         lancamento.descricao = `${lancamento.descricao} ${compactar(linhasTexto[i + 1] ?? "")}`;

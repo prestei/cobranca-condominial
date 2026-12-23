@@ -1,9 +1,33 @@
 import { createHash } from "node:crypto";
 import { textoPareceRelatorioContatosUnidades } from "@/lib/importacoes/contatos-unidades/detectar-layout-relatorio-pdf";
 import { extrairTextoPdfContatos } from "@/lib/importacoes/contatos-unidades/extrair-texto-pdf";
+import type { PerfilLayoutContatosUnidadesIa } from "@/lib/importacoes/contatos-unidades/perfil-layout-contatos-unidades-ia";
+import {
+  ESTILOS_UNIDADE_CONTATOS_IA,
+  PERFIL_CONTATOS_PADRAO,
+  type EstiloUnidadeContatosIa,
+} from "@/lib/importacoes/contatos-unidades/perfil-layout-contatos-unidades-ia";
 import { normalizarCabecalhoPlanilha } from "@/lib/importacao-centro/normalizacao";
+import type { InconsistenciaValidacao } from "@/lib/importacao-centro/motor-validacao/types";
+import { criarInconsistencia } from "@/lib/importacao-centro/motor-validacao/registro";
 
 export const FORMATO_IMPORTACAO_RELATORIO_CONTATOS_UNIDADES_V1 = "relatorio-contatos-unidades-v1";
+
+export const FORMATO_IMPORTACAO_RELATORIO_CONTATOS_IA_ESTRUTURA_V1 = "relatorio-contatos-unidades-ia-estrutura-v1";
+
+export type OpcoesInterpretacaoContatosUnidades = {
+  perfilLayout?: PerfilLayoutContatosUnidadesIa;
+  origemPerfilIa?: boolean;
+};
+
+export type ResultadoInterpretacaoContatosUnidades = {
+  formato: string;
+  condominioNome: string;
+  linhas: LinhaRelatorioContatoUnidade[];
+  paginas: number;
+  matriz: string[][];
+  inconsistencias: InconsistenciaValidacao[];
+};
 
 export const CABECALHO_MATRIZ_CONTATOS_UNIDADES = [
   "Condomínio",
@@ -256,39 +280,52 @@ function encontrarTipoRelatorioNaLinha(linha: string): RegExpMatchArray | null {
   return ultimo;
 }
 
-function extrairUnidadeDoInicioNome(nome: string): {
+function extrairUnidadeDoInicioNome(
+  nome: string,
+  estilos: readonly EstiloUnidadeContatosIa[] = ESTILOS_UNIDADE_CONTATOS_IA,
+): {
   unidade: string;
   bloco: string;
   nome: string;
 } | null {
-  const blocoApto = nome.match(REGEX_UNIDADE_BLOCO_APTO);
-  if (blocoApto) {
-    return {
-      bloco: blocoApto[1]!,
-      unidade: `${blocoApto[1]} ${blocoApto[2]}`,
-      nome: colapsarEspacos(nome.slice(blocoApto[0].length)),
-    };
-  }
-  const pontuada = nome.match(REGEX_UNIDADE_PONTUADA);
-  if (pontuada) {
-    return {
-      bloco: "",
-      unidade: pontuada[1]!,
-      nome: colapsarEspacos(nome.slice(pontuada[0].length)),
-    };
-  }
-  const simples = nome.match(REGEX_UNIDADE_SIMPLES);
-  if (simples) {
-    return {
-      bloco: "",
-      unidade: simples[1]!,
-      nome: colapsarEspacos(nome.slice(simples[0].length)),
-    };
+  for (const estilo of estilos) {
+    if (estilo === "bloco_apto") {
+      const blocoApto = nome.match(REGEX_UNIDADE_BLOCO_APTO);
+      if (blocoApto) {
+        return {
+          bloco: blocoApto[1]!,
+          unidade: `${blocoApto[1]} ${blocoApto[2]}`,
+          nome: colapsarEspacos(nome.slice(blocoApto[0].length)),
+        };
+      }
+    } else if (estilo === "pontuada") {
+      const pontuada = nome.match(REGEX_UNIDADE_PONTUADA);
+      if (pontuada) {
+        return {
+          bloco: "",
+          unidade: pontuada[1]!,
+          nome: colapsarEspacos(nome.slice(pontuada[0].length)),
+        };
+      }
+    } else if (estilo === "simples") {
+      const simples = nome.match(REGEX_UNIDADE_SIMPLES);
+      if (simples) {
+        return {
+          bloco: "",
+          unidade: simples[1]!,
+          nome: colapsarEspacos(nome.slice(simples[0].length)),
+        };
+      }
+    }
   }
   return null;
 }
 
-function extrairCamposDaLinhaComTipo(linha: string, unidadeFallback: string): {
+function extrairCamposDaLinhaComTipo(
+  linha: string,
+  unidadeFallback: string,
+  estilosUnidade: readonly EstiloUnidadeContatosIa[],
+): {
   unidade: string;
   bloco: string;
   unidadeNova: boolean;
@@ -306,7 +343,7 @@ function extrairCamposDaLinhaComTipo(linha: string, unidadeFallback: string): {
   let bloco = "";
   let unidadeNova = false;
   let nome = colapsarEspacos(antes);
-  const unidadeNoNome = extrairUnidadeDoInicioNome(nome);
+  const unidadeNoNome = extrairUnidadeDoInicioNome(nome, estilosUnidade);
   if (unidadeNoNome) {
     bloco = unidadeNoNome.bloco;
     unidade = unidadeNoNome.unidade;
@@ -333,8 +370,12 @@ function restoPareceLinhaContato(resto: string): boolean {
   return true;
 }
 
-function linhaPareceNovoContatoRelatorio(linha: string, unidadeFallback: string): boolean {
-  const campos = extrairCamposDaLinhaComTipo(linha, unidadeFallback);
+function linhaPareceNovoContatoRelatorio(
+  linha: string,
+  unidadeFallback: string,
+  estilosUnidade: readonly EstiloUnidadeContatosIa[],
+): boolean {
+  const campos = extrairCamposDaLinhaComTipo(linha, unidadeFallback, estilosUnidade);
   return Boolean(campos?.nome && restoPareceLinhaContato(campos.resto));
 }
 
@@ -342,10 +383,10 @@ function indentacaoLinha(linha: string): number {
   return linha.match(/^\s*/)?.[0].length ?? 0;
 }
 
-function fragmentoNomeContinuacao(linha: string): string {
+function fragmentoNomeContinuacao(linha: string, indentacaoMaxFragmentoNome: number): string {
   const trimmed = linha.trim();
   if (!trimmed) return "";
-  if (indentacaoLinha(linha) > 40) return "";
+  if (indentacaoLinha(linha) > indentacaoMaxFragmentoNome) return "";
   if (/^registro\b/i.test(trimmed) || /^\d{5}-?\d{3}\b/.test(trimmed) || /^BA\s*-/i.test(trimmed)) {
     return "";
   }
@@ -356,27 +397,25 @@ function fragmentoNomeContinuacao(linha: string): string {
   return colapsarEspacos(semEndereco);
 }
 
-function linhaPareceContinuacaoEndereco(linha: string): boolean {
+function linhaPareceContinuacaoEndereco(linha: string, indentacaoContinuacaoEndereco: number): boolean {
   const trimmed = linha.trim();
   if (!trimmed) return false;
   if (/^registro\b/i.test(trimmed) || /^\d{5}-?\d{3}\b/.test(trimmed) || /^BA\s*-/i.test(trimmed)) {
     return true;
   }
-  return indentacaoLinha(linha) > 40;
+  return indentacaoLinha(linha) > indentacaoContinuacaoEndereco;
 }
 
 export function interpretarTextoRelatorioContatosUnidades(
   texto: string,
   paginas = 1,
-): {
-  formato: string;
-  condominioNome: string;
-  linhas: LinhaRelatorioContatoUnidade[];
-  paginas: number;
-  matriz: string[][];
-} {
+  opcoes?: OpcoesInterpretacaoContatosUnidades,
+): ResultadoInterpretacaoContatosUnidades {
+  const perfil = opcoes?.perfilLayout ?? PERFIL_CONTATOS_PADRAO;
+  const estilosUnidade = perfil.estilosUnidadeInicioNome;
   const condominioNome = extrairCondominioNome(texto);
   const registros: LinhaRelatorioContatoUnidade[] = [];
+  const inconsistencias: InconsistenciaValidacao[] = [];
   const blocos = texto.split("\f");
   let linhaRelatorio = 0;
   let unidadeAtual = "";
@@ -390,7 +429,7 @@ export function interpretarTextoRelatorioContatosUnidades(
       const linha = linhas[i] ?? "";
       if (linhaIgnoravel(linha)) continue;
 
-      const campos = extrairCamposDaLinhaComTipo(linha, unidadeAtual);
+      const campos = extrairCamposDaLinhaComTipo(linha, unidadeAtual, estilosUnidade);
       if (!campos || !campos.nome || !restoPareceLinhaContato(campos.resto)) continue;
 
       if (campos.unidadeNova) {
@@ -407,9 +446,14 @@ export function interpretarTextoRelatorioContatosUnidades(
       while (i + 1 < linhas.length) {
         const prox = linhas[i + 1] ?? "";
         if (!prox.trim()) break;
-        if (linhaIgnoravel(prox) || linhaPareceNovoContatoRelatorio(prox, unidadeAtual)) break;
+        if (
+          linhaIgnoravel(prox) ||
+          linhaPareceNovoContatoRelatorio(prox, unidadeAtual, estilosUnidade)
+        ) {
+          break;
+        }
 
-        const fragmentoNome = fragmentoNomeContinuacao(prox);
+        const fragmentoNome = fragmentoNomeContinuacao(prox, perfil.indentacaoMaxFragmentoNome);
         const telefoneProx = extrairTelefoneRelatorio(prox);
         if (fragmentoNome) {
           nome = colapsarEspacos(`${nome} ${fragmentoNome}`);
@@ -423,7 +467,7 @@ export function interpretarTextoRelatorioContatosUnidades(
           i += 1;
           continue;
         }
-        if (linhaPareceContinuacaoEndereco(prox)) {
+        if (linhaPareceContinuacaoEndereco(prox, perfil.indentacaoContinuacaoEndereco)) {
           blocoTexto = `${blocoTexto} ${prox.trim()}`;
           i += 1;
           continue;
@@ -477,12 +521,29 @@ export function interpretarTextoRelatorioContatosUnidades(
     ]);
   }
 
+  if (opcoes?.origemPerfilIa) {
+    inconsistencias.push(
+      criarInconsistencia({
+        categoria: "estrutural",
+        severidade: "atencao",
+        codigo: "estrutural.perfil_layout_ia",
+        mensagem:
+          "Layout de contatos classificado por IA (amostra do início do PDF); leitura integral com parsers determinísticos. Confira na conferência.",
+      }),
+    );
+  }
+
+  const formato = opcoes?.origemPerfilIa
+    ? FORMATO_IMPORTACAO_RELATORIO_CONTATOS_IA_ESTRUTURA_V1
+    : FORMATO_IMPORTACAO_RELATORIO_CONTATOS_UNIDADES_V1;
+
   return {
-    formato: FORMATO_IMPORTACAO_RELATORIO_CONTATOS_UNIDADES_V1,
+    formato,
     condominioNome,
     linhas: registros,
     paginas: paginas || blocos.length || 1,
     matriz,
+    inconsistencias,
   };
 }
 
