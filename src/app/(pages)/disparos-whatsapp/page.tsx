@@ -414,6 +414,58 @@ type ResumoFilaDisparo = {
   }>;
 };
 
+/** Mesma regra do backend em `alterarInclusaoMassaItensDisparoWhatsapp` (telefone do item ou do contato da unidade). */
+function digitosTelefoneParaInclusaoMassaDisparo(
+  item: ItemDisparo,
+  rascunhosTelefone: Record<number, string>,
+  rascunhosResponsavelId: Record<number, number>,
+): string {
+  let tel =
+    item.id in rascunhosTelefone
+      ? digitosTelefone(rascunhosTelefone[item.id] ?? "")
+      : digitosTelefone(item.telefone);
+  if (tel.length >= 10) return tel;
+
+  const candidatos = candidatosContatoDisparo(item);
+  let responsavelId = item.responsavelId;
+  if (item.id in rascunhosResponsavelId) {
+    const rascunho = rascunhosResponsavelId[item.id];
+    if (rascunho != null && candidatos.some((vinculo) => vinculo.responsavelId === rascunho)) {
+      responsavelId = rascunho;
+    }
+  }
+  const vinculo =
+    (responsavelId != null
+      ? candidatos.find((c) => c.responsavelId === responsavelId)
+      : undefined) ?? candidatos[0];
+  if (vinculo) tel = digitosContatoVinculoDisparo(vinculo);
+  return tel;
+}
+
+function aplicarSelecaoMassaItensDisparoLocais(
+  itens: ItemDisparo[],
+  modo: "incluir" | "excluir",
+  opcoes: {
+    rascunhosTelefone: Record<number, string>;
+    rascunhosResponsavelId: Record<number, number>;
+  },
+): ItemDisparo[] {
+  if (modo === "excluir") {
+    return itens.map((item) =>
+      item.status === "pendente_revisao" && item.incluido ? { ...item, incluido: false } : item,
+    );
+  }
+  return itens.map((item) => {
+    if (item.status !== "pendente_revisao" || item.incluido) return item;
+    const tel = digitosTelefoneParaInclusaoMassaDisparo(
+      item,
+      opcoes.rascunhosTelefone,
+      opcoes.rascunhosResponsavelId,
+    );
+    return tel.length >= 10 ? { ...item, incluido: true } : item;
+  });
+}
+
 function mesclarPainelDisparoItens(
   anterior: PainelDisparo | null,
   novo: PainelDisparo,
@@ -1045,13 +1097,18 @@ export default function DisparosWhatsappPage() {
       throw new Error(data.error ?? "Falha ao atualizar seleção");
     }
     const data = (await response.json()) as PainelDisparo;
-    setPainel((atual) => ({
-      ...data,
-      lote: data.lote ? { ...data.lote, itens: atual?.lote?.itens ?? [] } : null,
-    }));
-    if (condominioPaginaAtual) {
-      void carregarItensCondominio(condominioPaginaAtual.nome, { silencioso: true });
-    }
+    setPainel((atual) => {
+      const itensLocais = atual?.lote?.itens ?? [];
+      const itensAtualizados = aplicarSelecaoMassaItensDisparoLocais(itensLocais, selecaoMassa, {
+        rascunhosTelefone,
+        rascunhosResponsavelId,
+      });
+      const loteBase = data.lote ?? atual?.lote;
+      return {
+        ...data,
+        lote: loteBase ? { ...loteBase, itens: itensAtualizados } : null,
+      };
+    });
     return data;
   }
 
