@@ -996,11 +996,14 @@ function linhaHistoricoDisparoWhatsapp(input: {
   const telefone = digitosTelefone(input.telefone);
   const podeReverter =
     input.envioManual && input.situacao === "enviado" && input.itemId != null && input.itemId > 0;
+  const podeDevolverParaFila =
+    input.situacao === "falha" && input.itemId != null && input.itemId > 0;
   return {
     id: input.id,
     itemId: input.itemId,
     envioManual: input.envioManual,
     podeReverter,
+    podeDevolverParaFila,
     telefone,
     email: "",
     responsavelId: null as number | null,
@@ -2410,6 +2413,75 @@ export async function reverterEnvioManualDisparoWhatsapp(
     { unidade_id: item.unidade_id, enviado_em: enviadoEmAnterior },
     usuarioId,
     opcoes?.meta,
+  );
+
+  return obterPainelDisparoWhatsapp({ agendarManutencao: false, usuarioId });
+}
+
+/**
+ * Remove um envio com falha do histórico e devolve o item à fila em revisão para nova tentativa.
+ */
+export async function devolverFalhaDisparoParaFilaWhatsapp(
+  itemId: number,
+  opcoes?: { usuarioId?: number; meta?: { ip?: string; userAgent?: string } },
+) {
+  if (!Number.isInteger(itemId) || itemId <= 0) {
+    throw new IntegracaoWhatsappServiceError("Item inválido.", 400);
+  }
+  const usuarioId = opcoes?.usuarioId;
+  if (usuarioId == null) {
+    throw new IntegracaoWhatsappServiceError("Usuário não informado.", 401);
+  }
+
+  const escopo = await unidadeIdsEscopoDisparoWhatsapp(usuarioId);
+  const item = await prisma.whatsapp_disparo_item.findUnique({ where: { id: itemId } });
+  if (!item) throw new IntegracaoWhatsappServiceError("Item não encontrado.", 404);
+  if (escopo && !escopo.has(item.unidade_id)) {
+    throw new IntegracaoWhatsappServiceError("Item fora do seu escopo de disparo.", 403);
+  }
+  if (item.situacao !== "falha") {
+    throw new IntegracaoWhatsappServiceError(
+      "Só é possível devolver à fila itens com falha no envio.",
+      409,
+    );
+  }
+
+  const loteDestinoId = await resolverLoteIdParaDevolverItemDisparo(item.lote_id);
+
+  await prisma.$transaction([
+    prisma.whatsapp_disparo_envio_registro.deleteMany({
+      where: {
+        OR: [
+          { item_id: item.id },
+          ...(item.chave_idempotencia?.trim()
+            ? [{ chave_idempotencia: item.chave_idempotencia.trim() }]
+            : []),
+        ],
+      },
+    }),
+    prisma.whatsapp_disparo_item.update({
+      where: { id: item.id },
+      data: {
+        lote_id: loteDestinoId,
+        incluido: true,
+        situacao: "pendente_revisao",
+        erro: null,
+        enviado_em: null,
+        payload_resposta: Prisma.DbNull,
+      },
+    }),
+  ]);
+
+  await auditarDisparoWhatsapp(
+    { usuarioId, meta: opcoes?.meta },
+    {
+      entity: "whatsapp_disparo_item",
+      recordId: String(item.id),
+      action: "UPDATE",
+      previousData: JSON.stringify({ situacao: "falha", unidadeId: item.unidade_id }),
+      newData: JSON.stringify({ situacao: "pendente_revisao", devolvidoDaFalha: true }),
+      changedFields: "devolver_fila_falha",
+    },
   );
 
   return obterPainelDisparoWhatsapp({ agendarManutencao: false, usuarioId });

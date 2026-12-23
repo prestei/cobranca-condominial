@@ -91,6 +91,7 @@ Gateway: `/api/integrations/v1/whatsapp/*` — `src/app/api/integrations/v1/what
 | POST | `/api/integracao-whatsapp/disparos/sincronizar` | `disparos_whatsapp.editar` |
 | POST | `/api/integracao-whatsapp/disparos/aprovar` | `disparos_whatsapp.editar` |
 | POST | `/api/integracao-whatsapp/disparos/cancelar` | `disparos_whatsapp.editar` |
+| POST | `/api/integracao-whatsapp/disparos/devolver-fila` | `disparos_whatsapp.editar` — falha no histórico → fila em revisão |
 | GET | `/api/integracao-whatsapp/templates` | `disparos_whatsapp.ler` |
 | GET | `/api/integracao-whatsapp-externa/conexao` | `disparos_whatsapp.ler` |
 | POST | `/api/integracao-whatsapp-externa/conexao/iniciar` | `disparos_whatsapp.editar` |

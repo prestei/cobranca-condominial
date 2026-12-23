@@ -25,7 +25,14 @@ export async function GET(request: Request) {
   try {
     const templates = await listarTemplatesIntegracaoWhatsapp({ connectionId, sync });
     return Response.json({ templates, integracaoConfigurada: true });
-  } catch {
-    return Response.json({ templates: [], integracaoConfigurada: true, erro: "falha_listagem" });
+  } catch (error: unknown) {
+    const detalhe =
+      error instanceof Error && error.message.trim() ? error.message.trim() : "falha_listagem";
+    return Response.json({
+      templates: [],
+      integracaoConfigurada: true,
+      erro: "falha_listagem",
+      erroDetalhe: detalhe,
+    });
   }
 }

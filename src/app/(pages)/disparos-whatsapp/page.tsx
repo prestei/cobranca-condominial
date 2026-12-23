@@ -896,8 +896,8 @@ export default function DisparosWhatsappPage() {
   useEffect(() => {
     if (carregando || !condominioPaginaAtual) return;
     const { nome, qtdUnidades, itens } = condominioPaginaAtual;
-    if (itens.length >= qtdUnidades) return;
-    const chaveAutoCarga = `${nome}\u0000${qtdUnidades}`;
+    if (itens.length === qtdUnidades) return;
+    const chaveAutoCarga = `${nome}\u0000${qtdUnidades}\u0000${itens.length}`;
     if (autoCargaCondominioRef.current === chaveAutoCarga) return;
     autoCargaCondominioRef.current = chaveAutoCarga;
     void carregarItensCondominio(nome, { silencioso: true });
@@ -1232,10 +1232,7 @@ export default function DisparosWhatsappPage() {
       });
       const data = (await response.json()) as PainelDisparo & { error?: string };
       if (!response.ok) throw new Error(data.error ?? "Falha ao registrar o envio manual.");
-      await carregar({ silencioso: true, manterItens: true });
-      if (condominioPaginaAtual) {
-        void carregarItensCondominio(condominioPaginaAtual.nome, { silencioso: true });
-      }
+      setPainel(data);
       setHistoricoVersao((atual) => atual + 1);
       setRascunhosTelefone((atual) => {
         if (!(item.id in atual)) return atual;

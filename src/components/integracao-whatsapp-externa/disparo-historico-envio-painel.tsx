@@ -42,6 +42,7 @@ type ItemHistoricoDisparo = {
   itemId: number | null;
   envioManual?: boolean;
   podeReverter?: boolean;
+  podeDevolverParaFila?: boolean;
   nomeTitular: string;
   nomeCondominio: string;
   rotuloUnidade: string;
@@ -176,7 +177,11 @@ export function DisparoHistoricoEnvioPainel({
 }: Props) {
   const { toast } = useToast();
   const reversaoEmAndamentoRef = useRef<Set<number>>(new Set());
+  const devolverFilaEmAndamentoRef = useRef<Set<number>>(new Set());
   const [confirmarReversao, setConfirmarReversao] = useState<ItemHistoricoDisparo | null>(null);
+  const [confirmarDevolverFila, setConfirmarDevolverFila] = useState<ItemHistoricoDisparo | null>(
+    null,
+  );
   const [carregando, setCarregando] = useState(false);
   const [itens, setItens] = useState<ItemHistoricoDisparo[]>([]);
   const [carregouUmaVez, setCarregouUmaVez] = useState(false);
@@ -235,6 +240,41 @@ export function DisparoHistoricoEnvioPainel({
     if (!ativo) return;
     void carregar();
   }, [ativo, atualizarVersao, carregar]);
+
+  async function devolverParaFila(item: ItemHistoricoDisparo) {
+    const itemId = item.itemId;
+    if (!podeEditar || itemId == null || itemId <= 0) return;
+    if (devolverFilaEmAndamentoRef.current.has(itemId)) return;
+    devolverFilaEmAndamentoRef.current.add(itemId);
+    try {
+      const response = await fetch("/api/integracao-whatsapp/disparos/devolver-fila", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: itemId }),
+      });
+      const data = (await response.json()) as { error?: string };
+      if (!response.ok) {
+        throw new Error(data.error ?? "Não foi possível devolver à fila.");
+      }
+      toast({
+        variant: "success",
+        title: "Devolvido à fila",
+        description: `A unidade ${identificacaoUnidadeHistorico(item)} voltou para a lista de espera.`,
+      });
+      onReversaoEnvioManual?.();
+      await carregar();
+    } catch (error) {
+      toast({
+        variant: "error",
+        title: "Voltar para fila",
+        description: error instanceof Error ? error.message : "Falha ao devolver à fila.",
+      });
+    } finally {
+      devolverFilaEmAndamentoRef.current.delete(itemId);
+      setConfirmarDevolverFila(null);
+    }
+  }
 
   async function reverterEnvioManual(item: ItemHistoricoDisparo) {
     const itemId = item.itemId;
@@ -431,6 +471,7 @@ export function DisparoHistoricoEnvioPainel({
                         <TableHead>Enviado em</TableHead>
                         <TableHead>Status</TableHead>
                         <TableHead>Detalhe</TableHead>
+                        {podeEditar ? <TableHead className="w-[10rem]">Ações</TableHead> : null}
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -483,6 +524,23 @@ export function DisparoHistoricoEnvioPainel({
                                 "—"
                               )}
                             </TableCell>
+                            {podeEditar ? (
+                              <TableCell className="align-middle">
+                                {item.podeDevolverParaFila ? (
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-auto px-xs py-xs text-body-sm whitespace-normal"
+                                    onClick={() => setConfirmarDevolverFila(item)}
+                                  >
+                                    Voltar para fila
+                                  </Button>
+                                ) : (
+                                  "—"
+                                )}
+                              </TableCell>
+                            ) : null}
                           </TableRow>
                         );
                       })}
@@ -510,6 +568,24 @@ export function DisparoHistoricoEnvioPainel({
         confirmVariant="critical"
         onConfirm={() => {
           if (confirmarReversao) void reverterEnvioManual(confirmarReversao);
+        }}
+      />
+
+      <ConfirmDialog
+        open={confirmarDevolverFila !== null}
+        onOpenChange={(open) => {
+          if (!open) setConfirmarDevolverFila(null);
+        }}
+        title="Voltar para a fila de espera?"
+        description={
+          confirmarDevolverFila
+            ? `O envio da unidade ${identificacaoUnidadeHistorico(confirmarDevolverFila)} sairá desta lista e voltará à fila para revisão e nova tentativa.`
+            : undefined
+        }
+        confirmLabel="Sim, voltar para fila"
+        confirmVariant="critical"
+        onConfirm={() => {
+          if (confirmarDevolverFila) void devolverParaFila(confirmarDevolverFila);
         }}
       />
     </div>

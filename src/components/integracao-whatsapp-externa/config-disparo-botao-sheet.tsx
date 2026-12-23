@@ -349,9 +349,27 @@ export function ConfigDisparoWhatsappBotaoSheet({
   const mensagemStatusSalvo: MensagemStatusDisparoWhatsapp =
     mapaSalvo[processoId]?.mensagemStatus ?? "rascunho";
 
+  const templatesParaExibicao = useMemo(() => {
+    const salvoNome = mapaSalvo[processoId]?.templateName?.trim() ?? "";
+    let lista = templatesMeta;
+    if (salvoNome && !lista.some((item) => item.name === salvoNome)) {
+      const statusSalvo = mapaSalvo[processoId]?.mensagemStatus;
+      lista = [
+        {
+          name: salvoNome,
+          status: statusSalvo === "aprovada" ? "APPROVED" : "PENDING",
+          body: mapaSalvo[processoId]?.mensagem?.trim() ?? "",
+          language: "pt_BR",
+        },
+        ...lista,
+      ];
+    }
+    return lista;
+  }, [templatesMeta, mapaSalvo, processoId]);
+
   const templateMetaSelecionado = useMemo(
-    () => templatesMeta.find((item) => item.name === templateSelecionado.trim()),
-    [templatesMeta, templateSelecionado],
+    () => templatesParaExibicao.find((item) => item.name === templateSelecionado.trim()),
+    [templatesParaExibicao, templateSelecionado],
   );
 
   const mensagemStatusAtual: MensagemStatusDisparoWhatsapp = templateMetaSelecionado
@@ -462,15 +480,32 @@ export function ConfigDisparoWhatsappBotaoSheet({
         return (await response.json()) as {
           templates?: TemplateMetaDisparo[];
           erro?: string;
+          erroDetalhe?: string;
         };
       })
       .then((data) => {
         if (cancelado) return;
+        const contaAtual = contasWhatsappConfig.find((item) => item.id === conexaoEdicaoMensagem);
+        const rotuloNumero = contaAtual ? rotuloContaWhatsapp(contaAtual) : "este número";
         if (data.erro) {
           setTemplatesMeta([]);
-          setErroTemplatesMeta("Falha ao sincronizar com a Meta. Tente novamente.");
+          const detalhe = data.erroDetalhe?.trim();
+          setErroTemplatesMeta(
+            detalhe && detalhe !== "falha_listagem" && detalhe !== "templates_failed"
+              ? `Não foi possível listar os templates da Meta para ${rotuloNumero}: ${detalhe}`
+              : `Não foi possível listar os templates da Meta para ${rotuloNumero}. Reconecte o WhatsApp no assistente ou troque temporariamente de número.`,
+          );
+          const salvoNome = mapaSalvo[processoId]?.templateName?.trim() ?? "";
+          if (
+            salvoNome &&
+            !usuarioSelecionouTemplateRef.current &&
+            !usuarioEditouMensagemRef.current
+          ) {
+            setTemplateSelecionado(salvoNome);
+          }
           return;
         }
+        setErroTemplatesMeta(null);
         const lista = ordenarTemplatesMetaDisparo(
           (data.templates ?? []).filter((item) => item.name?.trim() && item.body?.trim()),
         );
@@ -478,7 +513,7 @@ export function ConfigDisparoWhatsappBotaoSheet({
         if (!usuarioSelecionouTemplateRef.current && !usuarioEditouMensagemRef.current) {
           const salvoNome = mapaSalvo[processoId]?.templateName?.trim() ?? "";
           const nome =
-            (salvoNome && lista.some((item) => item.name === salvoNome) ? salvoNome : "") ||
+            salvoNome ||
             lista.find((item) => nomeTemplateDisparoCobrancaPrazo(item.name))?.name ||
             "";
           if (nome) setTemplateSelecionado(nome);
@@ -498,7 +533,14 @@ export function ConfigDisparoWhatsappBotaoSheet({
     return () => {
       cancelado = true;
     };
-  }, [sheetConfigAberto, chaveConexaoAtual, mapaSalvo, processoId]);
+  }, [
+    sheetConfigAberto,
+    chaveConexaoAtual,
+    mapaSalvo,
+    processoId,
+    conexaoEdicaoMensagem,
+    contasWhatsappConfig,
+  ]);
 
   useEffect(() => {
     if (!sheetConfigAberto) return;
@@ -836,11 +878,16 @@ export function ConfigDisparoWhatsappBotaoSheet({
                                 ? "Carregando modelos da Meta…"
                                 : "Novo texto (editar abaixo e enviar à Meta)"}
                             </option>
-                            {templatesMeta.map((template) => (
-                              <option key={template.name} value={template.name}>
-                                {rotuloTemplateMetaWhatsappNaLista(template)}
-                              </option>
-                            ))}
+                            {templatesParaExibicao.map((template) => {
+                              const somenteSalvoLocal =
+                                !templatesMeta.some((item) => item.name === template.name);
+                              return (
+                                <option key={template.name} value={template.name}>
+                                  {rotuloTemplateMetaWhatsappNaLista(template)}
+                                  {somenteSalvoLocal ? " (salvo — Meta indisponível)" : ""}
+                                </option>
+                              );
+                            })}
                           </Select>
                           {erroTemplatesMeta ? (
                             <Alert variant="warning">{erroTemplatesMeta}</Alert>
