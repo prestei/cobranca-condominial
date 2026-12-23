@@ -2282,6 +2282,17 @@ async function registrarPalitagemEnvioDisparoWhatsapp(
   }
 }
 
+function filtroHistoricoEnvioDisparoItem(item: { id: number; chave_idempotencia: string | null }) {
+  return {
+    OR: [
+      { item_id: item.id },
+      ...(item.chave_idempotencia?.trim()
+        ? [{ chave_idempotencia: item.chave_idempotencia.trim() }]
+        : []),
+    ],
+  };
+}
+
 async function resolverLoteIdParaDevolverItemDisparo(loteIdAtual: number): Promise<number> {
   const loteEmRevisao = await prisma.whatsapp_disparo_lote.findFirst({
     where: { situacao: "em_revisao" },
@@ -2387,14 +2398,7 @@ export async function reverterEnvioManualDisparoWhatsapp(
 
   await prisma.$transaction([
     prisma.whatsapp_disparo_envio_registro.deleteMany({
-      where: {
-        OR: [
-          { item_id: item.id },
-          ...(item.chave_idempotencia?.trim()
-            ? [{ chave_idempotencia: item.chave_idempotencia.trim() }]
-            : []),
-        ],
-      },
+      where: filtroHistoricoEnvioDisparoItem(item),
     }),
     prisma.whatsapp_disparo_item.update({
       where: { id: item.id },
@@ -2439,38 +2443,54 @@ export async function devolverFalhaDisparoParaFilaWhatsapp(
   if (escopo && !escopo.has(item.unidade_id)) {
     throw new IntegracaoWhatsappServiceError("Item fora do seu escopo de disparo.", 403);
   }
-  if (item.situacao !== "falha") {
+  if (item.situacao === "enviado") {
     throw new IntegracaoWhatsappServiceError(
-      "Só é possível devolver à fila itens com falha no envio.",
+      "Este envio já foi concluído; não é possível devolver à fila.",
+      409,
+    );
+  }
+  if (
+    item.situacao !== "falha" &&
+    item.situacao !== "excluido" &&
+    item.situacao !== "pendente_revisao"
+  ) {
+    throw new IntegracaoWhatsappServiceError(
+      "Este destino não pode ser devolvido à fila a partir do histórico.",
       409,
     );
   }
 
   const loteDestinoId = await resolverLoteIdParaDevolverItemDisparo(item.lote_id);
+  const situacaoAnterior = item.situacao;
+  const jaEstavaNaFila =
+    item.situacao === "pendente_revisao" &&
+    item.incluido &&
+    item.lote_id === loteDestinoId &&
+    item.erro == null &&
+    item.enviado_em == null;
 
-  await prisma.$transaction([
-    prisma.whatsapp_disparo_envio_registro.deleteMany({
-      where: {
-        OR: [
-          { item_id: item.id },
-          ...(item.chave_idempotencia?.trim()
-            ? [{ chave_idempotencia: item.chave_idempotencia.trim() }]
-            : []),
-        ],
-      },
-    }),
-    prisma.whatsapp_disparo_item.update({
-      where: { id: item.id },
-      data: {
-        lote_id: loteDestinoId,
-        incluido: true,
-        situacao: "pendente_revisao",
-        erro: null,
-        enviado_em: null,
-        payload_resposta: Prisma.DbNull,
-      },
-    }),
-  ]);
+  if (jaEstavaNaFila) {
+    await prisma.whatsapp_disparo_envio_registro.deleteMany({
+      where: filtroHistoricoEnvioDisparoItem(item),
+    });
+  } else {
+    await prisma.$transaction([
+      prisma.whatsapp_disparo_envio_registro.deleteMany({
+        where: filtroHistoricoEnvioDisparoItem(item),
+      }),
+      prisma.whatsapp_disparo_item.update({
+        where: { id: item.id },
+        data: {
+          lote_id: loteDestinoId,
+          incluido: true,
+          situacao: "pendente_revisao",
+          erro: null,
+          enviado_em: null,
+          payload_resposta: Prisma.DbNull,
+        },
+      }),
+    ]);
+  }
 
   await auditarDisparoWhatsapp(
     { usuarioId, meta: opcoes?.meta },
@@ -2478,9 +2498,13 @@ export async function devolverFalhaDisparoParaFilaWhatsapp(
       entity: "whatsapp_disparo_item",
       recordId: String(item.id),
       action: "UPDATE",
-      previousData: JSON.stringify({ situacao: "falha", unidadeId: item.unidade_id }),
-      newData: JSON.stringify({ situacao: "pendente_revisao", devolvidoDaFalha: true }),
-      changedFields: "devolver_fila_falha",
+      previousData: JSON.stringify({ situacao: situacaoAnterior, unidadeId: item.unidade_id }),
+      newData: JSON.stringify({
+        situacao: "pendente_revisao",
+        devolvidoDaFalha: true,
+        jaEstavaNaFila,
+      }),
+      changedFields: jaEstavaNaFila ? "limpar_historico_falha" : "devolver_fila_falha",
     },
   );
 
