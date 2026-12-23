@@ -28,6 +28,7 @@ ${ESTILOS_UNIDADE_CONTATOS_IA.map((item) => `- "${item}"`).join("\n")}
 
 bloco_apto: unidade como dois números no início (ex. 001 01).
 pontuada: código com ponto (ex. 130.1).
+simples_rotulo_empreendimento: unidade numérica + rótulo de lote/empreendimento antes do nome (ex. 0101 Central Park   Nome).
 simples: só bloco/unidade (ex. 001).
 
 indentacaoContinuacaoEndereco: coluna de endereço continua em linhas mais indentadas (típico 30–50).

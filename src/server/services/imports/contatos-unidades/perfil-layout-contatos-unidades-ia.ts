@@ -5,9 +5,19 @@ export const ESTILOS_UNIDADE_CONTATOS_IA = [
   "bloco_apto",
   /** `130.1 Nome …` */
   "pontuada",
+  /**
+   * `0101 Central Park   Nome …` — unidade numérica + rótulo de lote/empreendimento antes do nome (Moradas do Parque).
+   */
+  "simples_rotulo_empreendimento",
   /** `001 Nome …` */
   "simples",
 ] as const;
+
+export const PERFIL_CONTATOS_ROTULO_EMPREENDIMENTO: PerfilLayoutContatosUnidadesIa = {
+  estilosUnidadeInicioNome: ["simples_rotulo_empreendimento", "bloco_apto", "pontuada", "simples"],
+  indentacaoContinuacaoEndereco: 40,
+  indentacaoMaxFragmentoNome: 40,
+};
 
 export type EstiloUnidadeContatosIa = (typeof ESTILOS_UNIDADE_CONTATOS_IA)[number];
 
@@ -20,7 +30,7 @@ export type PerfilLayoutContatosUnidadesIa = {
 };
 
 export const PERFIL_CONTATOS_PADRAO: PerfilLayoutContatosUnidadesIa = {
-  estilosUnidadeInicioNome: [...ESTILOS_UNIDADE_CONTATOS_IA],
+  estilosUnidadeInicioNome: ["bloco_apto", "pontuada", "simples"],
   indentacaoContinuacaoEndereco: 40,
   indentacaoMaxFragmentoNome: 40,
 };

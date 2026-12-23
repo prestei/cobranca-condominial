@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  extrairResponsavelDeLinhaComRotuloEmpreendimento,
   linhaPareceCabecalhoUnidadeComposicao,
   matchUnidadeRelatorioComposicao,
 } from "@/lib/importacoes/inadimplencia/match-unidade-relatorio-composicao";
@@ -28,6 +29,22 @@ test("composição — número + rótulo textual + responsável (Moradas do Parq
     responsavel: "Thelma Lopes da Silva",
   });
   assert.equal(linhaPareceCabecalhoUnidadeComposicao("0502 Central Park - Luis Carlos Suzart Silva"), true);
+});
+
+test("composição — Moradas: número + lote sem traço antes do proprietário", () => {
+  assert.deepEqual(matchUnidadeRelatorioComposicao("0701 Hyde Park EDUARDO MENDES GONÇALVES"), {
+    codigo: "0701",
+    responsavel: "EDUARDO MENDES GONÇALVES",
+  });
+  assert.equal(
+    extrairResponsavelDeLinhaComRotuloEmpreendimento("Hyde Park Cesar Reis Principe Costa"),
+    "Cesar Reis Principe Costa",
+  );
+  assert.equal(
+    extrairResponsavelDeLinhaComRotuloEmpreendimento("Hyde Park - Cesar Reis Principe Costa"),
+    "Cesar Reis Principe Costa",
+  );
+  assert.equal(matchUnidadeRelatorioComposicao("Hyde Park - Cesar Reis Principe Costa"), null);
 });
 
 test("composição — só o código da unidade na linha (ex. 0803)", () => {

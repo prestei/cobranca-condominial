@@ -63,6 +63,31 @@ test("relatório contatos das unidades — PDF Floratta", async () => {
   assert.equal(resultado.matriz[0]?.includes("Tipo"), true);
 });
 
+test("relatório contatos — Moradas do Parque: unidade + lote (Central Park) separados do nome", () => {
+  const texto = `
+W002C MORADAS DO PARQUE II (92)
+Contatos das unidades
+ Unidade   Nome/Telefone/Celular                                Tipo           Endereço                              CPF/CNPJ     E-mail
+0101 Central Park    Jean Carlos Santos oliveira- Maria José Santos Oliveira      Proprietário        01170132502   jeancsoliveira@gmail.com
+0102 Central Park    Adalmiro Medonça Lima                                        Proprietário        12250503591   adalmirolima@hotmail.com
+           Jamile Oliveira-Filha                                        Inquilino
+`;
+  const resultado = interpretarTextoRelatorioContatosUnidades(texto, 1, {
+    perfilLayout: {
+      estilosUnidadeInicioNome: ["simples_rotulo_empreendimento", "bloco_apto", "pontuada", "simples"],
+      indentacaoContinuacaoEndereco: 40,
+      indentacaoMaxFragmentoNome: 40,
+    },
+  });
+  const jean = resultado.linhas.find((l) => l.unidade === "0101" && /jean carlos/i.test(l.nome));
+  assert.match(jean?.nome ?? "", /jean carlos/i);
+  assert.equal(/central park/i.test(jean?.nome ?? ""), false);
+  const adalmiro = resultado.linhas.find((l) => /adalmiro/i.test(l.nome));
+  assert.equal(/central park/i.test(adalmiro?.nome ?? ""), false);
+  const jamile = resultado.linhas.find((l) => /jamile/i.test(l.nome));
+  assert.equal(jamile?.unidade, "0102");
+});
+
 test("relatório — unidade simples, código pontuado e continuação de página", () => {
   const texto = `
 W045A CONDOMINIO MORADAS CLUB AZALEIAS (56)

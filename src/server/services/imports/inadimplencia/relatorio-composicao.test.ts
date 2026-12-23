@@ -72,6 +72,24 @@ test("composição lê unidade com rótulo textual (0502 Central Park - respons�
   assert.equal(relatorio.linhas[1]?.categoria, "Taxa Extra");
 });
 
+test("composição — Moradas: código na linha e lote + proprietário na seguinte sem traço", () => {
+  const texto = `
+W002C CONDOMINIO MORADAS DO PARQUE II (92)
+Valores atualizados até 31/10/2026
+
+0503
+Hyde Park Cesar Reis Principe Costa
+
+ Venc. Comp. Cód. Descrição Valor Juros Multa Atualiz. Honor. Total
+ 08/09/26 09/2026 582140 Cotas do Mês 990,00 17,49 19,80 0,00 205,46 1.232,75
+ Total 990,00 17,49 19,80 0,00 205,46 1.232,75
+`;
+  const relatorio = interpretarTextoRelatorioInadimplenciaComposicao(texto);
+  assert.equal(relatorio.linhas.length, 1);
+  assert.equal(relatorio.linhas[0]?.unidade, "0503");
+  assert.equal(relatorio.linhas[0]?.responsavel, "Cesar Reis Principe Costa");
+});
+
 test("composição lê unidade bloco + apartamento (002 01 - responsável)", () => {
   const relatorio = interpretarTextoRelatorioInadimplenciaComposicao(TEXTO_UNIDADE_BLOCO_APTO);
   assert.equal(relatorio.linhas.length, 1);

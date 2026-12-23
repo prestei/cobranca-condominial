@@ -12,6 +12,7 @@ import {
   type SubtotalUnidadeRelatorio,
 } from "@/lib/importacoes/inadimplencia/interpretar-relatorio-gestao-condominial";
 import {
+  extrairResponsavelDeLinhaComRotuloEmpreendimento,
   linhaPareceCabecalhoUnidadeComposicao,
   matchUnidadeRelatorioComposicao,
   type OpcoesMatchUnidadeComposicao,
@@ -257,12 +258,16 @@ function linhaContinuacaoDescricao(linha: string): boolean {
 }
 
 function linhaPareceNomeResponsavelComposicao(linha: string): boolean {
-  const s = compactar(linha);
+  const s = extrairResponsavelDeLinhaComRotuloEmpreendimento(linha);
   if (s.length < 3 || s.length > 100 || /\d/.test(s)) return false;
   if (extrairValoresFinais(s) || linhaPareceCabecalhoUnidadeComposicao(s)) return false;
   if (/^(total|venc|emitido|p[áa]gina|rua|condom[ií]nio)\b/i.test(s)) return false;
   if (/^\d{2}\/\d{2}/.test(s)) return false;
-  return /^[\p{L}\s'.()-]+$/u.test(s);
+  return /^[\p{L}\s'.()/\-—–]+$/u.test(s);
+}
+
+function responsavelComposicaoDeTexto(linha: string): string {
+  return extrairResponsavelDeLinhaComRotuloEmpreendimento(linha);
 }
 
 function nomeCondominioComposicao(linhas: string[]): string {
@@ -370,14 +375,14 @@ export function interpretarTextoRelatorioInadimplenciaComposicao(
     if (unidade) {
       unidadeAtual = unidade.codigo;
       if (unidade.responsavel) {
-        responsavelAtual = unidade.responsavel;
+        responsavelAtual = responsavelComposicaoDeTexto(unidade.responsavel);
         continue;
       }
       const buscarProximaLinha = perfilLayout?.responsavelNaLinhaSeguinte !== false;
       if (buscarProximaLinha) {
         const proxima = compactar(linhasTexto[i + 1] ?? "");
         if (linhaPareceNomeResponsavelComposicao(proxima)) {
-          responsavelAtual = proxima;
+          responsavelAtual = responsavelComposicaoDeTexto(proxima);
           i += 1;
         } else {
           responsavelAtual = "";

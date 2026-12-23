@@ -1,10 +1,15 @@
 import { createHash } from "node:crypto";
-import { textoPareceRelatorioContatosUnidades } from "@/lib/importacoes/contatos-unidades/detectar-layout-relatorio-pdf";
+import {
+  textoPareceContatosComRotuloEmpreendimentoAposUnidade,
+  textoPareceRelatorioContatosUnidades,
+} from "@/lib/importacoes/contatos-unidades/detectar-layout-relatorio-pdf";
+import { removerRotuloEmpreendimentoPrefixoNome } from "@/lib/importacoes/rotulo-empreendimento-relatorio-pdf";
 import { extrairTextoPdfContatos } from "@/lib/importacoes/contatos-unidades/extrair-texto-pdf";
 import type { PerfilLayoutContatosUnidadesIa } from "@/lib/importacoes/contatos-unidades/perfil-layout-contatos-unidades-ia";
 import {
   ESTILOS_UNIDADE_CONTATOS_IA,
   PERFIL_CONTATOS_PADRAO,
+  PERFIL_CONTATOS_ROTULO_EMPREENDIMENTO,
   type EstiloUnidadeContatosIa,
 } from "@/lib/importacoes/contatos-unidades/perfil-layout-contatos-unidades-ia";
 import { normalizarCabecalhoPlanilha } from "@/lib/importacao-centro/normalizacao";
@@ -307,6 +312,16 @@ function extrairUnidadeDoInicioNome(
           nome: colapsarEspacos(nome.slice(pontuada[0].length)),
         };
       }
+    } else if (estilo === "simples_rotulo_empreendimento") {
+      const simples = nome.match(REGEX_UNIDADE_SIMPLES);
+      if (simples) {
+        const aposUnidade = colapsarEspacos(nome.slice(simples[0].length));
+        return {
+          bloco: "",
+          unidade: simples[1]!,
+          nome: removerRotuloEmpreendimentoPrefixoNome(aposUnidade),
+        };
+      }
     } else if (estilo === "simples") {
       const simples = nome.match(REGEX_UNIDADE_SIMPLES);
       if (simples) {
@@ -547,10 +562,19 @@ export function interpretarTextoRelatorioContatosUnidades(
   };
 }
 
+function perfilLayoutContatosParaTexto(texto: string): PerfilLayoutContatosUnidadesIa {
+  if (textoPareceContatosComRotuloEmpreendimentoAposUnidade(texto)) {
+    return PERFIL_CONTATOS_ROTULO_EMPREENDIMENTO;
+  }
+  return PERFIL_CONTATOS_PADRAO;
+}
+
 export async function interpretarPdfContatosUnidades(buffer: Buffer) {
   const { texto, paginas } = await extrairTextoPdfContatos(buffer);
   if (!textoPareceRelatorioContatosUnidades(texto)) return null;
-  return interpretarTextoRelatorioContatosUnidades(texto, paginas);
+  return interpretarTextoRelatorioContatosUnidades(texto, paginas, {
+    perfilLayout: perfilLayoutContatosParaTexto(texto),
+  });
 }
 
 export function condominioNoRelatorioCombina(nomeRelatorio: string, nomeCadastro: string): boolean {

@@ -1,5 +1,10 @@
 import type { EstiloUnidadeComposicaoIa } from "@/lib/importacoes/inadimplencia/perfil-layout-inadimplencia-ia";
 import { ESTILOS_UNIDADE_COMPOSICAO_IA } from "@/lib/importacoes/inadimplencia/perfil-layout-inadimplencia-ia";
+import {
+  removerRotuloEmpreendimentoPrefixoNome,
+  rotuloPareceEmpreendimento,
+  separarRotuloEmpreendimentoENome,
+} from "@/lib/importacoes/rotulo-empreendimento-relatorio-pdf";
 
 const REGEX_MOEDA = /-?(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2}/g;
 
@@ -14,6 +19,10 @@ const REGEX_UNIDADE_CLASSICO =
 /** Ex.: `0502 Central Park - Luís Carlos` (número + rótulo com letras + responsável). */
 const REGEX_UNIDADE_NUMERO_ROTULO_TEXTO =
   /^(?:(?:unidade|apto|apartamento|sala|lote|quadra)\s*:?\s*)?(\d{2,6})\s+([\p{L}][\p{L}0-9\s'.()/,-]*)\s+[-–—]\s+(.+)$/iu;
+
+/** Mesmo padrão acima quando o PDF perde o traço entre rótulo e responsável (`0701 Hyde Park EDUARDO…`). */
+const REGEX_UNIDADE_NUMERO_ROTULO_RESTO =
+  /^(?:(?:unidade|apto|apartamento|sala|lote|quadra)\s*:?\s*)?(\d{2,6})\s+(.+)$/iu;
 
 /** Linha só com o código da unidade (responsável na linha seguinte, padrão comum em PDF). */
 const REGEX_UNIDADE_SOMENTE_CODIGO =
@@ -73,6 +82,17 @@ function responsavelValido(responsavel: string): boolean {
   return true;
 }
 
+function separarRotuloEmpreendimentoEResponsavel(resto: string): { rotulo: string; responsavel: string } | null {
+  const separado = separarRotuloEmpreendimentoENome(resto, responsavelValido);
+  if (!separado) return null;
+  return { rotulo: separado.rotulo, responsavel: separado.nome };
+}
+
+/** Remove prefixo de empreendimento (família composição Superlógica — ex. Moradas do Parque II). */
+export function extrairResponsavelDeLinhaComRotuloEmpreendimento(linha: string): string {
+  return removerRotuloEmpreendimentoPrefixoNome(linha, responsavelValido);
+}
+
 function rotuloGenericoRejeitado(esquerda: string): boolean {
   const s = compactar(esquerda);
   if (!s || s.length > 70) return true;
@@ -112,12 +132,19 @@ function matchClassico(s: string): { codigo: string; responsavel: string } | nul
 
 function matchNumeroRotulo(s: string): { codigo: string; responsavel: string } | null {
   const nomeado = s.match(REGEX_UNIDADE_NUMERO_ROTULO_TEXTO);
-  if (!nomeado) return null;
-  const responsavel = (nomeado[3] ?? "").trim();
-  if (!responsavelValido(responsavel)) return null;
-  const rotulo = (nomeado[2] ?? "").trim();
-  if (!/\p{L}/u.test(rotulo)) return null;
-  return { codigo: codigoNumericoUnidadeRelatorio(nomeado[1]), responsavel };
+  if (nomeado) {
+    const responsavel = (nomeado[3] ?? "").trim();
+    if (!responsavelValido(responsavel)) return null;
+    const rotulo = (nomeado[2] ?? "").trim();
+    if (!/\p{L}/u.test(rotulo)) return null;
+    return { codigo: codigoNumericoUnidadeRelatorio(nomeado[1]), responsavel };
+  }
+
+  const semTraco = s.match(REGEX_UNIDADE_NUMERO_ROTULO_RESTO);
+  if (!semTraco) return null;
+  const separado = separarRotuloEmpreendimentoEResponsavel(semTraco[2] ?? "");
+  if (!separado) return null;
+  return { codigo: codigoNumericoUnidadeRelatorio(semTraco[1]), responsavel: separado.responsavel };
 }
 
 function matchSomenteCodigo(s: string): { codigo: string; responsavel: string } | null {
@@ -133,6 +160,7 @@ function matchGenerico(s: string): { codigo: string; responsavel: string } | nul
   if (!generico) return null;
   const esquerda = (generico[1] ?? "").trim();
   const responsavel = (generico[2] ?? "").trim();
+  if (rotuloPareceEmpreendimento(esquerda) && !/\d/.test(esquerda)) return null;
   if (rotuloGenericoRejeitado(esquerda) || !responsavelValido(responsavel)) return null;
   const codigo = normalizarCodigoGenerico(esquerda);
   if (!codigo || codigo.length < 2) return null;
