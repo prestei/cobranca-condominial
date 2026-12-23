@@ -1,6 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { createPortal } from "react-dom";
 import {
   Building2,
   ChevronDown,
@@ -315,25 +325,77 @@ function SeletorInquilinoDisparo({
   onChange: (responsavelId: string) => void;
 }) {
   const raizRef = useRef<HTMLDivElement>(null);
+  const botaoRef = useRef<HTMLButtonElement>(null);
+  const listaRef = useRef<HTMLDivElement>(null);
   const listaId = useId();
   const [aberto, setAberto] = useState(false);
+  const isClient = useSyncExternalStore(
+    () => () => undefined,
+    () => true,
+    () => false,
+  );
   const selecionado =
     inquilinos.find((vinculo) => vinculo.responsavelId === valor) ?? inquilinos[0] ?? null;
 
+  useLayoutEffect(() => {
+    if (!aberto) return;
+    const botao = botaoRef.current;
+    const lista = listaRef.current;
+    if (!botao || !lista) return;
+
+    function posicionar() {
+      if (!botao || !lista) return;
+      const rect = botao.getBoundingClientRect();
+      const folga = 4;
+      const margem = 8;
+      const larguraMin = 192;
+      const larguraMax = Math.min(320, window.innerWidth * 0.7);
+      const largura = Math.min(larguraMax, Math.max(larguraMin, rect.width));
+      let esquerda = rect.left;
+      const esquerdaMax = window.innerWidth - largura - margem;
+      if (esquerda < margem) esquerda = margem;
+      if (esquerda > esquerdaMax) esquerda = Math.max(margem, esquerdaMax);
+      lista.style.width = `${largura}px`;
+      lista.style.left = `${esquerda}px`;
+
+      const espacoAbaixo = window.innerHeight - rect.bottom - folga - margem;
+      const espacoAcima = rect.top - folga - margem;
+      const abrirParaCima = espacoAbaixo < 160 && espacoAcima > espacoAbaixo;
+      lista.style.maxHeight = `${Math.max(120, abrirParaCima ? espacoAcima : espacoAbaixo)}px`;
+      if (abrirParaCima) {
+        lista.style.top = "auto";
+        lista.style.bottom = `${window.innerHeight - rect.top + folga}px`;
+      } else {
+        lista.style.bottom = "auto";
+        lista.style.top = `${rect.bottom + folga}px`;
+      }
+    }
+
+    posicionar();
+    window.addEventListener("resize", posicionar);
+    window.addEventListener("scroll", posicionar, true);
+    return () => {
+      window.removeEventListener("resize", posicionar);
+      window.removeEventListener("scroll", posicionar, true);
+    };
+  }, [aberto]);
+
   useEffect(() => {
     if (!aberto) return;
-    function fecharSeFora(event: MouseEvent) {
-      if (raizRef.current?.contains(event.target as Node)) return;
+    function fecharSeFora(event: PointerEvent) {
+      const alvo = event.target;
+      if (!(alvo instanceof Node)) return;
+      if (raizRef.current?.contains(alvo) || listaRef.current?.contains(alvo)) return;
       setAberto(false);
     }
     function fecharComEscape(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
       setAberto(false);
     }
-    document.addEventListener("mousedown", fecharSeFora);
+    document.addEventListener("pointerdown", fecharSeFora);
     document.addEventListener("keydown", fecharComEscape);
     return () => {
-      document.removeEventListener("mousedown", fecharSeFora);
+      document.removeEventListener("pointerdown", fecharSeFora);
       document.removeEventListener("keydown", fecharComEscape);
     };
   }, [aberto]);
@@ -346,9 +408,39 @@ function SeletorInquilinoDisparo({
     return <span>{selecionado.nome}</span>;
   }
 
+  const painelLista = (
+    <div
+      ref={listaRef}
+      id={listaId}
+      role="listbox"
+      aria-label={ariaLabel}
+      className="fixed z-[200] overflow-x-hidden overflow-y-auto overscroll-contain rounded-lg border border-border-subtle bg-surface-card py-xs shadow-popover"
+    >
+      {inquilinos.map((vinculo) => {
+        const ativo = vinculo.responsavelId === selecionado.responsavelId;
+        return (
+          <button
+            key={vinculo.responsavelId}
+            type="button"
+            role="option"
+            aria-selected={ativo}
+            className={`block w-full px-md py-sm text-left text-body-md text-on-surface hover:bg-surface-subtle ${ativo ? "bg-surface-subtle font-semibold" : ""}`}
+            onClick={() => {
+              onChange(String(vinculo.responsavelId));
+              setAberto(false);
+            }}
+          >
+            {rotuloOpcaoInquilinoDisparo(vinculo, ativo)}
+          </button>
+        );
+      })}
+    </div>
+  );
+
   return (
     <div ref={raizRef} className="relative inline-flex max-w-full min-w-0">
       <button
+        ref={botaoRef}
         type="button"
         className="inline-flex max-w-full min-w-0 items-center gap-xs rounded-sm text-left text-body-md text-on-surface hover:text-primary focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
         aria-haspopup="listbox"
@@ -365,33 +457,7 @@ function SeletorInquilinoDisparo({
           aria-hidden
         />
       </button>
-      {aberto ? (
-        <div
-          id={listaId}
-          role="listbox"
-          aria-label={ariaLabel}
-          className="absolute top-full left-0 z-50 mt-xs min-w-[12rem] max-w-[min(20rem,70vw)] overflow-hidden rounded-lg border border-border-subtle bg-surface-card py-xs shadow-popover"
-        >
-          {inquilinos.map((vinculo) => {
-            const ativo = vinculo.responsavelId === selecionado.responsavelId;
-            return (
-              <button
-                key={vinculo.responsavelId}
-                type="button"
-                role="option"
-                aria-selected={ativo}
-                className={`block w-full px-md py-sm text-left text-body-md text-on-surface hover:bg-surface-subtle ${ativo ? "bg-surface-subtle font-semibold" : ""}`}
-                onClick={() => {
-                  onChange(String(vinculo.responsavelId));
-                  setAberto(false);
-                }}
-              >
-                {rotuloOpcaoInquilinoDisparo(vinculo, ativo)}
-              </button>
-            );
-          })}
-        </div>
-      ) : null}
+      {aberto && isClient ? createPortal(painelLista, document.body) : null}
     </div>
   );
 }

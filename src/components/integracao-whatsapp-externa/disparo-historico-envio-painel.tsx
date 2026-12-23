@@ -1,7 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Building2, ChevronDown, DoorOpen, History, RefreshCw } from "lucide-react";
+import {
+  Building2,
+  ChevronDown,
+  DoorOpen,
+  Eye,
+  History,
+  RefreshCw,
+  RotateCcw,
+  Undo2,
+} from "lucide-react";
+import { DisparoHistoricoDetalheTecnicoSheet } from "@/components/integracao-whatsapp-externa/disparo-historico-detalhe-tecnico-sheet";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Icon } from "@/components/ui/icon";
@@ -9,11 +19,13 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { SkeletonDisparoWhatsapp } from "@/components/ui/skeleton";
 import {
   Table,
+  TableActionsCell,
   TableBody,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
+  type TableAction,
 } from "@/components/ui/table";
 import {
   listGroupAccordionChevronClassName,
@@ -24,7 +36,7 @@ import {
   listGroupAccordionActionColumn12,
   listGroupAccordionPanelClassName,
   listGroupAccordionToggleClassName,
-  listGroupEmbeddedTableContainerContentLastClassName,
+  listGroupEmbeddedTableContainerClassName,
   listGroupEmbeddedTableHeaderClassName,
   inadimplenciaDebitoRowClassName,
   inadimplenciaRelatorioUnitIconClassName,
@@ -182,6 +194,7 @@ export function DisparoHistoricoEnvioPainel({
   const [confirmarDevolverFila, setConfirmarDevolverFila] = useState<ItemHistoricoDisparo | null>(
     null,
   );
+  const [detalheTecnico, setDetalheTecnico] = useState<ItemHistoricoDisparo | null>(null);
   const [carregando, setCarregando] = useState(false);
   const [itens, setItens] = useState<ItemHistoricoDisparo[]>([]);
   const [carregouUmaVez, setCarregouUmaVez] = useState(false);
@@ -309,6 +322,33 @@ export function DisparoHistoricoEnvioPainel({
       reversaoEmAndamentoRef.current.delete(itemId);
       setConfirmarReversao(null);
     }
+  }
+
+  function acoesHistoricoDisparo(item: ItemHistoricoDisparo): TableAction[] {
+    const lista: TableAction[] = [
+      {
+        label: "Ver detalhes técnicos",
+        icon: Eye,
+        onSelect: () => setDetalheTecnico(item),
+      },
+    ];
+    if (!podeEditar) return lista;
+    if (item.podeReverter) {
+      lista.push({
+        label: "Desfazer registro manual",
+        icon: Undo2,
+        destructive: true,
+        onSelect: () => setConfirmarReversao(item),
+      });
+    } else if (item.podeDevolverParaFila) {
+      lista.push({
+        label: "Voltar para fila",
+        icon: RotateCcw,
+        destructive: true,
+        onSelect: () => setConfirmarDevolverFila(item),
+      });
+    }
+    return lista;
   }
 
   function alternarCondominio(chave: string) {
@@ -459,7 +499,7 @@ export function DisparoHistoricoEnvioPainel({
                   <Table
                     aria-label={`Envios de ${grupo.nome}`}
                     showExport={false}
-                    containerClassName={listGroupEmbeddedTableContainerContentLastClassName}
+                    containerClassName={listGroupEmbeddedTableContainerClassName}
                   >
                     <TableHeader className={listGroupEmbeddedTableHeaderClassName}>
                       <TableRow className="border-border-subtle/50 hover:bg-transparent">
@@ -471,7 +511,7 @@ export function DisparoHistoricoEnvioPainel({
                         <TableHead>Enviado em</TableHead>
                         <TableHead>Status</TableHead>
                         <TableHead>Detalhe</TableHead>
-                        {podeEditar ? <TableHead className="w-[10rem]">Ações</TableHead> : null}
+                        <TableHead actions />
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -480,6 +520,7 @@ export function DisparoHistoricoEnvioPainel({
                         const telefone =
                           formatarTelefone(item.telefone) || item.telefone.trim() || "—";
                         const enviadoEm = formatarEnviadoEmHistorico(item.enviadoEm) || "—";
+                        const acoesHistorico = acoesHistoricoDisparo(item);
                         return (
                           <TableRow key={item.id} className={inadimplenciaDebitoRowClassName}>
                             <TableCell className="align-middle font-medium whitespace-nowrap">
@@ -508,39 +549,16 @@ export function DisparoHistoricoEnvioPainel({
                                 <span className="block truncate" title={item.erro?.trim() || undefined}>
                                   {rotuloErroHistorico(item.erro)}
                                 </span>
-                              ) : item.podeReverter && podeEditar ? (
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="sm"
-                                  className="h-auto px-xs py-xs text-body-sm whitespace-normal"
-                                  onClick={() => setConfirmarReversao(item)}
-                                >
-                                  Desfazer registro manual
-                                </Button>
                               ) : item.envioManual && item.status === "enviado" ? (
                                 "Envio manual"
                               ) : (
                                 "—"
                               )}
                             </TableCell>
-                            {podeEditar ? (
-                              <TableCell className="align-middle">
-                                {item.podeDevolverParaFila ? (
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    className="h-auto px-xs py-xs text-body-sm whitespace-normal"
-                                    onClick={() => setConfirmarDevolverFila(item)}
-                                  >
-                                    Voltar para fila
-                                  </Button>
-                                ) : (
-                                  "—"
-                                )}
-                              </TableCell>
-                            ) : null}
+                            <TableActionsCell
+                              label={`Ações do envio — ${unidade}`}
+                              actions={acoesHistorico}
+                            />
                           </TableRow>
                         );
                       })}
@@ -552,6 +570,22 @@ export function DisparoHistoricoEnvioPainel({
           );
         })}
       </div>
+
+      <DisparoHistoricoDetalheTecnicoSheet
+        open={detalheTecnico !== null}
+        onOpenChange={(open) => {
+          if (!open) setDetalheTecnico(null);
+        }}
+        alvo={
+          detalheTecnico
+            ? {
+                historicoId: detalheTecnico.id,
+                itemId: detalheTecnico.itemId,
+                rotuloUnidade: identificacaoUnidadeHistorico(detalheTecnico),
+              }
+            : null
+        }
+      />
 
       <ConfirmDialog
         open={confirmarReversao !== null}
