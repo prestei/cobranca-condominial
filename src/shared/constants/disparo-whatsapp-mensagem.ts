@@ -383,6 +383,27 @@ export function saudacaoHorarioDisparoWhatsapp(agora = new Date()): string {
   return "boa noite";
 }
 
+const NOME_EXIBICAO_DISPARO_SUBSTITUTO_PRESTEI = "Milena";
+
+/** Primeiro nome do negociador no template Meta; conta sistema Prestei usa nome exibido ao condômino. */
+export function nomeColaboradorExibidoDisparoWhatsapp(primeiroNome: string): string {
+  const nome = primeiroNome.trim();
+  if (!nome) return "Equipe";
+  if (nome.localeCompare("Prestei", "pt-BR", { sensitivity: "accent" }) === 0) {
+    return NOME_EXIBICAO_DISPARO_SUBSTITUTO_PRESTEI;
+  }
+  return nome;
+}
+
+export function primeiroNomeColaboradorExibidoDisparoWhatsapp(
+  nomeCompleto: string | null | undefined,
+): string {
+  const completo = nomeCompleto?.trim() ?? "";
+  const primeiro = completo.split(/\s+/)[0]?.trim() ?? "";
+  if (!primeiro) return "Equipe";
+  return nomeColaboradorExibidoDisparoWhatsapp(primeiro);
+}
+
 const EXEMPLO_VARIAVEIS_PREVIEW_DISPARO: Record<(typeof ORDEM_VARIAVEIS_DISPARO_WHATSAPP)[number], string> =
   {
     saudacao: "bom dia",
@@ -448,11 +469,12 @@ export function textoMensagemDisparoWhatsappComVariaveis(
   opcoes?: { agora?: Date; nomeColaborador?: string },
 ): string {
   const agora = opcoes?.agora ?? new Date();
-  const nomeNegociador =
+  const nomeNegociadorBruto =
     opcoes?.nomeColaborador?.trim() ||
     variaveis.nome_negociador?.trim() ||
     variaveis.nome_atendente?.trim() ||
     "";
+  const nomeNegociador = nomeColaboradorExibidoDisparoWhatsapp(nomeNegociadorBruto);
   const saudacao = variaveis.saudacao?.trim() || saudacaoHorarioDisparoWhatsapp(agora);
   const vars: Record<string, string> = {
     ...variaveis,
@@ -494,7 +516,9 @@ export function textoPreviewMensagemDisparoWhatsapp(
   const agora = opcoes?.agora ?? new Date();
   let resultado = texto;
   let valorColaboradorPreview = EXEMPLO_VARIAVEIS_PREVIEW_DISPARO.nome_negociador;
-  if (opcoes?.nomeColaborador?.trim()) valorColaboradorPreview = opcoes.nomeColaborador.trim();
+  if (opcoes?.nomeColaborador?.trim()) {
+    valorColaboradorPreview = nomeColaboradorExibidoDisparoWhatsapp(opcoes.nomeColaborador.trim());
+  }
 
   for (const chave of ORDEM_VARIAVEIS_DISPARO_WHATSAPP) {
     const marcador = TOKEN_EDITOR_VARIAVEL_DISPARO_WHATSAPP[chave];

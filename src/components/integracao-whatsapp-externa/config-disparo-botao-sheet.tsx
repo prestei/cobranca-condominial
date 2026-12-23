@@ -25,7 +25,7 @@ import {
 import { Alert } from "@/components/ui/alert";
 import { useAuth } from "@/context/auth-context";
 import { useCadastros } from "@/context/cadastros-context";
-import { condominioAtivo, primeiroNome } from "@/data/catalogo";
+import { condominioAtivo } from "@/data/catalogo";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -77,6 +77,7 @@ import {
   ordemVariaveisParaCorpoMetaAprovado,
   prepararCorpoMetaDisparo,
   PROCESSO_DISPARO_COBRANCA_PRAZO,
+  primeiroNomeColaboradorExibidoDisparoWhatsapp,
   rotuloTemplateMetaWhatsappNaLista,
   VARIAVEIS_INSERCAO_TEMPLATE_DISPARO_WHATSAPP,
   type MensagemStatusDisparoWhatsapp,
@@ -320,7 +321,9 @@ export function ConfigDisparoWhatsappBotaoSheet({
 }: Props) {
   const { user: sessao } = useAuth();
   const cadastros = useCadastros();
-  const nomeColaboradorPreview = sessao?.nome ? primeiroNome(sessao.nome) : undefined;
+  const nomeColaboradorPreview = sessao?.nome
+    ? primeiroNomeColaboradorExibidoDisparoWhatsapp(sessao.nome)
+    : undefined;
   const [sheetConfigAberto, setSheetConfigAberto] = useState(false);
   const [sheetCondominiosAberto, setSheetCondominiosAberto] = useState(false);
   const [aba, setAba] = useState("mensagens");

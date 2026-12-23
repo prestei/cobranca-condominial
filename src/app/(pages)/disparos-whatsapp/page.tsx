@@ -90,6 +90,7 @@ import {
 import {
   CATALOGO_PROCESSOS_DISPARO_WHATSAPP,
   PROCESSO_DISPARO_USADO_NA_FILA,
+  primeiroNomeColaboradorExibidoDisparoWhatsapp,
   type MensagemStatusDisparoWhatsapp,
 } from "@/shared/constants/disparo-whatsapp-mensagem";
 
@@ -719,7 +720,7 @@ export default function DisparosWhatsappPage() {
   const { user } = useAuth();
   const { pode } = usePermissao();
   const primeiroNomeColaborador = useMemo(
-    () => user?.nome?.trim().split(/\s+/)[0] ?? "",
+    () => primeiroNomeColaboradorExibidoDisparoWhatsapp(user?.nome),
     [user?.nome],
   );
   const podeEditar = pode("disparos_whatsapp", "editar");

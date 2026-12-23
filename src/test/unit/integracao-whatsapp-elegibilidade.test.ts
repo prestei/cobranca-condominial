@@ -392,7 +392,7 @@ describe("disparo-whatsapp envio manual", () => {
       },
       nomeColaborador: "Prestei",
     });
-    assert.match(enviado, /Olá, boa tarde!\n\nAqui é Prestei/);
+    assert.match(enviado, /Olá, boa tarde!\n\nAqui é Milena/);
     assert.match(enviado, /atraso\.\n\nSe esses valores já foram pagos/);
     const link = hrefWhatsApp("71988887777", enviado);
     assert.match(link ?? "", /%0D%0A%0D%0A/);
@@ -577,6 +577,19 @@ describe("integracao-whatsapp template do envio", () => {
       templateMetaAprovadoParaEnvioDisparo(templates, "cobranca_prazo_mxxfbw1e", "en_US"),
       false,
     );
+  });
+});
+
+describe("nome colaborador disparo whatsapp", () => {
+  it("substitui Prestei por Milena no template", async () => {
+    const {
+      nomeColaboradorExibidoDisparoWhatsapp,
+      primeiroNomeColaboradorExibidoDisparoWhatsapp,
+    } = await import("@/shared/constants/disparo-whatsapp-mensagem");
+    assert.equal(nomeColaboradorExibidoDisparoWhatsapp("Prestei"), "Milena");
+    assert.equal(nomeColaboradorExibidoDisparoWhatsapp("prestei"), "Milena");
+    assert.equal(primeiroNomeColaboradorExibidoDisparoWhatsapp("Prestei Sistemas"), "Milena");
+    assert.equal(primeiroNomeColaboradorExibidoDisparoWhatsapp("Tatiane Trindade"), "Tatiane");
   });
 });
 

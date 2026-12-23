@@ -67,6 +67,7 @@ import {
   ordemVariaveisParaCorpoMetaAprovado,
   prepararCorpoMetaDisparo,
   saudacaoHorarioDisparoWhatsapp,
+  primeiroNomeColaboradorExibidoDisparoWhatsapp,
   mensagemStatusDisparoDeStatusMeta,
   statusTemplateMetaWhatsappAprovado,
   statusTemplateMetaWhatsappVinculavelDisparo,
@@ -2766,9 +2767,7 @@ export async function cancelarLoteDisparoWhatsapp(contexto?: ContextoAuditoriaDi
 
 async function primeiroNomeColaboradorDisparo(usuario_id: number) {
   const row = await prisma.usuario.findUnique({ where: { id: usuario_id }, select: { nome: true } });
-  const completo = row?.nome?.trim() ?? "";
-  const primeiro = completo.split(/\s+/)[0] ?? "";
-  return primeiro || "Equipe";
+  return primeiroNomeColaboradorExibidoDisparoWhatsapp(row?.nome);
 }
 
 function exigirMensagemDisparoAprovadaParaConexao(
