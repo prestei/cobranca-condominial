@@ -10,6 +10,7 @@ import { Icon } from "@/components/ui/icon";
 import { Textarea } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { useAuth } from "@/context/auth-context";
+import { useOcultarAoRolarParaBaixo } from "@/hooks/use-ocultar-ao-rolar-para-baixo";
 import { captureScreenContext } from "@/lib/ajuda/capture-screen-context";
 import { parseAssistantMessageSegments } from "@/lib/ajuda/format-assistant-message";
 import type { MensagemHistorico } from "@/lib/ajuda/assistant-prompt";
@@ -115,6 +116,7 @@ export function AssistenteFlutuante() {
   const [mensagens, setMensagens] = useState<ChatItem[]>([]);
   const listaRef = useRef<HTMLDivElement>(null);
   const [portalReady, setPortalReady] = useState(false);
+  const recolhidoPorScroll = useOcultarAoRolarParaBaixo(!aberto);
 
   useEffect(() => {
     setPortalReady(true);
@@ -193,7 +195,9 @@ export function AssistenteFlutuante() {
   const painel = (
     <div
       data-assistente-ajuda
-      className="pointer-events-none fixed bottom-[4.25rem] right-md z-[60] flex flex-col items-end gap-sm min-[768px]:bottom-[3.25rem]"
+      className={`pointer-events-none fixed bottom-[4.25rem] right-md z-[60] flex flex-col items-end gap-sm transition-[transform,opacity] duration-300 ease-out min-[768px]:bottom-[3.25rem] ${
+        recolhidoPorScroll ? "translate-y-[120%] opacity-0" : "translate-y-0 opacity-100"
+      }`}
     >
       {aberto ? (
         <div
@@ -294,11 +298,13 @@ export function AssistenteFlutuante() {
 
       <button
         type="button"
-        className={`pointer-events-auto group flex cursor-pointer items-center gap-sm rounded-full border-2 border-on-primary/20 bg-gradient-to-br from-primary-container to-tertiary-container text-on-primary shadow-popover transition-all duration-300 ease-out hover:-translate-y-0.5 hover:shadow-button-hover focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass active:scale-[0.97] ${
-          aberto ? "h-12 w-12 justify-center p-0" : "h-12 min-w-12 pl-3 pr-4"
-        }`}
+        className={`group flex cursor-pointer items-center gap-sm rounded-full border-2 border-on-primary/20 bg-gradient-to-br from-primary-container to-tertiary-container text-on-primary shadow-popover transition-all duration-300 ease-out hover:-translate-y-0.5 hover:shadow-button-hover focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass active:scale-[0.97] ${
+          recolhidoPorScroll ? "pointer-events-none" : "pointer-events-auto"
+        } ${aberto ? "h-12 w-12 justify-center p-0" : "h-12 min-w-12 pl-3 pr-4"}`}
         aria-expanded={aberto}
+        aria-hidden={recolhidoPorScroll}
         aria-label={aberto ? "Fechar assistente" : "Abrir assistente"}
+        tabIndex={recolhidoPorScroll ? -1 : 0}
         onClick={() => setAberto((v) => !v)}
       >
         {aberto ? (
