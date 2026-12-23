@@ -20,7 +20,7 @@ export async function GET(request: Request) {
     url.searchParams.get("connection_id")?.trim() ||
     undefined;
   const syncParam = url.searchParams.get("sync");
-  const sync = syncParam !== "0" && syncParam !== "false";
+  const sync = syncParam === "1" || syncParam === "true";
 
   try {
     const templates = await listarTemplatesIntegracaoWhatsapp({ connectionId, sync });

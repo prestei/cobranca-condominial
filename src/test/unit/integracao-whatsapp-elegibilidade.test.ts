@@ -16,6 +16,7 @@ import {
   rotuloTemplateMetaWhatsappNaLista,
   textoMensagemDisparoWhatsappComVariaveis,
   textoPreviewMensagemDisparoWhatsapp,
+  templateMetaAprovadoParaEnvioDisparo,
   saudacaoHorarioDisparoWhatsapp,
   envolverFormatacaoWhatsappEditor,
   trechosFormatacaoWhatsappPreview,
@@ -554,6 +555,27 @@ describe("saudacao disparo whatsapp", () => {
     assert.equal(
       saudacaoHorarioDisparoWhatsapp(new Date("2026-06-16T01:30:00.000Z")),
       "boa noite",
+    );
+  });
+});
+
+describe("integracao-whatsapp template do envio", () => {
+  it("só libera o template selecionado quando ele está aprovado no mesmo idioma da conta", () => {
+    const templates = [
+      { name: "cobranca_prazo_mxxfbw1e", status: "APPROVED", language: "pt_BR" },
+      { name: "cobranca_prazo_mxxfce8l", status: "APPROVED", language: "pt_BR" },
+    ];
+    assert.equal(
+      templateMetaAprovadoParaEnvioDisparo(templates, "cobranca_prazo_mxxfbw1e", "pt_BR"),
+      true,
+    );
+    assert.equal(
+      templateMetaAprovadoParaEnvioDisparo(templates, "cobranca_prazo_mxgwpf23", "pt_BR"),
+      false,
+    );
+    assert.equal(
+      templateMetaAprovadoParaEnvioDisparo(templates, "cobranca_prazo_mxxfbw1e", "en_US"),
+      false,
     );
   });
 });

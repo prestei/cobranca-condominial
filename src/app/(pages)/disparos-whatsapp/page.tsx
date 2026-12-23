@@ -697,22 +697,27 @@ export default function DisparosWhatsappPage() {
     [painel, corpoEditorMetaPorChaveConexao],
   );
 
+  const chavesTemplatesPainel = painel?.integracaoConfigurada
+    ? chavesConexaoDisparoWhatsappNaConfig(painel.config).slice().sort().join("\u0000")
+    : "";
+
   useEffect(() => {
-    if (!painel?.integracaoConfigurada) {
+    if (!chavesTemplatesPainel) {
       setCorpoEditorMetaPorChaveConexao({});
       return;
     }
-    const chaves = chavesConexaoDisparoWhatsappNaConfig(painel.config);
+    const chaves = chavesTemplatesPainel.split("\u0000");
     let cancelado = false;
     void (async () => {
       const acumulado: Record<string, Record<string, string>> = {};
       for (const chave of chaves) {
         const connectionQuery = connectionIdQueryTemplatesApi(chave);
-        const url = connectionQuery
-          ? `/api/integracao-whatsapp/templates?connectionId=${encodeURIComponent(connectionQuery)}`
-          : "/api/integracao-whatsapp/templates";
+        const params = new URLSearchParams({ sync: "0" });
+        if (connectionQuery) params.set("connectionId", connectionQuery);
         try {
-          const response = await fetch(url, { credentials: "same-origin" });
+          const response = await fetch(`/api/integracao-whatsapp/templates?${params.toString()}`, {
+            credentials: "same-origin",
+          });
           if (!response.ok) continue;
           const data = (await response.json()) as {
             templates?: Array<{ name: string; body: string }>;
@@ -732,7 +737,7 @@ export default function DisparosWhatsappPage() {
     return () => {
       cancelado = true;
     };
-  }, [painel]);
+  }, [chavesTemplatesPainel]);
 
   useEffect(() => {
     if (!chavesCondominios) {

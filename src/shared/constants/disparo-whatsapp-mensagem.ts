@@ -15,6 +15,23 @@ export function statusTemplateMetaWhatsappAprovado(status: string) {
   return valor === "APPROVED" || valor === "ACTIVE";
 }
 
+/** O envio usa o template salvo da conexão; ele precisa existir aprovado nesse idioma na mesma conta Meta. */
+export function templateMetaAprovadoParaEnvioDisparo(
+  templates: Array<{ name: string; status: string; language?: string }>,
+  templateName: string,
+  languageCode: string,
+) {
+  const nome = templateName.trim();
+  const idioma = languageCode.trim() || "pt_BR";
+  if (!nome) return false;
+  return templates.some(
+    (item) =>
+      item.name.trim() === nome &&
+      (item.language?.trim() || "pt_BR") === idioma &&
+      statusTemplateMetaWhatsappAprovado(item.status),
+  );
+}
+
 /** Status que impedem envio ou vínculo manual na UI. */
 export function statusTemplateMetaWhatsappRejeitadoOuInativo(status: string) {
   const valor = status.trim().toUpperCase();

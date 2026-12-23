@@ -161,13 +161,13 @@ export async function consultarSaudeIntegracaoWhatsapp() {
 
 export async function listarTemplatesIntegracaoWhatsapp(options?: {
   connectionId?: string;
-  /** Quando true (padrão), o assistente consulta a Graph API da Meta. */
+  /** Quando true, o assistente atualiza o catálogo na Meta. O padrão lê o banco. */
   sync?: boolean;
 }) {
   const params = new URLSearchParams();
   const connectionId = options?.connectionId?.trim();
   if (connectionId) params.set("connection_id", connectionId);
-  if (options?.sync === false) params.set("sync", "0");
+  params.set("sync", options?.sync === true ? "1" : "0");
   const query = params.toString() ? `?${params.toString()}` : "";
   return request<WhatsappAssistantTemplate[]>(`${ASSISTENTE_WHATSAPP_API_V1}/templates${query}`);
 }

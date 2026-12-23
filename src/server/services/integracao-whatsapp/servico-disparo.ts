@@ -70,6 +70,7 @@ import {
   mensagemStatusDisparoDeStatusMeta,
   statusTemplateMetaWhatsappAprovado,
   statusTemplateMetaWhatsappVinculavelDisparo,
+  templateMetaAprovadoParaEnvioDisparo,
 } from "@/shared/constants/disparo-whatsapp-mensagem";
 import { digitosTelefone } from "@/lib/telefone";
 import {
@@ -503,7 +504,10 @@ function patchSincronizacaoMetaProcesso(
   return null;
 }
 
-async function sincronizarStatusMensagemComMeta(config: DisparoWhatsappConfig): Promise<DisparoWhatsappConfig> {
+async function sincronizarStatusMensagemComMeta(
+  config: DisparoWhatsappConfig,
+  opcoes?: { sync?: boolean },
+): Promise<DisparoWhatsappConfig> {
   if (!integracaoWhatsappConfigurada()) return config;
 
   const aguardandoMeta = Object.entries(config.mensagensPorConexao ?? {}).some(([, processos]) =>
@@ -518,7 +522,10 @@ async function sincronizarStatusMensagemComMeta(config: DisparoWhatsappConfig): 
     const connectionId = connectionIdApiDisparoWhatsapp(chaveConexao);
     let templates: Awaited<ReturnType<typeof listarTemplatesIntegracaoWhatsapp>>;
     try {
-      templates = await listarTemplatesIntegracaoWhatsapp({ connectionId });
+      templates = await listarTemplatesIntegracaoWhatsapp({
+        connectionId,
+        sync: opcoes?.sync === true,
+      });
     } catch (error) {
       console.warn(
         "[whatsapp-disparo] Sincronização de templates ignorada:",
@@ -1249,7 +1256,7 @@ async function executarManutencaoIntegracaoDisparoWhatsapp() {
     );
   }
   try {
-    config = await sincronizarStatusMensagemComMeta(config);
+    config = await sincronizarStatusMensagemComMeta(config, { sync: false });
   } catch (error) {
     console.warn(
       "[whatsapp-disparo] Falha ao sincronizar mensagens com a Meta:",
@@ -1689,7 +1696,7 @@ async function alinharVariaveisOrdemComTemplateMetaDisparo(
 
     let templates: Awaited<ReturnType<typeof listarTemplatesIntegracaoWhatsapp>>;
     try {
-      templates = await listarTemplatesIntegracaoWhatsapp({ connectionId });
+      templates = await listarTemplatesIntegracaoWhatsapp({ connectionId, sync: false });
     } catch {
       continue;
     }
@@ -1734,7 +1741,7 @@ async function resolverTemplateMetaPeloTexto(
 ) {
   const alvo = normalizarTextoTemplate(mensagem);
   if (!alvo) return null;
-  const templates = await listarTemplatesIntegracaoWhatsapp({ connectionId });
+  const templates = await listarTemplatesIntegracaoWhatsapp({ connectionId, sync: false });
   if (processoId === PROCESSO_DISPARO_COBRANCA_PRAZO) {
     return buscarTemplateAprovadoCobrancaPrazoPorCorpo(templates, mensagem);
   }
@@ -2679,12 +2686,43 @@ function exigirMensagemDisparoAprovadaParaConexao(
   }
 }
 
+async function exigirTemplateSelecionadoAprovadoNaMeta(
+  config: DisparoWhatsappConfig,
+  connectionId: string | undefined,
+  rotuloConexao?: string,
+) {
+  const prefixo = rotuloConexao ? `${rotuloConexao}: ` : "";
+  const mensagemProc = obterMensagemDisparoParaConexao(
+    config,
+    connectionId,
+    PROCESSO_DISPARO_USADO_NA_FILA,
+  );
+  const templateName = mensagemProc.templateName.trim();
+  const languageCode = obterLanguageCodeDisparoParaConexao(config, connectionId);
+  let templates: Awaited<ReturnType<typeof listarTemplatesIntegracaoWhatsapp>>;
+  try {
+    templates = await listarTemplatesIntegracaoWhatsapp({ connectionId, sync: true });
+  } catch (error) {
+    console.warn(
+      "[whatsapp-disparo] Listagem Meta indisponível; o envio segue com o template selecionado:",
+      error instanceof Error ? error.message : error,
+    );
+    return;
+  }
+  if (!templateMetaAprovadoParaEnvioDisparo(templates, templateName, languageCode)) {
+    throw new IntegracaoWhatsappServiceError(
+      `${prefixo}O template selecionado (${templateName}) não está aprovado nesta conta WhatsApp. Abra Configuração → Mensagens, escolha um template desta conta e use "Usar template" antes de enviar.`,
+      409,
+    );
+  }
+}
+
 async function validarConfigParaEnvioDisparoWhatsapp(opcoes?: {
   chavesConexao?: string[];
 }) {
   let config = await carregarConfigDisparoWhatsappDoPostgres();
   config = await alinharVariaveisOrdemComTemplateMetaDisparo(config);
-  config = await sincronizarStatusMensagemComMeta(config);
+  config = await sincronizarStatusMensagemComMeta(config, { sync: true });
   if (!integracaoWhatsappConfigurada()) {
     throw new IntegracaoWhatsappServiceError("Integração com o assistente WhatsApp não configurada.", 503);
   }
@@ -2701,6 +2739,7 @@ async function validarConfigParaEnvioDisparoWhatsapp(opcoes?: {
         ? "WhatsApp padrão"
         : `WhatsApp ${chave}`;
     exigirMensagemDisparoAprovadaParaConexao(config, connectionId, rotulo);
+    await exigirTemplateSelecionadoAprovadoNaMeta(config, connectionId, rotulo);
   }
   return config;
 }

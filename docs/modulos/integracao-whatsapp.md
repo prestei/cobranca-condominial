@@ -39,7 +39,7 @@ Prefixo: **`/api/integrations/v1/whatsapp`**
 | Método | Path (sufixo) | Uso |
 |--------|------|-----|
 | GET | `/health` | Conexão oficial ativa |
-| GET | `/templates` | Lista templates; por padrão **sincroniza** `PENDING` com a Meta (`?sync=false` para só ler o banco) |
+| GET | `/templates` | Lista templates **do banco**. `?sync=1` atualiza na Meta e grava o resultado |
 | POST | `/templates/sync` | Força sincronização de status na Meta e devolve a lista atualizada |
 | POST | `/templates` | Envia corpo de mensagem para aprovação na Meta (`name`, `body`, `language`) |
 | POST | `/messages` | Envio em lote (`items[]`) |
@@ -112,6 +112,7 @@ Gateway: `/api/integrations/v1/whatsapp/*` — `src/app/api/integrations/v1/what
 | Assistente desconectado | API retorna 409; UI exibe erro no envio |
 | Secret inválido | 401 no assistente |
 | Template não configurado | Bloqueio antes do envio na cobrança |
+| Template salvo ausente ou não aprovado na conta Meta do número | Bloqueio antes do envio; o disparo usa o template selecionado e salvo daquela conexão |
 | `batch_limit_exceeded` | Lote truncado pelos limites diários do assistente |
 
 **Não** registra palitagem nem atendimento automaticamente.

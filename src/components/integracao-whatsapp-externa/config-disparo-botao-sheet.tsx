@@ -14,6 +14,7 @@ import {
   Italic,
   ListChecks,
   Plus,
+  RefreshCw,
   Settings,
   Sun,
   Tag,
@@ -345,6 +346,10 @@ export function ConfigDisparoWhatsappBotaoSheet({
     () => mapaMensagensConexao(config, chaveConexaoAtual),
     [config, chaveConexaoAtual],
   );
+  const mapaSalvoRef = useRef(mapaSalvo);
+  const contasWhatsappConfigRef = useRef(contasWhatsappConfig);
+  mapaSalvoRef.current = mapaSalvo;
+  contasWhatsappConfigRef.current = contasWhatsappConfig;
 
   const mensagemStatusSalvo: MensagemStatusDisparoWhatsapp =
     mapaSalvo[processoId]?.mensagemStatus ?? "rascunho";
@@ -352,6 +357,7 @@ export function ConfigDisparoWhatsappBotaoSheet({
   const templatesParaExibicao = useMemo(() => {
     const salvoNome = mapaSalvo[processoId]?.templateName?.trim() ?? "";
     let lista = templatesMeta;
+    // Reapresenta o template salvo desta conexão quando o catálogo local ainda não o trouxe.
     if (salvoNome && !lista.some((item) => item.name === salvoNome)) {
       const statusSalvo = mapaSalvo[processoId]?.mensagemStatus;
       lista = [
@@ -463,84 +469,86 @@ export function ConfigDisparoWhatsappBotaoSheet({
     setRascunhoMensagem(textoExibicaoProcesso(processoId, mapaSalvo));
   }, [sheetConfigAberto, chaveConexaoAtual, processoId, mapaSalvo]);
 
+  const carregarTemplatesDaConta = useCallback(
+    (sync: boolean, cancelado?: { current: boolean }) => {
+      setCarregandoTemplatesMeta(true);
+      setErroTemplatesMeta(null);
+      const connectionQuery = connectionIdApiTemplates(chaveConexaoAtual);
+      const params = new URLSearchParams({ sync: sync ? "1" : "0" });
+      if (connectionQuery) params.set("connectionId", connectionQuery);
+      return fetch(`/api/integracao-whatsapp/templates?${params.toString()}`, { credentials: "same-origin" })
+        .then(async (response) => {
+          if (!response.ok) {
+            const data = (await response.json().catch(() => ({}))) as { error?: string };
+            throw new Error(data.error ?? "Não foi possível carregar os templates da Meta.");
+          }
+          return (await response.json()) as {
+            templates?: TemplateMetaDisparo[];
+            erro?: string;
+            erroDetalhe?: string;
+          };
+        })
+        .then((data) => {
+          if (cancelado?.current) return;
+          const contaAtual = contasWhatsappConfigRef.current.find((item) => item.id === conexaoEdicaoMensagem);
+          const rotuloNumero = contaAtual ? rotuloContaWhatsapp(contaAtual) : "este número";
+          if (data.erro) {
+            setTemplatesMeta([]);
+            const detalhe = data.erroDetalhe?.trim();
+            setErroTemplatesMeta(
+              detalhe && detalhe !== "falha_listagem" && detalhe !== "templates_failed"
+                ? `Não foi possível listar os templates da Meta para ${rotuloNumero}: ${detalhe}`
+                : `Não foi possível listar os templates da Meta para ${rotuloNumero}. Reconecte o WhatsApp no assistente ou troque temporariamente de número.`,
+            );
+            const salvoNome = mapaSalvoRef.current[processoId]?.templateName?.trim() ?? "";
+            if (
+              salvoNome &&
+              !usuarioSelecionouTemplateRef.current &&
+              !usuarioEditouMensagemRef.current
+            ) {
+              setTemplateSelecionado(salvoNome);
+            }
+            return;
+          }
+          setErroTemplatesMeta(null);
+          const lista = ordenarTemplatesMetaDisparo(
+            (data.templates ?? []).filter((item) => item.name?.trim() && item.body?.trim()),
+          );
+          setTemplatesMeta(lista);
+          if (!usuarioSelecionouTemplateRef.current && !usuarioEditouMensagemRef.current) {
+            const salvoNome = mapaSalvoRef.current[processoId]?.templateName?.trim() ?? "";
+            if (salvoNome && lista.some((item) => item.name === salvoNome)) {
+              setTemplateSelecionado(salvoNome);
+            } else if (salvoNome) {
+              setTemplateSelecionado("");
+            } else {
+              const nome = lista.find((item) => nomeTemplateDisparoCobrancaPrazo(item.name))?.name || "";
+              setTemplateSelecionado(nome);
+            }
+          }
+        })
+        .catch((error: unknown) => {
+          if (cancelado?.current) return;
+          setTemplatesMeta([]);
+          setErroTemplatesMeta(
+            error instanceof Error ? error.message : "Não foi possível listar templates na Meta.",
+          );
+        })
+        .finally(() => {
+          if (!cancelado?.current) setCarregandoTemplatesMeta(false);
+        });
+    },
+    [chaveConexaoAtual, processoId, conexaoEdicaoMensagem],
+  );
+
   useEffect(() => {
     if (!sheetConfigAberto) return;
-    let cancelado = false;
-    setCarregandoTemplatesMeta(true);
-    setErroTemplatesMeta(null);
-    const connectionQuery = connectionIdApiTemplates(chaveConexaoAtual);
-    const params = new URLSearchParams({ sync: "0" });
-    if (connectionQuery) params.set("connectionId", connectionQuery);
-    void fetch(`/api/integracao-whatsapp/templates?${params.toString()}`, { credentials: "same-origin" })
-      .then(async (response) => {
-        if (!response.ok) {
-          const data = (await response.json().catch(() => ({}))) as { error?: string };
-          throw new Error(data.error ?? "Não foi possível carregar os templates da Meta.");
-        }
-        return (await response.json()) as {
-          templates?: TemplateMetaDisparo[];
-          erro?: string;
-          erroDetalhe?: string;
-        };
-      })
-      .then((data) => {
-        if (cancelado) return;
-        const contaAtual = contasWhatsappConfig.find((item) => item.id === conexaoEdicaoMensagem);
-        const rotuloNumero = contaAtual ? rotuloContaWhatsapp(contaAtual) : "este número";
-        if (data.erro) {
-          setTemplatesMeta([]);
-          const detalhe = data.erroDetalhe?.trim();
-          setErroTemplatesMeta(
-            detalhe && detalhe !== "falha_listagem" && detalhe !== "templates_failed"
-              ? `Não foi possível listar os templates da Meta para ${rotuloNumero}: ${detalhe}`
-              : `Não foi possível listar os templates da Meta para ${rotuloNumero}. Reconecte o WhatsApp no assistente ou troque temporariamente de número.`,
-          );
-          const salvoNome = mapaSalvo[processoId]?.templateName?.trim() ?? "";
-          if (
-            salvoNome &&
-            !usuarioSelecionouTemplateRef.current &&
-            !usuarioEditouMensagemRef.current
-          ) {
-            setTemplateSelecionado(salvoNome);
-          }
-          return;
-        }
-        setErroTemplatesMeta(null);
-        const lista = ordenarTemplatesMetaDisparo(
-          (data.templates ?? []).filter((item) => item.name?.trim() && item.body?.trim()),
-        );
-        setTemplatesMeta(lista);
-        if (!usuarioSelecionouTemplateRef.current && !usuarioEditouMensagemRef.current) {
-          const salvoNome = mapaSalvo[processoId]?.templateName?.trim() ?? "";
-          const nome =
-            salvoNome ||
-            lista.find((item) => nomeTemplateDisparoCobrancaPrazo(item.name))?.name ||
-            "";
-          if (nome) setTemplateSelecionado(nome);
-        }
-      })
-      .catch((error: unknown) => {
-        if (cancelado) return;
-        setTemplatesMeta([]);
-        setErroTemplatesMeta(
-          error instanceof Error ? error.message : "Não foi possível listar templates na Meta.",
-        );
-      })
-      .finally(() => {
-        if (!cancelado) setCarregandoTemplatesMeta(false);
-      });
-
+    const cancelado = { current: false };
+    void carregarTemplatesDaConta(false, cancelado);
     return () => {
-      cancelado = true;
+      cancelado.current = true;
     };
-  }, [
-    sheetConfigAberto,
-    chaveConexaoAtual,
-    mapaSalvo,
-    processoId,
-    conexaoEdicaoMensagem,
-    contasWhatsappConfig,
-  ]);
+  }, [sheetConfigAberto, carregarTemplatesDaConta]);
 
   useEffect(() => {
     if (!sheetConfigAberto) return;
@@ -559,6 +567,11 @@ export function ConfigDisparoWhatsappBotaoSheet({
       ? textoProcessoAtual.trim() !== textoSalvoComparacao
       : textoProcessoAtual.trim() !== mensagemModeloExibicaoDisparo(processoId).trim();
   const templateSalvoNome = mapaSalvo[processoId]?.templateName?.trim() ?? "";
+  const templateSalvoAusenteNaMeta =
+    !carregandoTemplatesMeta &&
+    !erroTemplatesMeta &&
+    Boolean(templateSalvoNome) &&
+    !templatesMeta.some((item) => item.name === templateSalvoNome);
   const templateSelecionadoNome = templateSelecionado.trim();
   const textoIgualTemplateMeta = templateMetaSelecionado
     ? textoEditorCorrespondeCorpoMeta(textoProcessoAtual, templateMetaSelecionado.body)
@@ -805,7 +818,23 @@ export function ConfigDisparoWhatsappBotaoSheet({
                   </SheetDescription>
                 </SheetHeaderText>
               </SheetHeaderLead>
-              <SheetClose />
+              <div className="flex shrink-0 items-center gap-xs">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="!px-md"
+                  disabled={carregandoTemplatesMeta || contasWhatsappConfig.length === 0}
+                  onClick={() => void carregarTemplatesDaConta(true)}
+                >
+                  <RefreshCw
+                    className={`size-4 ${carregandoTemplatesMeta ? "animate-spin" : ""}`}
+                    aria-hidden
+                  />
+                  Atualizar
+                </Button>
+                <SheetClose />
+              </div>
             </SheetHeader>
             <SheetBody className="flex flex-col gap-md">
               <Tabs value={aba} onValueChange={setAba} className="flex flex-col gap-md">
@@ -881,10 +910,11 @@ export function ConfigDisparoWhatsappBotaoSheet({
                             {templatesParaExibicao.map((template) => {
                               const somenteSalvoLocal =
                                 !templatesMeta.some((item) => item.name === template.name);
+                              const sufixoSalvo = somenteSalvoLocal ? " (salvo — Meta indisponível)" : "";
                               return (
                                 <option key={template.name} value={template.name}>
                                   {rotuloTemplateMetaWhatsappNaLista(template)}
-                                  {somenteSalvoLocal ? " (salvo — Meta indisponível)" : ""}
+                                  {sufixoSalvo}
                                 </option>
                               );
                             })}
@@ -993,7 +1023,12 @@ export function ConfigDisparoWhatsappBotaoSheet({
                         {rotuloSalvarTemplateMensagem()}
                       </Button>
                     </div>
-                    {mensagemStatusAtual === "aprovada" ? (
+                    {templateSalvoAusenteNaMeta ? (
+                      <Alert variant="warning">
+                        O template salvo deste WhatsApp não está aprovado nesta conta Meta. Escolha um template da
+                        lista e use &quot;Usar template&quot; antes de disparar.
+                      </Alert>
+                    ) : mensagemStatusAtual === "aprovada" ? (
                       <Alert variant="success">
                         Este texto está aprovado. Você pode disparar mensagens na fila. Se alterar o texto, será
                         necessária nova aprovação.
@@ -1005,8 +1040,7 @@ export function ConfigDisparoWhatsappBotaoSheet({
                     ) : mensagemStatusAtual === "em_aprovacao" ? (
                       <Alert variant="warning">
                         Em aprovação na Meta. Você pode alterar o texto; use &quot;Enviar para aprovação&quot; abaixo
-                        para submeter um novo modelo. A situação atualiza ao reabrir esta tela ou ao atualizar a lista
-                        de disparos.
+                        para submeter um novo modelo. Para consultar o status, use Atualizar no topo desta tela.
                       </Alert>
                     ) : templateSelecionadoNome && textoIgualTemplateMeta ? (
                       <Alert variant="info">
