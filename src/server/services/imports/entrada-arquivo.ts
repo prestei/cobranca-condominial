@@ -77,6 +77,8 @@ export function parseCorpoPreviewImportacao(body: unknown): Omit<CorpoPreviewCon
 
 import { interpretarPdfContatosUnidades } from "@/lib/importacoes/contatos-unidades/interpretar-relatorio-contatos";
 import { interpretarPdfInadimplencia } from "@/lib/importacoes/inadimplencia/interpretar-relatorio-gestao-condominial";
+import { tentarLeituraInadimplenciaPdfComIaEstrutura } from "@/lib/importacoes/inadimplencia/tentar-leitura-pdf-ia-estrutura";
+import type { LeituraArquivoObservacaoImportacao } from "@/lib/importacoes/hash-arquivo";
 import { LIMITES_ARQUIVO_IMPORTACAO, type FormatoArquivoImportacao } from "@/lib/importacoes/limites";
 import { lerMatrizPlanilha, PlanilhaLimiteError } from "@/server/services/spreadsheet";
 import { lerMatrizXlsx } from "@/server/services/spreadsheet";
@@ -98,6 +100,8 @@ export type MetadadosRelatorioInadimplenciaLido = {
   /** Data a que se referem os valores do relatório (`AAAA-MM-DD`). */
   dataBase?: string;
   inconsistencias: import("@/lib/importacao-centro/motor-validacao/types").InconsistenciaValidacao[];
+  /** Observação técnica interna (ex.: estrutura inferida por IA). */
+  leituraArquivo?: LeituraArquivoObservacaoImportacao;
 };
 
 export type ConteudoPlanilhaLido = {
@@ -145,11 +149,12 @@ export async function lerConteudoPlanilha(
     }
 
     const relatorio = await interpretarPdfInadimplencia(buffer);
-    if (relatorio?.matriz.length) {
+    const registrosDeterministicos = relatorio ? contarRegistros(relatorio.matriz) : 0;
+    if (relatorio && registrosDeterministicos > 0) {
       return {
         formato,
         matriz: relatorio.matriz,
-        quantidadeRegistros: contarRegistros(relatorio.matriz),
+        quantidadeRegistros: registrosDeterministicos,
         metadadosRelatorio: {
           tipo: relatorio.formato,
           condominioNome: relatorio.condominioNome,
@@ -159,6 +164,17 @@ export async function lerConteudoPlanilha(
         },
       };
     }
+
+    const leituraIa = await tentarLeituraInadimplenciaPdfComIaEstrutura(buffer);
+    if (leituraIa) {
+      return {
+        formato,
+        matriz: leituraIa.matriz,
+        quantidadeRegistros: leituraIa.quantidadeRegistros,
+        metadadosRelatorio: leituraIa.metadadosRelatorio,
+      };
+    }
+
     throw new LeituraArquivoImportacaoError(
       "Não foi possível extrair o relatório deste PDF. Envie inadimplência ou contatos das unidades com texto selecionável.",
       "pdf_sem_texto",

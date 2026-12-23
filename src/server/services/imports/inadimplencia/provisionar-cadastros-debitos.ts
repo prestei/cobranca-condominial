@@ -151,7 +151,8 @@ function localizarResponsavelExistente(
 
 /**
  * Infere cidade/UF para condomínio provisionado (PDF não traz endereço).
- * Usa condomínios no escopo do usuário; prefere município único ou o mais frequente na carteira.
+ * Usa condomínios no escopo do usuário; só preenche quando todos compartilham o mesmo município
+ * (não assume o mais frequente — carteiras mistas deixam cidade/UF em branco para edição manual).
  */
 export function resolverEnderecoPadraoCondominioProvisionamento(
   userId: number,
@@ -178,7 +179,7 @@ export function resolverEnderecoPadraoCondominioProvisionamento(
 
   const ranking = [...contagem.values()].sort((a, b) => b.count - a.count);
   if (ranking.length === 0) return { cidade: "", estado: "" };
-  if (ranking.length > 1 && ranking[0]!.count === ranking[1]!.count) {
+  if (ranking.length > 1) {
     return { cidade: "", estado: "" };
   }
 

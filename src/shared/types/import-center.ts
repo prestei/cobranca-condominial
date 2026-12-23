@@ -133,10 +133,13 @@ export type PoliticaAprovacaoModuloImportacao = {
   suportaTotalFinanceiro: boolean;
 };
 
+import type { LeituraArquivoObservacaoImportacao } from "@/lib/importacoes/hash-arquivo";
+
 export type MetadadosLeituraArquivoImportacao = {
   tipo: string;
   inconsistencias: InconsistenciaValidacao[];
   dataBase?: string;
+  leituraArquivo?: LeituraArquivoObservacaoImportacao;
 };
 
 export type EntradaGanchosLeituraImportacao<TContexto> = {

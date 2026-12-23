@@ -77,7 +77,12 @@ export function openRouterConfigured(): boolean {
   return Boolean(resolveOpenRouterApiKey());
 }
 
-export async function chatCompletion(messages: ChatMessage[]): Promise<string> {
+type ChatCompletionOpcoes = {
+  maxTokens?: number;
+  temperature?: number;
+};
+
+export async function chatCompletion(messages: ChatMessage[], opcoes?: ChatCompletionOpcoes): Promise<string> {
   const apiKey = resolveOpenRouterApiKey();
   if (!apiKey) {
     throw new Error("OPENROUTER_NOT_CONFIGURED");
@@ -97,8 +102,8 @@ export async function chatCompletion(messages: ChatMessage[]): Promise<string> {
     body: JSON.stringify({
       model,
       messages,
-      temperature: 0.25,
-      max_tokens: 1200,
+      temperature: opcoes?.temperature ?? 0.25,
+      max_tokens: opcoes?.maxTokens ?? 1200,
     }),
   });
 

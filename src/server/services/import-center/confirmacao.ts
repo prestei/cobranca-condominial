@@ -24,6 +24,7 @@ import {
 } from "@/lib/importacao-centro/types";
 import type { RegistroHistoricoCorrecaoPrevia } from "@/lib/importacao-centro/correcao-previa/types";
 import type { EntradaImportacaoResolvida } from "@/lib/importacoes/entrada-arquivo";
+import { mergeObservacaoImportacao, parseObservacaoImportacao, serializarObservacaoImportacao } from "@/lib/importacoes/hash-arquivo";
 import type { LinhaConferencia, LinhaParseada } from "@/lib/importacao-centro/types";
 import { registrarErroSistema } from "@/server/lib/log-sistema";
 
@@ -159,7 +160,7 @@ export async function executarConfirmacaoImportacaoTransacional<TPayload, TConte
     };
 
     const processoId = input.processoId?.trim() || entrada.processoId;
-    const importacao = aplicarDataBaseNaImportacao(
+    let importacao = aplicarDataBaseNaImportacao(
       adapter.montarRegistroImportacao(
         {
           userId,
@@ -185,6 +186,17 @@ export async function executarConfirmacaoImportacaoTransacional<TPayload, TConte
       ),
       input.dataBase ?? preview.dataBase,
     );
+
+    const leituraArquivoObs = entrada.metadadosRelatorio?.leituraArquivo;
+    if (leituraArquivoObs) {
+      const metaObs = parseObservacaoImportacao(importacao.observacaoInterna);
+      importacao = {
+        ...importacao,
+        observacaoInterna: serializarObservacaoImportacao(
+          mergeObservacaoImportacao(metaObs, { leituraArquivo: leituraArquivoObs }),
+        ),
+      };
+    }
 
     anexarAcaoConfirmacao(importacao, userId, false, meta, leitura);
     adapter.registrarAuditoriaConfirmacao(importacao, contadores, userId, leitura, meta, dadosAprovacao);

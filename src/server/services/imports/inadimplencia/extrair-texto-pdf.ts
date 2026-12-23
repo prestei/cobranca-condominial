@@ -166,6 +166,30 @@ export async function extrairTextoViaPdftotextLayout(buffer: Buffer): Promise<st
   return texto || null;
 }
 
+/** Amostra do início do PDF para classificação de layout (IA); não substitui leitura integral. */
+export async function extrairTextoAmostraInicioPdf(buffer: Buffer, maxPaginas = 4): Promise<string> {
+  const paginas = Math.max(1, Math.min(maxPaginas, 8));
+  const resultado = await executarStdin(
+    "pdftotext",
+    ["-layout", "-f", "1", "-l", String(paginas), "-", "-"],
+    buffer,
+    8 * 1024 * 1024,
+  );
+  if (resultado.status === 0 && resultado.stdout.trim()) {
+    return resultado.stdout;
+  }
+
+  const completo = await extrairTextoViaPdftotextLayout(buffer);
+  if (!completo) return "";
+  const porFormFeed = completo.split("\f").filter((parte) => parte.trim());
+  if (porFormFeed.length > 1) {
+    return porFormFeed.slice(0, paginas).join("\f");
+  }
+  const linhas = completo.split(/\r?\n/);
+  const teto = Math.min(linhas.length, paginas * 55);
+  return linhas.slice(0, teto).join("\n");
+}
+
 async function extrairTextoViaPdftotext(buffer: Buffer): Promise<string | null> {
   const texto = await extrairTextoViaPdftotextLayout(buffer);
   if (!texto || !pdftotextPareceRelatorioInadimplencia(texto)) return null;

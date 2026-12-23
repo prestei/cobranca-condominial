@@ -1,4 +1,11 @@
+import type { EstiloUnidadeComposicaoIa } from "@/lib/importacoes/inadimplencia/perfil-layout-inadimplencia-ia";
+import { ESTILOS_UNIDADE_COMPOSICAO_IA } from "@/lib/importacoes/inadimplencia/perfil-layout-inadimplencia-ia";
+
 const REGEX_MOEDA = /-?(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2}/g;
+
+export type OpcoesMatchUnidadeComposicao = {
+  estilosPermitidos?: EstiloUnidadeComposicaoIa[];
+};
 
 /** Unidade simples, bloco+apto ou código alfanumérico, com traço antes do responsável. */
 const REGEX_UNIDADE_CLASSICO =
@@ -79,48 +86,84 @@ function rotuloGenericoRejeitado(esquerda: string): boolean {
   return false;
 }
 
-export function linhaPareceCabecalhoUnidadeComposicao(linha: string): boolean {
-  return matchUnidadeRelatorioComposicao(linha) !== null;
+export function linhaPareceCabecalhoUnidadeComposicao(
+  linha: string,
+  opcoes?: OpcoesMatchUnidadeComposicao,
+): boolean {
+  return matchUnidadeRelatorioComposicao(linha, opcoes) !== null;
 }
 
-export function matchUnidadeRelatorioComposicao(linha: string): { codigo: string; responsavel: string } | null {
+function permiteEstilo(estilo: EstiloUnidadeComposicaoIa, opcoes?: OpcoesMatchUnidadeComposicao): boolean {
+  const lista = opcoes?.estilosPermitidos;
+  if (!lista?.length) return true;
+  return lista.includes(estilo);
+}
+
+function matchClassico(s: string): { codigo: string; responsavel: string } | null {
+  const classico = s.match(REGEX_UNIDADE_CLASSICO);
+  if (!classico) return null;
+  const responsavel = (classico[7] ?? "").trim();
+  if (!responsavelValido(responsavel) && responsavel.length > 0) return null;
+  const codigo = codigoUnidadeClassico(classico);
+  if (!codigo) return null;
+  if (responsavel.length >= 3) return { codigo, responsavel };
+  return { codigo, responsavel: "" };
+}
+
+function matchNumeroRotulo(s: string): { codigo: string; responsavel: string } | null {
+  const nomeado = s.match(REGEX_UNIDADE_NUMERO_ROTULO_TEXTO);
+  if (!nomeado) return null;
+  const responsavel = (nomeado[3] ?? "").trim();
+  if (!responsavelValido(responsavel)) return null;
+  const rotulo = (nomeado[2] ?? "").trim();
+  if (!/\p{L}/u.test(rotulo)) return null;
+  return { codigo: codigoNumericoUnidadeRelatorio(nomeado[1]), responsavel };
+}
+
+function matchSomenteCodigo(s: string): { codigo: string; responsavel: string } | null {
+  const somenteCodigo = s.match(REGEX_UNIDADE_SOMENTE_CODIGO);
+  if (!somenteCodigo) return null;
+  const codigo = somenteCodigo[1] ? somenteCodigo[1].toUpperCase() : somenteCodigo[2];
+  if (!codigo) return null;
+  return { codigo, responsavel: "" };
+}
+
+function matchGenerico(s: string): { codigo: string; responsavel: string } | null {
+  const generico = s.match(REGEX_UNIDADE_GENERICO_TRACO);
+  if (!generico) return null;
+  const esquerda = (generico[1] ?? "").trim();
+  const responsavel = (generico[2] ?? "").trim();
+  if (rotuloGenericoRejeitado(esquerda) || !responsavelValido(responsavel)) return null;
+  const codigo = normalizarCodigoGenerico(esquerda);
+  if (!codigo || codigo.length < 2) return null;
+  return { codigo, responsavel };
+}
+
+const MATCHERS_ESTILO: Record<
+  EstiloUnidadeComposicaoIa,
+  (s: string) => { codigo: string; responsavel: string } | null
+> = {
+  classico_traco: matchClassico,
+  numero_rotulo_traco: matchNumeroRotulo,
+  somente_codigo: matchSomenteCodigo,
+  generico_traco: matchGenerico,
+};
+
+export function matchUnidadeRelatorioComposicao(
+  linha: string,
+  opcoes?: OpcoesMatchUnidadeComposicao,
+): { codigo: string; responsavel: string } | null {
   const s = compactar(linha);
   if (!s || linhaPareceLinhaFinanceira(s)) return null;
 
-  const classico = s.match(REGEX_UNIDADE_CLASSICO);
-  if (classico) {
-    const responsavel = (classico[7] ?? "").trim();
-    if (!responsavelValido(responsavel) && responsavel.length > 0) return null;
-    const codigo = codigoUnidadeClassico(classico);
-    if (!codigo) return null;
-    if (responsavel.length >= 3) return { codigo, responsavel };
-    return { codigo, responsavel: "" };
-  }
+  const ordem = opcoes?.estilosPermitidos?.length
+    ? opcoes.estilosPermitidos
+    : [...ESTILOS_UNIDADE_COMPOSICAO_IA];
 
-  const nomeado = s.match(REGEX_UNIDADE_NUMERO_ROTULO_TEXTO);
-  if (nomeado) {
-    const responsavel = (nomeado[3] ?? "").trim();
-    if (!responsavelValido(responsavel)) return null;
-    const rotulo = (nomeado[2] ?? "").trim();
-    if (!/\p{L}/u.test(rotulo)) return null;
-    return { codigo: codigoNumericoUnidadeRelatorio(nomeado[1]), responsavel };
-  }
-
-  const somenteCodigo = s.match(REGEX_UNIDADE_SOMENTE_CODIGO);
-  if (somenteCodigo) {
-    const codigo = somenteCodigo[1] ? somenteCodigo[1].toUpperCase() : somenteCodigo[2];
-    if (!codigo) return null;
-    return { codigo, responsavel: "" };
-  }
-
-  const generico = s.match(REGEX_UNIDADE_GENERICO_TRACO);
-  if (generico) {
-    const esquerda = (generico[1] ?? "").trim();
-    const responsavel = (generico[2] ?? "").trim();
-    if (rotuloGenericoRejeitado(esquerda) || !responsavelValido(responsavel)) return null;
-    const codigo = normalizarCodigoGenerico(esquerda);
-    if (!codigo || codigo.length < 2) return null;
-    return { codigo, responsavel };
+  for (const estilo of ordem) {
+    if (!permiteEstilo(estilo, opcoes)) continue;
+    const resultado = MATCHERS_ESTILO[estilo](s);
+    if (resultado) return resultado;
   }
 
   return null;

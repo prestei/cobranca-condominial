@@ -14,7 +14,9 @@ import {
 import {
   linhaPareceCabecalhoUnidadeComposicao,
   matchUnidadeRelatorioComposicao,
+  type OpcoesMatchUnidadeComposicao,
 } from "@/lib/importacoes/inadimplencia/match-unidade-relatorio-composicao";
+import type { PerfilLayoutInadimplenciaIa } from "@/lib/importacoes/inadimplencia/perfil-layout-inadimplencia-ia";
 
 export { textoPareceRelatorioInadimplenciaComposicao };
 
@@ -247,9 +249,23 @@ function somarCampo(linhas: LinhaComposicao[], campo: keyof Pick<LinhaComposicao
   return linhas.reduce((acc, linha) => acc + centavos(linha[campo]), 0);
 }
 
+export type OpcoesInterpretacaoComposicao = {
+  perfilLayout?: PerfilLayoutInadimplenciaIa;
+  /** Marca leitura após classificação de layout por IA (observação técnica). */
+  origemPerfilIa?: boolean;
+};
+
+function opcoesMatchUnidade(perfil?: PerfilLayoutInadimplenciaIa): OpcoesMatchUnidadeComposicao | undefined {
+  if (!perfil?.estilosUnidade.length) return undefined;
+  return { estilosPermitidos: perfil.estilosUnidade };
+}
+
 export function interpretarTextoRelatorioInadimplenciaComposicao(
   textoBruto: string,
+  opcoes?: OpcoesInterpretacaoComposicao,
 ): ResultadoInterpretacaoRelatorioInadimplencia {
+  const opcoesMatch = opcoesMatchUnidade(opcoes?.perfilLayout);
+  const perfilLayout = opcoes?.perfilLayout;
   const linhasTexto = textoBruto.split(/\r?\n/);
   const inconsistencias: InconsistenciaValidacao[] = [];
   const registros: LinhaComposicao[] = [];
@@ -275,7 +291,7 @@ export function interpretarTextoRelatorioInadimplenciaComposicao(
   let unidadeAtual = "";
   let responsavelAtual = "";
   let colunasCabecalho: ColunaValor[] | null = null;
-  let relatorioTemColunaCod = false;
+  let relatorioTemColunaCod = perfilLayout?.indiciosColunaCod === true;
   let linhaRelatorio = 0;
 
   for (let i = 0; i < linhasTexto.length; i += 1) {
@@ -298,17 +314,22 @@ export function interpretarTextoRelatorioInadimplenciaComposicao(
       continue;
     }
 
-    const unidade = matchUnidadeRelatorioComposicao(compacta);
+    const unidade = matchUnidadeRelatorioComposicao(compacta, opcoesMatch);
     if (unidade) {
       unidadeAtual = unidade.codigo;
       if (unidade.responsavel) {
         responsavelAtual = unidade.responsavel;
         continue;
       }
-      const proxima = compactar(linhasTexto[i + 1] ?? "");
-      if (linhaPareceNomeResponsavelComposicao(proxima)) {
-        responsavelAtual = proxima;
-        i += 1;
+      const buscarProximaLinha = perfilLayout?.responsavelNaLinhaSeguinte !== false;
+      if (buscarProximaLinha) {
+        const proxima = compactar(linhasTexto[i + 1] ?? "");
+        if (linhaPareceNomeResponsavelComposicao(proxima)) {
+          responsavelAtual = proxima;
+          i += 1;
+        } else {
+          responsavelAtual = "";
+        }
       } else {
         responsavelAtual = "";
       }
@@ -350,7 +371,7 @@ export function interpretarTextoRelatorioInadimplenciaComposicao(
         if (
           !proxima ||
           linhaRuido(proxima) ||
-          matchUnidadeRelatorioComposicao(proxima) ||
+          matchUnidadeRelatorioComposicao(proxima, opcoesMatch) ||
           /^total\b/i.test(proxima) ||
           REGEX_PAGINA.test(proxima)
         ) {
@@ -489,8 +510,24 @@ export function interpretarTextoRelatorioInadimplenciaComposicao(
     );
   }
 
+  if (opcoes?.origemPerfilIa) {
+    inconsistencias.push(
+      criarInconsistencia({
+        categoria: "estrutural",
+        severidade: "atencao",
+        codigo: "estrutural.perfil_layout_ia",
+        mensagem:
+          "Layout classificado por IA (amostra do início do PDF); leitura integral com parsers determinísticos. Confira na conferência.",
+      }),
+    );
+  }
+
+  const formato = opcoes?.origemPerfilIa
+    ? FORMATO_IMPORTACAO_RELATORIO_INADIMPLENCIA_IA_ESTRUTURA_V1
+    : FORMATO_IMPORTACAO_RELATORIO_INADIMPLENCIA_COMPOSICAO_V1;
+
   return {
-    formato: FORMATO_IMPORTACAO_RELATORIO_INADIMPLENCIA_COMPOSICAO_V1,
+    formato,
     condominioNome,
     dataBase,
     linhas: registros,
@@ -500,3 +537,6 @@ export function interpretarTextoRelatorioInadimplenciaComposicao(
     matriz,
   };
 }
+
+export const FORMATO_IMPORTACAO_RELATORIO_INADIMPLENCIA_IA_ESTRUTURA_V1 =
+  "relatorio-inadimplencia-ia-estrutura-v1";
