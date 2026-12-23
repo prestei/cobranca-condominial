@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Building2,
   ChevronDown,
@@ -58,7 +58,11 @@ import {
 } from "@/shared/lib/mensagem-disparo-whatsapp-manual";
 import { corpoMetaParaMensagemDisparo } from "@/shared/constants/disparo-whatsapp-mensagem";
 import { hrefWhatsApp } from "@/lib/contato-responsavel";
-import { digitosTelefone, formatarTelefone } from "@/lib/telefone";
+import {
+  digitosTelefone,
+  formatarTelefoneComCursor,
+  formatarTelefoneParaExibicao,
+} from "@/lib/telefone";
 import { Skeleton, SkeletonDisparoWhatsapp } from "@/components/ui/skeleton";
 import { Pagination } from "@/components/ui/pagination";
 import { useDebitosIncrementais } from "@/hooks/use-debitos-incrementais";
@@ -213,15 +217,26 @@ function CelulaTextoEditavelDisparo({
   onChange: (valor: string) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const cursorTelefoneRef = useRef<number | null>(null);
+  const mascaraTelefone = type === "tel" || inputMode === "tel";
 
   useEffect(() => {
     if (!ativa) return;
     const frame = requestAnimationFrame(() => {
       inputRef.current?.focus();
-      inputRef.current?.select();
+      if (!mascaraTelefone) {
+        inputRef.current?.select();
+      }
     });
     return () => cancelAnimationFrame(frame);
-  }, [ativa]);
+  }, [ativa, mascaraTelefone]);
+
+  useLayoutEffect(() => {
+    if (cursorTelefoneRef.current == null || !inputRef.current) return;
+    const pos = cursorTelefoneRef.current;
+    cursorTelefoneRef.current = null;
+    inputRef.current.setSelectionRange(pos, pos);
+  }, [valor]);
 
   if (disabled) {
     return <span className="block truncate">{valor || "—"}</span>;
@@ -237,7 +252,18 @@ function CelulaTextoEditavelDisparo({
         placeholder={placeholder}
         value={valor}
         className="h-8 min-w-[8rem] max-w-full px-xs py-0 text-body-sm"
-        onChange={(event) => onChange(event.target.value)}
+        onChange={(event) => {
+          if (mascaraTelefone) {
+            const { valor: formatado, cursor } = formatarTelefoneComCursor(
+              event.target.value,
+              event.target.selectionStart,
+            );
+            cursorTelefoneRef.current = cursor;
+            onChange(formatado);
+            return;
+          }
+          onChange(event.target.value);
+        }}
         onKeyDown={(event) => {
           if (event.key === "Enter" || event.key === "Escape") {
             event.preventDefault();
@@ -1078,7 +1104,7 @@ export default function DisparosWhatsappPage() {
 
   function telefoneExibido(item: ItemDisparo) {
     if (item.id in rascunhosTelefone) return rascunhosTelefone[item.id] ?? "";
-    return formatarTelefone(item.telefone);
+    return formatarTelefoneParaExibicao(item.telefone);
   }
 
   function emailExibido(item: ItemDisparo) {
@@ -1097,7 +1123,7 @@ export default function DisparosWhatsappPage() {
     setRascunhosResponsavelId((atual) => ({ ...atual, [item.id]: responsavelId }));
     setRascunhosTelefone((atual) => ({
       ...atual,
-      [item.id]: formatarTelefone(vinculo.whatsapp || vinculo.telefone),
+      [item.id]: formatarTelefoneParaExibicao(vinculo.whatsapp || vinculo.telefone),
     }));
     setRascunhosEmail((atual) => ({ ...atual, [item.id]: vinculo.email ?? "" }));
   }
@@ -1712,7 +1738,7 @@ export default function DisparosWhatsappPage() {
                                     onChange={(valor) => {
                                       setRascunhosTelefone((atual) => ({
                                         ...atual,
-                                        [item.id]: formatarTelefone(valor),
+                                        [item.id]: valor,
                                       }));
                                     }}
                                   />

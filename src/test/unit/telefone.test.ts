@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { digitosTelefone, formatarTelefone } from "@/lib/telefone";
+import {
+  digitosTelefone,
+  formatarTelefone,
+  formatarTelefoneComCursor,
+  formatarTelefoneParaExibicao,
+} from "@/lib/telefone";
 
 describe("formatarTelefone (máscara de digitação)", () => {
   test("aceita celular 11 dígitos completo", () => {
@@ -28,6 +33,35 @@ describe("formatarTelefone (máscara de digitação)", () => {
 
   test("fixo 10 dígitos", () => {
     assert.equal(formatarTelefone("7533334444"), "(75) 3333-4444");
+  });
+
+  test("ao apagar celular, mantém máscara de celular (não vira fixo)", () => {
+    let valor = formatarTelefone("79882302411");
+    assert.equal(valor, "(79) 88230-2411");
+    valor = formatarTelefone(valor.slice(0, -1));
+    assert.equal(valor, "(79) 88230-241");
+  });
+
+  test("remove DDI 55 com mais de 11 dígitos", () => {
+    assert.equal(formatarTelefone("5579882302411"), "(79) 88230-2411");
+    assert.equal(formatarTelefone("557988230241"), "(79) 88230-241");
+  });
+});
+
+describe("formatarTelefoneComCursor", () => {
+  test("mantém cursor ao editar DDD no início", () => {
+    const valor = "(71) 99971-9166";
+    const editado = `8${valor}`;
+    const { valor: formatado, cursor } = formatarTelefoneComCursor(editado, 1);
+    assert.equal(formatado, "(87) 19997-1916");
+    assert.equal(formatado.slice(0, cursor), "(8");
+  });
+});
+
+describe("formatarTelefoneParaExibicao", () => {
+  test("alinha exibição com digitosTelefone ao salvar", () => {
+    assert.equal(formatarTelefoneParaExibicao("5579882302411"), "(79) 88230-2411");
+    assert.equal(formatarTelefoneParaExibicao("7988230241"), "(79) 98823-0241");
   });
 });
 
