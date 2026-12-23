@@ -33,6 +33,45 @@ Valores atualizados até 08/12/2026
  Total 265,00 2,52 5,30 0,00 54,56 327,38
 `;
 
+const TEXTO_UNIDADE_NUMERO_ROTULO_TEXTO = `
+W002C CONDOMINIO MORADAS DO PARQUE II (92)
+Inadimplência com composição (detalhado)
+Valores atualizados até 31/10/2026
+
+0502 Central Park - Luis Carlos Suzart Silva
+
+ Venc. Comp. Cód. Descrição Valor Juros Multa Atualiz. Honor. Total
+ 08/09/26 09/2026 582140 Cotas do Mês 990,00 17,49 19,80 0,00 205,46 1.232,75
+ 08/09/26 09/2026 582140 Taxa Extra 415,00 7,42 8,30 0,00 86,14 516,86
+ Total 1.405,00 24,91 28,10 0,00 291,60 1.749,61
+`;
+
+test("composição lê unidade só numérica com responsável na linha seguinte", () => {
+  const texto = `
+CONDOMÍNIO TESTE
+Valores atualizados até 01/12/2026
+
+0803
+Thelma Lopes da Silva
+
+ Venc. Comp. Descrição Valor Juros Multa Atualiz. Honor. Total
+ 08/09/26 09/2026 Cotas do Mês 990,00 17,49 19,80 0,00 205,46 1.232,75
+`;
+  const relatorio = interpretarTextoRelatorioInadimplenciaComposicao(texto);
+  assert.equal(relatorio.linhas.length, 1);
+  assert.equal(relatorio.linhas[0]?.unidade, "0803");
+  assert.equal(relatorio.linhas[0]?.responsavel, "Thelma Lopes da Silva");
+});
+
+test("composição lê unidade com rótulo textual (0502 Central Park - responsável)", () => {
+  const relatorio = interpretarTextoRelatorioInadimplenciaComposicao(TEXTO_UNIDADE_NUMERO_ROTULO_TEXTO);
+  assert.equal(relatorio.linhas.length, 2);
+  assert.equal(relatorio.linhas[0]?.unidade, "0502");
+  assert.equal(relatorio.linhas[0]?.responsavel, "Luis Carlos Suzart Silva");
+  assert.equal(relatorio.linhas[0]?.categoria, "Cotas do Mês");
+  assert.equal(relatorio.linhas[1]?.categoria, "Taxa Extra");
+});
+
 test("composição lê unidade bloco + apartamento (002 01 - responsável)", () => {
   const relatorio = interpretarTextoRelatorioInadimplenciaComposicao(TEXTO_UNIDADE_BLOCO_APTO);
   assert.equal(relatorio.linhas.length, 1);

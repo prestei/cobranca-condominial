@@ -11,6 +11,10 @@ import {
   type ResultadoInterpretacaoRelatorioInadimplencia,
   type SubtotalUnidadeRelatorio,
 } from "@/lib/importacoes/inadimplencia/interpretar-relatorio-gestao-condominial";
+import {
+  linhaPareceCabecalhoUnidadeComposicao,
+  matchUnidadeRelatorioComposicao,
+} from "@/lib/importacoes/inadimplencia/match-unidade-relatorio-composicao";
 
 export { textoPareceRelatorioInadimplenciaComposicao };
 
@@ -58,9 +62,6 @@ const COLUNAS_PADRAO_QUATRO: ColunaValor[] = ["valor", "juros", "multa", "total"
 
 const REGEX_MOEDA = /-?(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2}/g;
 const REGEX_PAGINA = /p[áa]gina\s+(\d+)\s+de\s+(\d+)/i;
-/** Unidade simples (`12 -`), bloco+apto (`002 01 -` ou `001-05 -`, Daniel Jorge / Superlógica) ou código alfanumérico (`A-0104 -`). */
-const REGEX_UNIDADE =
-  /^(?:(?:unidade|apto|apartamento|sala)\s*:?\s*)?(?:([A-Z]{1,4}-\d{2,6})|(\d{2,6})-(\d{1,4})|(\d{2,6})\s+(\d{1,4})|(\d{2,6}))\s*[-–—]\s*(.*)$/i;
 
 function compactar(linha: string): string {
   return linha.replace(/\t+/g, " ").replace(/\s+/g, " ").trim();
@@ -210,34 +211,13 @@ function linhaContinuacaoDescricao(linha: string): boolean {
   return /^[\p{L}\s'.()-]+$/u.test(s);
 }
 
-function codigoUnidadeComposicao(match: RegExpMatchArray): string {
-  if (match[1]) return match[1].toUpperCase();
-  if (match[2] && match[3]) return `${match[2]}-${match[3]}`;
-  if (match[4] && match[5]) return `${match[4]}-${match[5]}`;
-  if (match[6]) return match[6];
-  return "";
-}
-
 function linhaPareceNomeResponsavelComposicao(linha: string): boolean {
   const s = compactar(linha);
   if (s.length < 3 || s.length > 100 || /\d/.test(s)) return false;
-  if (extrairValoresFinais(s) || s.match(REGEX_UNIDADE)) return false;
+  if (extrairValoresFinais(s) || linhaPareceCabecalhoUnidadeComposicao(s)) return false;
   if (/^(total|venc|emitido|p[áa]gina|rua|condom[ií]nio)\b/i.test(s)) return false;
   if (/^\d{2}\/\d{2}/.test(s)) return false;
   return /^[\p{L}\s'.()-]+$/u.test(s);
-}
-
-function matchUnidade(linha: string): { codigo: string; responsavel: string } | null {
-  const s = compactar(linha);
-  if (!s || extrairValoresFinais(s)) return null;
-  const match = s.match(REGEX_UNIDADE);
-  if (!match) return null;
-  const responsavel = (match[7] ?? "").trim();
-  if (responsavel.length >= 3 && /\d{2}\/\d{2,4}/.test(responsavel)) return null;
-  const codigo = codigoUnidadeComposicao(match);
-  if (!codigo) return null;
-  if (responsavel.length >= 3) return { codigo, responsavel };
-  return { codigo, responsavel: "" };
 }
 
 function nomeCondominioComposicao(linhas: string[]): string {
@@ -247,7 +227,7 @@ function nomeCondominioComposicao(linhas: string[]): string {
     if (!s) continue;
     if (/^(emitido|inadimpl|valores|venc|total|p[áa]gina|rua)\b/i.test(s)) continue;
     if (/\b(ltda|www\.|@)\b/i.test(s)) continue;
-    if (/^\d{2}\/\d{2}/.test(s) || matchUnidade(s)) continue;
+    if (/^\d{2}\/\d{2}/.test(s) || matchUnidadeRelatorioComposicao(s)) continue;
     const rotulado = s.match(/^condom[ií]nio\s*:\s+(.+)$/i);
     if (rotulado) {
       return rotulado[1].replace(/\s*\(\d+\)\s*$/, "").replace(/\s+data\s+base:.*$/i, "").trim();
@@ -318,7 +298,7 @@ export function interpretarTextoRelatorioInadimplenciaComposicao(
       continue;
     }
 
-    const unidade = matchUnidade(compacta);
+    const unidade = matchUnidadeRelatorioComposicao(compacta);
     if (unidade) {
       unidadeAtual = unidade.codigo;
       if (unidade.responsavel) {
@@ -367,7 +347,13 @@ export function interpretarTextoRelatorioInadimplenciaComposicao(
       let unidos = 0;
       while (i + 1 < linhasTexto.length && unidos < 3) {
         const proxima = compactar(linhasTexto[i + 1] ?? "");
-        if (!proxima || linhaRuido(proxima) || matchUnidade(proxima) || /^total\b/i.test(proxima) || REGEX_PAGINA.test(proxima)) {
+        if (
+          !proxima ||
+          linhaRuido(proxima) ||
+          matchUnidadeRelatorioComposicao(proxima) ||
+          /^total\b/i.test(proxima) ||
+          REGEX_PAGINA.test(proxima)
+        ) {
           break;
         }
         compacta = `${compacta} ${proxima}`;
