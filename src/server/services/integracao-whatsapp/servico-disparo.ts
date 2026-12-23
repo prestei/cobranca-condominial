@@ -1004,7 +1004,9 @@ function linhaHistoricoDisparoWhatsapp(input: {
   const podeReverter =
     input.envioManual && input.situacao === "enviado" && input.itemId != null && input.itemId > 0;
   const podeDevolverParaFila =
-    input.situacao === "falha" && input.itemId != null && input.itemId > 0;
+    (input.situacao === "falha" || input.situacao === "enviado") &&
+    input.itemId != null &&
+    input.itemId > 0;
   return {
     id: input.id,
     itemId: input.itemId,
@@ -2430,7 +2432,7 @@ export async function reverterEnvioManualDisparoWhatsapp(
 }
 
 /**
- * Remove um envio com falha do histórico e devolve o item à fila em revisão para nova tentativa.
+ * Remove um envio do histórico (falha ou enviado) e devolve o item à fila em revisão para nova tentativa.
  */
 export async function devolverFalhaDisparoParaFilaWhatsapp(
   itemId: number,
@@ -2450,14 +2452,9 @@ export async function devolverFalhaDisparoParaFilaWhatsapp(
   if (escopo && !escopo.has(item.unidade_id)) {
     throw new IntegracaoWhatsappServiceError("Item fora do seu escopo de disparo.", 403);
   }
-  if (item.situacao === "enviado") {
-    throw new IntegracaoWhatsappServiceError(
-      "Este envio já foi concluído; não é possível devolver à fila.",
-      409,
-    );
-  }
   if (
     item.situacao !== "falha" &&
+    item.situacao !== "enviado" &&
     item.situacao !== "excluido" &&
     item.situacao !== "pendente_revisao"
   ) {
@@ -2469,6 +2466,8 @@ export async function devolverFalhaDisparoParaFilaWhatsapp(
 
   const loteDestinoId = await resolverLoteIdParaDevolverItemDisparo(item.lote_id);
   const situacaoAnterior = item.situacao;
+  const enviadoEmAnterior = item.enviado_em;
+  const envioManual = payloadIndicaEnvioManualDisparoWhatsapp(item.payload_resposta);
   const jaEstavaNaFila =
     item.situacao === "pendente_revisao" &&
     item.incluido &&
@@ -2497,6 +2496,14 @@ export async function devolverFalhaDisparoParaFilaWhatsapp(
         },
       }),
     ]);
+  }
+
+  if (situacaoAnterior === "enviado" && envioManual) {
+    await removerPalitagemEnvioManualDisparoWhatsapp(
+      { unidade_id: item.unidade_id, enviado_em: enviadoEmAnterior },
+      usuarioId,
+      opcoes?.meta,
+    );
   }
 
   await auditarDisparoWhatsapp(
