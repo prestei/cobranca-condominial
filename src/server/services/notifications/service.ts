@@ -342,6 +342,7 @@ function montarApresentacao(item: NotificacaoInterna): NotificacaoApresentacao {
 }
 
 const cacheNotificacoesAgrupadas = new Map<number, { at: number; data: NotificacaoInterna[] }>();
+const notificacoesAgrupadasEmCarga = new Map<number, Promise<NotificacaoInterna[]>>();
 const TTL_NOTIFICACOES_AGRUPADAS_MS = 6_000;
 
 /** Evita reprocessar catálogo inteiro a cada poll do header (listagem + contagem em paralelo). */
@@ -375,13 +376,7 @@ async function garantirEfeitosColateraisNotificacoes() {
   await efeitosColateraisEmAndamento;
 }
 
-async function notificacoesVisiveisAgrupadas(userId: number): Promise<NotificacaoInterna[]> {
-  const agora = Date.now();
-  const emCache = cacheNotificacoesAgrupadas.get(userId);
-  if (emCache && agora - emCache.at < TTL_NOTIFICACOES_AGRUPADAS_MS) {
-    return emCache.data;
-  }
-
+async function montarNotificacoesVisiveisAgrupadas(userId: number): Promise<NotificacaoInterna[]> {
   const lista = await listInternalNotificationsByRecipient(userId);
   const propostaIds = [
     ...new Set(
@@ -396,9 +391,30 @@ async function notificacoesVisiveisAgrupadas(userId: number): Promise<Notificaca
     ),
   ];
   const propostas = await listNegotiationProposalsByIds(propostaIds);
-  const agrupada = agruparNotificacoesEtapasAcordo(lista, propostas);
-  cacheNotificacoesAgrupadas.set(userId, { at: agora, data: agrupada });
-  return agrupada;
+  return agruparNotificacoesEtapasAcordo(lista, propostas);
+}
+
+async function notificacoesVisiveisAgrupadas(userId: number): Promise<NotificacaoInterna[]> {
+  const agora = Date.now();
+  const emCache = cacheNotificacoesAgrupadas.get(userId);
+  if (emCache && agora - emCache.at < TTL_NOTIFICACOES_AGRUPADAS_MS) {
+    return emCache.data;
+  }
+  const emAndamento = notificacoesAgrupadasEmCarga.get(userId);
+  if (emAndamento) return emAndamento;
+
+  const promessa = montarNotificacoesVisiveisAgrupadas(userId)
+    .then((agrupada) => {
+      cacheNotificacoesAgrupadas.set(userId, { at: Date.now(), data: agrupada });
+      return agrupada;
+    })
+    .finally(() => {
+      if (notificacoesAgrupadasEmCarga.get(userId) === promessa) {
+        notificacoesAgrupadasEmCarga.delete(userId);
+      }
+    });
+  notificacoesAgrupadasEmCarga.set(userId, promessa);
+  return promessa;
 }
 
 export async function listarNotificacoes(

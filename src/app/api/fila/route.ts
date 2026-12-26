@@ -1,9 +1,9 @@
 import { isErrorResponse, requirePermissao, requireSession } from "@/lib/api/require-auth";
 import {
   FilaServiceError,
-  listarFilaCobrancaPaginada,
-  resumoFilaCobranca,
+  listarFilaCobrancaPaginadaComResumo,
   type FilaCobrancaFiltros,
+  type FilaCobrancaPerfMark,
   type FilaOrdenacaoCampo,
 } from "@/lib/fila/service";
 
@@ -43,13 +43,34 @@ function parseFiltros(searchParams: URLSearchParams): FilaCobrancaFiltros {
   }
   const order = searchParams.get("order");
   if (order === "asc" || order === "desc") filtros.order = order;
+  const recorte = searchParams.get("recorte")?.trim();
+  if (recorte === "com_proposta" || recorte === "todos") filtros.recorte = recorte;
   return filtros;
 }
 
+function montarServerTiming(perf: FilaCobrancaPerfMark, extra: FilaCobrancaPerfMark): string {
+  const merged = { ...perf, ...extra };
+  return Object.entries(merged)
+    .map(([name, dur]) => `${name};dur=${dur.toFixed(2)}`)
+    .join(", ");
+}
+
 export async function GET(request: Request) {
+  const perfTotal = process.env.NODE_ENV !== "production";
+  const perfMarks: FilaCobrancaPerfMark = {};
+  const mark = (name: string, start: number) => {
+    perfMarks[name] = performance.now() - start;
+  };
+
+  const t0 = performance.now();
+  let t = performance.now();
   const session = await requireSession();
+  mark("authSessionMs", t);
   if (isErrorResponse(session)) return session;
+
+  t = performance.now();
   const denied = await requirePermissao(session, "atendimentos", "ler");
+  mark("authPermissaoMs", t);
   if (denied) return denied;
 
   const { searchParams } = new URL(request.url);
@@ -58,15 +79,31 @@ export async function GET(request: Request) {
 
   try {
     const filtros = parseFiltros(searchParams);
-    const [paginado, resumo] = await Promise.all([
-      listarFilaCobrancaPaginada(session.userId, filtros, page, pageSize),
-      resumoFilaCobranca(session.userId),
-    ]);
-    return Response.json({
-      ...paginado,
-      /** KPIs da carteira — sempre no escopo do usuário, sem filtros da tabela. */
-      resumo,
-    });
+    const listagemAgrupada = searchParams.get("listagemAgrupada") === "1";
+    const servicePerf: FilaCobrancaPerfMark = {};
+
+    t = performance.now();
+    const paginado = await listarFilaCobrancaPaginadaComResumo(
+      session.userId,
+      filtros,
+      page,
+      pageSize,
+      { listagemAgrupada, perf: perfTotal ? servicePerf : undefined },
+    );
+    mark("serviceMs", t);
+
+    t = performance.now();
+    const body = JSON.stringify(paginado);
+    mark("serializacaoMs", t);
+    perfMarks.totalMs = performance.now() - t0;
+
+    const headers: HeadersInit = { "Content-Type": "application/json" };
+    if (perfTotal) {
+      headers["Server-Timing"] = montarServerTiming(servicePerf, perfMarks);
+      headers["X-Fila-Perf"] = JSON.stringify({ ...servicePerf, ...perfMarks });
+    }
+
+    return new Response(body, { headers });
   } catch (error) {
     if (error instanceof FilaServiceError) {
       return Response.json({ error: error.message }, { status: error.status });

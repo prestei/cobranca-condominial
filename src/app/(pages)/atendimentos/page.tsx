@@ -23,13 +23,11 @@ import { PageHeader } from "@/components/layout/page-header";
 import { useToast } from "@/components/ui/toast";
 import { WorkspaceShell } from "@/components/layout/workspace-shell";
 import { canaisAtendimento, montarMotivoPendencia, type Atendimento } from "@/data/catalogo";
-import { useAuth } from "@/context/auth-context";
 import { useCadastros, useCadastrosStatus } from "@/context/cadastros-context";
 import { usePermissao } from "@/hooks/use-permissao";
 import { useVisaoAtendimentosOperacao } from "@/hooks/use-visao-atendimentos";
 import { ClipboardList, Network, Scale } from "lucide-react";
 function AtendimentosPage() {
-  const { refresh: refreshSessao } = useAuth();
   const { toast } = useToast();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -97,10 +95,6 @@ function AtendimentosPage() {
     const qs = params.toString();
     router.replace(qs ? `/atendimentos?${qs}` : "/atendimentos");
   }, [router, searchParams, cadastros, cadastrosCarregando]);
-
-  useEffect(() => {
-    void refreshSessao();
-  }, [refreshSessao]);
 
   useEffect(() => {
     const abaLegada = searchParams?.get("aba");

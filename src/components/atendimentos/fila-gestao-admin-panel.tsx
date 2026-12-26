@@ -91,7 +91,7 @@ import {
   type Cadastros,
 } from "@/data/catalogo";
 import { useAuth } from "@/context/auth-context";
-import { useCadastros, useCadastrosStatus } from "@/context/cadastros-context";
+import { useCadastros, useCadastrosAtendimentos, useCadastrosStatus } from "@/context/cadastros-context";
 import { useGarantirDadosOperacionais } from "@/hooks/use-garantir-dados-operacionais";
 import { usePermissao } from "@/hooks/use-permissao";
 import { listarAtendentesComRe, snapshotAtendentesComRe } from "@/lib/colaboradores/re";
@@ -110,6 +110,12 @@ import {
   variantBadgeSituacaoFila,
 } from "@/shared/lib/fila-helpers";
 import type { FilaCobrancaItem, FilaCobrancaResumo, FilaOrdenacaoCampo } from "@/shared/types/fila";
+import { FILA_PAGE_SIZE_MAX_AGRUPADA } from "@/shared/types/fila";
+import { createCoalescedFetcher } from "@/lib/client/coalesced-fetch";
+import {
+  destaqueUnidadeIdFromSearchParams,
+  retornoFilaGestaoFromSearchParams,
+} from "@/lib/client/fila-query-inicial";
 
 const retornoOpcoes = [
   { value: "todos", label: "Todos" },
@@ -120,7 +126,6 @@ const retornoOpcoes = [
 ] as const;
 
 type VisaoListagem = "condominio" | "atendente" | "geral";
-const PAGE_SIZE_AGRUPADO = 10_000;
 
 function rotuloUnidade(item: FilaCobrancaItem) {
   return rotuloIdentificacaoUnidade(item.identificacao, item.bloco, { separador: " - " });
@@ -149,12 +154,15 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
   const { toast } = useToast();
   const { user } = useAuth();
   const cadastros = useCadastros();
+  const atendimentos = useCadastrosAtendimentos();
   const { refetch, moduloCarregando, modulosCarregados } = useCadastrosStatus();
   const { pode } = usePermissao();
   const visaoGeral = pode("usuarios", "criar");
   useGarantirDadosOperacionais("cargos", "usuarios");
   const podeImportar = pode("importacoes", "criar");
   const importacaoWizardRef = useRef<ImportacaoWizardHandle>(null);
+  const filaFetchCoalesced = useRef(createCoalescedFetcher()).current;
+  const atribuicoesObservadasRef = useRef<string | null>(null);
   const atribuicoesKey = cadastros.atribuicoesCobranca
     .map((item) => `${item.id}:${item.encerradoEm ?? ""}:${item.atendenteId}`)
     .join("|");
@@ -171,13 +179,14 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
   const [condominioId, setCondominioId] = useState("todos");
   const [situacao, setSituacao] = useState("todos");
   const [filtroRe, setFiltroRe] = useState("todos");
-  const [retorno, setRetorno] = useState("todos");
+  const retornoInicial = retornoFilaGestaoFromSearchParams(searchParams);
+  const [retorno, setRetorno] = useState(retornoInicial);
 
   const [appliedSearch, setAppliedSearch] = useState("");
   const [appliedCondominioId, setAppliedCondominioId] = useState("todos");
   const [appliedSituacao, setAppliedSituacao] = useState("todos");
   const [appliedFiltroRe, setAppliedFiltroRe] = useState("todos");
-  const [appliedRetorno, setAppliedRetorno] = useState("todos");
+  const [appliedRetorno, setAppliedRetorno] = useState(retornoInicial);
 
   const [sortKey, setSortKey] = useState<FilaOrdenacaoCampo | null>(null);
   const [sortDirection, setSortDirection] = useState<Exclude<TableSortDirection, "none">>("asc");
@@ -199,7 +208,9 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
   } | null>(null);
   const [inadimplenciasExpandidas, setInadimplenciasExpandidas] = useState<Set<number>>(() => new Set());
   const [concluirAtendimentoId, setConcluirAtendimentoId] = useState<string | null>(null);
-  const [destaqueUnidadeId, setDestaqueUnidadeId] = useState<number | null>(null);
+  const [destaqueUnidadeId, setDestaqueUnidadeId] = useState<number | null>(() =>
+    destaqueUnidadeIdFromSearchParams(searchParams),
+  );
 
   useEffect(() => {
     if (!visaoGeral && visao === "atendente") {
@@ -210,6 +221,8 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
 
   const atendentesKey = snapshotAtendentesComRe(cadastros);
   const atendentes = useMemo(() => listarAtendentesComRe(cadastros), [atendentesKey, cadastros]);
+  const atendentesRef = useRef(atendentes);
+  atendentesRef.current = atendentes;
   const carregandoAtendentes =
     visaoGeral &&
     (!modulosCarregados.has("usuarios") ||
@@ -224,34 +237,14 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
 
   const situacoesFila = SITUACOES_FILA_OPERACIONAL;
 
-  const aplicarQueryInicial = useCallback(() => {
-    const retornoQuery = searchParams?.get("retorno");
-    if (retornoQuery && retornoOpcoes.some((item) => item.value === retornoQuery)) {
-      setRetorno(retornoQuery);
-      setAppliedRetorno(retornoQuery);
-    }
-    const abaLegada = searchParams?.get("aba");
-    if (abaLegada === "retornos") {
-      setRetorno("hoje");
-      setAppliedRetorno("hoje");
-    }
-    const unidadeQuery = searchParams?.get("unidade");
-    const unidadeNum = Number(unidadeQuery);
-    if (Number.isFinite(unidadeNum) && unidadeNum > 0) {
-      setDestaqueUnidadeId(unidadeNum);
-    }
-    const atendimentoQuery = searchParams?.get("atendimento")?.trim();
-    if (atendimentoQuery) {
-      const atendimento = cadastros.atendimentos.find((item) => item.id === atendimentoQuery);
-      if (atendimento) {
-        setDestaqueUnidadeId(Number(atendimento.unidadeId));
-      }
-    }
-  }, [cadastros.atendimentos, searchParams]);
-
   useEffect(() => {
-    aplicarQueryInicial();
-  }, [aplicarQueryInicial]);
+    const atendimentoQuery = searchParams?.get("atendimento")?.trim();
+    if (!atendimentoQuery) return;
+    const atendimento = atendimentos.find((item) => item.id === atendimentoQuery);
+    if (atendimento) {
+      setDestaqueUnidadeId(Number(atendimento.unidadeId));
+    }
+  }, [atendimentos, searchParams]);
 
   useEffect(() => {
     if (!destaqueUnidadeId || carregando) return;
@@ -259,41 +252,52 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
     alvo?.scrollIntoView({ block: "center", behavior: "smooth" });
   }, [carregando, destaqueUnidadeId, itens]);
 
-  const recarregar = useCallback(async () => {
-    setCarregando(true);
-    setErro("");
-    try {
-      const agrupado = visao !== "geral";
-      const params = new URLSearchParams();
-      params.set("page", agrupado ? "1" : String(page));
-      params.set("pageSize", String(agrupado ? PAGE_SIZE_AGRUPADO : PAGE_SIZE));
-      if (appliedSearch.trim()) params.set("q", appliedSearch.trim());
-      if (appliedCondominioId !== "todos") params.set("condominioId", appliedCondominioId);
-      if (appliedSituacao !== "todos") params.set("situacao", appliedSituacao);
-      if (appliedRetorno !== "todos") params.set("retorno", appliedRetorno);
-      if (visaoGeral && appliedFiltroRe === "sem") {
-        params.set("semResponsavel", "1");
-      } else if (visaoGeral && appliedFiltroRe !== "todos") {
-        const atendente = atendentes.find((item) => item.codigoRe === appliedFiltroRe);
-        if (atendente) params.set("atendente", String(atendente.id));
-      }
-      if (sortKey) {
-        params.set("sort", sortKey);
-        params.set("order", sortDirection);
-      }
+  const recarregar = useCallback(async (opcoes?: { silencioso?: boolean }) => {
+    const agrupado = visao !== "geral";
+    const params = new URLSearchParams();
+    params.set("page", agrupado ? "1" : String(page));
+    if (agrupado) params.set("listagemAgrupada", "1");
+    params.set("pageSize", String(agrupado ? FILA_PAGE_SIZE_MAX_AGRUPADA : PAGE_SIZE));
+    if (appliedSearch.trim()) params.set("q", appliedSearch.trim());
+    if (appliedCondominioId !== "todos") params.set("condominioId", appliedCondominioId);
+    if (appliedSituacao !== "todos") params.set("situacao", appliedSituacao);
+    if (appliedRetorno !== "todos") params.set("retorno", appliedRetorno);
+    if (visaoGeral && appliedFiltroRe === "sem") {
+      params.set("semResponsavel", "1");
+    } else if (visaoGeral && appliedFiltroRe !== "todos") {
+      const atendente = atendentesRef.current.find((item) => item.codigoRe === appliedFiltroRe);
+      if (atendente) params.set("atendente", String(atendente.id));
+    }
+    if (sortKey) {
+      params.set("sort", sortKey);
+      params.set("order", sortDirection);
+    }
 
-      const filaRes = await fetch(`/api/fila?${params}`, { credentials: "same-origin" });
-      const payload = (await filaRes.json()) as {
-        error?: string;
-        itens?: FilaCobrancaItem[];
-        total?: number;
-        resumo?: FilaCobrancaResumo;
-      };
-      if (!filaRes.ok) throw new Error(payload.error ?? "Falha ao carregar a fila.");
-      setItens(payload.itens ?? []);
-      setTotal(payload.total ?? 0);
-      setResumo(payload.resumo ?? { emCobranca: 0, semResponsavel: 0, retornosHoje: 0 });
+    const paramsKey = params.toString();
+    try {
+      const resultado = await filaFetchCoalesced(paramsKey, async (signal) => {
+        if (!opcoes?.silencioso) {
+          setCarregando(true);
+          setErro("");
+        }
+        const filaRes = await fetch(`/api/fila?${params}`, { credentials: "same-origin", signal });
+        const payload = (await filaRes.json()) as {
+          error?: string;
+          itens?: FilaCobrancaItem[];
+          total?: number;
+          resumo?: FilaCobrancaResumo;
+        };
+        if (!filaRes.ok) throw new Error(payload.error ?? "Falha ao carregar a fila.");
+        return payload;
+      });
+
+      if (!resultado) return;
+
+      setItens(resultado.itens ?? []);
+      setTotal(resultado.total ?? 0);
+      setResumo(resultado.resumo ?? { emCobranca: 0, semResponsavel: 0, retornosHoje: 0 });
     } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
       setErro(error instanceof Error ? error.message : "Erro ao carregar dados.");
       setItens([]);
       setTotal(0);
@@ -306,14 +310,16 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
     appliedRetorno,
     appliedSearch,
     appliedSituacao,
-    atendentesKey,
-    atribuicoesKey,
+    filaFetchCoalesced,
     page,
     sortDirection,
     sortKey,
     visao,
     visaoGeral,
   ]);
+
+  const filtroRePrecisaAtendentes =
+    visaoGeral && appliedFiltroRe !== "todos" && appliedFiltroRe !== "sem";
 
   function directionFor(key: FilaOrdenacaoCampo): TableSortDirection {
     return sortKey === key ? sortDirection : "none";
@@ -337,8 +343,44 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
   }
 
   useEffect(() => {
+    if (!user?.userId) return;
     void recarregar();
   }, [recarregar, user?.userId]);
+
+  useEffect(() => {
+    if (!user?.userId) return;
+    if (atribuicoesObservadasRef.current === null) {
+      atribuicoesObservadasRef.current = atribuicoesKey;
+      return;
+    }
+    if (atribuicoesObservadasRef.current === atribuicoesKey) return;
+    atribuicoesObservadasRef.current = atribuicoesKey;
+    void recarregar({ silencioso: true });
+  }, [atribuicoesKey, recarregar, user?.userId]);
+
+  const atendentesParaFiltroRef = useRef(false);
+  useEffect(() => {
+    atendentesParaFiltroRef.current = false;
+  }, [appliedFiltroRe]);
+
+  useEffect(() => {
+    if (!user?.userId || !filtroRePrecisaAtendentes) {
+      atendentesParaFiltroRef.current = false;
+      return;
+    }
+    const atendente = atendentes.find((item) => item.codigoRe === appliedFiltroRe);
+    if (!atendente) return;
+    if (atendentesParaFiltroRef.current) return;
+    atendentesParaFiltroRef.current = true;
+    void recarregar({ silencioso: true });
+  }, [
+    appliedFiltroRe,
+    atendentes,
+    atendentesKey,
+    filtroRePrecisaAtendentes,
+    recarregar,
+    user?.userId,
+  ]);
 
   const idsPagina = itens.map((item) => item.unidadeId);
   const allSelected = idsPagina.length > 0 && idsPagina.every((id) => selecionadas.has(id));
@@ -588,8 +630,18 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
     importacaoWizardRef.current?.abrir("debitos");
   }
 
-  const gruposCondominio = useMemo(() => agruparFilaPorCondominio(itens, cadastros), [itens, cadastros]);
-  const gruposAtendente = useMemo(() => agruparFilaPorAtendente(itens, cadastros), [itens, cadastros]);
+  const condominiosCatalogoKey = useMemo(
+    () => cadastros.condominios.map((c) => `${c.id}:${c.nome}`).join("|"),
+    [cadastros.condominios],
+  );
+  const gruposCondominio = useMemo(
+    () => agruparFilaPorCondominio(itens, cadastros),
+    [itens, cadastros, condominiosCatalogoKey],
+  );
+  const gruposAtendente = useMemo(
+    () => agruparFilaPorAtendente(itens, cadastros),
+    [itens, cadastros, condominiosCatalogoKey],
+  );
 
   const emptyStateFila = (
     <EmptyState

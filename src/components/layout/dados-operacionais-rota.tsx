@@ -5,50 +5,7 @@ import { usePathname } from "next/navigation";
 import { useAuth } from "@/context/auth-context";
 import { useCadastrosStatus } from "@/context/cadastros-context";
 import { usePermissao } from "@/hooks/use-permissao";
-import type { ModuloDadosOperacionais } from "@/lib/client/dados-operacionais-fetch";
-
-function modulosParaPathname(pathname: string): ModuloDadosOperacionais[] {
-  if (pathname === "/" || pathname.startsWith("/dashboard")) {
-    return [];
-  }
-  if (pathname.startsWith("/debitos")) {
-    return [];
-  }
-  if (pathname.startsWith("/importacoes")) {
-    return ["negociacoes"];
-  }
-  if (pathname.startsWith("/atendimentos") || pathname.startsWith("/minha-agenda")) {
-    return ["atendimentos", "negociacoes", "juridico"];
-  }
-  if (pathname.startsWith("/negociacoes")) {
-    return ["negociacoes"];
-  }
-  if (pathname.startsWith("/juridico")) {
-    return ["juridico"];
-  }
-  if (pathname.startsWith("/relatorios")) {
-    return ["atendimentos", "usuarios"];
-  }
-  if (pathname.startsWith("/unidades") || pathname.startsWith("/condominios")) {
-    return [];
-  }
-  if (pathname.startsWith("/cargos")) {
-    return ["cargos", "usuarios"];
-  }
-  if (pathname.startsWith("/usuarios")) {
-    return ["usuarios", "cargos"];
-  }
-  if (pathname.startsWith("/auditoria")) {
-    return ["usuarios"];
-  }
-  if (pathname.startsWith("/minutas")) {
-    return ["negociacoes"];
-  }
-  if (pathname.startsWith("/integracao-whatsapp") || pathname.includes("disparo")) {
-    return [];
-  }
-  return [];
-}
+import { modulosParaPathname } from "@/lib/client/modulos-por-rota";
 
 function precisaColaboradoresParaGestaoAtendimentos(pathname: string, podeCriarUsuario: boolean) {
   if (!podeCriarUsuario) return false;
@@ -60,7 +17,7 @@ export function DadosOperacionaisRota() {
   const pathname = usePathname() ?? "/";
   const { user, loading: sessaoCarregando } = useAuth();
   const { pode } = usePermissao();
-  const { ensureModulos, loading: referenciasCarregando } = useCadastrosStatus();
+  const { ensureModulo, ensureModulos, loading: referenciasCarregando } = useCadastrosStatus();
   const gestaoAtendimentos = precisaColaboradoresParaGestaoAtendimentos(pathname, pode("usuarios", "criar"));
 
   useEffect(() => {
@@ -73,8 +30,17 @@ export function DadosOperacionaisRota() {
     if (sessaoCarregando || referenciasCarregando || !user?.userId) return;
     const modulos = modulosParaPathname(pathname);
     if (modulos.length === 0) return;
-    void ensureModulos(modulos);
-  }, [ensureModulos, pathname, referenciasCarregando, sessaoCarregando, user?.userId]);
+    let cancelado = false;
+    void (async () => {
+      for (const modulo of modulos) {
+        if (cancelado) break;
+        await ensureModulo(modulo);
+      }
+    })();
+    return () => {
+      cancelado = true;
+    };
+  }, [ensureModulo, pathname, referenciasCarregando, sessaoCarregando, user?.userId]);
 
   return null;
 }

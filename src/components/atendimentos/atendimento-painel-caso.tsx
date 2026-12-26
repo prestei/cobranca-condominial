@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { nomeCondominio } from "@/data/catalogo";
-import { useCadastros } from "@/context/cadastros-context";
+import { useCadastros, useCadastrosAtendimentos } from "@/context/cadastros-context";
 import { usePermissao } from "@/hooks/use-permissao";
 import {
   podeNovaPropostaNaFila,
@@ -64,6 +64,7 @@ export function AtendimentoPainelCaso({
   onVoltar,
 }: Props) {
   const cadastros = useCadastros();
+  const atendimentos = useCadastrosAtendimentos();
   const copy = copyProp ?? copyAtendimentoOperacao(visao);
   const visaoAdvogado = visao === "advogado";
   const { permissoes, carregando: permissoesCarregando } = usePermissao();
@@ -80,11 +81,11 @@ export function AtendimentoPainelCaso({
 
   const marcasAtendimentoUnidade = useMemo(() => {
     if (!item) return "";
-    return cadastros.atendimentos
+    return atendimentos
       .filter((registro) => Number(registro.unidadeId) === item.unidadeId)
       .map((registro) => `${registro.id}:${registro.dataHora}`)
       .join("|");
-  }, [cadastros.atendimentos, item]);
+  }, [atendimentos, item]);
 
   const marcasPropostaUnidade = useMemo(() => {
     if (!item) return "";

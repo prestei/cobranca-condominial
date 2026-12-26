@@ -91,7 +91,7 @@ export function NotificacoesProvider({ children }: { children: ReactNode }) {
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       void recarregar(controller.signal);
-    }, 350);
+    }, 1800);
     return () => {
       window.clearTimeout(timer);
       controller.abort();
