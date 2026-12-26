@@ -1,6 +1,6 @@
 "use client";
 
-import { useCadastrosStatus } from "@/context/cadastros-context";
+import { useCadastros, useCadastrosAtendimentos, useCadastrosStatus } from "@/context/cadastros-context";
 import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
 import { CalendarClock, FileText, Flag } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -38,6 +38,8 @@ export function AtendimentoSituacaoRetornoSheet({
   onClose,
   onSalvo,
 }: Props) {
+  const cadastros = useCadastros();
+  const atendimentos = useCadastrosAtendimentos();
   const { refetch } = useCadastrosStatus();
   const formId = useId();
   const { toast } = useToast();
@@ -52,14 +54,14 @@ export function AtendimentoSituacaoRetornoSheet({
       setAtendimento(null);
       return;
     }
-    const item = cadastros.atendimentos.find((a) => a.id === atendimentoId) ?? null;
+    const item = atendimentos.find((a) => a.id === atendimentoId) ?? null;
     setAtendimento(item);
     if (item) {
       setStatus(item.status);
       setDataProximaAcao(item.dataProximaAcao?.slice(0, 10) ?? "");
       setProximaAcao(item.proximaAcao ?? "");
     }
-  }, [atendimentoId]);
+  }, [atendimentoId, atendimentos]);
 
   const aberto = atendimentoId !== null;
 
@@ -112,7 +114,7 @@ export function AtendimentoSituacaoRetornoSheet({
         setSalvando(false);
       }
     },
-    [atendimento, dataProximaAcao, modo, onClose, onSalvo, proximaAcao, salvando, status, toast],
+    [atendimento, cadastros.unidades, dataProximaAcao, modo, onClose, onSalvo, proximaAcao, refetch, salvando, status, toast],
   );
 
   return (

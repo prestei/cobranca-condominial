@@ -1,6 +1,12 @@
 import type { Cadastros } from "@/data/catalogo";
 import type { PermissoesCargo } from "@/lib/permissions/modulos";
+import type { SessionUser } from "@/lib/auth/types";
 import { mesclarIdentidadeSessaoNoCadastros } from "@/lib/client/cadastros-identidade-sessao";
+
+export type ReferenciasOperacionaisSessao = {
+  user: SessionUser;
+  permissoes: PermissoesCargo | null;
+};
 
 type JsonRecord = Record<string, unknown>;
 
@@ -13,12 +19,19 @@ async function fetchJson(path: string): Promise<JsonRecord | null> {
 }
 
 /** Referência compartilhada (escopo): condomínios, unidades, vínculos, atribuições. */
-export async function fetchReferenciasOperacionais(): Promise<Partial<Cadastros>> {
+export async function fetchReferenciasOperacionais(
+  sessaoPrecarregada?: ReferenciasOperacionaisSessao | null,
+): Promise<Partial<Cadastros>> {
   const [condominiosRes, unidadesRes, atribuicoesRes, sessaoRes] = await Promise.all([
     fetchJson("/api/condominios"),
     fetchJson("/api/unidades"),
     fetchJson("/api/distribuicao/atribuicoes"),
-    fetchJson("/api/auth/session"),
+    sessaoPrecarregada
+      ? Promise.resolve({
+          user: sessaoPrecarregada.user,
+          permissoes: sessaoPrecarregada.permissoes,
+        })
+      : fetchJson("/api/auth/session"),
   ]);
 
   const parcial: Cadastros = {

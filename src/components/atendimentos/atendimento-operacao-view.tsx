@@ -7,7 +7,11 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Icon } from "@/components/ui/icon";
 import { SkeletonAtendimentosOperacao } from "@/components/ui/skeleton";
 import { nomeCondominio } from "@/data/catalogo";
-import { useCadastros } from "@/context/cadastros-context";
+import {
+  useCadastrosPropostasNegociacao,
+  useCadastrosReferencias,
+} from "@/context/cadastros-context";
+import { Pagination } from "@/components/ui/pagination";
 import { contatoResponsavelDaUnidade } from "@/lib/contato-responsavel";
 import { FilaNegociacaoIndicador } from "@/components/atendimentos/fila-negociacao-indicador";
 import {
@@ -15,7 +19,6 @@ import {
   formatarDataHoraUltimoAtendimentoFila,
   rotuloIdentificacaoUnidade,
   unidadeAguardandoPrimeiroContato,
-  unidadeComPropostaEmAnalise,
 } from "@/shared/lib/fila-helpers";
 import {
   copyAtendimentoOperacao,
@@ -46,6 +49,12 @@ type Props = {
   onConcluirRetorno?: (item: FilaCobrancaItem) => void;
   onSalvoAtendimento: () => void;
   onRegistrarCompleto?: (unidadeId: number, canal?: "WhatsApp" | "E-mail" | "Telefone") => void;
+  paginacao?: {
+    page: number;
+    total: number;
+    pageSize: number;
+    onPageChange: (page: number) => void;
+  };
 };
 
 
@@ -116,8 +125,10 @@ export function AtendimentoOperacaoView({
   onConcluirRetorno,
   onSalvoAtendimento,
   onRegistrarCompleto,
+  paginacao,
 }: Props) {
-  const cadastros = useCadastros();
+  const referencias = useCadastrosReferencias();
+  const propostasNegociacao = useCadastrosPropostasNegociacao();
   const copy = copyProp ?? copyAtendimentoOperacao(visao);
   const visaoAdvogado = visao === "advogado";
   const chipAtivo =
@@ -142,10 +153,7 @@ export function AtendimentoOperacaoView({
   }, []);
 
   const itensFiltrados = useMemo(() => {
-    let lista =
-      recorteFila === "com_proposta"
-        ? itens.filter((item) => unidadeComPropostaEmAnalise(cadastros, item.unidadeId))
-        : itens;
+    let lista = itens;
     if (destaqueUnidadeId) {
       const alvo = itens.find((item) => item.unidadeId === destaqueUnidadeId);
       if (alvo && !lista.some((item) => item.unidadeId === destaqueUnidadeId)) {
@@ -153,7 +161,7 @@ export function AtendimentoOperacaoView({
       }
     }
     return lista;
-  }, [cadastros, destaqueUnidadeId, itens, recorteFila]);
+  }, [destaqueUnidadeId, itens]);
 
   useEffect(() => {
     if (!destaqueUnidadeId) {
@@ -187,8 +195,9 @@ export function AtendimentoOperacaoView({
       : null;
 
   const filtroAtivo = recorteFila !== "todos";
-  const filaVazia = !carregando && itens.length === 0 && !filtroAtivo;
-  const filtroSemResultados = !carregando && itens.length > 0 && itensFiltrados.length === 0;
+  const totalFila = paginacao?.total ?? itens.length;
+  const filaVazia = !carregando && itens.length === 0 && totalFila === 0 && !filtroAtivo;
+  const filtroSemResultados = !carregando && totalFila === 0 && filtroAtivo;
 
   const emptyFiltro = (
     <EmptyState
@@ -298,11 +307,15 @@ export function AtendimentoOperacaoView({
                   refData && item.ultimoAtendimento?.trim() && refData === item.ultimoAtendimento.trim()
                     ? formatarDataHoraUltimoAtendimentoFila(item.ultimoAtendimento)
                     : formatarDataHoraLista(refData);
-                const nomeResponsavel = contatoResponsavelDaUnidade(cadastros, item.unidadeId).nome.trim();
-                const condominio = nomeCondominio(item.condominioId, cadastros);
+                const nomeResponsavel = contatoResponsavelDaUnidade(referencias, item.unidadeId).nome.trim();
+                const condominio = nomeCondominio(item.condominioId, referencias);
                 const status = indicadorStatusFila(item, copy);
                 const conversaNaoLida =
-                  unidadeAguardandoPrimeiroContato(cadastros, item.unidadeId, item.ultimoAtendimento) && !ativo;
+                  unidadeAguardandoPrimeiroContato(
+                    { propostasNegociacao },
+                    item.unidadeId,
+                    item.ultimoAtendimento,
+                  ) && !ativo;
                 return (
                   <button
                     key={item.unidadeId}
@@ -406,6 +419,16 @@ export function AtendimentoOperacaoView({
                 );
               })}
             </div>
+            {paginacao ? (
+              <div className="shrink-0 border-t border-border-subtle bg-surface-container-low px-2 py-1">
+                <Pagination
+                  page={paginacao.page}
+                  total={paginacao.total}
+                  pageSize={paginacao.pageSize}
+                  onPageChange={paginacao.onPageChange}
+                />
+              </div>
+            ) : null}
           </aside>
 
           <div

@@ -105,6 +105,18 @@ export async function listNegotiationProposals(): Promise<PropostaNegociacao[]> 
   return rows.map(mapProposalToProposta);
 }
 
+export async function listNegotiationProposalsByCondominiumIds(
+  condominiumIds: number[],
+): Promise<PropostaNegociacao[]> {
+  const ids = [...new Set(condominiumIds)].filter((id) => id > 0);
+  if (ids.length === 0) return [];
+  const rows = await prisma.proposta_negociacao.findMany({
+    where: { condominio_id: { in: ids } },
+    orderBy: [{ criado_em: "asc" }, { id: "asc" }],
+  });
+  return rows.map(mapProposalToProposta);
+}
+
 export async function findNegotiationProposalById(id: number): Promise<PropostaNegociacao | null> {
   const row = await prisma.proposta_negociacao.findUnique({ where: { id } });
   return row ? mapProposalToProposta(row) : null;

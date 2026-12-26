@@ -10,7 +10,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import type { Cadastros, PropostaNegociacao } from "@/data/catalogo";
+import type { Atendimento, Cadastros, PropostaNegociacao } from "@/data/catalogo";
 import { useAuth } from "@/context/auth-context";
 import {
   fetchDebitosPorCondominio,
@@ -70,6 +70,75 @@ type CadastrosContextValue = {
 
 const CadastrosContext = createContext<CadastrosContextValue | null>(null);
 
+const CadastrosAtendimentosContext = createContext<readonly Atendimento[]>([]);
+
+export type CadastrosReferenciasSlice = Pick<
+  Cadastros,
+  "condominios" | "unidades" | "vinculos" | "responsaveis" | "atribuicoesCobranca"
+>;
+
+const CadastrosReferenciasContext = createContext<CadastrosReferenciasSlice>({
+  condominios: [],
+  unidades: [],
+  vinculos: [],
+  responsaveis: [],
+  atribuicoesCobranca: [],
+});
+
+const CadastrosPropostasContext = createContext<readonly PropostaNegociacao[]>([]);
+
+function CadastrosAtendimentosProvider({
+  atendimentos,
+  children,
+}: {
+  atendimentos: Atendimento[];
+  children: ReactNode;
+}) {
+  const value = useMemo(() => atendimentos, [atendimentos]);
+  return (
+    <CadastrosAtendimentosContext.Provider value={value}>{children}</CadastrosAtendimentosContext.Provider>
+  );
+}
+
+function CadastrosReferenciasProvider({
+  cadastros,
+  children,
+}: {
+  cadastros: Cadastros;
+  children: ReactNode;
+}) {
+  const value = useMemo(
+    () => ({
+      condominios: cadastros.condominios,
+      unidades: cadastros.unidades,
+      vinculos: cadastros.vinculos,
+      responsaveis: cadastros.responsaveis,
+      atribuicoesCobranca: cadastros.atribuicoesCobranca,
+    }),
+    [
+      cadastros.atribuicoesCobranca,
+      cadastros.condominios,
+      cadastros.responsaveis,
+      cadastros.unidades,
+      cadastros.vinculos,
+    ],
+  );
+  return (
+    <CadastrosReferenciasContext.Provider value={value}>{children}</CadastrosReferenciasContext.Provider>
+  );
+}
+
+function CadastrosPropostasProvider({
+  propostas,
+  children,
+}: {
+  propostas: PropostaNegociacao[];
+  children: ReactNode;
+}) {
+  const value = useMemo(() => propostas, [propostas]);
+  return <CadastrosPropostasContext.Provider value={value}>{children}</CadastrosPropostasContext.Provider>;
+}
+
 function mesclarCadastros(base: Cadastros, parcial: Partial<Cadastros>): Cadastros {
   return { ...base, ...parcial };
 }
@@ -121,7 +190,19 @@ export function CadastrosProvider({ children }: { children: ReactNode }) {
     setError(null);
     const promessa = (async () => {
       try {
-        const parcial = await fetchReferenciasOperacionais();
+        const parcial = await fetchReferenciasOperacionais(
+          user?.userId
+            ? {
+                user: {
+                  userId: user.userId,
+                  cargoId: user.cargoId,
+                  nome: user.nome,
+                  email: user.email,
+                },
+                permissoes,
+              }
+            : null,
+        );
         setCadastros((atual) => mesclarCadastros(atual, parcial));
       } catch {
         setError("Não foi possível carregar os dados de referência.");
@@ -137,7 +218,7 @@ export function CadastrosProvider({ children }: { children: ReactNode }) {
         referenciasEmAndamento.current = null;
       }
     }
-  }, [user?.userId]);
+  }, [permissoes, user?.cargoId, user?.email, user?.nome, user?.userId]);
 
   const ensureModulo = useCallback(
     async (modulo: ModuloDadosOperacionais) => {
@@ -194,9 +275,7 @@ export function CadastrosProvider({ children }: { children: ReactNode }) {
 
   const ensureModulos = useCallback(
     async (modulos: ModuloDadosOperacionais[]) => {
-      for (const modulo of modulos) {
-        await ensureModulo(modulo);
-      }
+      await Promise.all(modulos.map((modulo) => ensureModulo(modulo)));
     },
     [ensureModulo],
   );
@@ -464,7 +543,31 @@ export function CadastrosProvider({ children }: { children: ReactNode }) {
     ],
   );
 
-  return <CadastrosContext.Provider value={value}>{children}</CadastrosContext.Provider>;
+  return (
+    <CadastrosContext.Provider value={value}>
+      <CadastrosReferenciasProvider cadastros={cadastros}>
+        <CadastrosAtendimentosProvider atendimentos={cadastros.atendimentos}>
+          <CadastrosPropostasProvider propostas={cadastros.propostasNegociacao}>
+            {children}
+          </CadastrosPropostasProvider>
+        </CadastrosAtendimentosProvider>
+      </CadastrosReferenciasProvider>
+    </CadastrosContext.Provider>
+  );
+}
+
+/** Assina só `cadastros.atendimentos` — evita re-render quando outros módulos (ex.: débitos) atualizam. */
+export function useCadastrosAtendimentos(): readonly Atendimento[] {
+  return useContext(CadastrosAtendimentosContext);
+}
+
+/** Condomínios, unidades, vínculos, responsáveis e atribuições — estável entre cargas de módulos pesados. */
+export function useCadastrosReferencias(): CadastrosReferenciasSlice {
+  return useContext(CadastrosReferenciasContext);
+}
+
+export function useCadastrosPropostasNegociacao(): readonly PropostaNegociacao[] {
+  return useContext(CadastrosPropostasContext);
 }
 
 /**

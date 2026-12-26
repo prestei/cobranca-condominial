@@ -5,6 +5,10 @@ import type { LucideIcon } from "lucide-react";
 import { notificationCardSummary } from "@/lib/notificacoes/parse-notification-description";
 import type { NotificacaoInterna } from "@/data/catalogo";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@/context/auth-context";
+import { useCadastrosStatus } from "@/context/cadastros-context";
+import { moduloLeveParaPrefetch } from "@/lib/client/modulos-por-rota";
 import {
   Bell,
   HelpCircle,
@@ -308,6 +312,17 @@ export function AppShellNavLink({
   onNavigate,
 }: AppShellNavLinkProps) {
   const shell = useContext(AppShellContext);
+  const router = useRouter();
+  const { user, loading: sessaoCarregando } = useAuth();
+  const { ensureModulo, loading: referenciasCarregando } = useCadastrosStatus();
+
+  const handlePrefetch = useCallback(() => {
+    router.prefetch(href);
+    if (sessaoCarregando || referenciasCarregando || !user?.userId) return;
+    const base = href.split("?")[0] ?? href;
+    const modulo = moduloLeveParaPrefetch(base);
+    if (modulo) void ensureModulo(modulo);
+  }, [ensureModulo, href, referenciasCarregando, router, sessaoCarregando, user?.userId]);
 
   const handleClick = useCallback(
     (event: MouseEvent<HTMLAnchorElement>) => {
@@ -332,6 +347,8 @@ export function AppShellNavLink({
     <Link
       href={href}
       onClick={handleClick}
+      onMouseEnter={handlePrefetch}
+      onFocus={handlePrefetch}
       aria-current={active ? "page" : undefined}
       className={`relative flex min-h-10 items-center gap-md rounded-xl px-3 text-[15px] font-medium text-[#C3CFDF] transition-colors hover:bg-white/10 hover:text-on-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass ${
         active ? "bg-white/15 font-semibold text-on-primary" : ""

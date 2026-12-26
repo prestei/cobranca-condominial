@@ -19,7 +19,7 @@ import {
   createServiceTicket,
   deleteServiceTicket,
   findServiceTicketById,
-  listServiceTickets,
+  listServiceTicketsForUnitIds,
   updateServiceTicket,
 } from "@/lib/db/repositories/service-ticket-repository";
 import { openAssignmentForUnit, requireUnitInScope } from "@/lib/db/service-context";
@@ -187,7 +187,7 @@ function assertNaoDuplicadoRecente(userId: number, unidadeId: number, dados: Awa
 async function listarAtendimentosNoEscopo(userId: number): Promise<Atendimento[]> {
   const [cadastrosEscopo, idsUnidade] = await Promise.all([getCadastrosEscopo(), scopeUnitIds(userId)]);
   const perm = permissoesDoUsuarioId(userId, cadastrosEscopo);
-  let lista = (await listServiceTickets()).filter((item) => idsUnidade.has(Number(item.unidadeId)));
+  let lista = await listServiceTicketsForUnitIds([...idsUnidade]);
   if (usuarioRestritoCarteiraVigente(perm)) {
     lista = lista.filter((item) => item.usuarioId === userId);
   }

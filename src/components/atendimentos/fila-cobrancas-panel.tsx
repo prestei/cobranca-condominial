@@ -21,7 +21,7 @@ import { type TableSortDirection } from "@/components/ui/table";
 import { useToast } from "@/components/ui/toast";
 import { nomeCondominio } from "@/data/catalogo";
 import { useAuth } from "@/context/auth-context";
-import { useCadastros, useCadastrosStatus } from "@/context/cadastros-context";
+import { useCadastros, useCadastrosAtendimentos, useCadastrosStatus } from "@/context/cadastros-context";
 import { usePermissao } from "@/hooks/use-permissao";
 import { useVisaoAtendimentosOperacao } from "@/hooks/use-visao-atendimentos";
 import {
@@ -32,11 +32,15 @@ import {
 } from "@/lib/permissions/check";
 import {
   FILA_OPERACAO_ORDENACAO_PADRAO,
+  FILA_PAGE_SIZE_PADRAO,
   type FilaCobrancaItem,
   type FilaCobrancaResumo,
   type FilaOrdenacaoCampo,
 } from "@/shared/types/fila";
 import { rotuloIdentificacaoUnidade } from "@/shared/lib/fila-helpers";
+import { createCoalescedFetcher } from "@/lib/client/coalesced-fetch";
+
+const INTERVALO_MINIMO_REFRESH_FOCUS_MS = 8_000;
 
 /** Atalhos legados da fila (`?retorno=`). */
 function recorteDaQuery(retorno: string | null): RecorteFilaAtendente | null {
@@ -45,8 +49,6 @@ function recorteDaQuery(retorno: string | null): RecorteFilaAtendente | null {
   if (retorno === "todos") return "todos";
   return null;
 }
-
-const PAGE_SIZE_AGRUPADO = 10_000;
 
 type AbrirRegistrarContato = (unidadeId: number, canal?: "WhatsApp" | "E-mail" | "Telefone") => void;
 
@@ -64,6 +66,7 @@ function FilaCobrancasOperacaoPanel({
   const { toast } = useToast();
   const { user } = useAuth();
   const cadastros = useCadastros();
+  const atendimentos = useCadastrosAtendimentos();
   const { refetch, refetchModulos, sincronizarAposNegociacao } = useCadastrosStatus();
   const { visao, copy } = useVisaoAtendimentosOperacao();
   const { permissoes, pode } = usePermissao();
@@ -83,6 +86,7 @@ function FilaCobrancasOperacaoPanel({
   const [resumo, setResumo] = useState<FilaCobrancaResumo>({ emCobranca: 0, semResponsavel: 0, retornosHoje: 0 });
 
   const [appliedRecorteFila, setAppliedRecorteFila] = useState<RecorteFilaAtendente>("todos");
+  const [page, setPage] = useState(1);
 
   const [sortKey, setSortKey] = useState<FilaOrdenacaoCampo | null>(FILA_OPERACAO_ORDENACAO_PADRAO.sort);
   const [sortDirection, setSortDirection] = useState<Exclude<TableSortDirection, "none">>(
@@ -107,6 +111,9 @@ function FilaCobrancasOperacaoPanel({
   const [concluirAtendimentoId, setConcluirAtendimentoId] = useState<string | null>(null);
   const [destaqueUnidadeId, setDestaqueUnidadeId] = useState<number | null>(null);
   const unidadeDeepLinkTratadoRef = useRef<number | null>(null);
+  const filaFetchCoalesced = useRef(createCoalescedFetcher()).current;
+  const atribuicoesObservadasRef = useRef<string | null>(null);
+  const ultimaCargaFilaEmRef = useRef(0);
 
   const aplicarQueryInicial = useCallback(() => {
     const retornoQuery = searchParams?.get("retorno");
@@ -125,12 +132,12 @@ function FilaCobrancasOperacaoPanel({
     }
     const atendimentoQuery = searchParams?.get("atendimento")?.trim();
     if (atendimentoQuery) {
-      const atendimento = cadastros.atendimentos.find((item) => item.id === atendimentoQuery);
+      const atendimento = atendimentos.find((item) => item.id === atendimentoQuery);
       if (atendimento) {
         setDestaqueUnidadeId(Number(atendimento.unidadeId));
       }
     }
-  }, [cadastros.atendimentos, searchParams]);
+  }, [atendimentos, searchParams]);
 
   useEffect(() => {
     aplicarQueryInicial();
@@ -152,56 +159,81 @@ function FilaCobrancasOperacaoPanel({
   }, [carregando, destaqueUnidadeId, itens, router, searchParams]);
 
   const recarregar = useCallback(async (opcoes?: { silencioso?: boolean }) => {
-    if (!opcoes?.silencioso) setCarregando(true);
-    setErro("");
-    try {
-      const params = new URLSearchParams();
-      params.set("page", "1");
-      params.set("pageSize", String(PAGE_SIZE_AGRUPADO));
-      if (sortKey) {
-        params.set("sort", sortKey);
-        params.set("order", sortDirection);
-      }
+    const params = new URLSearchParams();
+    params.set("page", String(page));
+    params.set("pageSize", String(FILA_PAGE_SIZE_PADRAO));
+    if (appliedRecorteFila === "com_proposta") params.set("recorte", "com_proposta");
+    if (sortKey) {
+      params.set("sort", sortKey);
+      params.set("order", sortDirection);
+    }
 
-      const filaRes = await fetch(`/api/fila?${params}`, { credentials: "same-origin" });
-      const payload = (await filaRes.json()) as {
-        error?: string;
-        itens?: FilaCobrancaItem[];
-        total?: number;
-        resumo?: FilaCobrancaResumo;
-      };
-      if (!filaRes.ok) throw new Error(payload.error ?? "Falha ao carregar a fila.");
-      setItens(payload.itens ?? []);
-      setTotal(payload.total ?? 0);
-      setResumo(payload.resumo ?? { emCobranca: 0, semResponsavel: 0, retornosHoje: 0 });
+    const paramsKey = params.toString();
+    try {
+      const resultado = await filaFetchCoalesced(paramsKey, async (signal) => {
+        if (!opcoes?.silencioso) setCarregando(true);
+        setErro("");
+        const filaRes = await fetch(`/api/fila?${params}`, { credentials: "same-origin", signal });
+        const payload = (await filaRes.json()) as {
+          error?: string;
+          itens?: FilaCobrancaItem[];
+          total?: number;
+          resumo?: FilaCobrancaResumo;
+        };
+        if (!filaRes.ok) throw new Error(payload.error ?? "Falha ao carregar a fila.");
+        return payload;
+      });
+
+      if (!resultado) return;
+
+      ultimaCargaFilaEmRef.current = Date.now();
+      setItens(resultado.itens ?? []);
+      setTotal(resultado.total ?? 0);
+      setResumo(resultado.resumo ?? { emCobranca: 0, semResponsavel: 0, retornosHoje: 0 });
     } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
       setErro(error instanceof Error ? error.message : "Erro ao carregar dados.");
       setItens([]);
       setTotal(0);
     } finally {
       setCarregando(false);
     }
-  }, [atribuicoesKey, sortDirection, sortKey]);
+  }, [appliedRecorteFila, filaFetchCoalesced, page, sortDirection, sortKey]);
 
   useEffect(() => {
+    if (!user?.userId) return;
     void recarregar();
   }, [recarregar, user?.userId]);
 
   useEffect(() => {
     if (!user?.userId) return;
+    if (atribuicoesObservadasRef.current === null) {
+      atribuicoesObservadasRef.current = atribuicoesKey;
+      return;
+    }
+    if (atribuicoesObservadasRef.current === atribuicoesKey) return;
+    atribuicoesObservadasRef.current = atribuicoesKey;
+    void recarregar({ silencioso: true });
+  }, [atribuicoesKey, recarregar, user?.userId]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [appliedRecorteFila, sortDirection, sortKey]);
+
+  useEffect(() => {
+    if (!user?.userId) return;
     const id = window.setInterval(() => {
       void recarregar({ silencioso: true });
-      void refetchModulos(["atendimentos"]);
     }, 45_000);
     return () => window.clearInterval(id);
-  }, [recarregar, refetchModulos, user?.userId]);
+  }, [recarregar, user?.userId]);
 
   useEffect(() => {
     if (!user?.userId) return;
     const atualizarAoVoltar = () => {
       if (document.visibilityState !== "visible") return;
+      if (Date.now() - ultimaCargaFilaEmRef.current < INTERVALO_MINIMO_REFRESH_FOCUS_MS) return;
       void recarregar({ silencioso: true });
-      void refetchModulos(["atendimentos"]);
     };
     window.addEventListener("focus", atualizarAoVoltar);
     document.addEventListener("visibilitychange", atualizarAoVoltar);
@@ -209,10 +241,16 @@ function FilaCobrancasOperacaoPanel({
       window.removeEventListener("focus", atualizarAoVoltar);
       document.removeEventListener("visibilitychange", atualizarAoVoltar);
     };
-  }, [recarregar, refetchModulos, user?.userId]);
+  }, [recarregar, user?.userId]);
 
   function limparFiltros() {
     setAppliedRecorteFila("todos");
+    setPage(1);
+  }
+
+  function alterarRecorteFila(recorte: RecorteFilaAtendente) {
+    setAppliedRecorteFila(recorte);
+    setPage(1);
   }
 
   function registrarAtendimento(unidadeId: number, canal?: "WhatsApp" | "E-mail" | "Telefone") {
@@ -297,8 +335,18 @@ function FilaCobrancasOperacaoPanel({
         copy={copy}
         headerActions={topoAcoes}
         recorteFila={appliedRecorteFila}
-        onRecorteFilaChange={setAppliedRecorteFila}
+        onRecorteFilaChange={alterarRecorteFila}
         onLimparFiltros={limparFiltros}
+        paginacao={
+          total > FILA_PAGE_SIZE_PADRAO
+            ? {
+                page,
+                total,
+                pageSize: FILA_PAGE_SIZE_PADRAO,
+                onPageChange: setPage,
+              }
+            : undefined
+        }
         onNovaProposta={podePropostaFila ? abrirProposta : undefined}
         onEncaminharJuridico={podeJuridicoFila ? abrirJuridico : undefined}
         onConcluirRetorno={podeEditarAtendimento ? solicitarConcluirRetorno : undefined}

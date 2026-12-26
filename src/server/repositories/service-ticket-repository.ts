@@ -38,6 +38,17 @@ export async function listServiceTickets(): Promise<Atendimento[]> {
   return rows.map(mapTicketToAtendimento);
 }
 
+/** Atendimentos restritos às unidades do escopo — evita carregar a tabela inteira na API. */
+export async function listServiceTicketsForUnitIds(unitIds: number[]): Promise<Atendimento[]> {
+  const ids = [...new Set(unitIds)].filter((id) => Number.isFinite(id) && id > 0);
+  if (ids.length === 0) return [];
+  const rows = await prisma.atendimento.findMany({
+    where: { unidade_id: { in: ids } },
+    orderBy: [{ data_hora: "desc" }, { id: "asc" }],
+  });
+  return rows.map(mapTicketToAtendimento);
+}
+
 export async function findServiceTicketById(id: string): Promise<Atendimento | null> {
   const row = await prisma.atendimento.findUnique({ where: { id } });
   return row ? mapTicketToAtendimento(row) : null;

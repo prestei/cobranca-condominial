@@ -3,23 +3,21 @@ import {
   delinquencyTrackingDaysForCondominiumId,
   isAboveDelinquencyTrackingLimit,
 } from "@/lib/inadimplencia/delinquency-tracking";
-import { listarAtendimentos } from "@/lib/atendimentos/service";
 import type { DebitoIndicadores } from "@/shared/types/dashboard";
-import { somarValorAtualizado } from "@/lib/debitos/indicadores";
+import { calcularIndicadoresInadimplencia, somarValorAtualizado } from "@/lib/debitos/indicadores";
 import { percentuaisInadimplenciaCondominio } from "@/lib/debitos/percentual-inadimplencia";
-import { listarDebitos, obterIndicadoresDebitos } from "@/lib/debitos/service";
 import { resumoFilaCobranca } from "@/lib/fila/service";
 import { calcularResumoAcordo } from "@/lib/acordos/resumo";
 import { listarEncaminhamentosJuridicos } from "@/lib/juridico/service";
 import { listarPropostasNegociacao } from "@/lib/negociacoes/service";
 import { resolverPerfilOperacional } from "@/lib/perfil-operacional";
-import { temPermissao } from "@/lib/permissions/check";
+import { temPermissao, usuarioRestritoCarteiraVigente } from "@/lib/permissions/check";
 import { permissoesDoUsuarioId } from "@/lib/permissions/access";
 import type { DashboardRetornoResumo, MetaPainelIndicadores } from "@/shared/types/dashboard";
 import type { RetornoAgendaItem } from "@/shared/types/retornos";
 import { agruparRetornosPorUnidade } from "@/shared/lib/agrupar-retornos-por-unidade";
 import { metaDashboard } from "@/lib/indicadores/helpers";
-import { loadFullOperationalCadastros } from "@/lib/db/cadastros-scope";
+import { loadCadastrosParaDashboard } from "@/lib/db/cadastros-scope";
 import { listarRetornosAgenda } from "@/lib/retornos/service";
 import {
   contarIndicadoresOperacionaisAtendente,
@@ -109,11 +107,27 @@ function resolverPeriodoOperacao(
   return periodoUltimos7Dias(hoje);
 }
 
+function atendimentosEscopoDashboard(userId: number) {
+  const cadastros = cadastrosDash();
+  const perm = permissoesDoUsuarioId(userId, cadastros);
+  let lista = cadastros.atendimentos;
+  if (usuarioRestritoCarteiraVigente(perm)) {
+    lista = lista.filter((item) => item.usuarioId === userId);
+  }
+  return lista;
+}
+
+function debitosEscopoDashboard(userId: number): Debito[] {
+  const cadastros = cadastrosDash();
+  const idsCondominio = new Set(escopoCondominios(cadastros, userId).map((item) => item.id));
+  return cadastros.debitos.filter((item) => idsCondominio.has(item.condominioId));
+}
+
 async function calcularOperacaoSemana(
   userId: number,
   periodo: { inicio: string; fim: string },
 ): Promise<DashboardOperacaoSemana> {
-  const todosAtendimentos = await listarAtendimentos(userId);
+  const todosAtendimentos = atendimentosEscopoDashboard(userId);
   const atendimentos = todosAtendimentos.filter((item) =>
     atendimentoNoPeriodo(item.dataHora.slice(0, 10), periodo),
   );
@@ -195,17 +209,17 @@ async function calcularOperacaoSemana(
   };
 }
 
-async function debitosAbertosEscopo(userId: number, dataBase: string): Promise<Debito[]> {
-  return (await listarDebitos(userId)).filter((item) => debitoAbertoNaData(item, dataBase));
+function debitosAbertosEscopo(userId: number, dataBase: string): Debito[] {
+  return debitosEscopoDashboard(userId).filter((item) => debitoAbertoNaData(item, dataBase));
 }
 
-async function rankingCondominios(
+function rankingCondominios(
   userId: number,
   dataBase: string,
   _limiteDias: number,
-): Promise<DashboardRankingCondominio[]> {
+): DashboardRankingCondominio[] {
   const cadastros = cadastrosDash();
-  const debitos = await debitosAbertosEscopo(userId, dataBase);
+  const debitos = debitosAbertosEscopo(userId, dataBase);
   const idsCondominio = new Set(debitos.map((item) => item.condominioId));
 
   return [...idsCondominio]
@@ -332,17 +346,24 @@ async function retornosPendentesDashboard(userId: number) {
   };
 }
 
-async function indicadoresEscopo(
+function indicadoresEscopo(
   userId: number,
   dataBase: string,
   limiteDias: number,
-): Promise<DebitoIndicadores | null> {
+): DebitoIndicadores | null {
   const cadastros = cadastrosDash();
   const perm = permissoesDoUsuarioId(userId, cadastros);
   if (!temPermissao(perm, "debitos", "ler")) return null;
   const unidadesCarteira = escopoUnidades(cadastros, userId).length;
   const condominiosNoRecorte = escopoCondominios(cadastros, userId);
-  return obterIndicadoresDebitos(userId, { dataBase, limiteDias, unidadesCarteira, filtros: {}, condominiosNoRecorte });
+  return calcularIndicadoresInadimplencia({
+    debitos: debitosEscopoDashboard(userId),
+    dataBase,
+    limiteDias,
+    unidadesCarteira,
+    catalog: cadastros,
+    condominiosNoRecorte,
+  });
 }
 
 async function resumoJuridico(userId: number) {
@@ -405,7 +426,7 @@ export async function obterDashboard(
   userId: number,
   input?: { dataBase?: string; limiteDias?: number; operacaoDe?: string; operacaoAte?: string },
 ): Promise<DashboardPayload> {
-  cadastrosDashboard = await loadFullOperationalCadastros();
+  cadastrosDashboard = await loadCadastrosParaDashboard(userId);
   const perm = permissoesDoUsuarioId(userId, cadastrosDashboard);
   if (!temPermissao(perm, "dashboard", "ler")) {
     throw new DashboardServiceError("Sem permissão para consultar o dashboard.", 403);
@@ -423,22 +444,27 @@ export async function obterDashboard(
   const comum = { dataBase, limiteDias, cargoNome, meta: metaDashboard(dataBase, limiteDias) };
 
   if (perfil === "administradora") {
-    const indicadores = await indicadoresEscopo(userId, dataBase, limiteDias);
+    const indicadores = indicadoresEscopo(userId, dataBase, limiteDias);
     if (!indicadores) {
       throw new DashboardServiceError("Indicadores de inadimplência indisponíveis para este perfil.", 500);
     }
-    const debitos = await debitosAbertosEscopo(userId, dataBase);
+    const debitos = debitosAbertosEscopo(userId, dataBase);
     const totalAberto = indicadores.totalAtualizado;
     const parteJuridicaPercentual = totalAberto > 0 ? (indicadores.acimaLimite / totalAberto) * 100 : null;
+    const [fila, operacao, retornos] = await Promise.all([
+      resumoFilaCobranca(userId),
+      calcularOperacaoSemana(userId, periodoOperacao),
+      retornosPendentesDashboard(userId),
+    ]);
 
     return {
       perfil,
       ...comum,
       indicadores,
-      fila: await resumoFilaCobranca(userId),
-      operacao: await calcularOperacaoSemana(userId, periodoOperacao),
-      retornos: await retornosPendentesDashboard(userId),
-      rankingCondominio: (await rankingCondominios(userId, dataBase, limiteDias)).slice(0, 12),
+      fila,
+      operacao,
+      retornos,
+      rankingCondominio: rankingCondominios(userId, dataBase, limiteDias).slice(0, 12),
       porGrupo: distribuicaoGrupos(debitos, totalAberto),
       porFaixa: distribuicaoFaixas(debitos, dataBase, totalAberto),
       porAdvogado: distribuicaoAdvogados(userId, debitos, dataBase, limiteDias),
@@ -448,21 +474,26 @@ export async function obterDashboard(
   }
 
   if (perfil === "atendente") {
-    const operacao = await calcularOperacaoSemana(userId, periodoOperacao);
-    const atendimentosHoje = (await listarAtendimentos(userId)).filter(
+    const atendimentosHoje = atendimentosEscopoDashboard(userId).filter(
       (item) => item.dataHora.slice(0, 10) === hoje,
     ).length;
-    const indicadoresOperacionais = contarIndicadoresOperacionaisAtendente(userId, operacao.periodo, cadastrosDashboard);
+    const indicadoresOperacionais = contarIndicadoresOperacionaisAtendente(userId, periodoOperacao, cadastrosDashboard);
+    const [operacao, fila, retornos, graficos] = await Promise.all([
+      calcularOperacaoSemana(userId, periodoOperacao),
+      resumoFilaCobranca(userId),
+      retornosPendentesDashboard(userId),
+      montarGraficosAtendente(userId, { dataBase, limiteDias }, cadastrosDashboard),
+    ]);
     return {
       perfil,
       ...comum,
-      fila: await resumoFilaCobranca(userId),
+      fila,
       atendimentosHoje,
       operacao,
       indicadoresOperacionais,
-      retornos: await retornosPendentesDashboard(userId),
-      indicadores: await indicadoresEscopo(userId, dataBase, limiteDias),
-      graficos: await montarGraficosAtendente(userId, { dataBase, limiteDias }, cadastrosDashboard),
+      retornos,
+      indicadores: indicadoresEscopo(userId, dataBase, limiteDias),
+      graficos,
     };
   }
 
@@ -478,8 +509,8 @@ export async function obterDashboard(
       total: condominiosEscopo.length,
       itens: condominiosEscopo.map((item) => ({ id: item.id, nome: item.nome, status: item.status })),
     },
-    indicadores: await indicadoresEscopo(userId, dataBase, limiteDias),
-    rankingCondominio: (await rankingCondominios(userId, dataBase, limiteDias)).slice(0, 10),
+    indicadores: indicadoresEscopo(userId, dataBase, limiteDias),
+    rankingCondominio: rankingCondominios(userId, dataBase, limiteDias).slice(0, 10),
     juridico: await resumoJuridico(userId),
     negociacoes: await resumoNegociacoesAdvogado(userId),
     retornos,

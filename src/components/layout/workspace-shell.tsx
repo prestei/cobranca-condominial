@@ -38,6 +38,7 @@ import { SkeletonAppShellBrand, SkeletonSidebarNav } from "@/components/ui/skele
 import { useToast } from "@/components/ui/toast";
 import { useAuth } from "@/context/auth-context";
 import { retornoPendente, usuarioSessaoApp } from "@/data/catalogo";
+import { useCadastrosAtendimentos, useCadastrosStatus } from "@/context/cadastros-context";
 import { useBrowserNotificationReminders } from "@/hooks/use-browser-notification-reminders";
 import { useNotificationAction } from "@/hooks/use-notification-action";
 import { useNotificationSound } from "@/hooks/use-notification-sound";
@@ -220,33 +221,39 @@ function WorkspaceShellInner({ children }: { children: ReactNode }) {
   const retornoNaUrl = searchParams?.get("retorno") ?? null;
   const menuSecoes =
     perfil === "atendente" ? secoesAtendente : perfil === "advogado" ? secoesAdvogado : secoes;
+  const { modulosCarregados } = useCadastrosStatus();
+  const atendimentos = useCadastrosAtendimentos();
   const [retornos, setRetornos] = useState(0);
   useEffect(() => {
     if (!layoutMontado || sessaoCarregando || !sessao?.userId || !pode("atendimentos", "ler")) {
       setRetornos(0);
       return;
     }
+    if (modulosCarregados.has("atendimentos")) {
+      setRetornos(atendimentos.filter(retornoPendente).length);
+      return;
+    }
     let cancelled = false;
     const timer = window.setTimeout(() => {
       void (async () => {
-      try {
-        const response = await fetch("/api/atendimentos?operacional=aguardando_retorno", {
-          credentials: "same-origin",
-        });
-        if (!response.ok || cancelled) return;
-        const body = (await response.json()) as { atendimentos?: Array<Parameters<typeof retornoPendente>[0]> };
-        const pendentes = (body.atendimentos ?? []).filter(retornoPendente);
-        if (!cancelled) setRetornos(pendentes.length);
-      } catch {
-        if (!cancelled) setRetornos(0);
-      }
+        try {
+          const response = await fetch("/api/atendimentos?operacional=aguardando_retorno", {
+            credentials: "same-origin",
+          });
+          if (!response.ok || cancelled) return;
+          const body = (await response.json()) as { atendimentos?: Array<Parameters<typeof retornoPendente>[0]> };
+          const pendentes = (body.atendimentos ?? []).filter(retornoPendente);
+          if (!cancelled) setRetornos(pendentes.length);
+        } catch {
+          if (!cancelled) setRetornos(0);
+        }
       })();
     }, 400);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [layoutMontado, pode, sessao?.userId, sessaoCarregando]);
+  }, [atendimentos, layoutMontado, modulosCarregados, pode, sessao?.userId, sessaoCarregando]);
   const usuario =
     sessaoCarregando || !sessao?.userId
       ? undefined

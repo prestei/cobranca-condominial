@@ -1,11 +1,17 @@
-import { Cadastros, escopoCondominios } from "@/data/catalogo";
+import { Cadastros, escopoCondominios, escopoUnidades } from "@/data/catalogo";
 import { listRoles, listUsers } from "@/lib/db/repositories/identity-repository";
 import { listCondominiums } from "@/lib/db/repositories/condominium-repository";
 import { listUnits } from "@/lib/db/repositories/unit-repository";
 import { listCollectionAssignments } from "@/lib/db/repositories/collection-repository";
 import { listDebts, listDebtsByCondominiumIds } from "@/lib/db/repositories/debt-repository";
 import { listServiceTickets } from "@/lib/db/repositories/service-ticket-repository";
-import { listNegotiationProposals, listAgreementInstallments, listAgreementPayments } from "@/lib/db/repositories/negotiation-repository";
+import {
+  listNegotiationProposals,
+  listNegotiationProposalsByCondominiumIds,
+  listAgreementInstallments,
+  listAgreementPayments,
+} from "@/lib/db/repositories/negotiation-repository";
+import { listServiceTicketsForUnitIds } from "@/lib/db/repositories/service-ticket-repository";
 import { listLegalReferrals, listLegalDocuments } from "@/lib/db/repositories/legal-repository";
 import { listInternalNotifications, listNotificationFailures } from "@/lib/db/repositories/notification-repository";
 import { listImports } from "@/lib/db/repositories/import-repository";
@@ -79,10 +85,24 @@ let cadastrosCompletosEmCarga: Promise<Cadastros> | null = null;
 let geracaoCacheCadastrosCompletos = 0;
 const TTL_CADASTROS_COMPLETOS_MS = 25_000;
 
+type FilaCadastrosCacheEntry = { at: number; geracao: number; userId: number; data: Cadastros };
+let cacheCadastrosFila: FilaCadastrosCacheEntry | null = null;
+const filaCadastrosEmCarga = new Map<number, Promise<Cadastros>>();
+const TTL_CADASTROS_FILA_MS = 12_000;
+
+type DashboardCadastrosCacheEntry = { at: number; geracao: number; userId: number; data: Cadastros };
+let cacheCadastrosDashboard: DashboardCadastrosCacheEntry | null = null;
+const dashboardCadastrosEmCarga = new Map<number, Promise<Cadastros>>();
+const TTL_CADASTROS_DASHBOARD_MS = 18_000;
+
 export function invalidateFullOperationalCadastrosCache(): void {
   geracaoCacheCadastrosCompletos += 1;
   cacheCadastrosCompletos = null;
   cadastrosCompletosEmCarga = null;
+  cacheCadastrosFila = null;
+  filaCadastrosEmCarga.clear();
+  cacheCadastrosDashboard = null;
+  dashboardCadastrosEmCarga.clear();
 }
 
 /** Carrega cadastros operacionais completos para relatórios, dashboard e fila. */
@@ -155,6 +175,149 @@ async function carregarCadastrosCompletosParaGeracao(geracao: number): Promise<C
   }
   cacheCadastrosCompletos = { at: Date.now(), geracao, data };
   return data;
+}
+
+export type CadastrosFilaPerfMark = Record<string, number>;
+
+async function montarCadastrosParaFila(
+  userId: number,
+  perf?: CadastrosFilaPerfMark,
+): Promise<Cadastros> {
+  const mark = (name: string, start: number) => {
+    if (perf) perf[name] = performance.now() - start;
+  };
+
+  let t = performance.now();
+  const base = await loadCadastrosForScope();
+  mark("filaCadastrosEscopoMs", t);
+
+  const parcial: Cadastros = { ...base, ...vazioEscopo };
+  const idsEscopo = escopoCondominios(parcial, userId).map((item) => item.id);
+  const idsCondominioSet = new Set(idsEscopo);
+  const unidadeIds = new Set(escopoUnidades(parcial, userId).map((item) => item.id));
+  for (const unidade of base.unidades) {
+    if (idsCondominioSet.has(unidade.condominioId)) unidadeIds.add(unidade.id);
+  }
+
+  t = performance.now();
+  const [debitos, atendimentos, propostasNegociacao] = await Promise.all([
+    listDebtsByCondominiumIds(idsEscopo),
+    listServiceTicketsForUnitIds([...unidadeIds]),
+    listNegotiationProposalsByCondominiumIds(idsEscopo),
+  ]);
+  mark("filaCadastrosDominioMs", t);
+
+  return { ...parcial, debitos, atendimentos, propostasNegociacao };
+}
+
+async function montarCadastrosParaDashboard(userId: number): Promise<Cadastros> {
+  const [base, responsaveis, vinculos] = await Promise.all([
+    loadCadastrosForScope(),
+    listResponsibleParties(),
+    listUnitLinks(),
+  ]);
+  const parcial: Cadastros = { ...base, ...vazioEscopo, responsaveis, vinculos };
+  const idsEscopo = escopoCondominios(parcial, userId).map((item) => item.id);
+  const idsCondominioSet = new Set(idsEscopo);
+  const unidadeIds = new Set(escopoUnidades(parcial, userId).map((item) => item.id));
+  for (const unidade of base.unidades) {
+    if (idsCondominioSet.has(unidade.condominioId)) unidadeIds.add(unidade.id);
+  }
+  const [
+    debitos,
+    atendimentos,
+    propostasNegociacao,
+    parcelasAcordo,
+    pagamentosAcordo,
+    encaminhamentosJuridicos,
+    documentosJuridicos,
+  ] = await Promise.all([
+    listDebtsByCondominiumIds(idsEscopo),
+    listServiceTicketsForUnitIds([...unidadeIds]),
+    listNegotiationProposalsByCondominiumIds(idsEscopo),
+    listAgreementInstallments(),
+    listAgreementPayments(),
+    listLegalReferrals(),
+    listLegalDocuments(),
+  ]);
+  const propostaIds = new Set(propostasNegociacao.map((item) => item.id));
+  const encaminhamentosEscopo = encaminhamentosJuridicos.filter((item) => idsCondominioSet.has(item.condominioId));
+  const encaminhamentoIds = new Set(encaminhamentosEscopo.map((item) => item.id));
+  return {
+    ...parcial,
+    debitos,
+    atendimentos,
+    propostasNegociacao,
+    parcelasAcordo: parcelasAcordo.filter((item) => propostaIds.has(item.propostaId)),
+    pagamentosAcordo: pagamentosAcordo.filter((item) => propostaIds.has(item.propostaId)),
+    encaminhamentosJuridicos: encaminhamentosEscopo,
+    documentosJuridicos: documentosJuridicos.filter((item) => encaminhamentoIds.has(item.encaminhamentoId)),
+  };
+}
+
+/** Subconjunto para `GET /api/dashboard` — escopo do usuário, sem auditoria nem caixa global de notificações. */
+export async function loadCadastrosParaDashboard(userId: number): Promise<Cadastros> {
+  const agora = Date.now();
+  const geracao = geracaoCacheCadastrosCompletos;
+  if (
+    cacheCadastrosDashboard &&
+    cacheCadastrosDashboard.userId === userId &&
+    cacheCadastrosDashboard.geracao === geracao &&
+    agora - cacheCadastrosDashboard.at < TTL_CADASTROS_DASHBOARD_MS
+  ) {
+    return cacheCadastrosDashboard.data;
+  }
+  const emAndamento = dashboardCadastrosEmCarga.get(userId);
+  if (emAndamento) return emAndamento;
+
+  const promessa = montarCadastrosParaDashboard(userId)
+    .then((data) => {
+      if (geracao === geracaoCacheCadastrosCompletos) {
+        cacheCadastrosDashboard = { at: Date.now(), geracao, userId, data };
+      }
+      return data;
+    })
+    .finally(() => {
+      if (dashboardCadastrosEmCarga.get(userId) === promessa) {
+        dashboardCadastrosEmCarga.delete(userId);
+      }
+    });
+  dashboardCadastrosEmCarga.set(userId, promessa);
+  return promessa;
+}
+
+/** Subconjunto para `/api/fila` — sem auditoria, importações nem catálogo global de débitos. */
+export async function loadCadastrosParaFila(
+  userId: number,
+  perf?: CadastrosFilaPerfMark,
+): Promise<Cadastros> {
+  const agora = Date.now();
+  const geracao = geracaoCacheCadastrosCompletos;
+  if (
+    cacheCadastrosFila &&
+    cacheCadastrosFila.userId === userId &&
+    cacheCadastrosFila.geracao === geracao &&
+    agora - cacheCadastrosFila.at < TTL_CADASTROS_FILA_MS
+  ) {
+    return cacheCadastrosFila.data;
+  }
+  const emAndamento = filaCadastrosEmCarga.get(userId);
+  if (emAndamento) return emAndamento;
+
+  const promessa = montarCadastrosParaFila(userId, perf)
+    .then((data) => {
+      if (geracao === geracaoCacheCadastrosCompletos) {
+        cacheCadastrosFila = { at: Date.now(), geracao, userId, data };
+      }
+      return data;
+    })
+    .finally(() => {
+      if (filaCadastrosEmCarga.get(userId) === promessa) {
+        filaCadastrosEmCarga.delete(userId);
+      }
+    });
+  filaCadastrosEmCarga.set(userId, promessa);
+  return promessa;
 }
 
 export async function loadFullOperationalCadastros(): Promise<Cadastros> {

@@ -36,6 +36,8 @@ export type FilaOrdenacaoCampo =
   | "ultimoAtendimento"
   | "proximoRetorno";
 
+export type FilaRecorteOperacao = "todos" | "com_proposta";
+
 export type FilaCobrancaFiltros = {
   condominioId?: number;
   situacao?: string;
@@ -44,9 +46,15 @@ export type FilaCobrancaFiltros = {
   semResponsavel?: boolean;
   busca?: string;
   retorno?: "atrasado" | "hoje" | "semana" | "sem" | "todos";
+  /** Recorte da fila lateral do atendente («Com proposta em análise»). */
+  recorte?: FilaRecorteOperacao;
   sort?: FilaOrdenacaoCampo;
   order?: "asc" | "desc";
 };
+
+export const FILA_PAGE_SIZE_PADRAO = 20;
+export const FILA_PAGE_SIZE_MAX_PAGINADA = 100;
+export const FILA_PAGE_SIZE_MAX_AGRUPADA = 3000;
 
 /** Fila lateral do atendente/advogado: quem teve contato mais recente (disparo ou palitagem) sobe. */
 export const FILA_OPERACAO_ORDENACAO_PADRAO = {

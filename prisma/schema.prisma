@@ -332,6 +332,8 @@ model atendimento {
   usuario             usuario              @relation("ServiceTicketUser", fields: [usuario_id], references: [id])
   retorno_concluido_por usuario?            @relation("ServiceTicketReturnBy", fields: [retorno_concluido_por_id], references: [id])
 
+  @@index([unidade_id], map: "service_ticket_unidade_id_idx")
+  @@index([data_hora(sort: Desc)], map: "service_ticket_data_hora_idx")
 }
 
 model regra_negociacao_advogado {
