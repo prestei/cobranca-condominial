@@ -330,10 +330,19 @@ function aplicarFiltros(
     lista = lista.filter((item) => item.atendenteId === filtros.atendenteId);
   }
   if (geral && filtros?.semResponsavel) {
-    lista = lista.filter((item) => !item.codigoRe);
+    lista = lista.filter((item) => !item.codigoRe && item.atendenteId == null);
   } else if (geral && filtros?.codigoRe?.trim()) {
     const alvo = filtros.codigoRe.trim().toUpperCase();
-    lista = lista.filter((item) => item.codigoRe?.toUpperCase() === alvo);
+    const atendentesComRe = new Set<number>();
+    for (const usuario of cadastros.usuarios) {
+      const re = codigoReDoUsuario(usuario);
+      if (re?.toUpperCase() === alvo) atendentesComRe.add(usuario.id);
+    }
+    lista = lista.filter(
+      (item) =>
+        item.codigoRe?.toUpperCase() === alvo ||
+        (item.atendenteId != null && atendentesComRe.has(item.atendenteId)),
+    );
   }
   if (filtros?.retorno && filtros.retorno !== "todos") {
     if (filtros.retorno === "sem") lista = lista.filter((item) => !item.proximoRetorno);

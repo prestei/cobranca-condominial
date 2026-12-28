@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   BotaoExpandirDebitosFila,
   CelulaInadimplenciaExpansivel,
@@ -819,6 +819,7 @@ export function FilaPorGruposLista({
 }: ListaProps) {
   const pagina = usePaginaUmGrupo(grupos);
   const visiveis = pagina.visiveis;
+  const listaRef = useRef<HTMLDivElement>(null);
   useDebitosIncrementais(
     modo === "condominio" ? grupos.map((item) => item.id) : [],
     modo === "condominio" ? visiveis[0]?.id : undefined,
@@ -829,6 +830,15 @@ export function FilaPorGruposLista({
   useEffect(() => {
     setAbertos(abrirSomente(grupoVisivelId));
   }, [grupoVisivelId]);
+
+  function carregarProximoGrupo() {
+    pagina.setPage(pagina.page + 1);
+    const reduzirMovimento = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    listaRef.current?.scrollIntoView({
+      behavior: reduzirMovimento ? "auto" : "smooth",
+      block: "start",
+    });
+  }
 
   if (grupos.length === 0) {
     return (
@@ -849,6 +859,7 @@ export function FilaPorGruposLista({
 
   return (
     <div
+      ref={listaRef}
       className="flex min-w-0 w-full max-w-full flex-col gap-lg"
       aria-label={modo === "condominio" ? "Fila por condomínio" : "Fila por negociador"}
     >
@@ -872,23 +883,19 @@ export function FilaPorGruposLista({
           podeProposta={podeProposta}
         />
       ))}
-      {pagina.total > 0 ? (
-        <Pagination
-          page={pagina.page}
-          total={pagina.total}
-          pageCount={pagina.pageCount}
-          onPageChange={pagina.setPage}
-          itemLabel={
-            modo === "condominio"
-              ? pagina.total === 1
-                ? "condomínio"
-                : "condomínios"
-              : pagina.total === 1
-                ? "negociador"
-                : "negociadores"
-          }
-          summaryMode="total"
-        />
+      {pagina.page < pagina.pageCount ? (
+        <div className="flex w-full justify-center">
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full min-[768px]:w-auto"
+            onClick={carregarProximoGrupo}
+          >
+            {modo === "condominio"
+              ? "Carregar próximo condomínio"
+              : "Carregar próximo negociador"}
+          </Button>
+        </div>
       ) : null}
     </div>
   );

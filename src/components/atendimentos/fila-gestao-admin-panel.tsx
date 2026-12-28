@@ -265,8 +265,7 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
     if (visaoGeral && appliedFiltroRe === "sem") {
       params.set("semResponsavel", "1");
     } else if (visaoGeral && appliedFiltroRe !== "todos") {
-      const atendente = atendentesRef.current.find((item) => item.codigoRe === appliedFiltroRe);
-      if (atendente) params.set("atendente", String(atendente.id));
+      params.set("codigoRe", appliedFiltroRe);
     }
     if (sortKey) {
       params.set("sort", sortKey);
@@ -596,8 +595,7 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
     if (visaoGeral && appliedFiltroRe === "sem") {
       params.set("semResponsavel", "1");
     } else if (visaoGeral && appliedFiltroRe !== "todos") {
-      const atendente = atendentes.find((item) => item.codigoRe === appliedFiltroRe);
-      if (atendente) params.set("atendente", String(atendente.id));
+      params.set("codigoRe", appliedFiltroRe);
     }
     if (sortKey) {
       params.set("sort", sortKey);

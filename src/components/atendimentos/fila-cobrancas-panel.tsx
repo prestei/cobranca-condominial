@@ -99,12 +99,6 @@ function FilaCobrancasOperacaoPanel({
 
   useAtendimentoFilaCondominio(condominioFilaId);
 
-  useEffect(() => {
-    if (condominioFilaId != null) return;
-    if (condominiosFila.length === 0) return;
-    setCondominioFilaId(condominiosFila[0].id);
-  }, [condominioFilaId, condominiosFila]);
-
   const [sortKey, setSortKey] = useState<FilaOrdenacaoCampo | null>(FILA_OPERACAO_ORDENACAO_PADRAO.sort);
   const [sortDirection, setSortDirection] = useState<Exclude<TableSortDirection, "none">>(
     FILA_OPERACAO_ORDENACAO_PADRAO.order,
@@ -225,7 +219,7 @@ function FilaCobrancasOperacaoPanel({
   }, [appliedRecorteFila, condominioFilaId, filaFetchCoalesced, page, sortDirection, sortKey]);
 
   useEffect(() => {
-    if (!user?.userId || !condominioFilaId) return;
+    if (!user?.userId) return;
     void recarregar();
   }, [condominioFilaId, recarregar, user?.userId]);
 
@@ -244,19 +238,18 @@ function FilaCobrancasOperacaoPanel({
     setPage(1);
   }, [appliedRecorteFila, condominioFilaId, sortDirection, sortKey]);
 
-  function alterarCondominioFila(condominioId: number) {
+  function alterarCondominioFila(condominioId: number | null) {
     setCondominioFilaId(condominioId);
     setPage(1);
   }
 
   useEffect(() => {
-    if (condominioFilaId == null) return;
     setItens([]);
     setTotal(0);
   }, [condominioFilaId]);
 
   useEffect(() => {
-    if (!user?.userId || !condominioFilaId) return;
+    if (!user?.userId) return;
     const id = window.setInterval(() => {
       void recarregar({ silencioso: true });
     }, 45_000);

@@ -46,7 +46,7 @@ type Props = {
   onRecorteFilaChange?: (recorte: RecorteFilaAtendente) => void;
   condominiosFila?: Condominio[];
   condominioFilaId?: number | null;
-  onCondominioFilaChange?: (condominioId: number) => void;
+  onCondominioFilaChange?: (condominioId: number | null) => void;
   onLimparFiltros?: () => void;
   onNovaProposta?: (item: FilaCobrancaItem, debitoIds?: number[]) => void;
   onEncaminharJuridico?: (item: FilaCobrancaItem) => void;
@@ -204,8 +204,7 @@ export function AtendimentoOperacaoView({
   const filtroAtivo = recorteFila !== "todos";
   const totalFila = paginacao?.total ?? itens.length;
   const exibirSeletorCondominio = condominiosFila.length > 1 && onCondominioFilaChange;
-  const filaVazia =
-    !carregando && itens.length === 0 && totalFila === 0 && !filtroAtivo && condominioFilaId != null;
+  const filaVazia = !carregando && itens.length === 0 && totalFila === 0 && !filtroAtivo;
   const filtroSemResultados = !carregando && totalFila === 0 && filtroAtivo;
 
   const emptyFiltro = (
@@ -225,7 +224,7 @@ export function AtendimentoOperacaoView({
 
   return (
     <div className="flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden bg-surface-card">
-      {carregando && itens.length === 0 && condominioFilaId == null ? (
+      {carregando && itens.length === 0 ? (
         <SkeletonAtendimentosOperacao
           className="min-h-0 flex-1"
           label={copy.carregandoFila}
@@ -264,12 +263,18 @@ export function AtendimentoOperacaoView({
                 <Select
                   aria-label="Condomínio da fila"
                   className="h-9 w-full min-w-0 text-body-sm"
-                  value={condominioFilaId != null ? String(condominioFilaId) : ""}
+                  value={condominioFilaId != null ? String(condominioFilaId) : "todos"}
                   onChange={(event) => {
-                    const id = Number(event.target.value);
+                    const raw = event.target.value;
+                    if (raw === "todos" || raw === "") {
+                      onCondominioFilaChange(null);
+                      return;
+                    }
+                    const id = Number(raw);
                     if (Number.isFinite(id) && id > 0) onCondominioFilaChange(id);
                   }}
                 >
+                  <option value="todos">Todos os condomínios</option>
                   {condominiosFila.map((condominio) => (
                     <option key={condominio.id} value={condominio.id}>
                       {condominio.nome}
