@@ -46,12 +46,24 @@ describe("manterBlocoAssinaturaNaMesmaPaginaXml", () => {
     assert.match(trechoTestemunhas, /<w:keepLines w:val="1"\/>/);
   });
 
+  test("mantém a última cláusula na mesma página das assinaturas", () => {
+    const xml = documento(CLAUSULA_8, VAZIO, ENCERRAMENTO, DATA, PARTES, NOME, VAZIO, TESTEMUNHAS);
+    const novo = manterBlocoAssinaturaNaMesmaPaginaXml(xml);
+    const trechoClausula = novo.slice(novo.indexOf("CLÁUSULA 8ª"), novo.indexOf("justas e contratadas"));
+    assert.match(trechoClausula, /<w:keepNext w:val="1"\/>/);
+    assert.match(trechoClausula, /<w:keepLines w:val="1"\/>/);
+    const vazioEntre = trechoClausula.slice(trechoClausula.indexOf("</w:p>") + 6);
+    assert.match(vazioEntre, /<w:keepNext w:val="1"\/>/);
+  });
+
   test("remove quebra de página já presente no início do bloco", () => {
     const encerramentoComQuebra =
       '<w:p><w:pPr></w:pPr><w:r><w:br w:type="page"/></w:r><w:r><w:t>E por assim estarem justas e contratadas, firmando-o na presença das testemunhas abaixo.</w:t></w:r></w:p>';
     const xml = documento(CLAUSULA_8, encerramentoComQuebra, DATA, PARTES, TESTEMUNHAS);
     const novo = manterBlocoAssinaturaNaMesmaPaginaXml(xml);
     assert.equal((novo.match(/w:type="page"/g) || []).length, 0);
+    const trechoClausula = novo.slice(novo.indexOf("CLÁUSULA 8ª"), novo.indexOf("justas e contratadas"));
+    assert.match(trechoClausula, /<w:keepNext w:val="1"\/>/);
   });
 
   test("é idempotente", () => {

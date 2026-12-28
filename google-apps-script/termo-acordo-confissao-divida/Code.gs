@@ -1808,7 +1808,7 @@ var COR_RODAPE_TOTAL_ANEXO_ = "#ffffff";
 var COR_BORDA_LINHA_ANEXO_ = "#e4e6e8";
 var FONTE_TABELA_ANEXO_ = "Arial";
 var TAMANHO_FONTE_TABELA_ANEXO_DOCX_PT_ = 4;
-var TAMANHO_FONTE_TABELA_ANEXO_PDF_PT_ = 3;
+var TAMANHO_FONTE_TABELA_ANEXO_PDF_PT_ = 4;
 /** Definido em {@link definirContextoTamanhoFonteTabelaAnexo_} antes de montar o anexo. */
 var tamanhoFonteTabelaAnexoContextoPt_ = TAMANHO_FONTE_TABELA_ANEXO_DOCX_PT_;
 

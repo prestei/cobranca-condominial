@@ -523,6 +523,7 @@ export function sanitizarXmlWordParaPdf(xml: string): string {
   t = normalizarTermosNeutrosMinutaNoXml(t);
   t = normalizarTermosNeutrosMinutaParagrafosParaPdfNoXml(t);
   t = normalizarBlocoAssinaturaDuasColunasParaPdfXml(t);
+  t = manterBlocoAssinaturaNaMesmaPaginaXml(t);
   return t;
 }
 
@@ -691,7 +692,7 @@ export async function preencherMarcadoresNoDocx(
 const FONTE_TABELA_ANEXO = "Arial";
 /** DOCX baixado pelo usuário; PDF usa {@link TAMANHO_FONTE_TABELA_ANEXO_PDF_PT}. */
 export const TAMANHO_FONTE_TABELA_ANEXO_DOCX_PT = 4;
-export const TAMANHO_FONTE_TABELA_ANEXO_PDF_PT = 3;
+export const TAMANHO_FONTE_TABELA_ANEXO_PDF_PT = 4;
 const COR_FAIXA_TITULO_UNIDADE = "E4E8EB";
 const COR_LINHA_ZEBRA = "EDF1F4";
 const COR_FUNDO_CLARO = "FFFFFF";

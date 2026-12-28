@@ -25,6 +25,21 @@ function paragrafoEhEncerramentoMinuta(texto: string): boolean {
   return /justas e contratadas/i.test(texto) || /testemunhas abaixo/i.test(texto);
 }
 
+function paragrafoEhTituloClausula(texto: string): boolean {
+  return /CL[ÁA]USULA\s*\d+/i.test(texto);
+}
+
+function paragrafoTemAssinaturaTestemunha(texto: string): boolean {
+  return /TESTEMUNHA\s*0?1/i.test(texto);
+}
+
+function indiceUltimaClausula(textos: string[], limite: number): number {
+  for (let i = Math.min(limite, textos.length) - 1; i >= 0; i--) {
+    if (paragrafoEhTituloClausula(textos[i] ?? "")) return i;
+  }
+  return -1;
+}
+
 function paragrafoEhDataMinuta(texto: string): boolean {
   if (/\[DATA_ATUAL\]/i.test(texto)) return true;
   if (/\d{1,2}\s+de\s+[A-Za-zÀ-ú]+(?:\s+de)?\s+\d{4}/.test(texto)) return true;
@@ -80,7 +95,7 @@ function indiceBlocoAssinatura(
 }
 
 /**
- * Mantém as 4 assinaturas (partes + testemunhas) juntas: keepNext/keepLines.
+ * Mantém as 4 assinaturas juntas e, com elas, pelo menos a última cláusula.
  * Não força quebra de página — só vai para a próxima se o bloco inteiro não couber.
  */
 export function manterBlocoAssinaturaNaMesmaPaginaXml(xml: string): string {
@@ -90,13 +105,29 @@ export function manterBlocoAssinaturaNaMesmaPaginaXml(xml: string): string {
 
   const textos = paras.map(textoVisivelParagrafoAssinatura);
   const bloco = indiceBlocoAssinatura(textos);
-  if (!bloco) return xml;
+  const temAssinatura = Boolean(bloco) || textos.some(paragrafoTemAssinaturaTestemunha);
+  if (!temAssinatura) return xml;
+
+  let fim = bloco?.fim ?? textos.length - 1;
+  while (fim > 0 && paragrafoEhVazioAssinatura(textos[fim] ?? "")) fim -= 1;
+
+  let inicio = bloco?.inicio ?? fim;
+  if (!bloco) {
+    while (inicio > 0 && paragrafoEhVazioAssinatura(textos[inicio - 1] ?? "")) inicio -= 1;
+    if (inicio > 0 && paragrafoEhDataMinuta(textos[inicio - 1] ?? "")) inicio -= 1;
+    while (inicio > 0 && paragrafoEhVazioAssinatura(textos[inicio - 1] ?? "")) inicio -= 1;
+    if (inicio > 0 && paragrafoEhEncerramentoMinuta(textos[inicio - 1] ?? "")) inicio -= 1;
+    while (inicio > 0 && paragrafoEhVazioAssinatura(textos[inicio - 1] ?? "")) inicio -= 1;
+  }
+  const idxClausula = indiceUltimaClausula(textos, inicio);
+  if (idxClausula >= 0) inicio = idxClausula;
+  if (inicio > fim) return xml;
 
   const novos = paras.map((paragrafo, i) => {
-    if (i < bloco.inicio || i > bloco.fim) return paragrafo;
-    let atual = i === bloco.inicio ? removerQuebraDePaginaDoParagrafo(paragrafo) : paragrafo;
+    if (i < inicio || i > fim) return paragrafo;
+    let atual = removerQuebraDePaginaDoParagrafo(paragrafo);
     atual = definirFlagParagrafo(atual, "keepLines", true);
-    atual = definirFlagParagrafo(atual, "keepNext", i < bloco.fim);
+    atual = definirFlagParagrafo(atual, "keepNext", i < fim);
     atual = definirFlagParagrafo(atual, "pageBreakBefore", false);
     return atual;
   });
@@ -194,7 +225,7 @@ function celulaMeioAssinaturaPdf(): string {
 }
 
 function linhaAssinaturaPdf(esquerda: string, direita: string, rPr: string, before = 0, after = 0): string {
-  return `<w:tr>${celulaTextoAssinaturaPdf(esquerda, rPr, { before, after })}${celulaMeioAssinaturaPdf()}${celulaTextoAssinaturaPdf(direita, rPr, { before, after })}</w:tr>`;
+  return `<w:tr><w:trPr><w:cantSplit/></w:trPr>${celulaTextoAssinaturaPdf(esquerda, rPr, { before, after })}${celulaMeioAssinaturaPdf()}${celulaTextoAssinaturaPdf(direita, rPr, { before, after })}</w:tr>`;
 }
 
 function rotuloDevedorDoTexto(_texto: string): string {
