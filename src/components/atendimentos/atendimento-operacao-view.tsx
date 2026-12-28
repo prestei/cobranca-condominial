@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Icon } from "@/components/ui/icon";
 import { SkeletonAtendimentosOperacao } from "@/components/ui/skeleton";
-import { nomeCondominio } from "@/data/catalogo";
+import { type Condominio, nomeCondominio } from "@/data/catalogo";
+import { Select } from "@/components/ui/input";
 import {
   useCadastrosPropostasNegociacao,
   useCadastrosReferencias,
@@ -43,6 +44,9 @@ type Props = {
   headerActions?: ReactNode;
   recorteFila?: RecorteFilaAtendente;
   onRecorteFilaChange?: (recorte: RecorteFilaAtendente) => void;
+  condominiosFila?: Condominio[];
+  condominioFilaId?: number | null;
+  onCondominioFilaChange?: (condominioId: number) => void;
   onLimparFiltros?: () => void;
   onNovaProposta?: (item: FilaCobrancaItem, debitoIds?: number[]) => void;
   onEncaminharJuridico?: (item: FilaCobrancaItem) => void;
@@ -119,6 +123,9 @@ export function AtendimentoOperacaoView({
   headerActions,
   recorteFila = "todos",
   onRecorteFilaChange,
+  condominiosFila = [],
+  condominioFilaId = null,
+  onCondominioFilaChange,
   onLimparFiltros,
   onNovaProposta,
   onEncaminharJuridico,
@@ -196,7 +203,9 @@ export function AtendimentoOperacaoView({
 
   const filtroAtivo = recorteFila !== "todos";
   const totalFila = paginacao?.total ?? itens.length;
-  const filaVazia = !carregando && itens.length === 0 && totalFila === 0 && !filtroAtivo;
+  const exibirSeletorCondominio = condominiosFila.length > 1 && onCondominioFilaChange;
+  const filaVazia =
+    !carregando && itens.length === 0 && totalFila === 0 && !filtroAtivo && condominioFilaId != null;
   const filtroSemResultados = !carregando && totalFila === 0 && filtroAtivo;
 
   const emptyFiltro = (
@@ -216,7 +225,7 @@ export function AtendimentoOperacaoView({
 
   return (
     <div className="flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden bg-surface-card">
-      {carregando && itens.length === 0 ? (
+      {carregando && itens.length === 0 && condominioFilaId == null ? (
         <SkeletonAtendimentosOperacao
           className="min-h-0 flex-1"
           label={copy.carregandoFila}
@@ -250,6 +259,27 @@ export function AtendimentoOperacaoView({
             >
               {copy.faixaContexto ? (
                 <p className="px-1 text-body-sm leading-snug text-on-secondary-fixed-variant">{copy.faixaContexto}</p>
+              ) : null}
+              {exibirSeletorCondominio ? (
+                <Select
+                  aria-label="Condomínio da fila"
+                  className="h-9 w-full min-w-0 text-body-sm"
+                  value={condominioFilaId != null ? String(condominioFilaId) : ""}
+                  onChange={(event) => {
+                    const id = Number(event.target.value);
+                    if (Number.isFinite(id) && id > 0) onCondominioFilaChange(id);
+                  }}
+                >
+                  {condominiosFila.map((condominio) => (
+                    <option key={condominio.id} value={condominio.id}>
+                      {condominio.nome}
+                    </option>
+                  ))}
+                </Select>
+              ) : condominiosFila.length === 1 ? (
+                <p className="truncate px-1 text-body-sm font-medium text-on-surface-variant">
+                  {condominiosFila[0]?.nome}
+                </p>
               ) : null}
               <div className="flex items-center gap-2">
                 <div className="grid min-w-0 flex-1 grid-cols-2 gap-1 overflow-hidden">

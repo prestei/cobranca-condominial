@@ -146,3 +146,22 @@ export async function fetchDebitosPorCondominio(
   if (!body) return null;
   return { debitos: (body.debitos as Cadastros["debitos"]) ?? [] };
 }
+
+/** Palitagens e propostas de um condomínio — painel de atendimento do atendente. */
+export async function fetchDadosAtendimentoPorCondominio(
+  condominioId: number,
+): Promise<Partial<Cadastros> | null> {
+  if (!Number.isFinite(condominioId) || condominioId <= 0) {
+    return { atendimentos: [], propostasNegociacao: [] };
+  }
+  const query = `condominioId=${condominioId}`;
+  const [atendimentosRes, propostasRes] = await Promise.all([
+    fetchJson(`/api/atendimentos?${query}`),
+    fetchJson(`/api/propostas?${query}`),
+  ]);
+  if (!atendimentosRes && !propostasRes) return null;
+  return {
+    atendimentos: (atendimentosRes?.atendimentos as Cadastros["atendimentos"]) ?? [],
+    propostasNegociacao: (propostasRes?.propostas as Cadastros["propostasNegociacao"]) ?? [],
+  };
+}

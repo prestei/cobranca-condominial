@@ -12,7 +12,7 @@ export function modulosParaPathname(pathname: string): ModuloDadosOperacionais[]
     return ["negociacoes"];
   }
   if (pathname.startsWith("/atendimentos") || pathname.startsWith("/minha-agenda")) {
-    return ["atendimentos", "negociacoes", "juridico"];
+    return [];
   }
   if (pathname.startsWith("/negociacoes")) {
     return ["negociacoes"];

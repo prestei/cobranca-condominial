@@ -1,3 +1,5 @@
+import { colapsarSimboloRealRepetidoNoTexto } from "@/lib/minutas/variaveis";
+
 /** Rótulo de assinatura do devedor no termo (linguagem neutra). */
 export const ROTULO_ASSINATURA_DEVEDOR_NEUTRO = "CONDÔMINO(A) DEVEDOR(A)";
 
@@ -40,6 +42,44 @@ export function normalizarTermosNeutrosMinutaNoTexto(texto: string): string {
   return t;
 }
 
+function textoVisivelParagrafoWord(paragrafoXml: string): string {
+  const interior = paragrafoXml.replace(/^<w:p\b[^>]*>/, "").replace(/<\/w:p>$/, "");
+  return [...interior.matchAll(/<w:t[^>]*>([^<]*)<\/w:t>/g)].map((m) => m[1]).join("");
+}
+
+function interiorParagrafoRunsSomenteTexto(interior: string): boolean {
+  const runs = [...interior.matchAll(/<w:r\b([^>]*)>([\s\S]*?)<\/w:r>/g)];
+  if (!runs.length) return false;
+  return runs.every((r) => {
+    const stripped = r[2].replace(/<w:rPr\b[\s\S]*?<\/w:rPr>/g, "").trim();
+    return /^<w:t\b[\s\S]*<\/w:t>$/i.test(stripped);
+  });
+}
+
+function substituirTextoParagrafoWordRunsTexto(paragrafoXml: string, textoNovo: string): string {
+  const abre = paragrafoXml.match(/^<w:p\b[^>]*>/)?.[0] ?? "<w:p>";
+  const interior = paragrafoXml.slice(abre.length, paragrafoXml.length - "</w:p>".length);
+  if (!interiorParagrafoRunsSomenteTexto(interior)) return paragrafoXml;
+
+  const runs = [...interior.matchAll(/<w:r\b([^>]*)>([\s\S]*?)<\/w:r>/g)];
+  const primeiro = runs[0]!;
+  const ultimo = runs[runs.length - 1]!;
+  const rPr = primeiro[2].match(/<w:rPr\b[\s\S]*?<\/w:rPr>/)?.[0] ?? "";
+  const attrs = primeiro[1] ?? "";
+  const esc = textoNovo
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+  const sp = /^\s|\s$/.test(textoNovo) ? ' xml:space="preserve"' : "";
+  const novoRun = `<w:r${attrs}>${rPr}<w:t${sp}>${esc}</w:t></w:r>`;
+  const novoInterior = `${interior.slice(0, primeiro.index)}${novoRun}${interior.slice(ultimo.index! + ultimo[0].length)}`;
+  return `${abre}${novoInterior}</w:p>`;
+}
+
+function normalizarTextoParagrafoMinuta(texto: string): string {
+  return colapsarSimboloRealRepetidoNoTexto(normalizarTermosNeutrosMinutaNoTexto(texto));
+}
+
 export function normalizarTermosNeutrosMinutaNoXml(xml: string): string {
   let t = xml;
   for (const [de, para] of PARES_LITERAL_XML_NEUTRO) {
@@ -48,5 +88,18 @@ export function normalizarTermosNeutrosMinutaNoXml(xml: string): string {
   return t.replace(/(<w:t[^>]*>)([^<]*)(<\/w:t>)/g, (bloco, abre: string, texto: string, fecha: string) => {
     const novo = normalizarTermosNeutrosMinutaNoTexto(texto);
     return novo === texto ? bloco : `${abre}${novo}${fecha}`;
+  });
+}
+
+/**
+ * Mesma neutralização e correção de «R$R$» em nível de parágrafo (runs do Google Docs).
+ * Usar só na cópia enviada à conversão em PDF — o DOCX baixado não passa por aqui.
+ */
+export function normalizarTermosNeutrosMinutaParagrafosParaPdfNoXml(xml: string): string {
+  return xml.replace(/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g, (paragrafo) => {
+    const visivel = textoVisivelParagrafoWord(paragrafo);
+    const novo = normalizarTextoParagrafoMinuta(visivel);
+    if (novo === visivel) return paragrafo;
+    return substituirTextoParagrafoWordRunsTexto(paragrafo, novo);
   });
 }

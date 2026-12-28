@@ -86,9 +86,14 @@ let geracaoCacheCadastrosCompletos = 0;
 const TTL_CADASTROS_COMPLETOS_MS = 25_000;
 
 type FilaCadastrosCacheEntry = { at: number; geracao: number; userId: number; data: Cadastros };
-let cacheCadastrosFila: FilaCadastrosCacheEntry | null = null;
-const filaCadastrosEmCarga = new Map<number, Promise<Cadastros>>();
+const cacheCadastrosFila = new Map<string, FilaCadastrosCacheEntry>();
+const filaCadastrosEmCarga = new Map<string, Promise<Cadastros>>();
 const TTL_CADASTROS_FILA_MS = 12_000;
+
+function chaveCacheCadastrosFila(userId: number, condominioId?: number): string {
+  if (Number.isFinite(condominioId) && condominioId! > 0) return `${userId}:c${condominioId}`;
+  return `${userId}:all`;
+}
 
 type DashboardCadastrosCacheEntry = { at: number; geracao: number; userId: number; data: Cadastros };
 let cacheCadastrosDashboard: DashboardCadastrosCacheEntry | null = null;
@@ -99,7 +104,7 @@ export function invalidateFullOperationalCadastrosCache(): void {
   geracaoCacheCadastrosCompletos += 1;
   cacheCadastrosCompletos = null;
   cadastrosCompletosEmCarga = null;
-  cacheCadastrosFila = null;
+  cacheCadastrosFila.clear();
   filaCadastrosEmCarga.clear();
   cacheCadastrosDashboard = null;
   dashboardCadastrosEmCarga.clear();
@@ -182,6 +187,7 @@ export type CadastrosFilaPerfMark = Record<string, number>;
 async function montarCadastrosParaFila(
   userId: number,
   perf?: CadastrosFilaPerfMark,
+  opcoes?: { condominioId?: number },
 ): Promise<Cadastros> {
   const mark = (name: string, start: number) => {
     if (perf) perf[name] = performance.now() - start;
@@ -192,9 +198,17 @@ async function montarCadastrosParaFila(
   mark("filaCadastrosEscopoMs", t);
 
   const parcial: Cadastros = { ...base, ...vazioEscopo };
-  const idsEscopo = escopoCondominios(parcial, userId).map((item) => item.id);
+  let idsEscopo = escopoCondominios(parcial, userId).map((item) => item.id);
+  const condominioRecorte = opcoes?.condominioId;
+  if (Number.isFinite(condominioRecorte) && condominioRecorte! > 0) {
+    idsEscopo = idsEscopo.filter((id) => id === condominioRecorte);
+  }
   const idsCondominioSet = new Set(idsEscopo);
-  const unidadeIds = new Set(escopoUnidades(parcial, userId).map((item) => item.id));
+  const unidadeIds = new Set(
+    escopoUnidades(parcial, userId)
+      .filter((item) => idsCondominioSet.has(item.condominioId))
+      .map((item) => item.id),
+  );
   for (const unidade of base.unidades) {
     if (idsCondominioSet.has(unidade.condominioId)) unidadeIds.add(unidade.id);
   }
@@ -290,33 +304,36 @@ export async function loadCadastrosParaDashboard(userId: number): Promise<Cadast
 export async function loadCadastrosParaFila(
   userId: number,
   perf?: CadastrosFilaPerfMark,
+  opcoes?: { condominioId?: number },
 ): Promise<Cadastros> {
   const agora = Date.now();
   const geracao = geracaoCacheCadastrosCompletos;
+  const chave = chaveCacheCadastrosFila(userId, opcoes?.condominioId);
+  const cacheHit = cacheCadastrosFila.get(chave);
   if (
-    cacheCadastrosFila &&
-    cacheCadastrosFila.userId === userId &&
-    cacheCadastrosFila.geracao === geracao &&
-    agora - cacheCadastrosFila.at < TTL_CADASTROS_FILA_MS
+    cacheHit &&
+    cacheHit.userId === userId &&
+    cacheHit.geracao === geracao &&
+    agora - cacheHit.at < TTL_CADASTROS_FILA_MS
   ) {
-    return cacheCadastrosFila.data;
+    return cacheHit.data;
   }
-  const emAndamento = filaCadastrosEmCarga.get(userId);
+  const emAndamento = filaCadastrosEmCarga.get(chave);
   if (emAndamento) return emAndamento;
 
-  const promessa = montarCadastrosParaFila(userId, perf)
+  const promessa = montarCadastrosParaFila(userId, perf, opcoes)
     .then((data) => {
       if (geracao === geracaoCacheCadastrosCompletos) {
-        cacheCadastrosFila = { at: Date.now(), geracao, userId, data };
+        cacheCadastrosFila.set(chave, { at: Date.now(), geracao, userId, data });
       }
       return data;
     })
     .finally(() => {
-      if (filaCadastrosEmCarga.get(userId) === promessa) {
-        filaCadastrosEmCarga.delete(userId);
+      if (filaCadastrosEmCarga.get(chave) === promessa) {
+        filaCadastrosEmCarga.delete(chave);
       }
     });
-  filaCadastrosEmCarga.set(userId, promessa);
+  filaCadastrosEmCarga.set(chave, promessa);
   return promessa;
 }
 

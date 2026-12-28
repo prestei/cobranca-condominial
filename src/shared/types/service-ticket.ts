@@ -18,6 +18,7 @@ export type AtendimentoInput = {
 /** Filtros da listagem de atendimentos. */
 export type AtendimentoFiltros = {
   unidadeId?: number;
+  condominioId?: number;
   status?: string;
   canal?: string;
   busca?: string;

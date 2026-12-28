@@ -208,6 +208,15 @@ export async function listarAtendimentos(userId: number, filtros?: AtendimentoFi
   }
 
   let lista = await listarAtendimentosNoEscopo(userId);
+  if (filtros?.condominioId) {
+    const cadastros = await getCadastrosEscopo();
+    const unidadeIds = new Set(
+      escopoUnidades(cadastros, userId)
+        .filter((item) => item.condominioId === filtros.condominioId)
+        .map((item) => item.id),
+    );
+    lista = lista.filter((item) => unidadeIds.has(Number(item.unidadeId)));
+  }
   if (filtros?.unidadeId) {
     lista = lista.filter((item) => Number(item.unidadeId) === filtros.unidadeId);
   }

@@ -20,6 +20,22 @@ export function colapsarCifroesDuplicados(texto: string): string {
   return texto.replace(/\$+/g, "$");
 }
 
+/**
+ * Corrige «R$R$675,60» e «R$$675,60» quando o modelo e o marcador trazem cifrão em runs diferentes.
+ * Espelha normalizarMoedaExibidaNoDocumento_ no Apps Script.
+ */
+export function colapsarSimboloRealRepetidoNoTexto(texto: string): string {
+  let t = texto;
+  for (let i = 0; i < 4; i++) {
+    const prox = t
+      .replace(/R\$\$+[\s\u00a0]*/g, "R$")
+      .replace(/R\$[\s\u00a0]*R\$/gi, "R$");
+    if (prox === t) break;
+    t = prox;
+  }
+  return colapsarCifroesDuplicados(t);
+}
+
 // --- formatar-documento.ts ---
 /** Moeda nas cláusulas: um único R$ + número (ex.: R$1.151,56). Nunca copia o símbolo do locale. */
 export function formatarMoedaMinuta(valor: string): string {

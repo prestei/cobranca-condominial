@@ -11,13 +11,18 @@ import {
   type MinutaDownloadFormato,
 } from "@/lib/minutas/modelo";
 import { lancarErroPdfMinutaUsuario } from "@/lib/minutas/erro-pdf";
-import { colapsarCifroesDuplicados, formatarMoedaMinuta } from "@/lib/minutas/variaveis";
+import {
+  colapsarCifroesDuplicados,
+  colapsarSimboloRealRepetidoNoTexto,
+  formatarMoedaMinuta,
+} from "@/lib/minutas/variaveis";
 import {
   manterBlocoAssinaturaNaMesmaPaginaXml,
   normalizarBlocoAssinaturaDuasColunasParaPdfXml,
 } from "@/lib/minutas/bloco-assinatura-pagina";
 import {
   normalizarTermosNeutrosMinutaNoXml,
+  normalizarTermosNeutrosMinutaParagrafosParaPdfNoXml,
   RE_TITULO_CLAUSULA_1,
 } from "@/lib/minutas/termos-neutros-minuta";
 
@@ -56,11 +61,56 @@ export function preprocessRemoverSimboloRealAntesMarcadoresMoeda(xml: string): s
 export function colapsarCifroesDuplicadosNoXml(xml: string): string {
   const comUmCifrao = xml.replace(/\$+/g, "$");
   let anteriorTerminouComCifrao = false;
-  return comUmCifrao.replace(/(<w:t[^>]*>)([^<]*)(<\/w:t>)/g, (_, abre, texto: string, fecha) => {
-    let t = texto.replace(/\$+/g, "$");
-    if (anteriorTerminouComCifrao && t.startsWith("$")) t = t.slice(1);
-    anteriorTerminouComCifrao = t.replace(/\s+$/g, "").endsWith("$");
-    return abre + t + fecha;
+  let t = comUmCifrao.replace(/(<w:t[^>]*>)([^<]*)(<\/w:t>)/g, (_, abre, texto: string, fecha) => {
+    let trecho = texto.replace(/\$+/g, "$");
+    if (anteriorTerminouComCifrao && trecho.startsWith("$")) trecho = trecho.slice(1);
+    anteriorTerminouComCifrao = trecho.replace(/\s+$/g, "").endsWith("$");
+    return abre + trecho + fecha;
+  });
+  return t;
+}
+
+function textoConcatenadoWtParagrafoWordXml(paragrafoXml: string): string {
+  const interior = paragrafoXml.replace(/^<w:p\b[^>]*>/, "").replace(/<\/w:p>$/, "");
+  return [...interior.matchAll(/<w:t[^>]*>([^<]*)<\/w:t>/g)].map((m) => m[1]).join("");
+}
+
+function interiorSomenteRunsTextoWord(interior: string): boolean {
+  const runs = [...interior.matchAll(/<w:r\b([^>]*)>([\s\S]*?)<\/w:r>/g)];
+  if (!runs.length) return false;
+  return runs.every((r) => {
+    const stripped = r[2].replace(/<w:rPr\b[\s\S]*?<\/w:rPr>/g, "").trim();
+    return /^<w:t\b[\s\S]*<\/w:t>$/i.test(stripped);
+  });
+}
+
+function substituirParagrafoWordTextoVisivel(paragrafoXml: string, textoNovo: string): string {
+  const abre = paragrafoXml.match(/^<w:p\b[^>]*>/)?.[0] ?? "<w:p>";
+  const interior = paragrafoXml.slice(abre.length, paragrafoXml.length - "</w:p>".length);
+  if (!interiorSomenteRunsTextoWord(interior)) return paragrafoXml;
+
+  const runs = [...interior.matchAll(/<w:r\b([^>]*)>([\s\S]*?)<\/w:r>/g)];
+  const primeiro = runs[0]!;
+  const ultimo = runs[runs.length - 1]!;
+  const rPr = primeiro[2].match(/<w:rPr\b[\s\S]*?<\/w:rPr>/)?.[0] ?? "";
+  const attrs = primeiro[1] ?? "";
+  const esc = textoNovo
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+  const sp = /^\s|\s$/.test(textoNovo) ? ' xml:space="preserve"' : "";
+  const novoRun = `<w:r${attrs}>${rPr}<w:t${sp}>${esc}</w:t></w:r>`;
+  const novoInterior = `${interior.slice(0, primeiro.index)}${novoRun}${interior.slice(ultimo.index! + ultimo[0].length)}`;
+  return `${abre}${novoInterior}</w:p>`;
+}
+
+/** Recolhe R$ repetido quando o cifrão cai em runs adjacentes (ex.: «…R$» + «R$675,60»). */
+export function colapsarSimboloRealRepetidoParagrafosTextoNoXml(xml: string): string {
+  return xml.replace(/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g, (paragrafo) => {
+    const visivel = textoConcatenadoWtParagrafoWordXml(paragrafo);
+    const canon = colapsarSimboloRealRepetidoNoTexto(visivel);
+    if (canon === visivel) return paragrafo;
+    return substituirParagrafoWordTextoVisivel(paragrafo, canon);
   });
 }
 
@@ -447,8 +497,10 @@ export function sanitizarXmlWordParaPdf(xml: string): string {
   t = achatarAlternateContentWordXml(t);
   t = colapsarIdentificacaoAdvogadoRepetidaNoXml(t);
   t = colapsarCifroesDuplicadosNoXml(t);
+  t = colapsarSimboloRealRepetidoParagrafosTextoNoXml(t);
   t = protegerSimboloRealContraEquacaoGoogleXml(t);
   t = normalizarTermosNeutrosMinutaNoXml(t);
+  t = normalizarTermosNeutrosMinutaParagrafosParaPdfNoXml(t);
   t = normalizarBlocoAssinaturaDuasColunasParaPdfXml(t);
   return t;
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ImportacaoWizardSheet,
@@ -19,7 +19,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { type TableSortDirection } from "@/components/ui/table";
 import { useToast } from "@/components/ui/toast";
-import { nomeCondominio } from "@/data/catalogo";
+import { escopoCondominios, nomeCondominio } from "@/data/catalogo";
 import { useAuth } from "@/context/auth-context";
 import { useCadastros, useCadastrosAtendimentos, useCadastrosStatus } from "@/context/cadastros-context";
 import { usePermissao } from "@/hooks/use-permissao";
@@ -39,6 +39,7 @@ import {
 } from "@/shared/types/fila";
 import { rotuloIdentificacaoUnidade } from "@/shared/lib/fila-helpers";
 import { createCoalescedFetcher } from "@/lib/client/coalesced-fetch";
+import { useAtendimentoFilaCondominio } from "@/hooks/use-atendimento-fila-condominio";
 
 const INTERVALO_MINIMO_REFRESH_FOCUS_MS = 8_000;
 
@@ -67,7 +68,7 @@ function FilaCobrancasOperacaoPanel({
   const { user } = useAuth();
   const cadastros = useCadastros();
   const atendimentos = useCadastrosAtendimentos();
-  const { refetch, refetchModulos, sincronizarAposNegociacao } = useCadastrosStatus();
+  const { refetch, refetchDadosAtendimentoCondominio, sincronizarAposNegociacao } = useCadastrosStatus();
   const { visao, copy } = useVisaoAtendimentosOperacao();
   const { permissoes, pode } = usePermissao();
   const podeImportar = pode("importacoes", "criar");
@@ -86,7 +87,23 @@ function FilaCobrancasOperacaoPanel({
   const [resumo, setResumo] = useState<FilaCobrancaResumo>({ emCobranca: 0, semResponsavel: 0, retornosHoje: 0 });
 
   const [appliedRecorteFila, setAppliedRecorteFila] = useState<RecorteFilaAtendente>("todos");
+  const [condominioFilaId, setCondominioFilaId] = useState<number | null>(null);
   const [page, setPage] = useState(1);
+
+  const condominiosFila = useMemo(() => {
+    if (!user?.userId) return [];
+    return escopoCondominios(cadastros, user.userId)
+      .slice()
+      .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  }, [cadastros, user?.userId]);
+
+  useAtendimentoFilaCondominio(condominioFilaId);
+
+  useEffect(() => {
+    if (condominioFilaId != null) return;
+    if (condominiosFila.length === 0) return;
+    setCondominioFilaId(condominiosFila[0].id);
+  }, [condominioFilaId, condominiosFila]);
 
   const [sortKey, setSortKey] = useState<FilaOrdenacaoCampo | null>(FILA_OPERACAO_ORDENACAO_PADRAO.sort);
   const [sortDirection, setSortDirection] = useState<Exclude<TableSortDirection, "none">>(
@@ -111,6 +128,12 @@ function FilaCobrancasOperacaoPanel({
   const [concluirAtendimentoId, setConcluirAtendimentoId] = useState<string | null>(null);
   const [destaqueUnidadeId, setDestaqueUnidadeId] = useState<number | null>(null);
   const unidadeDeepLinkTratadoRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!destaqueUnidadeId) return;
+    const unidade = cadastros.unidades.find((item) => item.id === destaqueUnidadeId);
+    if (unidade) setCondominioFilaId(unidade.condominioId);
+  }, [cadastros.unidades, destaqueUnidadeId]);
   const filaFetchCoalesced = useRef(createCoalescedFetcher()).current;
   const atribuicoesObservadasRef = useRef<string | null>(null);
   const ultimaCargaFilaEmRef = useRef(0);
@@ -163,6 +186,7 @@ function FilaCobrancasOperacaoPanel({
     params.set("page", String(page));
     params.set("pageSize", String(FILA_PAGE_SIZE_PADRAO));
     if (appliedRecorteFila === "com_proposta") params.set("recorte", "com_proposta");
+    if (condominioFilaId) params.set("condominioId", String(condominioFilaId));
     if (sortKey) {
       params.set("sort", sortKey);
       params.set("order", sortDirection);
@@ -198,12 +222,12 @@ function FilaCobrancasOperacaoPanel({
     } finally {
       setCarregando(false);
     }
-  }, [appliedRecorteFila, filaFetchCoalesced, page, sortDirection, sortKey]);
+  }, [appliedRecorteFila, condominioFilaId, filaFetchCoalesced, page, sortDirection, sortKey]);
 
   useEffect(() => {
-    if (!user?.userId) return;
+    if (!user?.userId || !condominioFilaId) return;
     void recarregar();
-  }, [recarregar, user?.userId]);
+  }, [condominioFilaId, recarregar, user?.userId]);
 
   useEffect(() => {
     if (!user?.userId) return;
@@ -218,15 +242,26 @@ function FilaCobrancasOperacaoPanel({
 
   useEffect(() => {
     setPage(1);
-  }, [appliedRecorteFila, sortDirection, sortKey]);
+  }, [appliedRecorteFila, condominioFilaId, sortDirection, sortKey]);
+
+  function alterarCondominioFila(condominioId: number) {
+    setCondominioFilaId(condominioId);
+    setPage(1);
+  }
 
   useEffect(() => {
-    if (!user?.userId) return;
+    if (condominioFilaId == null) return;
+    setItens([]);
+    setTotal(0);
+  }, [condominioFilaId]);
+
+  useEffect(() => {
+    if (!user?.userId || !condominioFilaId) return;
     const id = window.setInterval(() => {
       void recarregar({ silencioso: true });
     }, 45_000);
     return () => window.clearInterval(id);
-  }, [recarregar, user?.userId]);
+  }, [condominioFilaId, recarregar, user?.userId]);
 
   useEffect(() => {
     if (!user?.userId) return;
@@ -336,6 +371,9 @@ function FilaCobrancasOperacaoPanel({
         headerActions={topoAcoes}
         recorteFila={appliedRecorteFila}
         onRecorteFilaChange={alterarRecorteFila}
+        condominiosFila={condominiosFila}
+        condominioFilaId={condominioFilaId}
+        onCondominioFilaChange={alterarCondominioFila}
         onLimparFiltros={limparFiltros}
         paginacao={
           total > FILA_PAGE_SIZE_PADRAO
@@ -353,7 +391,7 @@ function FilaCobrancasOperacaoPanel({
         onRegistrarCompleto={podeRegistrarPalitagemNaFila(permissoes) ? registrarAtendimento : undefined}
         onSalvoAtendimento={() => {
           void recarregar({ silencioso: true });
-          void refetchModulos(["atendimentos"]);
+          if (condominioFilaId) void refetchDadosAtendimentoCondominio(condominioFilaId);
         }}
       />
 

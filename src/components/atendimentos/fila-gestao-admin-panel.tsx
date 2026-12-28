@@ -158,7 +158,7 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
   const { refetch, moduloCarregando, modulosCarregados } = useCadastrosStatus();
   const { pode } = usePermissao();
   const visaoGeral = pode("usuarios", "criar");
-  useGarantirDadosOperacionais("cargos", "usuarios");
+  useGarantirDadosOperacionais("cargos", "usuarios", "atendimentos", "negociacoes");
   const podeImportar = pode("importacoes", "criar");
   const importacaoWizardRef = useRef<ImportacaoWizardHandle>(null);
   const filaFetchCoalesced = useRef(createCoalescedFetcher()).current;

@@ -286,7 +286,9 @@ async function montarFilaCobrancaBase(
   mark("reconciliarDisparoMs", t);
 
   t = performance.now();
-  const cadastros = await loadCadastrosParaFila(userId, perf);
+  const cadastros = await loadCadastrosParaFila(userId, perf, {
+    condominioId: filtros?.condominioId,
+  });
   mark("loadCadastrosMs", t);
 
   t = performance.now();

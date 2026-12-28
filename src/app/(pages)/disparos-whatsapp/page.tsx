@@ -755,6 +755,18 @@ export default function DisparosWhatsappPage() {
     painel?.lote?.status === "enviando" &&
     (painel.lote.itens?.some((item) => item.incluido && item.status === "pendente_revisao") ?? false);
   const bloqueioBotaoEnviar = acao === "enviar" || pacoteDisparoRodando;
+  const sincronizandoCandidatos = acao === "sync";
+  const atualizandoResumoFila = carregando && painel != null;
+  const filaEmAtualizacao =
+    sincronizandoCandidatos || atualizandoResumoFila || carregandoCondominio != null;
+  const mensagemAtualizacaoFila = sincronizandoCandidatos
+    ? "Buscando candidatos elegíveis na base…"
+    : atualizandoResumoFila
+      ? "Atualizando a fila…"
+      : carregandoCondominio
+        ? `Carregando destinos de ${carregandoCondominio}…`
+        : null;
+  const refreshFilaAnimado = filaEmAtualizacao;
   const itens = useMemo(
     () => painel?.lote?.itens.filter((item) => item.status === "pendente_revisao") ?? [],
     [painel?.lote?.itens],
@@ -1109,8 +1121,8 @@ export default function DisparosWhatsappPage() {
         const data = await response.json();
         throw new Error(data.error ?? "Falha ao atualizar");
       }
-      toast({ variant: "success", title: "Candidatos atualizados" });
       await carregar();
+      toast({ variant: "success", title: "Candidatos atualizados" });
     } catch (error) {
       toast({
         variant: "error",
@@ -1522,9 +1534,13 @@ export default function DisparosWhatsappPage() {
                 aria-label="Atualizar candidatos"
                 title="Atualizar candidatos"
                 onClick={() => void sincronizar()}
-                disabled={acao === "sync"}
+                disabled={sincronizandoCandidatos || atualizandoResumoFila}
+                aria-busy={refreshFilaAnimado}
               >
-                <RefreshCw className="size-4" aria-hidden />
+                <RefreshCw
+                  className={`size-4 ${refreshFilaAnimado ? "animate-spin" : ""}`}
+                  aria-hidden
+                />
               </Button>
             ) : null}
             <ConfigDisparoWhatsappBotaoSheet
@@ -1559,6 +1575,16 @@ export default function DisparosWhatsappPage() {
 
         {visao === "fila" ? (
         <>
+        {mensagemAtualizacaoFila ? (
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex items-center gap-sm rounded-lg border border-border-subtle bg-surface-subtle px-md py-sm text-body-sm text-on-surface-variant"
+          >
+            <Loader2 className="size-4 shrink-0 animate-spin text-brass" aria-hidden />
+            <span>{mensagemAtualizacaoFila}</span>
+          </div>
+        ) : null}
         <div className="flex flex-wrap items-center justify-between gap-md rounded-xl border border-border-subtle bg-surface-subtle px-md py-sm">
           <div className="flex flex-wrap items-center gap-sm">
             {podeEditar && totalItensFila > 0 ? (
@@ -1612,7 +1638,11 @@ export default function DisparosWhatsappPage() {
         {totalItensFila === 0 ? (
           emptyState
         ) : (
-          <div className="flex flex-col gap-lg" aria-label="Fila de disparos por condomínio">
+          <div
+            className="flex flex-col gap-lg"
+            aria-label="Fila de disparos por condomínio"
+            aria-busy={filaEmAtualizacao}
+          >
             {gruposCondominioPagina.map((grupo) => {
               const aberto = condominiosAbertos.has(grupo.chave);
               const painelId = `disparo-condo-${grupo.chave.replace(/\s+/g, "-").toLowerCase()}`;
@@ -1657,6 +1687,12 @@ export default function DisparosWhatsappPage() {
                                 {qtdIncluidos > 0
                                   ? ` · ${qtdIncluidos} selecionada${qtdIncluidos === 1 ? "" : "s"}`
                                   : ""}
+                                {filaIncompleta && carregandoGrupo ? (
+                                  <span className="mt-xs flex items-center gap-1 text-on-surface-variant">
+                                    <Loader2 className="size-3.5 animate-spin" aria-hidden />
+                                    Carregando destinos…
+                                  </span>
+                                ) : null}
                               </span>
                             </span>
                           </span>
@@ -1688,6 +1724,12 @@ export default function DisparosWhatsappPage() {
                           <span className="block truncate font-semibold text-on-surface">{grupo.nome}</span>
                           <span className="mt-xs block text-body-sm font-normal text-on-surface-variant">
                             {qtdUnidades} unidade{qtdUnidades === 1 ? "" : "s"}
+                            {filaIncompleta && carregandoGrupo ? (
+                              <span className="mt-xs flex items-center gap-1">
+                                <Loader2 className="size-3.5 animate-spin" aria-hidden />
+                                Carregando destinos…
+                              </span>
+                            ) : null}
                           </span>
                         </span>
                       </span>
