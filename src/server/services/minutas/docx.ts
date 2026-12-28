@@ -485,11 +485,33 @@ export function colapsarIdentificacaoAdvogadoRepetidaNoXml(xml: string): string 
   });
 }
 
-/** Evita o Docs tratar `R$57` como equação (`$…$`) na conversão para PDF. */
-export function protegerSimboloRealContraEquacaoGoogleXml(xml: string): string {
+/**
+ * Drive `getAs(PDF)` duplica o ASCII `$` (R$675 → R$$675), inclusive com U+2060 depois do cifrão.
+ * U+FF04 (＄) tem a mesma aparência e o conversor do Google não trata como escape.
+ */
+export const CIFRAO_FULLWIDTH_GOOGLE = "\uFF04";
+
+export function substituirCifraoAsciiPorFullwidthNoXml(xml: string): string {
   return xml.replace(/(<w:t[^>]*>)([^<]*)(<\/w:t>)/g, (_, abre: string, texto: string, fecha: string) => {
-    return abre + texto.replace(/R\$/g, "R$\u2060") + fecha;
+    return abre + texto.replace(/\$/g, CIFRAO_FULLWIDTH_GOOGLE) + fecha;
   });
+}
+
+/** @deprecated Drive duplica `$` mesmo com U+2060; use {@link substituirCifraoAsciiPorFullwidthNoXml}. */
+export function protegerSimboloRealContraEquacaoGoogleXml(xml: string): string {
+  return substituirCifraoAsciiPorFullwidthNoXml(xml);
+}
+
+export function aplicarCifraoFullwidthNoDocx(docx: ArrayBuffer): ArrayBuffer {
+  const zip = new PizZip(Buffer.from(docx));
+  for (const nome of listarPartesWordXmlNoZip(zip.files as Record<string, unknown>)) {
+    const entry = zip.file(nome);
+    if (!entry) continue;
+    const xml = entry.asText();
+    const novo = substituirCifraoAsciiPorFullwidthNoXml(xml);
+    if (novo !== xml) zip.file(nome, novo);
+  }
+  return zip.generate({ type: "arraybuffer", compression: "DEFLATE" });
 }
 
 export function sanitizarXmlWordParaPdf(xml: string): string {
@@ -498,7 +520,6 @@ export function sanitizarXmlWordParaPdf(xml: string): string {
   t = colapsarIdentificacaoAdvogadoRepetidaNoXml(t);
   t = colapsarCifroesDuplicadosNoXml(t);
   t = colapsarSimboloRealRepetidoParagrafosTextoNoXml(t);
-  t = protegerSimboloRealContraEquacaoGoogleXml(t);
   t = normalizarTermosNeutrosMinutaNoXml(t);
   t = normalizarTermosNeutrosMinutaParagrafosParaPdfNoXml(t);
   t = normalizarBlocoAssinaturaDuasColunasParaPdfXml(t);

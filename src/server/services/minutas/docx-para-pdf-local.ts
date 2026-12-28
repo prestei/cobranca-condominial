@@ -47,6 +47,10 @@ async function primeiroSoffice(): Promise<string | undefined> {
   return undefined;
 }
 
+export async function libreOfficePdfDisponivel(): Promise<boolean> {
+  return (await primeiroSoffice()) != null;
+}
+
 /**
  * Converte o DOCX preenchido em PDF com o motor do LibreOffice (layout OOXML,
  * não HTML). Equivalente ao que as libs Node (`libreoffice-convert`) fazem:

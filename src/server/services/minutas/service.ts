@@ -23,7 +23,7 @@ import {
   resolverDebitoIdsVinculadosProposta,
   type AnexoComposicaoDebitos,
 } from "@/lib/minutas/composicao-anexo-debitos";
-import { gerarMinutaArquivoLocal } from "@/lib/minutas/docx";
+import { aplicarCifraoFullwidthNoDocx, gerarMinutaArquivoLocal } from "@/lib/minutas/docx";
 import { listProposalDebtLinksByProposal } from "@/lib/db/repositories/negotiation-proposal-debt-repository";
 import {
   aplicarComplementoCadastroMinuta,
@@ -1123,7 +1123,10 @@ async function exportarMinutaPdfLegadoAppsScript(
   return pdfDaRespostaAppsScript(json, `PDF legado formato=pdf proposta ${propostaId}`);
 }
 
-/** Converte o DOCX já preenchido no servidor em PDF (sem repreencher o modelo no Google Docs). */
+/**
+ * PDF a partir do DOCX já preenchido.
+ * LibreOffice primeiro: o Drive `getAs(PDF)` duplica `$` (R$$675,60) e ignora `w:sz` pequeno da tabela.
+ */
 async function exportarMinutaPdfViaGoogleDocs(
   propostaId: number,
   docx: ArrayBuffer,
@@ -1140,10 +1143,29 @@ async function exportarMinutaPdfViaGoogleDocs(
   }
   const tituloArquivo = opcoes.tituloArquivo.replace(/\.(docx|pdf)$/i, "");
   try {
+    const pdfLocal = await converterDocxParaPdfLocal(docx);
+    void registrarLogSistema({
+      nivel: "info",
+      origem: "minutas/pdf",
+      mensagem: `PDF da minuta gerado no LibreOffice (proposta ${propostaId})`,
+    });
+    return pdfLocal;
+  } catch (local) {
+    const msgLocal = local instanceof Error ? local.message : String(local);
+    void registrarLogSistema({
+      nivel: "aviso",
+      origem: "minutas/pdf",
+      mensagem: `LibreOffice indisponível para proposta ${propostaId}; tentando Google Drive`,
+      detalhe: msgLocal,
+    });
+  }
+
+  const docxGoogle = aplicarCifraoFullwidthNoDocx(docx);
+  try {
     const json = await postMinutaGoogleScriptWebAppInterno({
       modo: "importardocx",
       propostaId: String(propostaId),
-      contentBase64: Buffer.from(docx).toString("base64"),
+      contentBase64: Buffer.from(docxGoogle).toString("base64"),
       tituloArquivo,
       variaveis: opcoes.variaveis,
       linhasAnexoEsperadas: opcoes.linhasAnexoEsperadas,
@@ -1176,29 +1198,14 @@ async function exportarMinutaPdfViaGoogleDocs(
         });
       } catch (legado) {
         const msgLegado = legado instanceof Error ? legado.message : String(legado);
-        void registrarLogSistema({
-          nivel: "aviso",
-          origem: "minutas/pdf",
-          mensagem: `PDF legado no Drive falhou (proposta ${propostaId}); tentando LibreOffice`,
-          detalhe: msgLegado,
-        });
+        lancarErroPdfMinutaUsuario(
+          `PDF a partir do DOCX falhou (proposta ${propostaId}): LibreOffice e Google indisponíveis | google: ${detalheBuild} | legado: ${msgLegado}`,
+        );
       }
-    } else {
-      void registrarLogSistema({
-        nivel: "aviso",
-        origem: "minutas/pdf",
-        mensagem: `Apps Script não converteu o DOCX (proposta ${propostaId}); tentando PDF local`,
-        detalhe: detalheBuild,
-      });
     }
-    try {
-      return await converterDocxParaPdfLocal(docx);
-    } catch (local) {
-      const msgLocal = local instanceof Error ? local.message : String(local);
-      lancarErroPdfMinutaUsuario(
-        `PDF a partir do DOCX falhou (proposta ${propostaId}): ${detalheBuild} | local: ${msgLocal}`,
-      );
-    }
+    lancarErroPdfMinutaUsuario(
+      `PDF a partir do DOCX falhou (proposta ${propostaId}): LibreOffice: ver log | google: ${detalheBuild}`,
+    );
   }
 }
 

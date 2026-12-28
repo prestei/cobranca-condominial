@@ -13,7 +13,7 @@
 
 var MENU_TITULO_ = "Termo de acordo e confissão da dívida";
 /** Identificador da lógica do anexo (mesclagem DocumentApp, sem batchUpdate de borda). */
-var SCRIPT_BUILD_MINUTA_ = "pdf-from-docx-nativo-2026-12-22";
+var SCRIPT_BUILD_MINUTA_ = "pdf-cifrao-replace-escaped-2026-12-28";
 var DOC_MODELO_MINUTA_ID_ = "1WGNvfWvoK_hcJEnBDirHDbEXhEzzBS55fADYC8kNANE";
 
 function onOpen() {
@@ -1631,8 +1631,8 @@ function normalizarMoedaExibidaNoDocumento_(doc) {
   for (var s = 0; s < secoes.length; s++) {
     var sec = secoes[s];
     if (typeof sec.replaceText !== "function") continue;
-    sec.replaceText("R\\$\\$+[\\s\u00a0]*", "R$");
-    sec.replaceText("R\\$[\\s\u00a0]*R\\$", "R$");
+    sec.replaceText("R\\$\\$+[\\s\u00a0]*", escaparSubstituicaoReplaceText_("R$"));
+    sec.replaceText("R\\$[\\s\u00a0]*R\\$", escaparSubstituicaoReplaceText_("R$"));
   }
 }
 
