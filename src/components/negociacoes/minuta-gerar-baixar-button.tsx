@@ -529,6 +529,7 @@ export function MinutaGerarBaixarButton({
     vencimentoBoletoHonorarios?: string;
   }): Promise<boolean> {
     if (clicksignEmAndamentoRef.current || enviandoClicksign || disabled) return false;
+    if (!clicksignConectada) return false;
     clicksignEmAndamentoRef.current = true;
     setEnviandoClicksign(true);
     const toastId = toast({
@@ -570,7 +571,12 @@ export function MinutaGerarBaixarButton({
         code?: string;
         assinatura?: AssinaturaClicksignUi;
       };
-      if (!res.ok) throw new Error(data.error ?? "Não foi possível enviar à Clicksign.");
+      if (!res.ok) {
+        if (data.code === "clicksign_nao_conectado") {
+          setClicksignConectada(false);
+        }
+        throw new Error(data.error ?? "Não foi possível enviar à Clicksign.");
+      }
       if (!data.assinatura) throw new Error("Resposta incompleta da Clicksign.");
       setAssinaturaClicksign(data.assinatura);
       dismiss(toastId);
@@ -584,7 +590,6 @@ export function MinutaGerarBaixarButton({
       return true;
     } catch (error) {
       dismiss(toastId);
-      autoClicksignDisparadoRef.current = false;
       const abortado = error instanceof DOMException && error.name === "AbortError";
       toast({
         variant: "error",
@@ -910,7 +915,9 @@ export function MinutaGerarBaixarButton({
           variant="outline"
           disabled={disabled || gerando || enviandoClicksign}
           onClick={() =>
-            void abrirSheetPendenciasMinuta(cabecalhoEtapaEnvio ? "clicksign" : "download")
+            void abrirSheetPendenciasMinuta(
+              cabecalhoEtapaEnvio && clicksignConectada ? "clicksign" : "download",
+            )
           }
         >
           <Icon icon={FileWarning} size="sm" aria-hidden />
@@ -922,7 +929,7 @@ export function MinutaGerarBaixarButton({
           type="button"
           size="sm"
           variant="outline"
-          disabled={disabled || gerando || enviandoClicksign || contagemPendenciasMinuta === null}
+          disabled={disabled || gerando || contagemPendenciasMinuta === null}
           aria-haspopup="menu"
           aria-expanded={menuAberto}
           aria-controls={menuAberto ? menuId : undefined}

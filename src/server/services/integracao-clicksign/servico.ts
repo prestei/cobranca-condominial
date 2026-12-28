@@ -782,6 +782,9 @@ export async function obterAssinaturaClicksignMinutaProposta(
 
   const armazenado = await lerArmazenado();
   const integracao = statusPublico(armazenado);
+  if (!armazenado?.signatarioEscritorioNome?.trim() || !armazenado.signatarioEscritorioEmail?.trim()) {
+    integracao.conectado = false;
+  }
   const assinatura = montarResultadoAssinaturaProposta(proposta, armazenado?.ambiente ?? null);
   if (!assinatura) return { integracao, assinatura: null, statusAssinatura: null };
 
