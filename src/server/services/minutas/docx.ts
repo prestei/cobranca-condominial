@@ -618,7 +618,7 @@ export async function preencherMarcadoresNoDocx(
 const FONTE_TABELA_ANEXO = "Arial";
 /** DOCX baixado pelo usuário; PDF usa {@link TAMANHO_FONTE_TABELA_ANEXO_PDF_PT}. */
 export const TAMANHO_FONTE_TABELA_ANEXO_DOCX_PT = 4;
-export const TAMANHO_FONTE_TABELA_ANEXO_PDF_PT = 3.5;
+export const TAMANHO_FONTE_TABELA_ANEXO_PDF_PT = 3;
 const COR_FAIXA_TITULO_UNIDADE = "E4E8EB";
 const COR_LINHA_ZEBRA = "EDF1F4";
 const COR_FUNDO_CLARO = "FFFFFF";
@@ -1162,9 +1162,21 @@ async function achatarTransparenciaPngEmBranco(bytes: Buffer): Promise<Buffer | 
   }
 }
 
-/** Ajustes só na cópia enviada ao conversor de PDF (o DOCX baixado permanece sem U+2060). */
-export async function prepararDocxParaConversaoPdf(docx: ArrayBuffer): Promise<ArrayBuffer> {
-  const zip = new PizZip(Buffer.from(docx));
+/**
+ * Ajustes só na cópia enviada ao conversor de PDF.
+ * Reaplica o Anexo I com {@link TAMANHO_FONTE_TABELA_ANEXO_PDF_PT} — o DOCX entregue ao usuário não é alterado.
+ */
+export async function prepararDocxParaConversaoPdf(
+  docx: ArrayBuffer,
+  anexo?: AnexoComposicaoDebitos,
+): Promise<ArrayBuffer> {
+  let bytes = docx;
+  if (anexo?.linhas.length) {
+    bytes = await aplicarAnexoComposicaoNoDocx(bytes, anexo, {
+      tamanhoFontePt: TAMANHO_FONTE_TABELA_ANEXO_PDF_PT,
+    });
+  }
+  const zip = new PizZip(Buffer.from(bytes));
   for (const nome of listarPartesWordXmlNoZip(zip.files as Record<string, unknown>)) {
     const entry = zip.file(nome);
     if (!entry) continue;
@@ -1203,9 +1215,9 @@ export async function gerarMinutaArquivoLocal(input: {
 }): Promise<{ bytes: ArrayBuffer; nomeArquivo: string; contentType: string }> {
   const modelo = await baixarGoogleDocumentoComoDocx(input.googleDocumentId);
   let docx = await preencherMarcadoresNoDocx(modelo, input.variaveis);
-  const tamanhoFonteTabelaAnexo =
-    input.formato === "pdf" ? TAMANHO_FONTE_TABELA_ANEXO_PDF_PT : TAMANHO_FONTE_TABELA_ANEXO_DOCX_PT;
-  docx = await aplicarAnexoComposicaoNoDocx(docx, input.anexo, { tamanhoFontePt: tamanhoFonteTabelaAnexo });
+  docx = await aplicarAnexoComposicaoNoDocx(docx, input.anexo, {
+    tamanhoFontePt: TAMANHO_FONTE_TABELA_ANEXO_DOCX_PT,
+  });
   docx = reaplicarNormalizacaoMoedaDocx(docx);
 
   if (input.formato === "docx") {
@@ -1220,7 +1232,7 @@ export async function gerarMinutaArquivoLocal(input: {
     lancarErroPdfMinutaUsuario("gerarMinutaArquivoLocal: exportarPdf não configurado para formato PDF.");
   }
   const nomePdf = input.nomeArquivo.replace(/\.docx$/i, ".pdf");
-  const pdf = await input.exportarPdf(await prepararDocxParaConversaoPdf(docx));
+  const pdf = await input.exportarPdf(await prepararDocxParaConversaoPdf(docx, input.anexo));
   return {
     bytes: pdf,
     nomeArquivo: nomePdf,
