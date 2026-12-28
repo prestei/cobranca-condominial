@@ -1271,7 +1271,7 @@ function preencherNomesBlocoAssinatura_(doc, variaveis) {
   var total = 0;
   var pares = [
     {
-      rotulos: ["CONDÔMINA DEVEDORA", "CONDOMINA DEVEDORA", "CONDÔMINO DEVEDOR", "CONDOMINO DEVEDOR"],
+      rotulos: rotulosAssinaturaDevedorMinuta_(),
       chave: "DEVEDOR_NOME",
       marcador: "[DEVEDOR_NOME]",
     },
@@ -1335,10 +1335,7 @@ function paragrafoEhOutroRotuloAssinatura_(texto) {
   var n = textoParagrafoNormalizado_(texto);
   return (
     n.indexOf("TESTEMUNHA") >= 0 ||
-    n.indexOf("CONDÔMINA") >= 0 ||
-    n.indexOf("CONDOMINA") >= 0 ||
-    n.indexOf("CONDÔMINO") >= 0 ||
-    n.indexOf("CONDOMINO") >= 0 ||
+    n.indexOf("DEVEDOR") >= 0 && (n.indexOf("CONDÔMIN") >= 0 || n.indexOf("CONDOMIN") >= 0) ||
     n.indexOf("CONDOMÍNIO CREDOR") >= 0 ||
     n.indexOf("CONDOMINIO CREDOR") >= 0
   );
@@ -1359,7 +1356,7 @@ function aplicarNomeEmParagrafoAssinatura_(paragrafo, valor, marcador) {
     return true;
   }
   // «CONDÔMINA DEVEDORA -» no mesmo parágrafo → rótulo + nome
-  if (/[\-—–]/.test(texto) && paragrafoEhRotuloAssinatura_(texto, ["CONDÔMINA DEVEDORA", "CONDOMINA DEVEDORA", "CONDÔMINO DEVEDOR", "CONDOMINO DEVEDOR", "CONDOMÍNIO CREDOR", "CONDOMINIO CREDOR"])) {
+  if (/[\-—–]/.test(texto) && paragrafoEhRotuloAssinatura_(texto, rotulosAssinaturaDevedorMinuta_().concat(["CONDOMÍNIO CREDOR", "CONDOMINIO CREDOR"]))) {
     var limpo = texto
       .replace(/\s*[\-—–]\s*/g, " ")
       .replace(/\[DEVEDOR_NOME\]/g, "")
@@ -2720,6 +2717,49 @@ function autorizarEscoposMinuta() {
   autorizarEscoposMinuta_();
 }
 
+var ROTULO_ASSINATURA_DEVEDOR_NEUTRO_ = "CONDÔMINO(A) DEVEDOR(A)";
+var QUALIFICACAO_DEVEDOR_CLAUSULA_NEUTRO_ = "O(A) CONDÔMINO(A) DEVEDOR(A)";
+var FRASE_RESIDENTE_DOMICILIO_NEUTRO_ = "residente e domiciliado(a) na";
+
+function rotulosAssinaturaDevedorMinuta_() {
+  return [
+    ROTULO_ASSINATURA_DEVEDOR_NEUTRO_,
+    "CONDÔMINA DEVEDORA",
+    "CONDOMINA DEVEDORA",
+    "CONDÔMINO DEVEDOR",
+    "CONDOMINO DEVEDOR",
+  ];
+}
+
+function normalizarTermosNeutrosMinutaNoTexto_(texto) {
+  var t = String(texto || "");
+  t = t.replace(/residente e domiciliad[oa] na/gi, FRASE_RESIDENTE_DOMICILIO_NEUTRO_);
+  t = t.replace(/\bA\s+COND[ÔO]MINA\s+DEVEDORA\b/gi, QUALIFICACAO_DEVEDOR_CLAUSULA_NEUTRO_);
+  t = t.replace(/\bO\s+COND[ÔO]MINO\s+DEVEDOR\b/gi, QUALIFICACAO_DEVEDOR_CLAUSULA_NEUTRO_);
+  if (!/COND[ÔO]MINO\s*\(A\)\s+DEVEDOR\s*\(A\)/i.test(t)) {
+    t = t.replace(/\bCOND[ÔO]MINA\s+DEVEDORA\b/gi, ROTULO_ASSINATURA_DEVEDOR_NEUTRO_);
+    t = t.replace(/\bCOND[ÔO]MINO\s+DEVEDOR\b/gi, ROTULO_ASSINATURA_DEVEDOR_NEUTRO_);
+  }
+  return t;
+}
+
+function normalizarTermosNeutrosMinutaNasSecoes_(secoes) {
+  var total = 0;
+  for (var s = 0; s < secoes.length; s++) {
+    var pars = secoes[s].getParagraphs ? secoes[s].getParagraphs() : [];
+    for (var p = 0; p < pars.length; p++) {
+      var texto = pars[p].getText();
+      if (!texto) continue;
+      var novo = normalizarTermosNeutrosMinutaNoTexto_(texto);
+      if (novo !== texto) {
+        pars[p].setText(novo);
+        total++;
+      }
+    }
+  }
+  return total;
+}
+
 var MODELO_TERMO_DOC_ID_ = DOC_MODELO_MINUTA_ID_;
 
 function templateizarModeloTermoComAlerta() {
@@ -2783,18 +2823,20 @@ function templateizarModeloTermoPorId_(docId) {
     ["059.864.735-07", "[DEVEDOR_DOCUMENTO]"],
     ["CONDOMÍNIO RESERVA HUMAITÁ", "[CREDOR_NOME]"],
     // Assinatura: placeholder «-» sob o rótulo → marcador
-    ["CONDÔMINA DEVEDORA\n-", "CONDÔMINA DEVEDORA\n[DEVEDOR_NOME]"],
-    ["CONDÔMINA DEVEDORA\n—", "CONDÔMINA DEVEDORA\n[DEVEDOR_NOME]"],
+    ["CONDÔMINA DEVEDORA\n-", ROTULO_ASSINATURA_DEVEDOR_NEUTRO_ + "\n[DEVEDOR_NOME]"],
+    ["CONDÔMINA DEVEDORA\n—", ROTULO_ASSINATURA_DEVEDOR_NEUTRO_ + "\n[DEVEDOR_NOME]"],
+    ["CONDÔMINO DEVEDOR\n-", ROTULO_ASSINATURA_DEVEDOR_NEUTRO_ + "\n[DEVEDOR_NOME]"],
+    ["CONDÔMINO(A) DEVEDOR(A)\n-", ROTULO_ASSINATURA_DEVEDOR_NEUTRO_ + "\n[DEVEDOR_NOME]"],
     ["CONDOMÍNIO CREDOR\n-", "CONDOMÍNIO CREDOR\n[CREDOR_NOME]"],
     ["CONDOMÍNIO CREDOR\n—", "CONDOMÍNIO CREDOR\n[CREDOR_NOME]"],
     ["64.591.904/0001-11", "[CREDOR_CNPJ]"],
     [
       "residente e domiciliada na Avenida Antônio Ribeiro Marques, n.º 1401, Condominio Reserva Humaitá, Unidade 132, Bairro Registro, Feira de Santana - Bahia - CEP 44.073-100",
-      "residente e domiciliada na [DEVEDOR_ENDERECO]",
+      FRASE_RESIDENTE_DOMICILIO_NEUTRO_ + " [DEVEDOR_ENDERECO]",
     ],
     [
       "residente e domiciliado na Avenida Antônio Ribeiro Marques, n.º 1401, Condominio Reserva Humaitá, Unidade 132, Bairro Registro, Feira de Santana - Bahia - CEP 44.073-100",
-      "residente e domiciliado na [DEVEDOR_ENDERECO]",
+      FRASE_RESIDENTE_DOMICILIO_NEUTRO_ + " [DEVEDOR_ENDERECO]",
     ],
     [
       "com endereço na Avenida Antônio Ribeiro Marques, n.º 1401, Condominio Reserva Humaitá, Unidade 132, Bairro Registro, Feira de Santana - Bahia - CEP 44.073-100",
@@ -2829,12 +2871,13 @@ function templateizarModeloTermoPorId_(docId) {
     total += substituirRegexNaSecao_(
       secoes[s],
       "residente e domiciliad[ao] na [\\s\\S]*?CEP 44\\.073-100",
-      "residente e domiciliada na [DEVEDOR_ENDERECO]",
+      FRASE_RESIDENTE_DOMICILIO_NEUTRO_ + " [DEVEDOR_ENDERECO]",
     );
     total += substituirRegexNaSecao_(secoes[s], "R\\$\\$+[\\s\u00a0]*521,30", "[VALOR_NEGOCIADO]");
     total += substituirRegexNaSecao_(secoes[s], "R\\$\\$+[\\s\u00a0]*86,88", "[VALOR_ENTRADA]");
     total += substituirRegexNaSecao_(secoes[s], "R\\$\\$+[\\s\u00a0]*217,21", "[VALOR_PARCELA]");
   }
+  total += normalizarTermosNeutrosMinutaNasSecoes_(secoes);
 
   inserirMarcadorAnexoSeFaltar_(body);
   limparBlocoAnexoExemplo_(body);

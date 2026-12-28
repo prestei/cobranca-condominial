@@ -16,6 +16,10 @@ import {
   manterBlocoAssinaturaNaMesmaPaginaXml,
   normalizarBlocoAssinaturaDuasColunasParaPdfXml,
 } from "@/lib/minutas/bloco-assinatura-pagina";
+import {
+  normalizarTermosNeutrosMinutaNoXml,
+  RE_TITULO_CLAUSULA_1,
+} from "@/lib/minutas/termos-neutros-minuta";
 
 
 /** Converte o mesmo DOCX já preenchido no servidor em PDF (sem repreencher o modelo no Google Docs). */
@@ -204,9 +208,6 @@ export function negritarValoresReaisNoXml(xml: string): string {
   });
 }
 
-const RE_TITULO_CLAUSULA_1 =
-  /CLÁUSULA\s*1ª\s*[–—-]\s*(?:A\s+COND[ÔO]MINA\s+DEVEDORA|O?\s*COND[ÔO]MINO\s+DEVEDOR)/i;
-
 function textoEhClausula1(texto: string): boolean {
   return /CLÁUSULA\s*1ª/i.test(texto);
 }
@@ -272,7 +273,7 @@ function processarInteriorParagrafoClausula1(interior: string): string {
   return removerNegritoDePPrNoInterior(reconstruido);
 }
 
-/** Na cláusula 1ª, negrito só em «CLÁUSULA 1ª – A CONDÔMINA DEVEDORA» e no valor em R$. */
+/** Na cláusula 1ª, negrito só no título (O(A) CONDÔMINO(A) DEVEDOR(A)) e no valor em R$. */
 export function limitarNegritoClausula1NoXml(xml: string): string {
   return xml.replace(/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g, (paragrafo) => {
     const abre = paragrafo.match(/^<w:p\b[^>]*>/)?.[0] ?? "<w:p>";
@@ -447,6 +448,7 @@ export function sanitizarXmlWordParaPdf(xml: string): string {
   t = colapsarIdentificacaoAdvogadoRepetidaNoXml(t);
   t = colapsarCifroesDuplicadosNoXml(t);
   t = protegerSimboloRealContraEquacaoGoogleXml(t);
+  t = normalizarTermosNeutrosMinutaNoXml(t);
   t = normalizarBlocoAssinaturaDuasColunasParaPdfXml(t);
   return t;
 }
@@ -554,6 +556,7 @@ function aplicarNormalizacoesPosPreenchimentoNasPartesWord(
     xml = colapsarCifroesDuplicadosNoXml(xml);
     xml = colapsarIdentificacaoAdvogadoRepetidaNoXml(xml);
     if (dataVenc) xml = normalizarVencimentoHonorariosNoXml(xml, dataVenc);
+    xml = normalizarTermosNeutrosMinutaNoXml(xml);
     xml = negritarValoresReaisNoXml(xml);
     xml = limitarNegritoClausula1NoXml(xml);
     if (/^word\/header\d*\.xml$/i.test(nome)) {
@@ -574,6 +577,7 @@ function preprocessarPartesWordNoZip(zip: PizZip): void {
     const xml = entry.asText();
     let preprocessado = preprocessRemoverSimboloRealAntesMarcadoresMoeda(xml);
     preprocessado = preprocessarXmlModeloLegadoMinuta(preprocessado);
+    preprocessado = normalizarTermosNeutrosMinutaNoXml(preprocessado);
     if (preprocessado !== xml) zip.file(nome, preprocessado);
   }
 }

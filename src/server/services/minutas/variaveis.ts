@@ -280,7 +280,7 @@ function localidadeCondominioParaMinuta(item: Condominio): string {
 }
 
 /**
- * Endereço da condômina para «residente e domiciliada na …».
+ * Endereço do(a) devedor(a) para «residente e domiciliado(a) na …».
  * Monta a partir do condomínio + unidade; usa cadastro do responsável só se já estiver completo.
  */
 export function enderecoDevedorParaMinuta(

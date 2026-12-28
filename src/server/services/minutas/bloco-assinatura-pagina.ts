@@ -1,3 +1,9 @@
+import {
+  normalizarTermosNeutrosMinutaNoXml,
+  RE_ROTULO_ASSINATURA_DEVEDOR,
+  ROTULO_ASSINATURA_DEVEDOR_NEUTRO,
+} from "@/lib/minutas/termos-neutros-minuta";
+
 function textoVisivelParagrafoAssinatura(paragrafoXml: string): string {
   return paragrafoXml
     .replace(/<[^>]+>/g, " ")
@@ -7,7 +13,7 @@ function textoVisivelParagrafoAssinatura(paragrafoXml: string): string {
 }
 
 function paragrafoEhAssinaturaPartes(texto: string): boolean {
-  return /COND[ÔO]MIN[AO]\s+DEVEDOR/i.test(texto) && /COND[ÔO]M[IÍ]NIO\s+CREDOR/i.test(texto);
+  return RE_ROTULO_ASSINATURA_DEVEDOR.test(texto) && /COND[ÔO]M[IÍ]NIO\s+CREDOR/i.test(texto);
 }
 
 function paragrafoEhAssinaturaTestemunhas(texto: string): boolean {
@@ -191,10 +197,8 @@ function linhaAssinaturaPdf(esquerda: string, direita: string, rPr: string, befo
   return `<w:tr>${celulaTextoAssinaturaPdf(esquerda, rPr, { before, after })}${celulaMeioAssinaturaPdf()}${celulaTextoAssinaturaPdf(direita, rPr, { before, after })}</w:tr>`;
 }
 
-function rotuloDevedorDoTexto(texto: string): string {
-  const n = texto.toLocaleUpperCase("pt-BR");
-  if (/COND[ÔO]MINO\s+DEVEDOR/.test(n)) return "CONDÔMINO DEVEDOR";
-  return "CONDÔMINA DEVEDORA";
+function rotuloDevedorDoTexto(_texto: string): string {
+  return ROTULO_ASSINATURA_DEVEDOR_NEUTRO;
 }
 
 function paragrafoEhNomeDevedorAssinatura(texto: string): boolean {

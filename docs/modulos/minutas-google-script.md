@@ -56,7 +56,7 @@ O modelo pode ter a **tabela de exemplo já formatada** (cabeçalho `[UNIDADE_TI
 
 **Sincronizar o editor do Apps Script** com o repositório: copie o conteúdo de `google-apps-script/termo-acordo-confissao-divida/Code.gs` ou execute no console do editor (Monaco) o conteúdo de `google-apps-script/termo-acordo-confissao-divida/cdp/cdp-sync-expr.txt` (usa `decodeURIComponent(escape(atob(...)))` para preservar acentos em UTF-8; não use só `atob` + `setValue`). Reimplante o aplicativo da Web depois de alterar `doPost`.
 
-O documento não pode ser um termo já preenchido de outro caso (texto fixo). Troque credor, devedor, valores e datas pelos marcadores `[CREDOR_NOME]`, `[DEVEDOR_NOME]`, `[VALOR_NEGOCIADO]`, etc., conforme a lista em **Minutas** no sistema.
+O documento não pode ser um termo já preenchido de outro caso (texto fixo). Troque credor, devedor, valores e datas pelos marcadores `[CREDOR_NOME]`, `[DEVEDOR_NOME]`, `[VALOR_NEGOCIADO]`, etc., conforme a lista em **Minutas** no sistema. Use linguagem neutra com **(a)** no corpo do termo (ex.: `O(A) CONDÔMINO(A) DEVEDOR(A)`, `CONDÔMINO(A) DEVEDOR(A)` na assinatura, `residente e domiciliado(a) na`). A geração no servidor e o menu «Templateizar modelo» convertem rótulos antigos para esse padrão.
 
 Exemplo no **Termo de acordo extrajudicial e confissão de dívida**:
 

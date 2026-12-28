@@ -22,8 +22,9 @@ export function MinutasGuiaInterativo() {
           <span className="shrink-0 font-semibold tabular-nums text-primary-container">3.</span>
           <span>
             No modelo, use variáveis entre colchetes (ex.:{" "}
-            <code className="font-mono text-[0.8125rem] text-on-surface">[CREDOR_NOME]</code>). Na proposta, o sistema
-            preenche com os dados do acordo.
+            <code className="font-mono text-[0.8125rem] text-on-surface">[CREDOR_NOME]</code>) e linguagem neutra com{" "}
+            <strong className="font-semibold text-on-surface">(a)</strong> (ex.: CONDÔMINO(A) DEVEDOR(A), residente e
+            domiciliado(a)). Na proposta, o sistema preenche com os dados do acordo.
           </span>
         </li>
       </ol>
