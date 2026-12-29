@@ -189,4 +189,21 @@
       scroll-behavior: auto;
     }
   }
+
+  input.date-input-native {
+    color-scheme: light;
+  }
+
+  input.date-input-native::-webkit-date-and-time-value {
+    text-align: left;
+  }
+
+  input.date-input-native::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+    opacity: 0.7;
+  }
+
+  input.date-input-native::-webkit-calendar-picker-indicator:hover {
+    opacity: 1;
+  }
 }

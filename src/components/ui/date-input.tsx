@@ -1,14 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, type InputHTMLAttributes } from "react";
+import { useRef, type InputHTMLAttributes } from "react";
 import { Calendar } from "lucide-react";
 import { Icon } from "@/components/ui/icon";
 import { formControlBaseClassName } from "@/components/ui/input";
-import {
-  aplicarMascaraDataPtBr,
-  isoParaExibicaoDataPtBr,
-  parseDataPtBrParaIso,
-} from "@/lib/data-input";
 
 type DateInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "value" | "onChange"> & {
   /** Valor canônico `AAAA-MM-DD` (vazio = sem data). */
@@ -34,7 +29,7 @@ const botaoCalendarioClassName =
   "absolute top-1/2 left-md z-[2] -translate-y-1/2 rounded-sm text-on-surface-variant transition-colors hover:text-on-surface focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brass/20 disabled:pointer-events-none disabled:opacity-60";
 
 /**
- * Exibição `dd/mm/aaaa` na digitação + `input type="date"` (calendário nativo pelo ícone).
+ * `input type="date"` nativo — calendário do navegador; exibição em pt-BR (dd/mm/aaaa).
  */
 export function DateInput({
   value,
@@ -45,33 +40,22 @@ export function DateInput({
   disabled,
   ...rest
 }: DateInputProps) {
-  const pickerRef = useRef<HTMLInputElement>(null);
-  const [texto, setTexto] = useState(() => isoParaExibicaoDataPtBr(value));
-
-  useEffect(() => {
-    setTexto(isoParaExibicaoDataPtBr(value));
-  }, [value]);
-
-  const isoPicker = isoParaValorInputDate(value);
-
-  function aplicarIso(iso: string) {
-    onChange(iso);
-    setTexto(iso ? isoParaExibicaoDataPtBr(iso) : "");
-  }
+  const inputRef = useRef<HTMLInputElement>(null);
+  const isoValue = isoParaValorInputDate(value);
 
   function abrirCalendario() {
-    const picker = pickerRef.current;
-    if (!picker || disabled) return;
-    if (typeof picker.showPicker === "function") {
+    const input = inputRef.current;
+    if (!input || disabled) return;
+    if (typeof input.showPicker === "function") {
       try {
-        picker.showPicker();
+        input.showPicker();
         return;
       } catch {
-        // Alguns browsers só permitem showPicker dentro de um gesto do usuário; fallback abaixo.
+        /* gesto do usuário exigido em alguns browsers */
       }
     }
-    picker.focus();
-    picker.click();
+    input.focus();
+    input.click();
   }
 
   return (
@@ -87,36 +71,16 @@ export function DateInput({
       </button>
       <input
         {...rest}
+        ref={inputRef}
         disabled={disabled}
-        className={`${formControlBaseClassName} pr-md ${paddingComIcone} ${controlStateClass(invalid)} w-full ${className ?? ""}`}
-        type="text"
-        inputMode="numeric"
-        lang="pt-BR"
-        placeholder={rest.placeholder ?? "dd/mm/aaaa"}
-        autoComplete="off"
-        value={texto}
-        aria-invalid={invalid || undefined}
-        onChange={(event) => setTexto(aplicarMascaraDataPtBr(event.target.value))}
-        onBlur={(event) => {
-          const iso = parseDataPtBrParaIso(texto);
-          if (iso === null && texto.trim()) {
-            setTexto(isoParaExibicaoDataPtBr(value));
-          } else if (iso !== null) {
-            aplicarIso(iso);
-          }
-          onBlur?.(event);
-        }}
-      />
-      <input
-        ref={pickerRef}
+        className={`date-input-native ${formControlBaseClassName} pr-md ${paddingComIcone} ${controlStateClass(invalid)} w-full ${className ?? ""}`}
         type="date"
         lang="pt-BR"
-        tabIndex={-1}
-        aria-hidden
-        disabled={disabled}
-        className="sr-only"
-        value={isoPicker}
-        onChange={(event) => aplicarIso(event.target.value)}
+        autoComplete="off"
+        value={isoValue}
+        aria-invalid={invalid || undefined}
+        onChange={(event) => onChange(event.target.value)}
+        onBlur={onBlur}
       />
     </span>
   );
