@@ -21,4 +21,6 @@ export type ResultadoAtribuirCondominioPreviewDebitos = {
   preview: PreviewImportacaoDebitos;
 };
 
-export type ResultadoConfirmacaoDebitos = ResultadoConfirmacaoModulo;
+export type ResultadoConfirmacaoDebitos = ResultadoConfirmacaoModulo & {
+  complementoCadastroCondominios?: ResultadoConfirmacaoModulo["complementoCadastroCondominios"];
+};

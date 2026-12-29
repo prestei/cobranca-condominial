@@ -95,6 +95,7 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
   const { pode } = usePermissao();
   const podeAprovarImportacao = pode("importacoes", "editar");
   const podeCorrigirPrevia = pode("importacoes", "editar");
+  const podeEditarCondominio = pode("condominios", "editar");
   const formId = useId();
   const arquivoRef = useRef<HTMLInputElement>(null);
   const wizardFormId = `${formId}-wizard-form`;
@@ -725,6 +726,7 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
                     resultado={resultado}
                     moduloDestino={moduloWizard}
                     exibirManualProtegido={moduloWizard === "debitos"}
+                    permissaoEditarCondominio={podeEditarCondominio}
                   />
                 ) : null}
               </SheetBody>

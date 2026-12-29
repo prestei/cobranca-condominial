@@ -1,9 +1,9 @@
 "use client";
 
-import { useCadastros } from "@/context/cadastros-context";
+import { useCadastros, useCadastrosStatus } from "@/context/cadastros-context";
 import { useCallback, useEffect, useId, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarClock, DoorOpen, Link2, Pencil } from "lucide-react";
+import { CalendarClock, DoorOpen, Pencil, Play } from "lucide-react";
 import { MinutaGerarBaixarButton } from "@/components/negociacoes/minuta-gerar-baixar-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -36,6 +36,11 @@ import {
 } from "@/shared/lib/unidade-situacao-cobranca-badge";
 import type { ResponsavelResposta } from "@/lib/privacidade/dados-pessoais";
 import { UnidadeVinculosEditor } from "@/components/unidades/unidade-vinculos-editor";
+import {
+  iniciarAtendimentoUnidadeApi,
+  rotaAtendimentosParaUnidade,
+  unidadePodeIniciarAtendimento,
+} from "@/shared/lib/iniciar-atendimento-unidade";
 
 type VinculoDetalhe = Vinculo & { responsavel: ResponsavelResposta | null };
 
@@ -91,6 +96,7 @@ type Props = {
 
 export function UnidadeDetalheSheet({ unidadeId, onClose, responsaveisDisponiveis, onMutacao, onEditar }: Props) {
   const cadastros = useCadastros();
+  const { refetchReferencias } = useCadastrosStatus();
   const formId = useId();
   const router = useRouter();
   const { toast } = useToast();
@@ -103,6 +109,28 @@ export function UnidadeDetalheSheet({ unidadeId, onClose, responsaveisDisponivei
   const [historicoEventos, setHistoricoEventos] = useState<EventoHistoricoUnidade[]>([]);
   const [historicoLoading, setHistoricoLoading] = useState(false);
   const [historicoErro, setHistoricoErro] = useState<string | null>(null);
+  const [iniciandoAtendimento, setIniciandoAtendimento] = useState(false);
+
+  async function iniciarAtendimento() {
+    if (!detalhe || iniciandoAtendimento) return;
+    setIniciandoAtendimento(true);
+    try {
+      const resultado = await iniciarAtendimentoUnidadeApi({
+        unidadeId: detalhe.unidade.id,
+        condominioId: detalhe.unidade.condominioId,
+      });
+      if (!resultado.ok) {
+        toast({ variant: "error", title: resultado.error });
+        return;
+      }
+      await refetchReferencias();
+      onClose();
+      router.push(rotaAtendimentosParaUnidade(detalhe.unidade.id));
+    } finally {
+      setIniciandoAtendimento(false);
+    }
+  }
+
   const carregarHistorico = useCallback(async (id: number) => {
     setHistoricoLoading(true);
     setHistoricoErro(null);
@@ -289,10 +317,21 @@ export function UnidadeDetalheSheet({ unidadeId, onClose, responsaveisDisponivei
                     Editar
                   </Button>
                 ) : null}
-                {pode("atendimentos", "criar") ? (
+                {pode("atendimentos", "criar") &&
+                unidadePodeIniciarAtendimento(detalhe.unidade as Unidade, cadastros) ? (
                   <Button
                     type="button"
                     variant="secondary"
+                    disabled={iniciandoAtendimento}
+                    onClick={() => void iniciarAtendimento()}
+                  >
+                    <Icon icon={Play} size="sm" />
+                    {iniciandoAtendimento ? "Iniciando…" : "Iniciar atendimento"}
+                  </Button>
+                ) : null}
+                {pode("atendimentos", "criar") ? (
+                  <Button
+                    type="button"
                     onClick={() =>
                       abrirAgendar({
                         unidadeId: detalhe.unidade.id,
@@ -303,12 +342,6 @@ export function UnidadeDetalheSheet({ unidadeId, onClose, responsaveisDisponivei
                   >
                     <Icon icon={CalendarClock} size="sm" />
                     Agendar atendimento
-                  </Button>
-                ) : null}
-                {pode("atendimentos", "criar") ? (
-                  <Button type="button" onClick={() => router.push(`/atendimentos?novo=1&unidade=${detalhe.unidade.id}`)}>
-                    <Icon icon={Link2} size="sm" />
-                    Registrar atendimento
                   </Button>
                 ) : null}
               </SheetFooter>

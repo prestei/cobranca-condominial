@@ -18,7 +18,6 @@ import {
   CalendarClock,
   CheckCircle2,
   Flag,
-  ClipboardList,
   Clock,
   DoorOpen,
   FileText,
@@ -27,6 +26,7 @@ import {
   Link2,
   Pencil,
   Percent,
+  Play,
   Plus,
   Receipt,
   Scale,
@@ -121,6 +121,10 @@ import {
 } from "@/lib/inadimplencia/delinquency-tracking";
 import { useAuth } from "@/context/auth-context";
 import { useCadastros, useCadastrosStatus } from "@/context/cadastros-context";
+import {
+  iniciarAtendimentoUnidadeApi,
+  rotaAtendimentosParaUnidade,
+} from "@/shared/lib/iniciar-atendimento-unidade";
 import { usePermissao } from "@/hooks/use-permissao";
 import { calcularIndicadoresInadimplencia } from "@/lib/debitos/indicadores";
 import { yearMonthFromIso } from "@/lib/condominios/issued-amounts";
@@ -934,13 +938,17 @@ function DebitosPage() {
     await recarregarDebitosDoServidor(removerPrescricaoTarget.condominioId);
   }
 
-  function iniciarAtendimento(item: Debito) {
-    const params = new URLSearchParams({
-      novo: "1",
-      condominio: String(item.condominioId),
-      unidade: String(item.unidadeId),
+  async function iniciarAtendimento(item: Debito) {
+    const resultado = await iniciarAtendimentoUnidadeApi({
+      unidadeId: item.unidadeId,
+      condominioId: item.condominioId,
     });
-    router.push(`/atendimentos?${params.toString()}`);
+    if (!resultado.ok) {
+      toast({ variant: "error", title: resultado.error });
+      return;
+    }
+    await refetchReferencias();
+    router.push(rotaAtendimentosParaUnidade(item.unidadeId));
   }
 
   function abrirMinutaDaUnidade(item: Debito) {
@@ -954,6 +962,14 @@ function DebitosPage() {
 
   function acoes(item: Debito): TableAction[] {
     const lista: TableAction[] = [];
+    if (pode("atendimentos", "criar")) {
+      lista.push({
+        label: "Iniciar atendimento",
+        icon: Play,
+        escopo: "unidade",
+        onSelect: () => iniciarAtendimento(item),
+      });
+    }
     if (podeGerarMinuta) {
       lista.push({
         label: "Gerar minuta",
@@ -963,12 +979,6 @@ function DebitosPage() {
       });
     }
     if (pode("atendimentos", "criar")) {
-      lista.push({
-        label: "Iniciar atendimento",
-        icon: ClipboardList,
-        escopo: "unidade",
-        onSelect: () => iniciarAtendimento(item),
-      });
       lista.push({
         label: "Agendar atendimento",
         icon: CalendarClock,

@@ -5,7 +5,7 @@ import {
   debitoEmAberto,
   diasDeAtraso,
   escopoCondominios,
-  escopoUnidades,
+  unidadesDosCondominiosNoEscopo,
   formatarMoeda,
   hojeIso,
   persistedDebtBalanceAmount,
@@ -314,7 +314,7 @@ async function montarFilaCobrancaBase(
 
 function unidadesBase(cadastros: Cadastros, userId: number) {
   const ids = new Set(escopoCondominios(cadastros, userId).map((item) => item.id));
-  return escopoUnidades(cadastros, userId).filter(
+  return unidadesDosCondominiosNoEscopo(cadastros, userId).filter(
     (item) => ids.has(item.condominioId) && unidadeElegivelFila(cadastros, item),
   );
 }

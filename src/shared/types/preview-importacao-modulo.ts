@@ -5,6 +5,7 @@ import type {
   ContagensPreVisualizacaoImportacao,
   LinhaPreVisualizacaoSerializada,
 } from "@/shared/types/import-preview";
+import type { CondominioComplementoCadastroImportacao } from "@/shared/types/import-condominio-complemento-cadastro";
 import type { RegistroValidadoImportacao } from "@/shared/types/import-validation";
 
 export type LinhaPreviewImportacaoModulo = LinhaPreVisualizacaoSerializada & {
@@ -43,6 +44,8 @@ export type ResultadoConfirmacaoModulo = {
   erros: number;
   manualProtegido: number;
   dataBase?: string;
+  /** Débitos/PDF: condomínios provisionados sem cidade/UF — complemento opcional após gravar. */
+  complementoCadastroCondominios?: CondominioComplementoCadastroImportacao[];
 };
 
 export type EntradaPreviewImportacaoModulo = {

@@ -22,20 +22,19 @@ function leituraComCondominios(condominios: Pick<Condominio, "cidade" | "estado"
   };
 }
 
-test("endereço padrão do provisionamento — único município na carteira", () => {
+test("endereço padrão do provisionamento não infere cidade da carteira", () => {
   const leitura = leituraComCondominios([
     { cidade: "Feira de Santana", estado: "BA" },
     { cidade: "Feira de Santana", estado: "BA" },
   ]);
   assert.deepEqual(resolverEnderecoPadraoCondominioProvisionamento(0, leitura), {
-    cidade: "Feira de Santana",
-    estado: "BA",
+    cidade: "",
+    estado: "",
   });
 });
 
-test("endereço padrão do provisionamento — vários municípios não assume o mais frequente", () => {
+test("endereço padrão do provisionamento permanece vazio com vários municípios", () => {
   const leitura = leituraComCondominios([
-    { cidade: "Feira de Santana", estado: "BA" },
     { cidade: "Feira de Santana", estado: "BA" },
     { cidade: "Salvador", estado: "BA" },
   ]);

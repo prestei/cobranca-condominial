@@ -28,6 +28,8 @@ import { emitirNotificacaoRetornoAgendado } from "@/lib/notificacoes/service";
 import { permissoesDoUsuarioId } from "@/lib/permissions/access";
 import { temPermissao, usuarioRestritoCarteiraVigente } from "@/lib/permissions/check";
 import { assumirCarteiraCobrancaSeSemResponsavel } from "@/lib/atendimentos/wallet";
+import { promoverUnidadeParaCobrancaSeHaDebitoEmAbertoNaUnidade } from "@/lib/debitos/promover-unidade-cobranca";
+import { unidadeElegivelFilaAtendimento } from "@/shared/lib/fila-helpers";
 
 function serializarAtendimentoAuditoria(atendimento: Atendimento): string {
   return JSON.stringify({
@@ -237,6 +239,43 @@ export async function listarAtendimentos(userId: number, filtros?: AtendimentoFi
   return [...lista].sort((a, b) => b.dataHora.localeCompare(a.dataHora));
 }
 
+export type IniciarAtendimentoInput = {
+  unidadeId: number;
+  condominioId: number;
+};
+
+/** Assume a carteira (sem RE) e valida escopo antes de abrir a unidade em `/atendimentos`. */
+export async function iniciarAtendimentoOperacional(
+  userId: number,
+  input: IniciarAtendimentoInput,
+  meta?: { ip?: string; userAgent?: string },
+): Promise<{ unidadeId: number; atribuicaoCriada: boolean }> {
+  await assertUnidadeNoEscopo(userId, input.unidadeId, input.condominioId);
+  await promoverUnidadeParaCobrancaSeHaDebitoEmAbertoNaUnidade(input.unidadeId, {
+    userId,
+    ip: meta?.ip,
+    userAgent: meta?.userAgent,
+  });
+  const cadastros = await getCadastrosEscopo();
+  const unidade = cadastros.unidades.find((item) => item.id === input.unidadeId);
+  if (!unidade) {
+    throw new AtendimentoServiceError("Unidade não encontrada.", 404);
+  }
+  if (!unidadeElegivelFilaAtendimento(unidade, cadastros)) {
+    throw new AtendimentoServiceError(
+      "Esta unidade não está na fila de cobrança ativa. Promova para cobrança ou importe a inadimplência antes de iniciar.",
+      400,
+    );
+  }
+  const atribuicaoAnterior = await openAssignmentForUnit(input.unidadeId);
+  const novaAtribuicao = await assumirCarteiraCobrancaSeSemResponsavel(userId, input.unidadeId, meta);
+  await assertCarteiraParaRegistrar(userId, input.unidadeId);
+  return {
+    unidadeId: input.unidadeId,
+    atribuicaoCriada: Boolean(novaAtribuicao && !atribuicaoAnterior),
+  };
+}
+
 export async function criarAtendimento(
   userId: number,
   input: AtendimentoInput,
@@ -244,6 +283,11 @@ export async function criarAtendimento(
 ): Promise<Atendimento> {
   const dados = await validarEntrada(input);
   await assertUnidadeNoEscopo(userId, input.unidadeId, input.condominioId);
+  await promoverUnidadeParaCobrancaSeHaDebitoEmAbertoNaUnidade(input.unidadeId, {
+    userId,
+    ip: meta?.ip,
+    userAgent: meta?.userAgent,
+  });
   await assumirCarteiraCobrancaSeSemResponsavel(userId, input.unidadeId, meta);
   await assertCarteiraParaRegistrar(userId, input.unidadeId);
   assertNaoDuplicadoRecente(userId, input.unidadeId, dados);
@@ -279,6 +323,7 @@ export async function criarAtendimento(
     userAgent: meta?.userAgent,
   });
   await emitirNotificacaoRetornoAgendado(criado);
+  invalidateServiceContextCache();
   return criado;
 }
 

@@ -20,6 +20,7 @@ import {
   Mail,
   Pencil,
   Phone,
+  Play,
   Plus,
   Receipt,
   Scale,
@@ -109,6 +110,11 @@ import { usePermissao } from "@/hooks/use-permissao";
 import { useDebitosIncrementais } from "@/hooks/use-debitos-incrementais";
 import { exportarCsv, exportarExcel, exportarPdf } from "@/lib/exportar";
 import { sanitizarCpfCnpjResponsavelParaPersistencia } from "@/shared/lib/cpf-cnpj-responsavel";
+import {
+  iniciarAtendimentoUnidadeApi,
+  rotaAtendimentosParaUnidade,
+  unidadePodeIniciarAtendimento,
+} from "@/shared/lib/iniciar-atendimento-unidade";
 
 type SortKey =
   | "identificacao"
@@ -177,6 +183,7 @@ function UnidadesPage() {
     [cadastros, userIdEscopo],
   );
   const [detalheId, setDetalheId] = useState<number | null>(null);
+  const [iniciandoAtendimentoUnidadeId, setIniciandoAtendimentoUnidadeId] = useState<number | null>(null);
   const [minutaAlvo, setMinutaAlvo] = useState<UnidadeMinutaAlvo | null>(null);
   const podeGerarMinuta = pode("negociacoes", "ler") || pode("atendimentos", "ler");
   const [salvando, setSalvando] = useState(false);
@@ -785,9 +792,36 @@ function UnidadesPage() {
     }
   }
 
+  async function iniciarAtendimento(item: Unidade) {
+    if (iniciandoAtendimentoUnidadeId === item.id) return;
+    setIniciandoAtendimentoUnidadeId(item.id);
+    try {
+      const resultado = await iniciarAtendimentoUnidadeApi({
+        unidadeId: item.id,
+        condominioId: item.condominioId,
+      });
+      if (!resultado.ok) {
+        toast({ variant: "error", title: resultado.error });
+        return;
+      }
+      await refetchReferencias();
+      router.push(rotaAtendimentosParaUnidade(item.id));
+    } finally {
+      setIniciandoAtendimentoUnidadeId(null);
+    }
+  }
+
   function acoes(item: Unidade) {
     const lista = [];
     if (pode("unidades", "ler")) lista.push({ label: "Consultar", icon: Eye, onSelect: () => setDetalheId(item.id) });
+    if (pode("atendimentos", "criar") && unidadePodeIniciarAtendimento(item, cadastros)) {
+      const iniciando = iniciandoAtendimentoUnidadeId === item.id;
+      lista.push({
+        label: iniciando ? "Iniciando…" : "Iniciar atendimento",
+        icon: Play,
+        onSelect: () => void iniciarAtendimento(item),
+      });
+    }
     if (podeGerarMinuta) {
       lista.push({
         label: "Gerar minuta",

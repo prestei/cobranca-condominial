@@ -1,5 +1,4 @@
 import {
-  escopoCondominios,
   nomesAdvogadosUsuarios,
   opcoesAdvogadosResponsaveis,
   SITUACAO_COBRANCA_PADRAO,
@@ -150,50 +149,14 @@ function localizarResponsavelExistente(
 }
 
 /**
- * Infere cidade/UF para condomínio provisionado (PDF não traz endereço).
- * Usa condomínios no escopo do usuário; só preenche quando todos compartilham o mesmo município
- * (não assume o mais frequente — carteiras mistas deixam cidade/UF em branco para edição manual).
+ * PDF de inadimplência não traz endereço — não inferir cidade/UF da carteira do usuário.
+ * O complemento ocorre após a importação (sugestão assistida + edição do operador).
  */
 export function resolverEnderecoPadraoCondominioProvisionamento(
-  userId: number,
-  leitura: ContextoLeituraImportacao,
+  _userId: number,
+  _leitura: ContextoLeituraImportacao,
 ): { cidade: string; estado: string } {
-  const cadastros = leitura.cadastros;
-  const condominiosReferencia = userId > 0 ? escopoCondominios(cadastros, userId) : cadastros.condominios;
-  const pares = condominiosReferencia
-    .map((item) => ({ cidade: item.cidade.trim(), estado: item.estado.trim() }))
-    .filter((item) => item.cidade);
-  if (pares.length === 0) return { cidade: "", estado: "" };
-
-  const contagem = new Map<string, { cidade: string; estado: string; count: number }>();
-  for (const item of pares) {
-    const chave = item.cidade.toLocaleLowerCase("pt-BR");
-    const atual = contagem.get(chave);
-    if (!atual) {
-      contagem.set(chave, { cidade: item.cidade, estado: item.estado, count: 1 });
-      continue;
-    }
-    atual.count += 1;
-    if (item.estado && !atual.estado) atual.estado = item.estado;
-  }
-
-  const ranking = [...contagem.values()].sort((a, b) => b.count - a.count);
-  if (ranking.length === 0) return { cidade: "", estado: "" };
-  if (ranking.length > 1) {
-    return { cidade: "", estado: "" };
-  }
-
-  const escolhido = ranking[0]!;
-  const estados = new Set(
-    pares
-      .filter((item) => item.cidade.toLocaleLowerCase("pt-BR") === escolhido.cidade.toLocaleLowerCase("pt-BR"))
-      .map((item) => item.estado.toLocaleUpperCase("pt-BR"))
-      .filter(Boolean),
-  );
-  return {
-    cidade: escolhido.cidade,
-    estado: estados.size === 1 ? [...estados][0]! : escolhido.estado,
-  };
+  return { cidade: "", estado: "" };
 }
 
 async function completarEnderecoCondominioProvisionado(

@@ -6,6 +6,7 @@ import {
   type Unidade,
 } from "@/data/catalogo";
 import { writeAuditLog } from "@/lib/db/repositories/audit-repository";
+import { listDebtsByUnit } from "@/lib/db/repositories/debt-repository";
 import { findUnitById, updateUnit } from "@/lib/db/repositories/unit-repository";
 import { invalidateServiceContextCache } from "@/lib/db/service-context";
 
@@ -55,4 +56,17 @@ export async function promoverUnidadeParaCobrancaSeDebitoEmAberto(
   }
 
   return salva;
+}
+
+/** Promove a unidade para «Em cobrança» quando há qualquer débito operacional em aberto (ex.: palitagem sem importar). */
+export async function promoverUnidadeParaCobrancaSeHaDebitoEmAbertoNaUnidade(
+  unidadeId: number,
+  meta?: { userId?: number; ip?: string; userAgent?: string },
+): Promise<Unidade | null> {
+  const debitos = await listDebtsByUnit(unidadeId);
+  for (const debito of debitos) {
+    if (!debitoEmAbertoOperacional(debito)) continue;
+    return promoverUnidadeParaCobrancaSeDebitoEmAberto(unidadeId, debito, meta);
+  }
+  return null;
 }

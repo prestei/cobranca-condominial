@@ -58,10 +58,12 @@ function FilaCobrancasOperacaoPanel({
   topoAcoes,
   className,
   onAbrirRegistrarContato,
+  recarregarFilaToken,
 }: {
   topoAcoes?: ReactNode;
   className?: string;
   onAbrirRegistrarContato?: AbrirRegistrarContato;
+  recarregarFilaToken?: number;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -302,6 +304,11 @@ function FilaCobrancasOperacaoPanel({
   }, [condominioFilaId, recarregar, user?.userId]);
 
   useEffect(() => {
+    if (!user?.userId || recarregarFilaToken == null || recarregarFilaToken < 1) return;
+    void recarregar({ silencioso: true });
+  }, [recarregarFilaToken, recarregar, user?.userId]);
+
+  useEffect(() => {
     if (!user?.userId) return;
     if (atribuicoesObservadasRef.current === null) {
       atribuicoesObservadasRef.current = atribuicoesKey;
@@ -504,10 +511,19 @@ export function FilaCobrancasPanel(props: {
   topoAcoes?: ReactNode;
   className?: string;
   onAbrirRegistrarContato?: AbrirRegistrarContato;
+  /** Incrementar após registrar contato fora do painel da fila para recarregar a lista. */
+  recarregarFilaToken?: number;
 }) {
   const { pode } = usePermissao();
   if (pode("usuarios", "criar")) {
     return <FilaGestaoAdminPanel className={props.className} />;
   }
-  return <FilaCobrancasOperacaoPanel {...props} />;
+  return (
+    <FilaCobrancasOperacaoPanel
+      topoAcoes={props.topoAcoes}
+      className={props.className}
+      onAbrirRegistrarContato={props.onAbrirRegistrarContato}
+      recarregarFilaToken={props.recarregarFilaToken}
+    />
+  );
 }

@@ -9,6 +9,7 @@ export type {
 import type {
   PreviewImportacaoDebitos,
   ResultadoAtribuirCondominioPreviewDebitos,
+  ResultadoConfirmacaoDebitos,
   ResultadoCorrecaoPreviewDebitos,
 } from "@/shared/types/debitos-import-preview";
 import { adaptadorImportacaoDebitos } from "@/lib/importacao-centro/adaptadores/debitos";
@@ -33,7 +34,25 @@ export const previewImportacaoDebitos = servico.preview as (
   input: Parameters<typeof servico.preview>[1],
 ) => Promise<PreviewImportacaoDebitos>;
 
-export const confirmarImportacaoDebitos = servico.confirmar;
+export async function confirmarImportacaoDebitos(
+  userId: number,
+  input: Parameters<typeof servico.confirmar>[1],
+  meta?: Parameters<typeof servico.confirmar>[2],
+): Promise<ResultadoConfirmacaoDebitos> {
+  const { listarCondominiosComplementoCadastroAposImportacaoDebitos } = await import(
+    "@/lib/importacoes/inadimplencia/complemento-cadastro-condominio-pos-importacao"
+  );
+  const resultado = await servico.confirmar(userId, input, meta);
+  const complementoCadastroCondominios = await listarCondominiosComplementoCadastroAposImportacaoDebitos(
+    userId,
+    resultado.importacao,
+  );
+  return {
+    ...resultado,
+    complementoCadastroCondominios:
+      complementoCadastroCondominios.length > 0 ? complementoCadastroCondominios : undefined,
+  };
+}
 
 export async function corrigirLinhaPreviewImportacaoDebitos(
   userId: number,

@@ -1,0 +1,50 @@
+import {
+  debitoEmAbertoOperacional,
+  type Cadastros,
+  type Unidade,
+} from "@/data/catalogo";
+import { unidadeElegivelFilaAtendimento } from "@/shared/lib/fila-helpers";
+
+/** Exibir «Iniciar atendimento»: na fila ativa ou com débito operacional em aberto (API promove para Em cobrança). */
+export function unidadePodeIniciarAtendimento(
+  unidade: Pick<Unidade, "id" | "status" | "situacao">,
+  cadastros: Pick<Cadastros, "propostasNegociacao" | "debitos">,
+): boolean {
+  if (unidade.status === "Inativa") return false;
+  if (unidadeElegivelFilaAtendimento(unidade, cadastros)) return true;
+  return cadastros.debitos.some(
+    (debito) => debito.unidadeId === unidade.id && debitoEmAbertoOperacional(debito),
+  );
+}
+
+export type IniciarAtendimentoUnidadeInput = {
+  unidadeId: number;
+  condominioId: number;
+};
+
+export type IniciarAtendimentoUnidadeResult =
+  | { ok: true; atribuicaoCriada?: boolean }
+  | { ok: false; error: string };
+
+export async function iniciarAtendimentoUnidadeApi(
+  input: IniciarAtendimentoUnidadeInput,
+): Promise<IniciarAtendimentoUnidadeResult> {
+  const response = await fetch("/api/atendimentos/iniciar", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  const body = (await response.json().catch(() => ({}))) as {
+    error?: string;
+    atribuicaoCriada?: boolean;
+  };
+  if (!response.ok) {
+    return { ok: false, error: body.error ?? "Não foi possível iniciar o atendimento." };
+  }
+  return { ok: true, atribuicaoCriada: body.atribuicaoCriada };
+}
+
+export function rotaAtendimentosParaUnidade(unidadeId: number): string {
+  return `/atendimentos?unidade=${unidadeId}`;
+}

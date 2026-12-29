@@ -12,6 +12,7 @@ import {
   importacaoConcluidaOuParcial,
   rotuloSituacaoImportacao,
 } from "@/shared/lib/importacao";
+import { ImportacaoComplementoCadastroCondominios } from "@/components/importacao-aprovacao/importacao-complemento-cadastro-condominios";
 import { ROTULO_MODULO_IMPORTACAO } from "@/components/importacao-pre-visualizacao/config-modulos";
 import { formatarData } from "@/data/catalogo";
 
@@ -19,9 +20,15 @@ type Props = {
   resultado: ResultadoConfirmacaoModulo;
   moduloDestino: string;
   exibirManualProtegido?: boolean;
+  permissaoEditarCondominio?: boolean;
 };
 
-export function ImportacaoResultado({ resultado, moduloDestino, exibirManualProtegido }: Props) {
+export function ImportacaoResultado({
+  resultado,
+  moduloDestino,
+  exibirManualProtegido,
+  permissaoEditarCondominio = false,
+}: Props) {
   const status = resultado.importacao.status;
   const situacaoRotulo = rotuloSituacaoImportacao(status);
   const parcial = situacaoRotulo.toLowerCase().includes("parcial");
@@ -115,6 +122,13 @@ export function ImportacaoResultado({ resultado, moduloDestino, exibirManualProt
           />
         ) : null}
       </CardMetricRow>
+
+      {resultado.complementoCadastroCondominios?.length ? (
+        <ImportacaoComplementoCadastroCondominios
+          condominios={resultado.complementoCadastroCondominios}
+          permissaoEditar={permissaoEditarCondominio}
+        />
+      ) : null}
     </div>
   );
 }

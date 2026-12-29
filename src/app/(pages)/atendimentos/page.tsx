@@ -47,6 +47,7 @@ function AtendimentosPage() {
     >
   >({});
   const [salvando, setSalvando] = useState(false);
+  const [recarregarFilaToken, setRecarregarFilaToken] = useState(0);
   /** Unidade já definida ao abrir pela fila — oculta condomínio/unidade no sheet. */
   const [unidadeContextoFixo, setUnidadeContextoFixo] = useState(false);
 
@@ -154,7 +155,10 @@ function AtendimentosPage() {
         }
         if (payload.atendimento) salvos += 1;
       }
-      if (salvos > 0) void refetch();
+      if (salvos > 0) {
+        await refetch();
+        setRecarregarFilaToken((valor) => valor + 1);
+      }
       toast({
         variant: "success",
         title: salvos > 1 ? `${salvos} tentativas registradas` : "Atendimento registrado",
@@ -183,6 +187,7 @@ function AtendimentosPage() {
       <FilaCobrancasPanel
         className={filaClassName}
         onAbrirRegistrarContato={abrirRegistrarContato}
+        recarregarFilaToken={recarregarFilaToken}
       />
     </>
   );
