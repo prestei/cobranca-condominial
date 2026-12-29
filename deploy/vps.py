@@ -170,8 +170,19 @@ def env_pairs_for_vps(path: Path | None = None) -> list[tuple[str, str]]:
     return ordered
 
 
+def shell_quote_env_value(value: str) -> str:
+    """Aspas simples para `source .env` em bash com `set -u` ($ e ! literais)."""
+    return "'" + value.replace("'", "'\"'\"'") + "'"
+
+
+def env_line_for_shell(key: str, value: str) -> str:
+    return f"{key}={shell_quote_env_value(value)}"
+
+
 def env_bytes_from_pairs(pairs: list[tuple[str, str]]) -> bytes:
-    return ("\n".join(f"{key}={value}" for key, value in pairs) + "\n").encode("utf-8")
+    return (
+        "\n".join(env_line_for_shell(key, value) for key, value in pairs) + "\n"
+    ).encode("utf-8")
 
 
 def env_bytes_for_vps(path: Path | None = None) -> bytes:
@@ -427,7 +438,7 @@ def rewrite_env_file(path: Path, values: dict[str, str]) -> None:
     merged = parse_env_text(path.read_text(encoding="utf-8")) if path.is_file() else {}
     merged.update(values)
     path.write_text(
-        "\n".join(f"{key}={value}" for key, value in merged.items()) + "\n",
+        "\n".join(env_line_for_shell(key, value) for key, value in merged.items()) + "\n",
         encoding="utf-8",
     )
     path.chmod(0o600)
