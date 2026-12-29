@@ -10,8 +10,7 @@ import {
   updateAgreementInstallment,
   updateAgreementPayment,
 } from "@/lib/db/repositories/negotiation-repository";
-import { openAssignmentForUnit } from "@/lib/db/service-context";
-import { atendenteAutorPropostaAceitaNaUnidadeDb } from "@/lib/negociacoes/escopo-atendente-autor";
+import { assertCarteiraParaRegistrarNaUnidade } from "@/lib/negociacoes/escopo-atendente-autor";
 import { obterPropostaNegociacao, PropostaNegociacaoServiceError } from "@/lib/negociacoes/service";
 import { temPermissao } from "@/lib/permissions/check";
 import type { PermissoesCargo } from "@/lib/permissions/modulos";
@@ -71,21 +70,9 @@ function podeRegistrarCronogramaAcordo(perm: PermissoesCargo): boolean {
 }
 
 async function assertCarteiraParaRegistrar(userId: number, unidadeId: number) {
-  const perm = await resolverPermissoesUsuario(userId);
-  if (temPermissao(perm, "usuarios", "criar")) return;
-  if (temPermissao(perm, "negociacoes", "editar") && !temPermissao(perm, "atendimentos", "criar")) {
-    return;
-  }
-  if (await atendenteAutorPropostaAceitaNaUnidadeDb(userId, unidadeId)) {
-    return;
-  }
-  const vigente = await openAssignmentForUnit(unidadeId);
-  if (!vigente || vigente.atendenteId !== userId) {
-    throw new AcordoServiceError(
-      "Esta cobrança não está na sua carteira. Peça redistribuição à administradora.",
-      403,
-    );
-  }
+  await assertCarteiraParaRegistrarNaUnidade(userId, unidadeId, (message, status) =>
+    new AcordoServiceError(message, status),
+  );
 }
 
 function assertPropostaAcordo(proposta: PropostaNegociacao) {

@@ -22,7 +22,8 @@ import {
   listNegotiationProposals,
   updateNegotiationProposal,
 } from "@/lib/db/repositories/negotiation-repository";
-import { invalidateServiceContextCache, openAssignmentForUnit, requireUnitInScope } from "@/lib/db/service-context";
+import { invalidateServiceContextCache, requireUnitInScope } from "@/lib/db/service-context";
+import { assertCarteiraParaRegistrarNaUnidade } from "@/lib/negociacoes/escopo-atendente-autor";
 import { assumirCarteiraCobrancaSeSemResponsavel } from "@/lib/atendimentos/wallet";
 import { temPermissao } from "@/lib/permissions/check";
 import type { PermissoesCargo } from "@/lib/permissions/modulos";
@@ -181,17 +182,9 @@ async function assertUnidadeNoEscopo(userId: number, unidadeId: number, condomin
 
 export async function assertCarteiraParaRegistrar(userId: number, unidadeId: number) {
   if (await usuarioAdministradora(userId)) return;
-  const perm = await permissoesUsuario(userId);
-  if (temPermissao(perm, "negociacoes", "editar") && !temPermissao(perm, "atendimentos", "criar")) {
-    return;
-  }
-  const vigente = await openAssignmentForUnit(unidadeId);
-  if (vigente && vigente.atendenteId !== userId) {
-    throw new PropostaNegociacaoServiceError(
-      "Esta cobrança não está na sua carteira. Peça redistribuição à administradora.",
-      403,
-    );
-  }
+  await assertCarteiraParaRegistrarNaUnidade(userId, unidadeId, (message, status) =>
+    new PropostaNegociacaoServiceError(message, status),
+  );
 }
 
 async function propostaVisivelParaUsuario(userId: number, proposta: PropostaNegociacao): Promise<boolean> {

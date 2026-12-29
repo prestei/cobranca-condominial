@@ -5,7 +5,10 @@ import { PERMISSAO_JSON_ATENDENTE, PERMISSAO_JSON_ADVOGADO } from "@/lib/permiss
 import { parsePermissoesJson } from "@/lib/permissions/parse";
 import { emptyAgreementPipelineFields } from "@/shared/lib/agreement-pipeline";
 import { camposMinutaPropostaVazios } from "@/shared/lib/minuta-clicksign-campos-vazios";
-import { unidadeIdsEscopoListagemNegociacoes } from "@/lib/negociacoes/escopo-atendente-autor";
+import {
+  atendenteAutorPropostaAtivaNaUnidade,
+  unidadeIdsEscopoListagemNegociacoes,
+} from "@/lib/negociacoes/escopo-atendente-autor";
 
 const atendenteId = 2;
 const permAtendente = parsePermissoesJson(PERMISSAO_JSON_ATENDENTE);
@@ -71,6 +74,12 @@ describe("escopo de listagem de negociações para atendente autor", () => {
   test("inclui unidade da proposta aceita mesmo sem carteira vigente", () => {
     const ids = unidadeIdsEscopoListagemNegociacoes(cadastrosBase(), atendenteId, permAtendente);
     assert.equal(ids.has(10), true);
+  });
+
+  test("autor com proposta Em análise conta como proposta ativa na unidade", () => {
+    const base = cadastrosBase();
+    base.propostasNegociacao = [proposta({ status: "Em análise" })];
+    assert.equal(atendenteAutorPropostaAtivaNaUnidade(base, atendenteId, 10), true);
   });
 
   test("sem propostas no cadastros não expande escopo do autor (ex.: loadCadastrosForScope)", () => {

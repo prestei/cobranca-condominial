@@ -33,6 +33,7 @@ import { listCondominiums } from "@/lib/db/repositories/condominium-repository";
 import { listResponsibleParties } from "@/lib/db/repositories/responsible-party-repository";
 import { findUnitById, listUnitLinks, listUnits, updateUnit } from "@/lib/db/repositories/unit-repository";
 import { invalidateServiceContextCache, scopeCondominiumIds, scopeUnitIds } from "@/lib/db/service-context";
+import { atendenteAutorPropostaAtivaNaUnidadeDb } from "@/lib/negociacoes/escopo-atendente-autor";
 import {
   calcularIndicadoresInadimplencia,
   type DebitoIndicadores,
@@ -105,6 +106,9 @@ async function assertDebitoNoEscopo(userId: number, debito: Pick<Debito, "condom
   }
   const idsUnidade = await scopeUnitIds(userId);
   if (!idsUnidade.has(debito.unidadeId)) {
+    if (await atendenteAutorPropostaAtivaNaUnidadeDb(userId, debito.unidadeId)) {
+      return;
+    }
     throw new DebitoServiceError("Unidade fora do seu escopo de acesso.", 403);
   }
 }

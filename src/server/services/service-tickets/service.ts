@@ -28,6 +28,7 @@ import { emitirNotificacaoRetornoAgendado } from "@/lib/notificacoes/service";
 import { permissoesDoUsuarioId } from "@/lib/permissions/access";
 import { temPermissao, usuarioRestritoCarteiraVigente } from "@/lib/permissions/check";
 import { assumirCarteiraCobrancaSeSemResponsavel } from "@/lib/atendimentos/wallet";
+import { assertCarteiraParaRegistrarNaUnidade } from "@/lib/negociacoes/escopo-atendente-autor";
 import { promoverUnidadeParaCobrancaSeHaDebitoEmAbertoNaUnidade } from "@/lib/debitos/promover-unidade-cobranca";
 import { unidadeElegivelFilaAtendimento } from "@/shared/lib/fila-helpers";
 
@@ -107,13 +108,9 @@ async function assertCarteiraParaRegistrar(userId: number, unidadeId: number) {
     if (unidade && idsCondominio.has(unidade.condominioId)) return;
     throw new AtendimentoServiceError("Unidade fora do seu escopo de acesso.", 403);
   }
-  const vigente = await openAssignmentForUnit(unidadeId);
-  if (vigente && vigente.atendenteId !== userId) {
-    throw new AtendimentoServiceError(
-      "Esta cobrança não está na sua carteira. Peça redistribuição à administradora.",
-      403,
-    );
-  }
+  await assertCarteiraParaRegistrarNaUnidade(userId, unidadeId, (message, status) =>
+    new AtendimentoServiceError(message, status),
+  );
 }
 
 async function validarEntrada(input: AtendimentoInput) {
