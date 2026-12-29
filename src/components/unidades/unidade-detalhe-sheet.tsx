@@ -125,7 +125,7 @@ export function UnidadeDetalheSheet({ unidadeId, onClose, responsaveisDisponivei
       }
       await refetchReferencias();
       onClose();
-      router.push(rotaAtendimentosParaUnidade(detalhe.unidade.id));
+      router.push(rotaAtendimentosParaUnidade(detalhe.unidade.id, detalhe.unidade.condominioId));
     } finally {
       setIniciandoAtendimento(false);
     }

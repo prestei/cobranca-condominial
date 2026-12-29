@@ -45,6 +45,10 @@ export async function iniciarAtendimentoUnidadeApi(
   return { ok: true, atribuicaoCriada: body.atribuicaoCriada };
 }
 
-export function rotaAtendimentosParaUnidade(unidadeId: number): string {
-  return `/atendimentos?unidade=${unidadeId}`;
+export function rotaAtendimentosParaUnidade(unidadeId: number, condominioId?: number): string {
+  const params = new URLSearchParams({ unidade: String(unidadeId) });
+  if (condominioId != null && condominioId > 0) {
+    params.set("condominio", String(condominioId));
+  }
+  return `/atendimentos?${params.toString()}`;
 }

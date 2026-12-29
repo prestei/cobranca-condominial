@@ -948,7 +948,7 @@ function DebitosPage() {
       return;
     }
     await refetchReferencias();
-    router.push(rotaAtendimentosParaUnidade(item.unidadeId));
+    router.push(rotaAtendimentosParaUnidade(item.unidadeId, item.condominioId));
   }
 
   function abrirMinutaDaUnidade(item: Debito) {

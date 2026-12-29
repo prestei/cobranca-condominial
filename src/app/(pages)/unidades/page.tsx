@@ -805,7 +805,7 @@ function UnidadesPage() {
         return;
       }
       await refetchReferencias();
-      router.push(rotaAtendimentosParaUnidade(item.id));
+      router.push(rotaAtendimentosParaUnidade(item.id, item.condominioId));
     } finally {
       setIniciandoAtendimentoUnidadeId(null);
     }

@@ -103,14 +103,32 @@ function FilaCobrancasOperacaoPanel({
   useAtendimentoFilaCondominio(condominioFilaId);
 
   useEffect(() => {
-    if (condominiosFila.length === 0 || !user?.userId) return;
+    if (!user?.userId) return;
+    const condoNaUrl = Number(searchParams?.get("condominio"));
+    const unidadeNaUrl = Number(searchParams?.get("unidade"));
+    const condoDaUnidadeUrl =
+    Number.isFinite(unidadeNaUrl) && unidadeNaUrl > 0
+      ? cadastros.unidades.find((item) => item.id === unidadeNaUrl)?.condominioId
+      : undefined;
+  const condoPrioritario =
+    Number.isFinite(condoNaUrl) && condoNaUrl > 0
+      ? condoNaUrl
+      : condoDaUnidadeUrl != null && condoDaUnidadeUrl > 0
+        ? condoDaUnidadeUrl
+        : null;
+
+    if (condominiosFila.length === 0 && condoPrioritario == null) return;
+
     setCondominioFilaId((atual) => {
+      if (condoPrioritario != null && condoPrioritario > 0) {
+        return condoPrioritario;
+      }
       if (atual != null && condominiosFila.some((item) => item.id === atual)) return atual;
       const salvo = lerCondominioFilaAtendimentoSalvo(user.userId);
       if (salvo != null && condominiosFila.some((item) => item.id === salvo)) return salvo;
-      return condominiosFila[0]!.id;
+      return condominiosFila[0]?.id ?? atual;
     });
-  }, [condominiosFila, user?.userId]);
+  }, [cadastros.unidades, condominiosFila, searchParams, user?.userId]);
 
   useEffect(() => {
     if (!user?.userId || condominioFilaId == null) return;
@@ -140,6 +158,7 @@ function FilaCobrancasOperacaoPanel({
   const [concluirAtendimentoId, setConcluirAtendimentoId] = useState<string | null>(null);
   const [destaqueUnidadeId, setDestaqueUnidadeId] = useState<number | null>(null);
   const unidadeDeepLinkTratadoRef = useRef<number | null>(null);
+  const unidadeDeepLinkRecargasRef = useRef(0);
 
   useEffect(() => {
     if (!destaqueUnidadeId) return;
@@ -171,6 +190,34 @@ function FilaCobrancasOperacaoPanel({
   useEffect(() => {
     aplicarQueryInicial();
   }, [aplicarQueryInicial]);
+
+  /** Após iniciar atendimento, atribuição/situação podem chegar na API logo depois da 1ª carga — reconsulta a fila. */
+  useEffect(() => {
+    const unidadeQuery = searchParams?.get("unidade");
+    if (!unidadeQuery?.trim() || carregando) return;
+    const idDestaque = destaqueUnidadeId ?? Number(unidadeQuery);
+    if (!Number.isFinite(idDestaque) || idDestaque <= 0) return;
+    if (itens.some((item) => item.unidadeId === idDestaque)) {
+      unidadeDeepLinkRecargasRef.current = 0;
+      return;
+    }
+    if (unidadeDeepLinkRecargasRef.current >= 3) return;
+    const atrasoMs = unidadeDeepLinkRecargasRef.current === 0 ? 300 : 1_200;
+    unidadeDeepLinkRecargasRef.current += 1;
+    const timer = window.setTimeout(() => {
+      void buscarPaginaFila(1, { coalescer: false, silencioso: true }).then((resultado) => {
+        if (!resultado) return;
+        ultimaCargaFilaEmRef.current = Date.now();
+        setItens(resultado.itens ?? []);
+        setTotal(resultado.total ?? 0);
+        setResumo(resultado.resumo ?? { emCobranca: 0, semResponsavel: 0, retornosHoje: 0 });
+        setPaginaCarregada(
+          Math.max(1, Math.ceil((resultado.itens?.length ?? 0) / FILA_PAGE_SIZE_PADRAO)),
+        );
+      });
+    }, atrasoMs);
+    return () => window.clearTimeout(timer);
+  }, [buscarPaginaFila, carregando, destaqueUnidadeId, itens, searchParams]);
 
   useEffect(() => {
     if (!destaqueUnidadeId || carregando) return;
@@ -208,9 +255,16 @@ function FilaCobrancasOperacaoPanel({
         params.set("order", sortDirection);
       }
 
+      if (searchParams?.get("unidade")) {
+        params.set("_fresh", String(Date.now()));
+      }
       const paramsKey = params.toString();
       const executar = async (signal: AbortSignal) => {
-        const filaRes = await fetch(`/api/fila?${params}`, { credentials: "same-origin", signal });
+        const filaRes = await fetch(`/api/fila?${params}`, {
+          credentials: "same-origin",
+          signal,
+          cache: "no-store",
+        });
         const payload = (await filaRes.json()) as {
           error?: string;
           itens?: FilaCobrancaItem[];
@@ -226,21 +280,31 @@ function FilaCobrancasOperacaoPanel({
       }
       return filaFetchCoalesced(paramsKey, executar);
     },
-    [condominioFilaId, filaFetchCoalesced, sortDirection, sortKey],
+    [condominioFilaId, filaFetchCoalesced, searchParams, sortDirection, sortKey],
   );
 
   const recarregar = useCallback(
-    async (opcoes?: { silencioso?: boolean }) => {
+    async (opcoes?: { silencioso?: boolean; forcarRede?: boolean }) => {
       if (!condominioFilaId) return;
       const quantidadeExibida = opcoes?.silencioso ? Math.max(itens.length, FILA_PAGE_SIZE_PADRAO) : FILA_PAGE_SIZE_PADRAO;
       const pagina = 1;
       try {
         if (!opcoes?.silencioso) setCarregando(true);
         if (!opcoes?.silencioso) setErro("");
-        const resultado = await buscarPaginaFila(pagina, {
+        const coalescer = opcoes?.forcarRede !== true;
+        let resultado = await buscarPaginaFila(pagina, {
           pageSize: quantidadeExibida,
           silencioso: opcoes?.silencioso,
+          coalescer,
         });
+
+        if (!resultado && coalescer) {
+          resultado = await buscarPaginaFila(pagina, {
+            pageSize: quantidadeExibida,
+            silencioso: opcoes?.silencioso,
+            coalescer: false,
+          });
+        }
 
         if (!resultado) return;
 
@@ -299,9 +363,10 @@ function FilaCobrancasOperacaoPanel({
   ]);
 
   useEffect(() => {
-    if (!user?.userId) return;
-    void recarregar();
-  }, [condominioFilaId, recarregar, user?.userId]);
+    if (!user?.userId || condominioFilaId == null) return;
+    const vindoDeIniciar = Boolean(searchParams?.get("unidade")?.trim());
+    void recarregar({ forcarRede: vindoDeIniciar });
+  }, [condominioFilaId, recarregar, searchParams, user?.userId]);
 
   useEffect(() => {
     if (!user?.userId || recarregarFilaToken == null || recarregarFilaToken < 1) return;
