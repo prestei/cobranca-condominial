@@ -13,7 +13,7 @@
 
 var MENU_TITULO_ = "Termo de acordo e confissão da dívida";
 /** Identificador da lógica do anexo (mesclagem DocumentApp, sem batchUpdate de borda). */
-var SCRIPT_BUILD_MINUTA_ = "pdf-cifrao-replace-escaped-2026-12-28";
+var SCRIPT_BUILD_MINUTA_ = "item-b-avista-2026-12-29";
 var DOC_MODELO_MINUTA_ID_ = "1WGNvfWvoK_hcJEnBDirHDbEXhEzzBS55fADYC8kNANE";
 
 function onOpen() {

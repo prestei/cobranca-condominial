@@ -2,7 +2,9 @@
 # Sobe Code.gs + appsscript.json e cria nova versão do Aplicativo da Web (URL /exec não muda).
 set -euo pipefail
 cd "$(dirname "$0")"
-SCRIPT_ID="1OIWdT1tVaqzB9Y2g0fOCzAY6cAJ4h9Szar7VVUQ1BoF7pT2vh-tSQddB"
+SCRIPT_ID="1TimOGZM5JeuvbMghnX7Vsktyqjpka8vYjwLFkzJQipnkVx9Fi3dv9cLQ"
+# Aplicativo da Web em produção (URL estável em modelo.ts):
+CLASP_WEB_APP_DEPLOYMENT_ID="${CLASP_WEB_APP_DEPLOYMENT_ID:-AKfycbxR8MSwn-jIdYHFX-ZcnkY_DffB_Kjg5cTb9KsuHCYEMf_qg1FCNfvXoGuwb_H494B95Q}"
 
 if ! command -v npx >/dev/null; then
   echo "ERRO: precisa do Node/npx." >&2
