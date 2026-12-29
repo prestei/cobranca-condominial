@@ -107,9 +107,9 @@ export async function fetchModuloDadosOperacionais(
         fetchJson("/api/parcelas-acordo"),
         fetchJson("/api/pagamentos-acordo"),
       ]);
-      if (!propostasRes && !parcelasRes && !pagamentosRes) return null;
+      if (!propostasRes) return null;
       return {
-        propostasNegociacao: (propostasRes?.propostas as Cadastros["propostasNegociacao"]) ?? [],
+        propostasNegociacao: (propostasRes.propostas as Cadastros["propostasNegociacao"]) ?? [],
         parcelasAcordo: (parcelasRes?.parcelasAcordo as Cadastros["parcelasAcordo"]) ?? [],
         pagamentosAcordo: (pagamentosRes?.pagamentosAcordo as Cadastros["pagamentosAcordo"]) ?? [],
       };

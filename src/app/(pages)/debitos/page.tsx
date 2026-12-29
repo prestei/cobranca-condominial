@@ -288,10 +288,6 @@ function DebitosPage() {
   const [appliedCondominioId, setAppliedCondominioId] = useState("todos");
   const [appliedCidade, setAppliedCidade] = useState("todas");
   const [appliedStatus, setAppliedStatus] = useState("todos");
-  const [origem, setOrigem] = useState("todas");
-  const [appliedOrigem, setAppliedOrigem] = useState("todas");
-  const [unidadeId, setUnidadeId] = useState("todas");
-  const [appliedUnidadeId, setAppliedUnidadeId] = useState("todas");
   const [situacaoCobranca, setSituacaoCobranca] = useState("todas");
   const [appliedSituacaoCobranca, setAppliedSituacaoCobranca] = useState("todas");
   const [situacaoInadimplencia, setSituacaoInadimplencia] = useState("todas");
@@ -390,9 +386,13 @@ function DebitosPage() {
     }
 
     const unidadeQuery = params.get("unidade");
-    if (unidadeQuery && cadastros.unidades.some((item) => String(item.id) === unidadeQuery)) {
-      setUnidadeId(unidadeQuery);
-      setAppliedUnidadeId(unidadeQuery);
+    const unidadeUrl = unidadeQuery
+      ? cadastros.unidades.find((item) => String(item.id) === unidadeQuery)
+      : undefined;
+    if (unidadeUrl) {
+      const termoUnidade = rotuloIdentificacaoUnidade(unidadeUrl.identificacao, unidadeUrl.bloco);
+      setSearch(termoUnidade);
+      setAppliedSearch(termoUnidade);
       changed = true;
       params.delete("unidade");
     }
@@ -440,24 +440,12 @@ function DebitosPage() {
     }
     return mapa;
   }, [cadastros.responsaveis, cadastros.vinculos]);
-  const unidadesFiltroOpcoes = useMemo(
-    () =>
-      cadastros.unidades
-        .filter((item) => condominioId === "todos" || String(item.condominioId) === condominioId)
-        .map((item) => ({
-          value: String(item.id),
-          label: nomeUnidade(item.id, cadastros),
-        }))
-        .sort((a, b) => a.label.localeCompare(b.label, "pt-BR", { numeric: true })),
-    [cadastros, condominioId],
-  );
   const faixaPeriodo = resolverPeriodo(appliedPeriodo, hojeIso());
   const debitosFiltrados = useMemo(
     () =>
       debitos
         .filter((item) => {
           const matchesStatus = appliedStatus === "todos" || item.status === appliedStatus;
-          const matchesOrigem = appliedOrigem === "todas" || item.origem === appliedOrigem;
           const matchesCondominio = appliedCondominioId === "todos" || String(item.condominioId) === appliedCondominioId;
           const cidadeDebito =
             cadastros.condominios.find((condominio) => condominio.id === item.condominioId)?.cidade.trim() ?? "";
@@ -465,7 +453,6 @@ function DebitosPage() {
           const matchesPeriodo =
             (!faixaPeriodo.inicio || item.dataVencimento >= faixaPeriodo.inicio) &&
             (!faixaPeriodo.fim || item.dataVencimento <= faixaPeriodo.fim);
-          const matchesUnidade = appliedUnidadeId === "todas" || String(item.unidadeId) === appliedUnidadeId;
           const unidadeDebito = unidadesPorId.get(item.unidadeId);
           const cobrancaUnidade = unidadeDebito ? situacaoCobrancaUnidade(unidadeDebito) : "";
           const matchesSituacaoCobranca =
@@ -484,11 +471,9 @@ function DebitosPage() {
             });
           return (
             matchesStatus &&
-            matchesOrigem &&
             matchesCondominio &&
             matchesCidade &&
             matchesPeriodo &&
-            matchesUnidade &&
             matchesSituacaoCobranca &&
             matchesSituacaoInadimplencia &&
             matchesBusca
@@ -510,12 +495,10 @@ function DebitosPage() {
     [
       debitos,
       appliedStatus,
-      appliedOrigem,
       appliedCondominioId,
       appliedCidade,
       faixaPeriodo.inicio,
       faixaPeriodo.fim,
-      appliedUnidadeId,
       appliedSituacaoCobranca,
       appliedSituacaoInadimplencia,
       appliedSearch,
@@ -546,9 +529,6 @@ function DebitosPage() {
   const usarRelatorioFinanceiroEmAberto = usarRelatorioCondominio;
   const usarRecortePorCondominio =
     recorteSituacao !== "em_aberto" && recorteSituacao !== "em_negociacao";
-  const unidadeHistoricoPainel =
-    recorteSituacao === "historico" && appliedUnidadeId !== "todas" ? Number(appliedUnidadeId) : null;
-
   const reOpcoes = useMemo(() => {
     const codigos = new Set<string>();
     for (const usuario of cadastros.usuarios) {
@@ -588,6 +568,25 @@ function DebitosPage() {
       }),
     [condominiosVisiveis, appliedCondominioId, appliedCidade],
   );
+  const unidadeHistoricoPainel = useMemo(() => {
+    if (recorteSituacao !== "historico" || !appliedSearch.trim()) return null;
+    const candidatas = unidadesVisiveis.filter((item) => {
+      if (!condominiosNoFiltro.some((condominio) => condominio.id === item.condominioId)) return false;
+      return correspondeBuscaTexto(appliedSearch, {
+        unidade: item,
+        condominio: nomeCondominio(item.condominioId, cadastros),
+        responsaveis: responsaveisPorUnidade.get(item.id),
+      });
+    });
+    return candidatas.length === 1 ? candidatas[0]!.id : null;
+  }, [
+    recorteSituacao,
+    appliedSearch,
+    unidadesVisiveis,
+    condominiosNoFiltro,
+    cadastros,
+    responsaveisPorUnidade,
+  ]);
   const condominiosListagem = useMemo(() => {
     const ordenados = [...condominiosNoFiltro].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
     if (!usarRelatorioCondominio || appliedCondominioId !== "todos") {
@@ -636,7 +635,6 @@ function DebitosPage() {
     () =>
       cadastros.unidades.filter((item) => {
         if (!condominiosNoFiltro.some((condominio) => condominio.id === item.condominioId)) return false;
-        if (appliedUnidadeId !== "todas" && String(item.id) !== appliedUnidadeId) return false;
         if (appliedSituacaoCobranca !== "todas" && situacaoCobrancaUnidade(item) !== appliedSituacaoCobranca) {
           return false;
         }
@@ -655,7 +653,6 @@ function DebitosPage() {
     [
       cadastros,
       condominiosNoFiltro,
-      appliedUnidadeId,
       appliedSituacaoCobranca,
       query,
       appliedSearch,
@@ -689,8 +686,6 @@ function DebitosPage() {
     setAppliedCondominioId(condominioId);
     setAppliedCidade(cidade);
     setAppliedStatus(status);
-    setAppliedOrigem(origem);
-    setAppliedUnidadeId(unidadeId);
     setAppliedSituacaoCobranca(situacaoCobranca);
     setAppliedSituacaoInadimplencia(situacaoInadimplencia);
     setAppliedCodigoRe(
@@ -713,10 +708,6 @@ function DebitosPage() {
     setAppliedCondominioId("todos");
     setAppliedCidade("todas");
     setAppliedStatus("todos");
-    setOrigem("todas");
-    setAppliedOrigem("todas");
-    setUnidadeId("todas");
-    setAppliedUnidadeId("todas");
     setSituacaoCobranca("todas");
     setAppliedSituacaoCobranca("todas");
     setSituacaoInadimplencia("todas");
@@ -1181,8 +1172,8 @@ function DebitosPage() {
           ? "Cadastre os encargos das unidades ou importe o relatório da administradora."
           : debitosFiltrados.length === 0
             ? "Ajuste a busca ou os filtros."
-            : recorteSituacao === "historico" && appliedUnidadeId === "todas"
-              ? `Não há registros no histórico no recorte atual. Selecione uma unidade nos filtros para ver períodos e a linha do tempo completa.`
+            : recorteSituacao === "historico" && !unidadeHistoricoPainel
+              ? `Não há registros no histórico no recorte atual. Busque pelo número ou bloco da unidade e clique em Filtrar para ver períodos e a linha do tempo completa.`
               : `Não há registros em ${ROTULOS_RECORTE_LISTAGEM[recorteSituacao].toLocaleLowerCase("pt-BR")} no recorte atual.`
       }
       action={
@@ -1492,29 +1483,11 @@ function DebitosPage() {
               id: "condominio",
               label: "Condomínio",
               value: condominioId,
-              onChange: (nextCondo) => {
-                setCondominioId(nextCondo);
-                if (
-                  nextCondo !== "todos" &&
-                  unidadeId !== "todas" &&
-                  !cadastros.unidades.some(
-                    (item) => String(item.id) === unidadeId && String(item.condominioId) === nextCondo,
-                  )
-                ) {
-                  setUnidadeId("todas");
-                }
-              },
+              onChange: setCondominioId,
               options: [
                 { value: "todos", label: "Todos" },
                 ...condominiosOrdenados.map((item) => ({ value: String(item.id), label: item.nome })),
               ],
-            },
-            {
-              id: "unidade",
-              label: "Unidade",
-              value: unidadeId,
-              onChange: setUnidadeId,
-              options: [{ value: "todas", label: "Todas" }, ...unidadesFiltroOpcoes],
             },
             {
               id: "cidade",
@@ -1556,16 +1529,6 @@ function DebitosPage() {
                 ...situacoesInadimplencia.map((item) => ({ value: item, label: item })),
               ],
             },
-            {
-              id: "origem",
-              label: "Origem dos dados",
-              value: origem,
-              onChange: setOrigem,
-              options: [
-                { value: "todas", label: "Todas" },
-                ...origensDebito.map((item) => ({ value: item, label: item })),
-              ],
-            },
             ...(recorteSituacao === "em_aberto" || recorteSituacao === "em_negociacao"
               ? [
                   {
@@ -1595,10 +1558,11 @@ function DebitosPage() {
             <InadimplenciaRecorteSituacaoTabs className="min-w-0 w-full" />
           </div>
 
-          {recorteSituacao === "historico" && appliedUnidadeId === "todas" ? (
+          {recorteSituacao === "historico" && !unidadeHistoricoPainel ? (
             <p className="rounded-lg border border-border-subtle bg-surface-subtle px-md py-sm text-body-sm text-on-surface-variant">
-              Selecione uma <strong>unidade</strong> nos filtros e clique em Aplicar para carregar períodos de
-              inadimplência e a linha do tempo completa. A tabela abaixo lista todos os registros do recorte histórico.
+              Busque pelo número ou bloco da <strong>unidade</strong> e clique em <strong>Filtrar</strong> para carregar
+              períodos de inadimplência e a linha do tempo completa. A tabela abaixo lista todos os registros do
+              recorte histórico.
             </p>
           ) : null}
 

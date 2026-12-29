@@ -21,10 +21,6 @@ import { pendingAgreementPipelineStep } from "@/shared/lib/agreement-pipeline";
 import { parsePropostaNegociacaoId } from "@/lib/api/parse-proposta-id";
 import { resolverPerfilOperacional } from "@/lib/perfil-operacional";
 
-function statusExigeRefetchApi(status: string): boolean {
-  return status !== "pendentes" && status !== "quitadas" && status !== "todos";
-}
-
 function NegociacoesPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -44,7 +40,7 @@ function NegociacoesPageContent() {
   useGarantirDadosOperacionais("negociacoes", "usuarios", "cargos");
 
   const [propostas, setPropostas] = useState<PropostaNegociacao[]>([]);
-  const [carregandoApi, setCarregandoApi] = useState(false);
+  const [carregandoApi, setCarregandoApi] = useState(true);
   const [erro, setErro] = useState("");
 
   const statusParam = searchParams?.get("status")?.trim();
@@ -63,10 +59,8 @@ function NegociacoesPageContent() {
   })();
   const negociacoesNoContexto =
     modulosCarregados.has("negociacoes") && !moduloCarregando("negociacoes");
-  const carregando =
-    statusExigeRefetchApi(status)
-      ? carregandoApi
-      : !negociacoesNoContexto;
+  /** Lista sempre via API (escopo do usuário); o contexto carrega parcelas/pagamentos para métricas. */
+  const carregando = carregandoApi;
 
   const carregar = useCallback(async () => {
     if (!podeLer) {
@@ -96,12 +90,9 @@ function NegociacoesPageContent() {
   }, [podeLer, status]);
 
   const recarregarPropostas = useCallback(() => {
-    if (statusExigeRefetchApi(status)) {
-      void carregar();
-      return;
-    }
     void sincronizarAposNegociacao();
-  }, [carregar, sincronizarAposNegociacao, status]);
+    void carregar();
+  }, [carregar, sincronizarAposNegociacao]);
 
   const selecionarProposta = useCallback(
     (id: number | null) => {
@@ -117,26 +108,16 @@ function NegociacoesPageContent() {
   useEffect(() => {
     if (!podeLer) {
       setPropostas([]);
+      setCarregandoApi(false);
       return;
     }
-    if (statusExigeRefetchApi(status)) {
-      void carregar();
-      return;
-    }
-    if (negociacoesNoContexto) {
-      setPropostas(cadastros.propostasNegociacao);
-      setErro("");
-      return;
-    }
+    void carregar();
+  }, [carregar, podeLer]);
+
+  useEffect(() => {
+    if (!podeLer || negociacoesNoContexto) return;
     void ensureModulo("negociacoes");
-  }, [
-    cadastros.propostasNegociacao,
-    carregar,
-    ensureModulo,
-    negociacoesNoContexto,
-    podeLer,
-    status,
-  ]);
+  }, [ensureModulo, negociacoesNoContexto, podeLer]);
 
   useEffect(() => {
     if (searchParams?.get("novo") === "1" && podeCriar) {
