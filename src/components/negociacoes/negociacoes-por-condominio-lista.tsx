@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/list-group-accordion";
 
 const negociacoesGrupoToggleClassName = `${listGroupAccordionToggleClassName} !py-sm`;
-import { PAGE_SIZE, Pagination } from "@/components/ui/pagination";
+import { PAGE_SIZE, Pagination, paginacaoUmCondominio } from "@/components/ui/pagination";
 import { abrirSomente, usePaginaUmGrupo } from "@/hooks/use-pagina-um-grupo";
 import { PropostaNegociacaoCard } from "@/components/negociacoes/proposta-negociacao-card";
 import {
@@ -242,7 +242,7 @@ export function NegociacoesPorCondominioLista({
           pageCount={pagina.pageCount}
           onPageChange={pagina.setPage}
           itemLabel={pagina.total === 1 ? "condomínio" : "condomínios"}
-          summaryMode="total"
+          {...paginacaoUmCondominio}
         />
       ) : null}
     </div>

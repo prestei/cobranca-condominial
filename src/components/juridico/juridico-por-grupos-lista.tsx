@@ -23,7 +23,7 @@ import {
   inadimplenciaUnitDebitoRowClassName,
   inadimplenciaUnitGroupRowClassName,
 } from "@/components/ui/list-group-accordion";
-import { PAGE_SIZE, Pagination } from "@/components/ui/pagination";
+import { PAGE_SIZE, Pagination, paginacaoUmAdvogado, paginacaoUmCondominio } from "@/components/ui/pagination";
 import { useDebitosIncrementais } from "@/hooks/use-debitos-incrementais";
 import { abrirSomente, usePaginaUmGrupo } from "@/hooks/use-pagina-um-grupo";
 import {
@@ -653,7 +653,7 @@ export function JuridicoPorGruposLista({
                 ? "advogado"
                 : "advogados"
           }
-          summaryMode="total"
+          {...(modo === "condominio" ? paginacaoUmCondominio : paginacaoUmAdvogado)}
         />
       ) : null}
     </div>

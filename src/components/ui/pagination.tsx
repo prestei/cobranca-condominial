@@ -6,6 +6,28 @@ import { Icon } from "@/components/ui/icon";
 
 export const PAGE_SIZE = 20;
 
+/** Um grupo por tela: anterior/próximo em vez de numeração de páginas. */
+export const paginacaoUmCondominio = {
+  navigationMode: "adjacent" as const,
+  summaryMode: "total" as const,
+  previousLabel: "Condomínio anterior",
+  nextLabel: "Próximo condomínio",
+};
+
+export const paginacaoUmNegociador = {
+  navigationMode: "adjacent" as const,
+  summaryMode: "total" as const,
+  previousLabel: "Negociador anterior",
+  nextLabel: "Próximo negociador",
+};
+
+export const paginacaoUmAdvogado = {
+  navigationMode: "adjacent" as const,
+  summaryMode: "total" as const,
+  previousLabel: "Advogado anterior",
+  nextLabel: "Próximo advogado",
+};
+
 type PaginationProps = {
   page: number;
   total: number;

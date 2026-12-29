@@ -3,7 +3,7 @@
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { Briefcase, Building2, ChevronDown, DoorOpen, MapPin } from "lucide-react";
 import { Icon } from "@/components/ui/icon";
-import { PAGE_SIZE, Pagination } from "@/components/ui/pagination";
+import { PAGE_SIZE, Pagination, paginacaoUmCondominio } from "@/components/ui/pagination";
 import { useDebitosIncrementais } from "@/hooks/use-debitos-incrementais";
 import { abrirSomente, usePaginaUmGrupo } from "@/hooks/use-pagina-um-grupo";
 import {
@@ -491,7 +491,7 @@ export function CondominiosPorCondominioLista({
           pageCount={pagina.pageCount}
           onPageChange={pagina.setPage}
           itemLabel={pagina.total === 1 ? "condomínio" : "condomínios"}
-          summaryMode="total"
+          {...paginacaoUmCondominio}
         />
       ) : null}
     </div>

@@ -60,7 +60,7 @@ import { FormSteps } from "@/components/ui/form-steps";
 import { Icon } from "@/components/ui/icon";
 import { DateInput } from "@/components/ui/date-input";
 import { FormField, Input, Select, Textarea } from "@/components/ui/input";
-import { PAGE_SIZE, Pagination } from "@/components/ui/pagination";
+import { PAGE_SIZE, Pagination, paginacaoUmCondominio } from "@/components/ui/pagination";
 import { PageContent, PageHeader } from "@/components/layout/page-header";
 import { resolverPeriodo, type PeriodValue } from "@/components/ui/period-input";
 import { SkeletonListPage, SkeletonTable } from "@/components/ui/skeleton";
@@ -1672,7 +1672,7 @@ function DebitosPage() {
                 pageCount={pageCount}
                 onPageChange={setPage}
                 itemLabel={condominiosListagem.length === 1 ? "condomínio" : "condomínios"}
-                summaryMode="total"
+                {...paginacaoUmCondominio}
               />
             ) : null}
           </div>

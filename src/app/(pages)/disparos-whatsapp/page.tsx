@@ -74,7 +74,7 @@ import {
   formatarTelefoneParaExibicao,
 } from "@/lib/telefone";
 import { Skeleton, SkeletonDisparoWhatsapp } from "@/components/ui/skeleton";
-import { Pagination } from "@/components/ui/pagination";
+import { Pagination, paginacaoUmCondominio } from "@/components/ui/pagination";
 import { useDebitosIncrementais } from "@/hooks/use-debitos-incrementais";
 import { usePaginaUmGrupo } from "@/hooks/use-pagina-um-grupo";
 import {
@@ -2037,7 +2037,7 @@ export default function DisparosWhatsappPage() {
                 pageCount={paginaCondominio.pageCount}
                 onPageChange={irParaPaginaCondominio}
                 itemLabel={paginaCondominio.total === 1 ? "condomínio" : "condomínios"}
-                summaryMode="total"
+                {...paginacaoUmCondominio}
               />
             ) : null}
           </div>

@@ -26,7 +26,7 @@ import {
   listGroupEmbeddedTableHeaderClassName,
   listGroupEmbeddedTableScrollClassName,
 } from "@/components/ui/list-group-accordion";
-import { PAGE_SIZE, Pagination } from "@/components/ui/pagination";
+import { PAGE_SIZE, Pagination, paginacaoUmCondominio, paginacaoUmNegociador } from "@/components/ui/pagination";
 import { useDebitosIncrementais } from "@/hooks/use-debitos-incrementais";
 import { abrirSomente, usePaginaUmGrupo } from "@/hooks/use-pagina-um-grupo";
 import {
@@ -897,7 +897,7 @@ export function FilaPorGruposLista({
         pageCount={pagina.pageCount}
         onPageChange={irParaPaginaGrupo}
         itemLabel={rotuloGrupo}
-        summaryMode="total"
+        {...(modo === "condominio" ? paginacaoUmCondominio : paginacaoUmNegociador)}
       />
     </div>
   );
