@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import type { MinutaPendenciasResposta } from "@/components/negociacoes/minuta-complemento-sheet";
 import { FileText } from "lucide-react";
 import { MinutaGerarBaixarButton } from "@/components/negociacoes/minuta-gerar-baixar-button";
@@ -37,57 +37,54 @@ type Props = {
   onClose: () => void;
 };
 
+function cabecalhoDePendencias(
+  data: MinutaPendenciasResposta,
+  identificacaoUnidade: string,
+): { titulo: string; descricao: string } {
+  const nomeCondominio = data.contexto.condominioNome?.trim();
+  if (data.pendencias.length > 0 && nomeCondominio) {
+    return {
+      titulo: "Dados faltando no termo",
+      descricao: `Complete o cadastro antes de baixar a minuta — ${nomeCondominio}.`,
+    };
+  }
+  return {
+    titulo: "Termo de acordo",
+    descricao: `Unidade ${identificacaoUnidade}. Escolha DOCX ou PDF para gerar o termo.`,
+  };
+}
+
 export function UnidadeMinutaSheet({ alvo, onClose }: Props) {
   const formId = useId();
   const { pode } = usePermissao();
   const podeGerarMinuta = pode("negociacoes", "ler") || pode("atendimentos", "ler");
-  const [cabecalho, setCabecalho] = useState({ titulo: "Termo de acordo", descricao: "" });
+  const [cabecalho, setCabecalho] = useState({
+    titulo: "Termo de acordo",
+    descricao: "Gere a minuta com os dados da unidade.",
+  });
   const complementoFormId = useId();
   const [rodapeComplemento, setRodapeComplemento] = useState<RodapeComplementoMinuta | null>(null);
 
+  const onPendenciasCarregadas = useCallback(
+    (data: MinutaPendenciasResposta) => {
+      if (!alvo) return;
+      setCabecalho(cabecalhoDePendencias(data, alvo.identificacao));
+    },
+    [alvo],
+  );
+
   useEffect(() => {
-    if (!alvo || !podeGerarMinuta) {
-      setCabecalho({ titulo: "Termo de acordo", descricao: "" });
+    if (!alvo) {
+      setCabecalho({ titulo: "Termo de acordo", descricao: "Gere a minuta com os dados da unidade." });
       setRodapeComplemento(null);
       return;
     }
-    let ativo = true;
     setCabecalho({
       titulo: "Termo de acordo",
-      descricao: `Unidade ${alvo.identificacao}. Carregando…`,
+      descricao: `Unidade ${alvo.identificacao}. Verificando dados do termo…`,
     });
-    void fetch(`/api/unidades/${alvo.unidadeId}/minuta/pendencias`, { credentials: "same-origin" })
-      .then(async (res) => {
-        const data = (await res.json()) as MinutaPendenciasResposta & { error?: string };
-        if (!res.ok) throw new Error(data.error);
-        return data;
-      })
-      .then((data) => {
-        if (!ativo) return;
-        const nomeCondominio = data.contexto.condominioNome?.trim();
-        if (data.pendencias.length > 0 && nomeCondominio) {
-          setCabecalho({
-            titulo: "Dados faltando no termo",
-            descricao: `Complete o cadastro antes de baixar a minuta — ${nomeCondominio}.`,
-          });
-          return;
-        }
-        setCabecalho({
-          titulo: "Termo de acordo",
-          descricao: `Unidade ${alvo.identificacao}. Escolha DOCX ou PDF para gerar o termo.`,
-        });
-      })
-      .catch(() => {
-        if (!ativo) return;
-        setCabecalho({
-          titulo: "Termo de acordo",
-          descricao: `Unidade ${alvo.identificacao}. Complete os campos em falta, se aparecerem, e baixe o termo.`,
-        });
-      });
-    return () => {
-      ativo = false;
-    };
-  }, [alvo, podeGerarMinuta]);
+    setRodapeComplemento(null);
+  }, [alvo]);
 
   if (!podeGerarMinuta) return null;
 
@@ -123,6 +120,7 @@ export function UnidadeMinutaSheet({ alvo, onClose }: Props) {
               condominioId={alvo.condominioId}
               complementoFormId={complementoFormId}
               onRodapeComplementoExterno={setRodapeComplemento}
+              onPendenciasMinutaCarregadas={onPendenciasCarregadas}
             />
           ) : null}
         </SheetBody>

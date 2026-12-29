@@ -8,6 +8,7 @@ import {
   FileText,
   FileType,
   FileWarning,
+  Loader2,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -64,6 +65,53 @@ const opcoesFormatoMinuta: Array<{ id: FormatoTermo; label: string; icon: Lucide
   { id: "pdf", label: "PDF", icon: FileType },
 ];
 
+const opcoesFormatoDownloadPainel = [
+  { id: "docx" as const, label: "DOCX", subtitulo: "Editar" },
+  { id: "pdf" as const, label: "PDF", subtitulo: "Visualizar" },
+];
+
+function IconeArquivoDocx({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 32 40"
+      aria-hidden
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <path
+        fill="#2B579A"
+        d="M4 0h16l12 12v28a4 4 0 0 1-4 4H4a4 4 0 0 1-4-4V4a4 4 0 0 1 4-4z"
+      />
+      <path fill="#fff" opacity="0.25" d="M20 0l12 12H24a4 4 0 0 1-4-4V0z" />
+      <path
+        fill="#fff"
+        d="M8.2 28.5 11 17.2h2.9l1.8 7.5 1.7-7.5H20l2.8 11.3h-2.7l-1.6-7.2-1.7 7.2h-2.5l-1.7-7.3-1.6 7.3H8.2z"
+      />
+    </svg>
+  );
+}
+
+function IconeArquivoPdf({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 32 40"
+      aria-hidden
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <path
+        fill="#E4002B"
+        d="M4 0h16l12 12v28a4 4 0 0 1-4 4H4a4 4 0 0 1-4-4V4a4 4 0 0 1 4-4z"
+      />
+      <path fill="#fff" opacity="0.25" d="M20 0l12 12H24a4 4 0 0 1-4-4V0z" />
+      <path
+        fill="#fff"
+        d="M8 24.5v-6.2h2.4c1.6 0 2.6.8 2.6 2.1 0 1.3-1 2.1-2.7 2.1H9.8v2H8zm1.8-3.2h.5c.7 0 1-.3 1-.8s-.3-.8-1-.8h-.5v1.6zm4.5 3.2 2.3-6.2h1.9l2.3 6.2h-1.8l-.4-1.1H16l-.4 1.1h-1.8zm2.5-2.4-.7-1.9-.7 1.9h1.4zm5.2 2.4v-6.2h2.2c1.9 0 3 1 3 2.5 0 1.1-.6 1.9-1.5 2.2l1.7 1.5h-2.1l-1.4-1.3h-.9v1.3h-1.8zm1.8-2.9h.4c.8 0 1.2-.3 1.2-.9 0-.6-.4-.9-1.2-.9h-.4v1.8z"
+      />
+    </svg>
+  );
+}
+
 /** Reative quando o envio manual da minuta pelo WhatsApp estiver liberado. */
 const EXIBIR_ENVIO_MINUTA_WHATSAPP = false;
 
@@ -79,6 +127,7 @@ type PropsBase = {
   onRodapeComplementoExterno?: (
     estado: { formId: string; saveLabel: string; saveDisabled: boolean } | null,
   ) => void;
+  onPendenciasMinutaCarregadas?: (dados: MinutaPendenciasResposta) => void;
   cabecalhoEtapaEnvio?: {
     indice: number;
     titulo: string;
@@ -172,6 +221,7 @@ export function MinutaGerarBaixarButton(props: Props) {
     painelUnidade = false,
     complementoFormId,
     onRodapeComplementoExterno,
+    onPendenciasMinutaCarregadas,
   } = props;
   const origemUnidade = props.origem === "unidade";
   const propostaId = props.origem === "unidade" ? 0 : props.propostaId;
@@ -299,6 +349,7 @@ export function MinutaGerarBaixarButton(props: Props) {
         setContatoMinutaServidor(data.contexto.contato ?? null);
         setPendenciasMinuta(data);
         setPendenciasMinutaConfirmadas(true);
+        onPendenciasMinutaCarregadas?.(data);
       })
       .catch(() => {
         if (!ativo) return;
@@ -310,7 +361,7 @@ export function MinutaGerarBaixarButton(props: Props) {
     return () => {
       ativo = false;
     };
-  }, [alvoMinuta, atualizarPendenciasToken, opcoesMinutaDownload, podeGerar]);
+  }, [alvoMinuta, atualizarPendenciasToken, onPendenciasMinutaCarregadas, opcoesMinutaDownload, podeGerar]);
 
   useLayoutEffect(() => {
     if (!menuAberto) return;
@@ -731,46 +782,69 @@ export function MinutaGerarBaixarButton(props: Props) {
     if (gerando || disabled) return;
     setMenuAberto(false);
     setDestinoAposComplemento("download");
-
-    setGerando(true);
-    const toastId = toast({
-      variant: "info",
-      title: "Gerando termo",
-      description: descricaoProgressoGeracaoTermo(0, formatoEscolhido),
-      loading: true,
-      progress: 0,
-      duration: 0,
-    });
-
-    const inicio = performance.now();
-    cancelAnimationFrame(progressoQuadroRef.current);
-    const atualizarProgresso = () => {
-      const pct = Math.round(progressoGeracaoTermo(performance.now() - inicio));
-      updateToast(toastId, {
-        description: descricaoProgressoGeracaoTermo(pct, formatoEscolhido),
-        progress: pct,
-      });
-      progressoQuadroRef.current = requestAnimationFrame(atualizarProgresso);
-    };
-    progressoQuadroRef.current = requestAnimationFrame(atualizarProgresso);
+    setFormatoPendente(formatoEscolhido);
 
     try {
-      const concluiu = await gerarTermoComPendencias(formatoEscolhido, "download");
-      if (!concluiu) {
-        cancelAnimationFrame(progressoQuadroRef.current);
-        dismiss(toastId);
+      const pendencias = await carregarPendenciasMinuta(opcoesMinutaDownload);
+      if (pendencias.pendencias.length > 0) {
+        setPendenciasMinuta(pendencias);
+        setContagemPendenciasMinuta(pendencias.pendencias.length);
+        setContatoMinutaServidor(pendencias.contexto.contato ?? null);
+        if (painelUnidade) {
+          toast({
+            variant: "info",
+            title: "Termo",
+            description: "Preencha os dados abaixo e toque em Salvar. Depois escolha DOCX ou PDF.",
+          });
+        } else {
+          setSheetComplementoAberto(true);
+        }
         return;
       }
+
+      setGerando(true);
+      const toastId = toast({
+        variant: "info",
+        title: "Gerando termo",
+        description: descricaoProgressoGeracaoTermo(0, formatoEscolhido),
+        loading: true,
+        progress: 0,
+        duration: 0,
+      });
+
+      const inicio = performance.now();
       cancelAnimationFrame(progressoQuadroRef.current);
-      updateToast(toastId, { description: "Download pronto.", progress: 100 });
-      dismiss(toastId);
+      const atualizarProgresso = () => {
+        const pct = Math.round(progressoGeracaoTermo(performance.now() - inicio));
+        updateToast(toastId, {
+          description: descricaoProgressoGeracaoTermo(pct, formatoEscolhido),
+          progress: pct,
+        });
+        progressoQuadroRef.current = requestAnimationFrame(atualizarProgresso);
+      };
+      progressoQuadroRef.current = requestAnimationFrame(atualizarProgresso);
+
+      try {
+        await solicitarDownload(formatoEscolhido, opcoesMinutaDownload);
+        cancelAnimationFrame(progressoQuadroRef.current);
+        dismiss(toastId);
+        setFormatoPendente(null);
+      } catch (error) {
+        cancelAnimationFrame(progressoQuadroRef.current);
+        dismiss(toastId);
+        setFormatoPendente(null);
+        toast({
+          variant: "error",
+          title: "Termo",
+          description: error instanceof Error ? error.message : "Não foi possível gerar o termo.",
+        });
+      }
     } catch (error) {
-      cancelAnimationFrame(progressoQuadroRef.current);
-      dismiss(toastId);
+      setFormatoPendente(null);
       toast({
         variant: "error",
         title: "Termo",
-        description: error instanceof Error ? error.message : "Não foi possível gerar o termo.",
+        description: error instanceof Error ? error.message : "Não foi possível verificar os dados do termo.",
       });
     } finally {
       setGerando(false);
@@ -915,13 +989,38 @@ export function MinutaGerarBaixarButton(props: Props) {
     },
     contextoAtualizado?: MinutaPendenciasResposta["contexto"],
   ) {
-    const formato = formatoPendente ?? "pdf";
     if (contextoAtualizado?.contato) {
       setContatoMinutaServidor(contextoAtualizado.contato);
     }
     setExigirContatoWhatsapp(false);
     void refetchReferencias();
     setOpcoesMinutaDownload(opcoes);
+
+    if (painelUnidade && destinoAposComplemento === "download" && formatoPendente == null) {
+      try {
+        const atualizado = await carregarPendenciasMinuta(opcoes);
+        setPendenciasMinuta(atualizado);
+        setContagemPendenciasMinuta(atualizado.pendencias.length);
+        onPendenciasMinutaCarregadas?.(atualizado);
+        toast({
+          variant: atualizado.pendencias.length === 0 ? "success" : "info",
+          title: "Dados do termo",
+          description:
+            atualizado.pendencias.length === 0
+              ? "Informações salvas. Escolha DOCX ou PDF para gerar o termo."
+              : "Revise os itens ainda pendentes abaixo.",
+        });
+      } catch (error) {
+        toast({
+          variant: "error",
+          title: "Termo",
+          description: error instanceof Error ? error.message : "Não foi possível atualizar os dados do termo.",
+        });
+      }
+      return;
+    }
+
+    const formato = formatoPendente ?? "pdf";
     const destinoClicksign = destinoAposComplemento === "clicksign";
     if (!destinoClicksign) setGerando(true);
     const toastId = destinoClicksign
@@ -967,29 +1066,55 @@ export function MinutaGerarBaixarButton(props: Props) {
     !painelUnidade && pendenciasMinutaConfirmadas && contagemPendenciasMinuta > 0;
   const exibirComplementoInline =
     painelUnidade && pendenciasMinutaConfirmadas && contagemPendenciasMinuta > 0 && Boolean(pendenciasMinuta);
+  const bloquearDownloadPorPendencias =
+    painelUnidade && pendenciasMinutaConfirmadas && contagemPendenciasMinuta > 0;
 
   const botoesFormatoPainel = (
-    <div className="flex min-w-0 flex-wrap items-center gap-sm">
-      {opcoesFormatoMinuta.map((opcao) => (
-        <Button
-          key={opcao.id}
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={disabled || gerando}
-          onClick={() => void gerarEBaixar(opcao.id)}
-        >
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-surface-subtle text-primary-container">
-            <Icon icon={opcao.icon} size="sm" />
-          </span>
-          {opcao.label}
-        </Button>
-      ))}
-    </div>
+    <section className="flex w-full min-w-0 flex-col gap-sm">
+      <h3 className="text-body-md font-semibold text-on-surface">Formato de download</h3>
+      <div className="grid w-full min-w-0 grid-cols-2 gap-sm">
+        {opcoesFormatoDownloadPainel.map((opcao) => (
+          <button
+            key={opcao.id}
+            type="button"
+            disabled={disabled || gerando}
+            aria-busy={gerando}
+            onClick={() => void gerarEBaixar(opcao.id)}
+            className={[
+              "flex w-full min-w-0 cursor-pointer items-center gap-sm rounded-lg border border-primary-container/35 bg-primary-fixed/30 px-sm py-md text-left min-[400px]:gap-md min-[400px]:px-md",
+              "transition-colors duration-150 hover:bg-primary-fixed/45",
+              "focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brass/20",
+              "disabled:cursor-not-allowed disabled:opacity-60",
+            ].join(" ")}
+          >
+            {opcao.id === "docx" ? (
+              <IconeArquivoDocx className="size-10 shrink-0" />
+            ) : (
+              <IconeArquivoPdf className="size-10 shrink-0" />
+            )}
+            <span className="flex min-w-0 flex-col leading-tight">
+              <span className="text-body-md font-bold text-on-surface">{opcao.label}</span>
+              <span className="text-body-sm text-on-surface-variant">({opcao.subtitulo})</span>
+            </span>
+          </button>
+        ))}
+      </div>
+    </section>
   );
+
+  const carregandoPendenciasPainel = painelUnidade && verificandoPendenciasMinuta;
 
   const barraFerramentas = (
     <div className="flex min-w-0 flex-col gap-md">
+      {carregandoPendenciasPainel ? (
+        <div
+          className="flex items-center gap-sm rounded-lg border border-border-subtle bg-surface-subtle/50 px-md py-sm text-body-sm text-on-surface-variant"
+          role="status"
+        >
+          <Loader2 className="size-4 shrink-0 animate-spin text-primary-container" aria-hidden />
+          Verificando dados do termo…
+        </div>
+      ) : null}
       {exibirComplementoInline && pendenciasMinuta ? (
         <MinutaComplementoSheet
           modo="inline"
@@ -999,6 +1124,7 @@ export function MinutaGerarBaixarButton(props: Props) {
           dadosIniciais={pendenciasMinuta}
           exigirContatoWhatsapp={exigirContatoWhatsapp}
           destinoComplemento={destinoAposComplemento}
+          salvarApenasDados
           formId={complementoFormId}
           rodapeExterno={Boolean(complementoFormId && onRodapeComplementoExterno)}
           onRodapeExternoChange={onRodapeComplementoExterno}
@@ -1006,7 +1132,13 @@ export function MinutaGerarBaixarButton(props: Props) {
         />
       ) : null}
       {!painelUnidade || !exibirComplementoInline ? (
-        <div className="flex min-w-0 flex-wrap items-center gap-sm">
+        <div
+          className={
+            painelUnidade
+              ? "flex w-full min-w-0 flex-col gap-sm"
+              : "flex min-w-0 flex-wrap items-center gap-sm"
+          }
+        >
       {!painelUnidade ? (
       <MinutaComplementoSheet
         open={sheetComplementoAberto}
@@ -1040,13 +1172,7 @@ export function MinutaGerarBaixarButton(props: Props) {
           Preencher dados do termo
         </Button>
       ) : painelUnidade ? (
-        verificandoPendenciasMinuta ? (
-          <p className="text-body-sm text-on-surface-variant" role="status">
-            Carregando…
-          </p>
-        ) : (
-          botoesFormatoPainel
-        )
+        bloquearDownloadPorPendencias ? null : verificandoPendenciasMinuta ? null : botoesFormatoPainel
       ) : (
         <Button
           ref={botaoRef}

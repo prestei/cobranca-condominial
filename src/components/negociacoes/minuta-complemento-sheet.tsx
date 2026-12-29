@@ -105,6 +105,8 @@ type Props = {
   /** Abre a seção de WhatsApp/telefone do responsável antes do envio pelo WhatsApp. */
   exigirContatoWhatsapp?: boolean;
   destinoComplemento?: DestinoComplementoMinuta;
+  /** Painel da unidade: salvar cadastro sem iniciar download (formato escolhido depois). */
+  salvarApenasDados?: boolean;
   onComplementado: (
     opcoes: {
       primeiroVencimento?: string;
@@ -158,6 +160,7 @@ export function MinutaComplementoSheet({
   dadosIniciais,
   exigirContatoWhatsapp = false,
   destinoComplemento = "download",
+  salvarApenasDados = false,
   onComplementado,
   rodapeExterno = false,
   formId: formIdProp,
@@ -335,7 +338,6 @@ export function MinutaComplementoSheet({
   const mostraVencimentoHonorarios = pendenciaAtiva(pendencias, "VENCIMENTO_BOLETO_HONORARIOS");
   const mostraSecaoCredor = mostraCredorCnpj || mostraCredorEndereco;
   const mostraSecaoDatas = mostraPrimeiroVencimento || mostraVencimentoHonorarios;
-  const pendenciasSomenteLeitura = pendencias.filter((item) => !item.editavel);
   const temCamposEditaveisNoSheet =
     mostraSecaoCredor || mostraDevedor || mostraDevedorNoContato || mostraSecaoDatas || mostraContatoWhatsapp;
   const rotuloSalvar =
@@ -345,7 +347,9 @@ export function MinutaComplementoSheet({
         : "Salvar e enviar por WhatsApp"
       : salvando
         ? "Salvando…"
-        : "Salvar e baixar";
+        : salvarApenasDados
+          ? "Salvar"
+          : "Salvar e baixar";
   const salvarDesabilitado = salvando || (pendencias.length > 0 && !temCamposEditaveisNoSheet);
 
   useEffect(() => {
@@ -442,15 +446,17 @@ export function MinutaComplementoSheet({
 
       if (payload.pendencias.length === 0) {
         onComplementado(opcoes, payload.contexto);
-        onOpenChange(false);
-        toast({
-          variant: "success",
-          title: "Dados do termo",
-          description:
-            destinoComplemento === "whatsapp"
-              ? "Contato salvo. A minuta será gerada e o WhatsApp abrirá em seguida."
-              : "Informações salvas. O download será iniciado em seguida.",
-        });
+        if (!salvarApenasDados) {
+          onOpenChange(false);
+          toast({
+            variant: "success",
+            title: "Dados do termo",
+            description:
+              destinoComplemento === "whatsapp"
+                ? "Contato salvo. A minuta será gerada e o WhatsApp abrirá em seguida."
+                : "Informações salvas. O download será iniciado em seguida.",
+          });
+        }
         return;
       }
 
@@ -677,10 +683,10 @@ export function MinutaComplementoSheet({
               </SecaoFormulario>
             ) : null}
 
-            {pendencias.length > 0 && !temCamposEditaveisNoSheet && pendenciasSomenteLeitura.length === 0 ? (
+            {pendencias.length > 0 && !temCamposEditaveisNoSheet ? (
               <p className="text-body-sm text-on-surface-variant" role="status">
-                Há pendências no termo, mas nenhum campo disponível nesta tela. Feche e atualize os dados da
-                proposta.
+                Nenhum campo pode ser alterado nesta tela. Ajuste os dados indicados acima no cadastro ou na
+                proposta e tente baixar novamente.
               </p>
             ) : null}
       </SheetBody>
