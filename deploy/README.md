@@ -5,15 +5,19 @@ Entrypoint local: **`deploy/vps.py`**. Na VPS, `remote` executa **`deploy/remote
 ## No seu PC
 
 ```bash
-npm run vps:subir    # VPS nova
+npm run subir        # VPS nova (pergunta IP, senha SSH e domínio)
 npm run vps:push     # atualizar
 npm run vps:env      # cola o .env de produção (não lê o .env local) e reinicia
 py deploy/vps.py sync | status | preflight
 ```
 
-Config de deploy local em **`.env`** na raiz (`vps:push` / `vps:subir`).
+Config de deploy no PC: **`.env.deploy`** na raiz (`cp .env.deploy.example .env.deploy`). O **`.env`** local é só para `npm run dev` — o `vps.py` **não altera** o `.env` de desenvolvimento.
 
-`vps:env` **não** usa o `.env` local: você cola (ou passa `-f`) o env de produção; sobe só `KEY=valor` sem comentários; `VPS_*` no colar/`--host`/`--password` servem só para o SSH e não vão para o arquivo remoto.
+Preencha `.env.deploy` com o env de produção (ex.: cópia do `.env` da VPS) + `VPS_HOST` (e opcionalmente `VPS_USER`, `VPS_APP_DIR`). A **senha SSH é perguntada na hora** (não precisa — e não é gravada — no arquivo). Para CI/scripts: `VPS_PASSWORD` no `.env.deploy` e `--use-secrets`.
+
+Chaves `VPS_*` e `STANDBY_*` ficam só no PC e não sobem para o `.env` da aplicação na VPS.
+
+`vps:env` reenvia o `.env.deploy` para a VPS e reinicia o app.
 
 No auto-deploy pelo GitHub Actions, cadastre também o secret **`MINUTA_GOOGLE_SCRIPT_TOKEN`** (mesmo valor do `.env` local / `COBRANCA_MINUTA_TOKEN` no Apps Script). A URL do web app fica em `modelo.ts` (`MINUTA_GOOGLE_SCRIPT_WEB_APP_URL_PADRAO`), além de `VPS_*` e WhatsApp.
 

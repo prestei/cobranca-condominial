@@ -12,6 +12,7 @@ node_modules.runtime/
 node_modules.previous/
 .next-cache-keep/
 .env
+.env.deploy
 .env.local
 .env.*.local
 deploy/.env

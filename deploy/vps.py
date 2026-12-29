@@ -14,7 +14,7 @@ from pathlib import Path
 
 _DEPLOY = Path(__file__).resolve().parent
 ROOT = _DEPLOY.parent
-ENV_FILE = ROOT / ".env"
+DEPLOY_ENV_FILE = ROOT / ".env.deploy"
 
 import argparse
 import base64
@@ -54,23 +54,74 @@ def parse_env_text(text: str) -> dict[str, str]:
     return env
 
 
-def load_local_env() -> dict[str, str]:
+_DEPLOY_ENV_OVERRIDE_KEYS = (
+    "VPS_HOST",
+    "VPS_USER",
+    "VPS_PASSWORD",
+    "VPS_APP_DIR",
+    "DOMAIN",
+    "STANDBY_HOST",
+    "STANDBY_USER",
+    "STANDBY_PASSWORD",
+)
+
+
+def read_ssh_password_from_deploy_file() -> str | None:
+    """Lê VPS_PASSWORD do arquivo — só para `--use-secrets` / CI; o fluxo normal pergunta."""
+    if not DEPLOY_ENV_FILE.is_file():
+        return None
+    value = (parse_env_text(DEPLOY_ENV_FILE.read_text(encoding="utf-8")).get("VPS_PASSWORD") or "").strip()
+    return value or None
+
+
+def stash_ssh_password(password: str) -> None:
+    os.environ["VPS_PASSWORD"] = password.strip()
+
+
+def ensure_ssh_password(
+    *,
+    cli_password: str | None = None,
+    use_secrets_from_file: bool = False,
+) -> str:
+    """Senha SSH para a sessão: CLI → variável de ambiente → arquivo (--use-secrets) → pergunta."""
+    if cli_password:
+        stash_ssh_password(cli_password)
+        return cli_password.strip()
+    env_pw = (os.environ.get("VPS_PASSWORD") or "").strip()
+    if env_pw:
+        return env_pw
+    if use_secrets_from_file:
+        file_pw = read_ssh_password_from_deploy_file()
+        if file_pw:
+            stash_ssh_password(file_pw)
+            return file_pw
+    prompted = ask("Senha SSH (root)", secret=True)
+    stash_ssh_password(prompted)
+    return prompted
+
+
+def load_deploy_env(*, path: Path | None = None) -> dict[str, str]:
+    """Variáveis para subir/push/env/status — fonte: `.env.deploy` na raiz (não o `.env` local)."""
+    source = path or DEPLOY_ENV_FILE
     env: dict[str, str] = {}
-    if ENV_FILE.is_file():
-        env.update(parse_env_text(ENV_FILE.read_text(encoding="utf-8")))
-    for k in (
-        "VPS_HOST",
-        "VPS_USER",
-        "VPS_PASSWORD",
-        "VPS_APP_DIR",
-        "DOMAIN",
-        "STANDBY_HOST",
-        "STANDBY_USER",
-        "STANDBY_PASSWORD",
-    ):
+    if source.is_file():
+        parsed = parse_env_text(source.read_text(encoding="utf-8"))
+        parsed.pop("VPS_PASSWORD", None)
+        env.update(parsed)
+    for k in _DEPLOY_ENV_OVERRIDE_KEYS:
         if os.environ.get(k):
             env[k] = os.environ[k]
     return env
+
+
+def require_deploy_env_file() -> None:
+    if not DEPLOY_ENV_FILE.is_file():
+        die(
+            f"Arquivo ausente: {DEPLOY_ENV_FILE}\n"
+            f"  cp .env.deploy.example {DEPLOY_ENV_FILE}\n"
+            "  (cole o .env de produção da VPS + VPS_HOST; senha SSH é perguntada na hora)\n"
+            "O `.env` da raiz é só para desenvolvimento local — o deploy não o altera."
+        )
 
 
 def env_pairs_from_text(text: str, *, label: str = "entrada") -> list[tuple[str, str]]:
@@ -98,7 +149,7 @@ def postgres_database_url(env: dict[str, str]) -> str | None:
 
 
 def env_pairs_for_vps(path: Path | None = None) -> list[tuple[str, str]]:
-    source = path or ENV_FILE
+    source = path or DEPLOY_ENV_FILE
     if not source.is_file():
         die(f"Arquivo env ausente: {source}")
     pairs = env_pairs_from_text(source.read_text(encoding="utf-8"), label=str(source))
@@ -263,12 +314,15 @@ def run_ssh_pty(
     password: str | None = None,
     timeout: int = 3600,
 ) -> int:
-    secrets = load_local_env()
+    secrets = load_deploy_env()
     host = host or secrets.get("VPS_HOST")
     user = user or secrets.get("VPS_USER", "root")
     password = password or secrets.get("VPS_PASSWORD")
     if not host or not password:
-        print("Defina VPS_HOST e VPS_PASSWORD no .env na raiz", file=sys.stderr)
+        print(
+            f"Defina VPS_HOST em {DEPLOY_ENV_FILE}; a senha SSH é pedida antes do deploy.",
+            file=sys.stderr,
+        )
         return 2
     argv = [
         "ssh",
@@ -304,12 +358,15 @@ def run_ssh(
     password: str | None = None,
     timeout: int = 3600,
 ) -> int:
-    secrets = load_local_env()
+    secrets = load_deploy_env()
     host = host or secrets.get("VPS_HOST")
     user = user or secrets.get("VPS_USER", "root")
     password = password or secrets.get("VPS_PASSWORD")
     if not host or not password:
-        print("Defina VPS_HOST e VPS_PASSWORD no .env na raiz", file=sys.stderr)
+        print(
+            f"Defina VPS_HOST em {DEPLOY_ENV_FILE} ou export VPS_PASSWORD após digitar a senha.",
+            file=sys.stderr,
+        )
         return 2
     if use_paramiko_transport():
         return run_ssh_paramiko(command, host=host, user=user, password=password, timeout=timeout)
@@ -366,27 +423,27 @@ def ensure_vps_prereqs(
         die("VPS precisa de git e python3 antes do primeiro deploy")
 
 
-def rewrite_env_file(values: dict[str, str]) -> None:
-    merged = parse_env_text(ENV_FILE.read_text(encoding="utf-8")) if ENV_FILE.is_file() else {}
+def rewrite_env_file(path: Path, values: dict[str, str]) -> None:
+    merged = parse_env_text(path.read_text(encoding="utf-8")) if path.is_file() else {}
     merged.update(values)
-    ENV_FILE.write_text(
+    path.write_text(
         "\n".join(f"{key}={value}" for key, value in merged.items()) + "\n",
         encoding="utf-8",
     )
-    ENV_FILE.chmod(0o600)
+    path.chmod(0o600)
 
 
-def sync_database_url_in_env() -> bool:
-    """Alinha DATABASE_URL a POSTGRES_* no .env local (só na geração inicial de env de produção)."""
-    if not ENV_FILE.is_file():
+def sync_database_url_in_deploy_env() -> bool:
+    """Alinha DATABASE_URL a POSTGRES_* em `.env.deploy` antes do upload para a VPS."""
+    if not DEPLOY_ENV_FILE.is_file():
         return False
-    current = load_local_env()
+    current = load_deploy_env()
     expected_db_url = postgres_database_url(current)
     if not expected_db_url:
         return False
     if (current.get("DATABASE_URL") or "").strip() == expected_db_url:
         return False
-    rewrite_env_file({"DATABASE_URL": expected_db_url})
+    rewrite_env_file(DEPLOY_ENV_FILE, {"DATABASE_URL": expected_db_url})
     return True
 
 
@@ -454,7 +511,7 @@ def resolve_remote_url(secrets: dict[str, str]) -> str:
 
 def resolve_subir_git() -> tuple[str, str]:
     """Origem do clone na VPS (branch main ou atual); não exige working tree limpa."""
-    secrets = load_local_env()
+    secrets = load_deploy_env()
     branch = (secrets.get("DEPLOY_BRANCH") or git_default_branch() or "main").strip()
     return resolve_remote_url(secrets), branch
 
@@ -511,7 +568,7 @@ def preflight_deploy(*, strict_clean: bool = True) -> tuple[str, str]:
             "Faça git pull ou git push até alinhar."
         )
 
-    return resolve_remote_url(load_local_env()), branch
+    return resolve_remote_url(load_deploy_env()), branch
 
 
 def remote_on_vps_command(
@@ -618,10 +675,10 @@ def banner() -> None:
     print("║        Cobrança condominial — subir VPS                    ║")
     print("╚══════════════════════════════════════════════════════════╝")
     print()
-    print("Informe: IP da VPS, senha SSH (root) e domínio.")
-    print("Usa o .env da raiz do projeto (atualiza VPS_* e domínio; envia o resto para a VPS).")
+    print("Informe: IP da VPS e domínio (a senha SSH é digitada na hora, sem gravar no arquivo).")
+    print(f"Usa {DEPLOY_ENV_FILE.name} na raiz (não altera o `.env` local de desenvolvimento).")
     print("Antes de rodar, aponte no registrador: DNS A do domínio (e www) → IP da VPS.")
-    print("Uso rápido: python3 deploy/vps.py subir IP SENHA dominio.com.br")
+    print("Uso rápido: npm run subir   (ou: py deploy/vps.py subir IP SENHA dominio.com.br)")
     print()
 
 
@@ -663,15 +720,11 @@ def prepare_local_env_for_subir(
     app_dir: str,
     user: str = DEFAULT_USER,
 ) -> None:
-    """Usa o .env local: atualiza VPS_*/domínio e preenche só chaves obrigatórias ausentes."""
-    if not ENV_FILE.is_file():
-        die(f"Copie .env.example → {ENV_FILE}, preencha e rode o subir de novo (ou --gerar-env).")
-
-    current = load_local_env()
+    """Atualiza `.env.deploy`: VPS_*, domínio e preenche só chaves obrigatórias ausentes."""
+    current = load_deploy_env()
     updates: dict[str, str] = {
         "VPS_HOST": host,
         "VPS_USER": user,
-        "VPS_PASSWORD": password,
         "VPS_APP_DIR": app_dir,
         "DOMAIN": domain,
         "ACME_EMAIL": f"admin@{domain}",
@@ -705,8 +758,8 @@ def prepare_local_env_for_subir(
     if not (current.get("NODE_OPTIONS") or "").strip():
         updates["NODE_OPTIONS"] = "--max-old-space-size=768"
 
-    rewrite_env_file(updates)
-    sync_database_url_in_env()
+    rewrite_env_file(DEPLOY_ENV_FILE, updates)
+    sync_database_url_in_deploy_env()
 
 
 def write_env_file(
@@ -724,10 +777,10 @@ def write_env_file(
         f"postgresql://{DEFAULT_DB_USER}:{db_password}@127.0.0.1:5432/{DEFAULT_DB_NAME}"
     )
     minuta_token = (minuta_script_token or "").strip() or secrets_mod.token_hex(32)
+    _ = ssh_password
     values: dict[str, str] = {
         "VPS_HOST": host,
         "VPS_USER": user,
-        "VPS_PASSWORD": ssh_password,
         "VPS_APP_DIR": app_dir,
         "DOMAIN": domain,
         "ACME_EMAIL": f"admin@{domain}",
@@ -742,7 +795,7 @@ def write_env_file(
         "MINUTA_GOOGLE_SCRIPT_TOKEN": minuta_token,
         "WHATSAPP_ASSISTANT_API_URL": "https://assistente.prestei.com",
     }
-    rewrite_env_file(values)
+    rewrite_env_file(DEPLOY_ENV_FILE, values)
 
 
 def trust_host(host: str) -> None:
@@ -813,11 +866,15 @@ def cmd_subir(argv: list[str]) -> int:
         action="store_true",
         help="Exige commit local publicado no origin (opcional)",
     )
-    parser.add_argument("--use-secrets", action="store_true")
+    parser.add_argument(
+        "--use-secrets",
+        action="store_true",
+        help="Usa VPS_PASSWORD do .env.deploy (automação); padrão: pergunta a senha SSH",
+    )
     parser.add_argument(
         "--gerar-env",
         action="store_true",
-        help="Ignora .env local e gera um novo (padrão: usa o .env da raiz)",
+        help=f"Gera/sobrescreve {DEPLOY_ENV_FILE.name} (não mexe no `.env` de dev)",
     )
     parser.add_argument(
         "--sem-seed",
@@ -826,26 +883,34 @@ def cmd_subir(argv: list[str]) -> int:
     )
     args = parser.parse_args(argv)
 
-    secrets_from_file = load_local_env() if ENV_FILE.is_file() else {}
-    if not args.host or not args.password:
-        if not (
-            args.use_secrets
-            and secrets_from_file.get("VPS_HOST")
-            and secrets_from_file.get("VPS_PASSWORD")
-        ):
-            banner()
+    secrets_from_file = load_deploy_env() if DEPLOY_ENV_FILE.is_file() else {}
+    interactive = not args.host and not args.password and not args.domain
+    if interactive:
+        banner()
     ensure_local_tools()
 
-    host = args.host or secrets_from_file.get("VPS_HOST") or ask("IP da VPS")
-    password = args.password or secrets_from_file.get("VPS_PASSWORD") or ask(
-        "Senha SSH (root)", secret=True
-    )
-    domain_raw = args.domain or secrets_from_file.get("DOMAIN") or ask("Domínio (ex.: escritorio.com.br)")
-    domain = normalize_domain(domain_raw)
+    if interactive:
+        host = ask("IP da VPS", default=secrets_from_file.get("VPS_HOST"))
+        domain_raw = ask(
+            "Domínio (ex.: escritorio.com.br)",
+            default=secrets_from_file.get("DOMAIN"),
+        )
+        domain = normalize_domain(domain_raw)
+        password = ensure_ssh_password(use_secrets_from_file=args.use_secrets)
+    else:
+        host = args.host or secrets_from_file.get("VPS_HOST") or ask("IP da VPS")
+        password = ensure_ssh_password(
+            cli_password=args.password,
+            use_secrets_from_file=args.use_secrets,
+        )
+        domain_raw = args.domain or secrets_from_file.get("DOMAIN") or ask(
+            "Domínio (ex.: escritorio.com.br)"
+        )
+        domain = normalize_domain(domain_raw)
     app_dir = secrets_from_file.get("VPS_APP_DIR") or DEFAULT_APP_DIR
 
     if args.gerar_env:
-        existing_env = load_local_env()
+        existing_env = load_deploy_env()
         write_env_file(
             domain,
             secrets_mod.token_urlsafe(24),
@@ -869,7 +934,7 @@ def cmd_subir(argv: list[str]) -> int:
     print(f"\n==> Clone na VPS: {remote_clone_url(remote_url)} (branch {branch})")
     if args.strict_git:
         preflight_deploy(strict_clean=True)
-    deploy_secrets = load_local_env()
+    deploy_secrets = load_deploy_env()
     github_token = (
         os.environ.get("GITHUB_DEPLOY_TOKEN", "").strip()
         or deploy_secrets.get("GITHUB_DEPLOY_TOKEN", "").strip()
@@ -890,8 +955,8 @@ def cmd_subir(argv: list[str]) -> int:
     print("\n==> 3/7 Atualizando código na VPS (git)")
     git_sync_on_host(app_dir, remote_url, branch, github_token, **ssh_kw)
 
-    sync_database_url_in_env()
-    print("\n==> 4/7 Enviando .env")
+    sync_database_url_in_deploy_env()
+    print(f"\n==> 4/7 Enviando {DEPLOY_ENV_FILE.name}")
     upload_env_to_host(app_dir, **ssh_kw)
 
     print("\n==> 5/7 Bootstrap (Node, Caddy, Postgres, systemd)")
@@ -938,7 +1003,7 @@ def cmd_subir(argv: list[str]) -> int:
         print(f"  App (local VPS):   http://{host}/login")
         print(f"  HTTPS:             https://{domain} (aguardando DNS/certificado)")
         print(f"  Confira DNS A:     {domain} e www.{domain} → {host}")
-    print(f"  .env gerado no PC: {ENV_FILE}")
+    print(f"  Env de deploy no PC: {DEPLOY_ENV_FILE}")
     return 0
 
 
@@ -954,12 +1019,24 @@ def cmd_push(argv: list[str]) -> int:
     if reset and zerar_banco:
         die("use apenas um de: --reset-producao, --zerar-banco")
 
-    if not ENV_FILE.is_file():
-        return cmd_subir([])
+    use_secrets = "--use-secrets" in argv
+    push_argv = [a for a in argv if a != "--use-secrets"]
+    cli_password: str | None = None
+    if push_argv and push_argv[0] == "--password" and len(push_argv) >= 2:
+        cli_password = push_argv[1]
+        push_argv = push_argv[2:]
+    elif push_argv and push_argv[0].startswith("--password="):
+        cli_password = push_argv[0].split("=", 1)[1]
+        push_argv = push_argv[1:]
 
-    secrets = load_local_env()
-    if not secrets.get("VPS_HOST") or not secrets.get("VPS_PASSWORD"):
-        return cmd_subir([])
+    if not DEPLOY_ENV_FILE.is_file():
+        return cmd_subir(push_argv)
+
+    secrets = load_deploy_env()
+    if not secrets.get("VPS_HOST"):
+        return cmd_subir(push_argv)
+
+    ensure_ssh_password(cli_password=cli_password, use_secrets_from_file=use_secrets)
 
     app_dir = secrets.get("VPS_APP_DIR", DEFAULT_APP_DIR)
     domain = secrets.get("DOMAIN", DEFAULT_DOMAIN)
@@ -973,7 +1050,11 @@ def cmd_push(argv: list[str]) -> int:
     token = secrets.get("GITHUB_DEPLOY_TOKEN", "").strip() or None
     git_sync_on_host(app_dir, remote_url, branch, token)
 
-    print("==> Enviando .env para a VPS (DATABASE_URL alinhada a POSTGRES_PASSWORD no upload)")
+    sync_database_url_in_deploy_env()
+    print(
+        f"==> Enviando .env para a VPS (fonte: {DEPLOY_ENV_FILE.name}; "
+        "DATABASE_URL alinhada a POSTGRES_PASSWORD no upload)"
+    )
     upload_env_to_host(app_dir)
 
     print("==> Bootstrap remoto (idempotente)")
@@ -1009,11 +1090,11 @@ def cmd_push(argv: list[str]) -> int:
 
 
 def cmd_env(argv: list[str]) -> int:
-    """Envia o .env da raiz do projeto para a VPS (sem chaves só locais) e reinicia o serviço."""
+    """Envia `.env.deploy` para a VPS (sem chaves só locais) e reinicia o serviço."""
     parser = argparse.ArgumentParser(
         description=(
-            f"Atualiza {ENV_FILE} na VPS a partir do .env na raiz do repositório. "
-            "Chaves VPS_* e STANDBY_* ficam só no PC."
+            f"Atualiza o .env na VPS a partir de {DEPLOY_ENV_FILE.name}. "
+            "Chaves VPS_* e STANDBY_* ficam só no PC (não altera o `.env` de dev)."
         )
     )
     parser.add_argument("--host", "--ip", dest="host", help="Host/IP da VPS")
@@ -1029,24 +1110,30 @@ def cmd_env(argv: list[str]) -> int:
         action="store_true",
         help="Não reinicia cobranca-app após enviar o .env",
     )
+    parser.add_argument(
+        "--use-secrets",
+        action="store_true",
+        help="Usa VPS_PASSWORD do .env.deploy; padrão: pergunta a senha SSH",
+    )
     args = parser.parse_args(argv)
 
-    if not ENV_FILE.is_file():
-        die(f"Arquivo ausente: {ENV_FILE} (copie de .env.example)")
+    require_deploy_env_file()
+    sync_database_url_in_deploy_env()
 
-    secrets = load_local_env()
+    secrets = load_deploy_env()
     pairs = env_pairs_for_vps()
 
     host = (args.host or secrets.get("VPS_HOST") or "").strip() or ask("IP/host da VPS")
     user = (args.user or secrets.get("VPS_USER") or DEFAULT_USER).strip() or DEFAULT_USER
-    password = (args.password or secrets.get("VPS_PASSWORD") or "").strip() or ask(
-        "Senha SSH", secret=True
+    password = ensure_ssh_password(
+        cli_password=args.password,
+        use_secrets_from_file=args.use_secrets,
     )
     app_dir = (
         args.app_dir or secrets.get("VPS_APP_DIR") or DEFAULT_APP_DIR
     ).strip() or DEFAULT_APP_DIR
 
-    print(f"==> Enviando .env para {user}@{host}:{app_dir} (fonte: {ENV_FILE})")
+    print(f"==> Enviando .env para {user}@{host}:{app_dir} (fonte: {DEPLOY_ENV_FILE})")
     keys = upload_env_to_host(
         app_dir,
         pairs=pairs,
@@ -1079,7 +1166,7 @@ def cmd_sync(argv: list[str]) -> int:
     parser.add_argument("--allow-dirty", action="store_true")
     args = parser.parse_args(argv)
     remote_url, branch = preflight_deploy(strict_clean=not args.allow_dirty)
-    secrets = load_local_env()
+    secrets = load_deploy_env()
     app_dir = secrets.get("VPS_APP_DIR", DEFAULT_APP_DIR)
     token = secrets.get("GITHUB_DEPLOY_TOKEN", "").strip() or None
     git_sync_on_host(app_dir, remote_url, branch, token)
@@ -1096,7 +1183,9 @@ def cmd_preflight(argv: list[str]) -> int:
 
 
 def cmd_status(_argv: list[str]) -> int:
-    secrets = load_local_env()
+    require_deploy_env_file()
+    ensure_ssh_password()
+    secrets = load_deploy_env()
     domain = secrets.get("DOMAIN", DEFAULT_DOMAIN)
     cmd = (
         "systemctl --no-pager --full status cobranca-app.service | head -n 25; "
