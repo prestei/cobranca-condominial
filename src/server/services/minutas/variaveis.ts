@@ -548,7 +548,7 @@ function rotuloUnidadeMinuta(identificacao: string): string {
   return `UNIDADE ${t}`;
 }
 
-/** Ex.: UNIDADE 305 - LUCIANA DE LIMA ALMEIDA (cabeçalho / Anexo I). */
+/** Ex.: UNIDADE 305 - LUCIANA DE LIMA ALMEIDA (cabeçalho / Anexo I; só identificação, sem bloco). */
 export function tituloUnidadeResponsavel(
   unidadeIdentificacao: string | undefined,
   nomeResponsavel: string | undefined,
@@ -569,6 +569,14 @@ function identificacaoUnidadeParaMinuta(unidade: { identificacao: string; bloco:
   const rotulo = rotuloIdentificacaoUnidade(unidade.identificacao, unidade.bloco, { separador: " - " }).trim();
   if (!rotulo || rotulo === "—") return "";
   return rotulo;
+}
+
+/** Identificação cadastral da unidade, sem bloco — faixa «UNIDADE … - NOME» no topo e no Anexo I. */
+function identificacaoUnidadeTituloMinuta(unidade: { identificacao: string; bloco: string } | undefined): string {
+  if (!unidade) return "";
+  const id = unidade.identificacao.trim();
+  if (!id || id === "—") return "";
+  return id;
 }
 
 /** Dia do mês (1–31) para cláusula «todo dia N dos meses subsequentes» (item b). */
@@ -684,7 +692,7 @@ export function montarMapaVariaveisMinuta(ctx: ContextoPreenchimentoMinuta): Rec
       identificacaoUnidade,
     ),
     UNIDADE: identificacaoUnidade,
-    UNIDADE_TITULO: tituloUnidadeResponsavel(identificacaoUnidade, nomeDevedorBruto),
+    UNIDADE_TITULO: tituloUnidadeResponsavel(identificacaoUnidadeTituloMinuta(unidade), nomeDevedorBruto),
     VALOR_DIVIDA_ORIGINAL: formatarMoedaMinuta(valorOriginal),
     VALOR_NEGOCIADO: formatarMoedaMinuta(valorNegociado),
     VALOR_NEGOCIADO_EXTENSO: valorMonetarioPorExtenso(valorNegociado),

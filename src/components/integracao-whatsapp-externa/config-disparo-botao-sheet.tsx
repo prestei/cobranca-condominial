@@ -520,10 +520,8 @@ export function ConfigDisparoWhatsappBotaoSheet({
           setTemplatesMeta(lista);
           if (!usuarioSelecionouTemplateRef.current && !usuarioEditouMensagemRef.current) {
             const salvoNome = mapaSalvoRef.current[processoId]?.templateName?.trim() ?? "";
-            if (salvoNome && lista.some((item) => item.name === salvoNome)) {
+            if (salvoNome) {
               setTemplateSelecionado(salvoNome);
-            } else if (salvoNome) {
-              setTemplateSelecionado("");
             } else {
               const nome = lista.find((item) => nomeTemplateDisparoCobrancaPrazo(item.name))?.name || "";
               setTemplateSelecionado(nome);
