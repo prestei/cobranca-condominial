@@ -244,20 +244,21 @@ export function UnidadeDetalheSheet({ unidadeId, onClose, responsaveisDisponivei
                       idPrefix={`${formId}-detalhe-vinculos`}
                     />
                     {podeGerarMinuta ? (
-                      <SheetPanel variant="tint">
-                        <div className="flex flex-col gap-sm">
+                      <div className="flex flex-col gap-md">
+                        <div className="flex flex-col gap-xs">
                           <p className="text-label-md font-semibold text-on-surface">Termo de acordo</p>
                           <p className="text-body-sm text-on-surface-variant">
                             Gere a minuta com os dados cadastrais e os débitos em aberto desta unidade, sem precisar de
                             acordo confirmado.
                           </p>
-                          <MinutaGerarBaixarButton
-                            origem="unidade"
-                            unidadeId={detalhe.unidade.id}
-                            condominioId={detalhe.unidade.condominioId}
-                          />
                         </div>
-                      </SheetPanel>
+                        <MinutaGerarBaixarButton
+                          origem="unidade"
+                          painelUnidade
+                          unidadeId={detalhe.unidade.id}
+                          condominioId={detalhe.unidade.condominioId}
+                        />
+                      </div>
                     ) : null}
                   </TabsContent>
                   <TabsContent value="historico" className="flex flex-col gap-md !bg-transparent !p-0">

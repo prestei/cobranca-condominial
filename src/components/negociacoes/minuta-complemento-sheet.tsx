@@ -1,7 +1,7 @@
 "use client";
 
 import { FileWarning, MapPin } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   buscarCep,
   CEP_TIMEOUT_MS,
@@ -10,6 +10,7 @@ import {
   formatarCep,
 } from "@/lib/cep";
 import { formatarCnpjInput, formatarCpfCnpjInput } from "@/lib/documento-input";
+import { Button } from "@/components/ui/button";
 import { DateInput } from "@/components/ui/date-input";
 import { FormField, Input } from "@/components/ui/input";
 import { Icon } from "@/components/ui/icon";
@@ -31,7 +32,10 @@ import {
 import { useToast } from "@/components/ui/toast";
 import { useCadastrosStatus } from "@/context/cadastros-context";
 import { rotuloIdentificacaoUnidade } from "@/shared/lib/fila-helpers";
-import { identificadorExternoParaCnpjCredorMinuta } from "@/lib/minutas/variaveis";
+import {
+  formatarDocumentoDevedorMinuta,
+  identificadorExternoParaCnpjCredorMinuta,
+} from "@/lib/minutas/variaveis";
 import { numeroWhatsAppPreferido } from "@/lib/contato-responsavel";
 import { digitosTelefone, formatarTelefone } from "@/lib/telefone";
 
@@ -92,6 +96,8 @@ function urlComplementarMinuta(alvo: AlvoMinutaApi) {
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Formulário no corpo do sheet pai (sem segundo painel lateral). */
+  modo?: "sheet" | "inline";
   /** @deprecated Use `alvoMinuta`. */
   propostaId?: number;
   alvoMinuta?: AlvoMinutaApi;
@@ -106,18 +112,37 @@ type Props = {
     },
     contexto?: MinutaPendenciasResposta["contexto"],
   ) => void;
+  /** Envia o submit para o rodapé do sheet pai (`form` + botão). */
+  rodapeExterno?: boolean;
+  formId?: string;
+  onRodapeExternoChange?: (estado: {
+    formId: string;
+    saveLabel: string;
+    saveDisabled: boolean;
+  } | null) => void;
 };
 
 function pendenciaAtiva(pendencias: MinutaVariavelPendenteUi[], chave: string) {
   return pendencias.some((item) => item.chave === chave);
 }
 
-const secaoFormularioClass =
-  "flex flex-col gap-md rounded-lg border border-border-subtle bg-surface-subtle/50 p-md";
-
-function SecaoFormulario({ titulo, children }: { titulo: string; children: ReactNode }) {
+function SecaoFormulario({
+  titulo,
+  compacto = false,
+  children,
+}: {
+  titulo: string;
+  compacto?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <section className={secaoFormularioClass}>
+    <section
+      className={
+        compacto
+          ? "flex flex-col gap-sm"
+          : "flex flex-col gap-md rounded-lg border border-border-subtle bg-surface-subtle/50 p-md"
+      }
+    >
       <h3 className="text-label-sm font-medium text-on-surface">{titulo}</h3>
       <div className="flex flex-col gap-sm">{children}</div>
     </section>
@@ -127,13 +152,20 @@ function SecaoFormulario({ titulo, children }: { titulo: string; children: React
 export function MinutaComplementoSheet({
   open,
   onOpenChange,
+  modo = "sheet",
   propostaId,
   alvoMinuta: alvoMinutaProp,
   dadosIniciais,
   exigirContatoWhatsapp = false,
   destinoComplemento = "download",
   onComplementado,
+  rodapeExterno = false,
+  formId: formIdProp,
+  onRodapeExternoChange,
 }: Props) {
+  const inline = modo === "inline";
+  const formIdFallback = useId();
+  const formId = formIdProp ?? formIdFallback;
   const alvoMinuta: AlvoMinutaApi =
     alvoMinutaProp ?? (propostaId != null ? { tipo: "proposta", id: propostaId } : { tipo: "unidade", id: 0 });
   const { toast } = useToast();
@@ -159,6 +191,7 @@ export function MinutaComplementoSheet({
   const ultimoCepBuscado = useRef("");
   /** Endereço já existente no cadastro — não apaga nem trava campos ao mudar o CEP. */
   const enderecoSalvoNoCadastro = useRef(false);
+  const chavePreenchimentoInicialRef = useRef("");
 
   const preencherFormulario = useCallback((payload: MinutaPendenciasResposta) => {
     const { condominio, responsavel, opcoesMinuta, contato } = payload.contexto;
@@ -182,7 +215,7 @@ export function MinutaComplementoSheet({
     setEstado(condominio.estado);
     setCep(formatarCep(condominio.cep));
     setDevedorNome(responsavel?.nome ?? "");
-    setDevedorDocumento(formatarCpfCnpjInput(identificadorExternoParaCnpjCredorMinuta(responsavel?.cpfCnpj)));
+    setDevedorDocumento(formatarDocumentoDevedorMinuta(responsavel?.cpfCnpj));
     setPrimeiroVencimento(opcoesMinuta.primeiroVencimento?.slice(0, 10) ?? "");
     setVencimentoBoletoHonorarios(opcoesMinuta.vencimentoBoletoHonorarios?.slice(0, 10) ?? "");
     const telefoneContato = contato?.telefone?.trim() ?? "";
@@ -191,18 +224,32 @@ export function MinutaComplementoSheet({
     setResponsavelWhatsapp(whatsappContato ? formatarTelefone(whatsappContato) : "");
   }, []);
 
+  const chaveAlvoMinuta = `${alvoMinuta.tipo}:${alvoMinuta.id}`;
+
   useEffect(() => {
-    if (!open || !dadosIniciais) return;
+    chavePreenchimentoInicialRef.current = "";
+  }, [chaveAlvoMinuta]);
+
+  useEffect(() => {
+    if (!dadosIniciais) return;
+    if (!inline && !open) return;
     setDados(dadosIniciais);
+  }, [open, dadosIniciais, inline]);
+
+  useEffect(() => {
+    if (!dadosIniciais) return;
+    if (!inline && !open) return;
+    if (chavePreenchimentoInicialRef.current === chaveAlvoMinuta) return;
+    chavePreenchimentoInicialRef.current = chaveAlvoMinuta;
     preencherFormulario(dadosIniciais);
-  }, [open, dadosIniciais, preencherFormulario]);
+  }, [chaveAlvoMinuta, open, dadosIniciais, inline, preencherFormulario]);
 
   const pendencias = dados?.pendencias ?? [];
   const mostraCredorCnpj = pendenciaAtiva(pendencias, "CREDOR_CNPJ");
   const mostraCredorEndereco = pendenciaAtiva(pendencias, "CREDOR_ENDERECO");
 
   useEffect(() => {
-    if (!open || !mostraCredorEndereco) return;
+    if ((!inline && !open) || !mostraCredorEndereco) return;
 
     const digitos = digitosCep(cep);
     const editando = enderecoSalvoNoCadastro.current;
@@ -260,7 +307,7 @@ export function MinutaComplementoSheet({
       window.clearTimeout(timeout);
       controller.abort();
     };
-  }, [cep, mostraCredorEndereco, open]);
+  }, [cep, inline, mostraCredorEndereco, open]);
 
   const camposEnderecoDesabilitados = buscandoCep;
   const precisaVincularResponsavel = exigirContatoWhatsapp && !dados?.contexto.responsavelId;
@@ -299,6 +346,16 @@ export function MinutaComplementoSheet({
       : salvando
         ? "Salvando…"
         : "Salvar e baixar";
+  const salvarDesabilitado = salvando || (pendencias.length > 0 && !temCamposEditaveisNoSheet);
+
+  useEffect(() => {
+    if (!inline || !rodapeExterno || !onRodapeExternoChange) return;
+    onRodapeExternoChange({
+      formId,
+      saveLabel: rotuloSalvar,
+      saveDisabled: salvarDesabilitado,
+    });
+  }, [formId, inline, onRodapeExternoChange, rodapeExterno, rotuloSalvar, salvarDesabilitado]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -413,38 +470,28 @@ export function MinutaComplementoSheet({
     }
   }
 
-  return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent size="default">
-        <SheetHeader>
-          <SheetHeaderLead>
-            <SheetHeaderIcon>
-              <Icon icon={FileWarning} size="md" />
-            </SheetHeaderIcon>
-            <SheetHeaderText>
-              <SheetTitle>
-                {exigirContatoWhatsapp && pendencias.length === 0
-                  ? "Contato do responsável"
-                  : "Dados faltando no termo"}
-              </SheetTitle>
-              <SheetDescription>
-                {exigirContatoWhatsapp && pendencias.length === 0
-                  ? nomeResponsavelExibicao
-                    ? `${nomeResponsavelExibicao} — ${rotuloUnidade} · ${dados?.contexto.condominioNome ?? "condomínio"}. Informe WhatsApp ou telefone com DDD.`
-                    : "Cadastre o responsável e o WhatsApp ou telefone com DDD para enviar a minuta."
-                  : dados?.contexto.condominioNome
-                    ? `Complete o cadastro antes de baixar a minuta — ${dados.contexto.condominioNome}.`
-                    : "Informe os campos em branco ou provisórios (IMPORT-) antes de baixar a minuta."}
-              </SheetDescription>
-            </SheetHeaderText>
-          </SheetHeaderLead>
-          <SheetClose />
-        </SheetHeader>
+  const tituloComplemento =
+    exigirContatoWhatsapp && pendencias.length === 0
+      ? "Contato do responsável"
+      : "Dados faltando no termo";
+  const descricaoComplemento =
+    exigirContatoWhatsapp && pendencias.length === 0
+      ? nomeResponsavelExibicao
+        ? `${nomeResponsavelExibicao} — ${rotuloUnidade} · ${dados?.contexto.condominioNome ?? "condomínio"}. Informe WhatsApp ou telefone com DDD.`
+        : "Cadastre o responsável e o WhatsApp ou telefone com DDD para enviar a minuta."
+      : dados?.contexto.condominioNome
+        ? `Complete o cadastro antes de baixar a minuta — ${dados.contexto.condominioNome}.`
+        : "Informe os campos em branco ou provisórios (IMPORT-) antes de baixar a minuta.";
 
-        <SheetForm onSubmit={(event) => void handleSubmit(event)}>
-          <SheetBody className="flex flex-col gap-md">
+  const corpoFormulario = (
+    <SheetForm
+      id={inline ? formId : undefined}
+      className={inline ? "flex flex-col gap-md" : undefined}
+      onSubmit={(event) => void handleSubmit(event)}
+    >
+      <SheetBody className={inline ? "flex flex-col gap-lg !p-0" : "flex flex-col gap-md"}>
             {mostraSecaoCredor ? (
-              <SecaoFormulario titulo="Condomínio (credor)">
+              <SecaoFormulario titulo="Condomínio (credor)" compacto={inline}>
                 {mostraCredorCnpj ? (
                   <FormField label="CNPJ do condomínio (credor)" required>
                     <Input
@@ -532,7 +579,7 @@ export function MinutaComplementoSheet({
             ) : null}
 
             {mostraContatoWhatsapp ? (
-              <SecaoFormulario titulo="Contato (WhatsApp)">
+              <SecaoFormulario titulo="Contato (WhatsApp)" compacto={inline}>
                 <div className="flex flex-col gap-xs rounded-md border border-border-subtle/80 bg-surface-card px-sm py-sm">
                   <p className="text-label-sm uppercase tracking-wide text-on-surface-variant">
                     Condômino
@@ -598,7 +645,7 @@ export function MinutaComplementoSheet({
             ) : null}
 
             {mostraDevedor ? (
-              <SecaoFormulario titulo="Devedor(a)">
+              <SecaoFormulario titulo="Devedor(a)" compacto={inline}>
                 <FormField label="Nome" required>
                   <Input value={devedorNome} onChange={(event) => setDevedorNome(event.target.value)} />
                 </FormField>
@@ -616,7 +663,7 @@ export function MinutaComplementoSheet({
             ) : null}
 
             {mostraSecaoDatas ? (
-              <SecaoFormulario titulo="Datas do termo">
+              <SecaoFormulario titulo="Datas do termo" compacto={inline}>
                 {mostraPrimeiroVencimento ? (
                   <FormField label="1º vencimento do cronograma" required>
                     <DateInput value={primeiroVencimento} onChange={setPrimeiroVencimento} />
@@ -636,14 +683,46 @@ export function MinutaComplementoSheet({
                 proposta.
               </p>
             ) : null}
-          </SheetBody>
+      </SheetBody>
 
-          <SheetFooterForm
-            onClose={() => onOpenChange(false)}
-            saveLabel={rotuloSalvar}
-            saveDisabled={salvando || (pendencias.length > 0 && !temCamposEditaveisNoSheet)}
-          />
-        </SheetForm>
+      {inline ? (
+        rodapeExterno ? null : (
+          <div className="flex justify-end pt-xs">
+            <Button type="submit" disabled={salvarDesabilitado}>
+              {rotuloSalvar}
+            </Button>
+          </div>
+        )
+      ) : (
+        <SheetFooterForm
+          onClose={() => onOpenChange(false)}
+          saveLabel={rotuloSalvar}
+          saveDisabled={salvarDesabilitado}
+        />
+      )}
+    </SheetForm>
+  );
+
+  if (inline) {
+    return corpoFormulario;
+  }
+
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent size="default">
+        <SheetHeader>
+          <SheetHeaderLead>
+            <SheetHeaderIcon>
+              <Icon icon={FileWarning} size="md" />
+            </SheetHeaderIcon>
+            <SheetHeaderText className="!gap-0.5">
+              <SheetTitle className="leading-tight">{tituloComplemento}</SheetTitle>
+              <SheetDescription className="!mt-0 leading-snug">{descricaoComplemento}</SheetDescription>
+            </SheetHeaderText>
+          </SheetHeaderLead>
+          <SheetClose />
+        </SheetHeader>
+        {corpoFormulario}
       </SheetContent>
     </Sheet>
   );

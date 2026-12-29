@@ -6,7 +6,7 @@ import {
   reservarCodigoRe,
 } from "@/lib/colaboradores/re-sequencia";
 import { codigoUsuarioValido, normalizarCodigoUsuario } from "@/lib/auth/codigo";
-import { hashPassword, isPasswordHash, verifyPassword } from "@/lib/auth/password";
+import { hashPassword, isPasswordHash } from "@/lib/auth/password";
 import { writeAuditLog } from "@/lib/db/repositories/audit-repository";
 import {
   deleteUser,
@@ -194,9 +194,8 @@ export type MinhaContaInput = {
   nome: string;
   telefone: string;
   email: string;
-  /** Quando informado, exige `senhaAtual` válida e grava o hash da nova senha. */
+  /** Quando informado, grava o hash da nova senha (sessão já autenticada). */
   senhaNova?: string;
-  senhaAtual?: string;
   confirmarSenha?: string;
 };
 
@@ -253,25 +252,17 @@ export async function atualizarPerfilMinhaConta(
     }
   }
 
-  const senhaAtual = input.senhaAtual?.trim() ?? "";
   const senhaNova = input.senhaNova?.trim() ?? "";
   const confirmarSenha = input.confirmarSenha?.trim() ?? "";
-  const querTrocarSenha = Boolean(senhaAtual || senhaNova || confirmarSenha);
+  const querTrocarSenha = Boolean(senhaNova || confirmarSenha);
 
   let senha = atual.senha;
   if (querTrocarSenha) {
-    if (!senhaAtual) {
-      throw new UsuarioServiceError("Informe a senha atual.", 400);
-    }
     if (!senhaNova) {
       throw new UsuarioServiceError("Informe a nova senha.", 400);
     }
     if (senhaNova !== confirmarSenha) {
       throw new UsuarioServiceError("As senhas não coincidem.", 400);
-    }
-    const atualOk = await verifyPassword(senhaAtual, atual.senha);
-    if (!atualOk) {
-      throw new UsuarioServiceError("Senha atual incorreta.", 400);
     }
     senha = await hashPassword(senhaNova);
   }

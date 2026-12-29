@@ -14,6 +14,7 @@ import {
   useEffect,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -72,6 +73,12 @@ type PropsBase = {
   className?: string;
   disabled?: boolean;
   children?: ReactNode;
+  /** Atalho da unidade: formulário e formatos no mesmo painel, sem etapas extras. */
+  painelUnidade?: boolean;
+  complementoFormId?: string;
+  onRodapeComplementoExterno?: (
+    estado: { formId: string; saveLabel: string; saveDisabled: boolean } | null,
+  ) => void;
   cabecalhoEtapaEnvio?: {
     indice: number;
     titulo: string;
@@ -162,13 +169,19 @@ export function MinutaGerarBaixarButton(props: Props) {
     disabled,
     children,
     cabecalhoEtapaEnvio,
+    painelUnidade = false,
+    complementoFormId,
+    onRodapeComplementoExterno,
   } = props;
   const origemUnidade = props.origem === "unidade";
   const propostaId = props.origem === "unidade" ? 0 : props.propostaId;
   const minutaGoogleDocumentId = props.origem === "unidade" ? undefined : props.minutaGoogleDocumentId;
   const onMinutaDocumentIdChange =
     props.origem === "unidade" ? undefined : props.onMinutaDocumentIdChange;
-  const alvoMinuta = alvoMinutaDeProps(props);
+  const alvoMinuta = useMemo(() => alvoMinutaDeProps(props), [
+    props.origem,
+    props.origem === "unidade" ? props.unidadeId : props.propostaId,
+  ]);
   const { toast, dismiss, updateToast } = useToast();
   const { cadastros, refetchReferencias } = useCadastrosStatus();
   const { pode } = usePermissao();
@@ -228,6 +241,19 @@ export function MinutaGerarBaixarButton(props: Props) {
   }, [contagemPendenciasMinuta]);
 
   useEffect(() => {
+    if (!onRodapeComplementoExterno) return;
+    const inlineAtivo =
+      painelUnidade && pendenciasMinutaConfirmadas && contagemPendenciasMinuta > 0 && Boolean(pendenciasMinuta);
+    if (!inlineAtivo) onRodapeComplementoExterno(null);
+  }, [
+    contagemPendenciasMinuta,
+    onRodapeComplementoExterno,
+    painelUnidade,
+    pendenciasMinuta,
+    pendenciasMinutaConfirmadas,
+  ]);
+
+  useEffect(() => {
     if (!podeGerar || origemUnidade) return;
     let cancelado = false;
     void fetch(API_ASSINATURA_CLICKSIGN(propostaId), { credentials: "same-origin" })
@@ -271,6 +297,7 @@ export function MinutaGerarBaixarButton(props: Props) {
         if (!ativo) return;
         setContagemPendenciasMinuta(data.pendencias.length);
         setContatoMinutaServidor(data.contexto.contato ?? null);
+        setPendenciasMinuta(data);
         setPendenciasMinutaConfirmadas(true);
       })
       .catch(() => {
@@ -539,6 +566,14 @@ export function MinutaGerarBaixarButton(props: Props) {
       setContagemPendenciasMinuta(pendencias.pendencias.length);
       if (destino === "whatsapp" && !linkWhatsappMinuta) {
         setExigirContatoWhatsapp(true);
+      }
+      if (painelUnidade) {
+        toast({
+          variant: "info",
+          title: "Termo",
+          description: "Preencha os dados abaixo e use Salvar e baixar.",
+        });
+        return false;
       }
       setSheetComplementoAberto(true);
       return false;
@@ -880,8 +915,7 @@ export function MinutaGerarBaixarButton(props: Props) {
     },
     contextoAtualizado?: MinutaPendenciasResposta["contexto"],
   ) {
-    const formato = formatoPendente;
-    if (!formato) return;
+    const formato = formatoPendente ?? "pdf";
     if (contextoAtualizado?.contato) {
       setContatoMinutaServidor(contextoAtualizado.contato);
     }
@@ -929,10 +963,51 @@ export function MinutaGerarBaixarButton(props: Props) {
   const temCache = Boolean(documentId);
   const rotuloBaixar =
     gerando && !enviandoClicksign ? "Gerando…" : temCache ? "Baixar minuta" : "Gerar minuta";
-  const exibirAvisoPendenciasMinuta = pendenciasMinutaConfirmadas && contagemPendenciasMinuta > 0;
+  const exibirAvisoPendenciasMinuta =
+    !painelUnidade && pendenciasMinutaConfirmadas && contagemPendenciasMinuta > 0;
+  const exibirComplementoInline =
+    painelUnidade && pendenciasMinutaConfirmadas && contagemPendenciasMinuta > 0 && Boolean(pendenciasMinuta);
+
+  const botoesFormatoPainel = (
+    <div className="flex min-w-0 flex-wrap items-center gap-sm">
+      {opcoesFormatoMinuta.map((opcao) => (
+        <Button
+          key={opcao.id}
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={disabled || gerando}
+          onClick={() => void gerarEBaixar(opcao.id)}
+        >
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-surface-subtle text-primary-container">
+            <Icon icon={opcao.icon} size="sm" />
+          </span>
+          {opcao.label}
+        </Button>
+      ))}
+    </div>
+  );
 
   const barraFerramentas = (
-    <div className="flex min-w-0 flex-wrap items-center gap-sm">
+    <div className="flex min-w-0 flex-col gap-md">
+      {exibirComplementoInline && pendenciasMinuta ? (
+        <MinutaComplementoSheet
+          modo="inline"
+          open
+          onOpenChange={() => undefined}
+          alvoMinuta={alvoMinuta}
+          dadosIniciais={pendenciasMinuta}
+          exigirContatoWhatsapp={exigirContatoWhatsapp}
+          destinoComplemento={destinoAposComplemento}
+          formId={complementoFormId}
+          rodapeExterno={Boolean(complementoFormId && onRodapeComplementoExterno)}
+          onRodapeExternoChange={onRodapeComplementoExterno}
+          onComplementado={(opcoes, contexto) => void aposComplementoMinuta(opcoes, contexto)}
+        />
+      ) : null}
+      {!painelUnidade || !exibirComplementoInline ? (
+        <div className="flex min-w-0 flex-wrap items-center gap-sm">
+      {!painelUnidade ? (
       <MinutaComplementoSheet
         open={sheetComplementoAberto}
         onOpenChange={(aberto) => {
@@ -948,6 +1023,7 @@ export function MinutaGerarBaixarButton(props: Props) {
         destinoComplemento={destinoAposComplemento}
         onComplementado={(opcoes, contexto) => void aposComplementoMinuta(opcoes, contexto)}
       />
+      ) : null}
       {exibirAvisoPendenciasMinuta ? (
         <Button
           type="button"
@@ -963,6 +1039,14 @@ export function MinutaGerarBaixarButton(props: Props) {
           <Icon icon={FileWarning} size="sm" aria-hidden />
           Preencher dados do termo
         </Button>
+      ) : painelUnidade ? (
+        verificandoPendenciasMinuta ? (
+          <p className="text-body-sm text-on-surface-variant" role="status">
+            Carregando…
+          </p>
+        ) : (
+          botoesFormatoPainel
+        )
       ) : (
         <Button
           ref={botaoRef}
@@ -1018,7 +1102,9 @@ export function MinutaGerarBaixarButton(props: Props) {
         </>
       ) : null}
       {children}
-      {menuAberto && isClient && !exibirAvisoPendenciasMinuta
+      </div>
+      ) : null}
+      {menuAberto && isClient && !exibirAvisoPendenciasMinuta && !painelUnidade
         ? createPortal(
             <div
               ref={menuRef}
@@ -1208,6 +1294,11 @@ export function MinutaGerarBaixarButton(props: Props) {
             <div className="flex flex-col gap-sm p-md min-[640px]:p-lg">{corpoCartao}</div>
           ) : null}
         </div>
+      ) : painelUnidade ? (
+        <>
+          {barraFerramentas}
+          {corpoCartao}
+        </>
       ) : (
         <div className="rounded-lg border border-border-subtle bg-surface-card p-md">
           {barraFerramentas}

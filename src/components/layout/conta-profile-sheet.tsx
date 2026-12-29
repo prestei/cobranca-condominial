@@ -32,7 +32,6 @@ type FormConta = {
   nome: string;
   email: string;
   telefone: string;
-  senhaAtual: string;
   senhaNova: string;
   confirmarSenha: string;
 };
@@ -58,7 +57,6 @@ export function ContaProfileSheet({ open, onOpenChange }: ContaProfileSheetProps
     nome: "",
     email: "",
     telefone: "",
-    senhaAtual: "",
     senhaNova: "",
     confirmarSenha: "",
   });
@@ -70,7 +68,6 @@ export function ContaProfileSheet({ open, onOpenChange }: ContaProfileSheetProps
       nome: next.nome,
       email: next.email,
       telefone: formatarTelefone(next.telefone),
-      senhaAtual: "",
       senhaNova: "",
       confirmarSenha: "",
     });
@@ -110,10 +107,9 @@ export function ContaProfileSheet({ open, onOpenChange }: ContaProfileSheetProps
     event.preventDefault();
     const nome = form.nome.trim();
     const email = form.email.trim();
-    const senhaAtual = form.senhaAtual.trim();
     const senhaNova = form.senhaNova.trim();
     const confirmarSenha = form.confirmarSenha.trim();
-    const querTrocarSenha = Boolean(senhaAtual || senhaNova || confirmarSenha);
+    const querTrocarSenha = Boolean(senhaNova || confirmarSenha);
 
     const nextErrors: Partial<Record<FieldKey, string>> = {};
     if (!nome) nextErrors.nome = "Informe o nome.";
@@ -122,7 +118,6 @@ export function ContaProfileSheet({ open, onOpenChange }: ContaProfileSheetProps
       nextErrors.email = "Informe um e-mail válido.";
     }
     if (querTrocarSenha) {
-      if (!senhaAtual) nextErrors.senhaAtual = "Informe a senha atual.";
       if (!senhaNova) nextErrors.senhaNova = "Informe a nova senha.";
       if (!confirmarSenha) nextErrors.confirmarSenha = "Confirme a nova senha.";
       else if (senhaNova && senhaNova !== confirmarSenha) {
@@ -142,7 +137,7 @@ export function ContaProfileSheet({ open, onOpenChange }: ContaProfileSheetProps
           nome,
           email,
           telefone: digitosTelefone(form.telefone),
-          ...(querTrocarSenha ? { senhaAtual, senhaNova, confirmarSenha } : {}),
+          ...(querTrocarSenha ? { senhaNova, confirmarSenha } : {}),
         }),
       });
       const body = (await response.json()) as { perfil?: PerfilMinhaConta; error?: string };
@@ -156,7 +151,6 @@ export function ContaProfileSheet({ open, onOpenChange }: ContaProfileSheetProps
         const msgLower = msg.toLocaleLowerCase("pt-BR");
         if (msgLower.includes("e-mail")) setFieldErrors({ email: msg });
         else if (msgLower.includes("nome")) setFieldErrors({ nome: msg });
-        else if (msgLower.includes("senha atual")) setFieldErrors({ senhaAtual: msg });
         else if (msgLower.includes("coincid")) setFieldErrors({ confirmarSenha: msg });
         else if (msgLower.includes("nova senha") || msgLower.includes("senha")) {
           setFieldErrors({ senhaNova: msg });
@@ -304,24 +298,6 @@ export function ContaProfileSheet({ open, onOpenChange }: ContaProfileSheetProps
 
               <div className="grid grid-cols-1 gap-md min-[480px]:grid-cols-2">
                 <FormField
-                  label="Senha atual"
-                  htmlFor={`${formId}-senha-atual`}
-                  error={fieldErrors.senhaAtual}
-                >
-                  <PasswordInput
-                    id={`${formId}-senha-atual`}
-                    icon={Lock}
-                    autoComplete="current-password"
-                    placeholder="Deixe em branco para manter."
-                    value={form.senhaAtual}
-                    invalid={Boolean(fieldErrors.senhaAtual)}
-                    disabled={salvando}
-                    onChange={(event) =>
-                      setForm((prev) => ({ ...prev, senhaAtual: event.target.value }))
-                    }
-                  />
-                </FormField>
-                <FormField
                   label="Nova senha"
                   htmlFor={`${formId}-senha-nova`}
                   error={fieldErrors.senhaNova}
@@ -339,27 +315,27 @@ export function ContaProfileSheet({ open, onOpenChange }: ContaProfileSheetProps
                     }
                   />
                 </FormField>
+                <FormField
+                  label="Confirmar nova senha"
+                  htmlFor={`${formId}-confirmar-senha`}
+                  error={fieldErrors.confirmarSenha}
+                >
+                  <PasswordInput
+                    id={`${formId}-confirmar-senha`}
+                    icon={Lock}
+                    autoComplete="new-password"
+                    placeholder="Repita a nova senha."
+                    value={form.confirmarSenha}
+                    invalid={Boolean(fieldErrors.confirmarSenha)}
+                    disabled={salvando}
+                    onChange={(event) =>
+                      setForm((prev) => ({ ...prev, confirmarSenha: event.target.value }))
+                    }
+                  />
+                </FormField>
               </div>
-              <FormField
-                label="Confirmar nova senha"
-                htmlFor={`${formId}-confirmar-senha`}
-                error={fieldErrors.confirmarSenha}
-              >
-                <PasswordInput
-                  id={`${formId}-confirmar-senha`}
-                  icon={Lock}
-                  autoComplete="new-password"
-                  placeholder="Repita a nova senha."
-                  value={form.confirmarSenha}
-                  invalid={Boolean(fieldErrors.confirmarSenha)}
-                  disabled={salvando}
-                  onChange={(event) =>
-                    setForm((prev) => ({ ...prev, confirmarSenha: event.target.value }))
-                  }
-                />
-              </FormField>
               <SheetHelpText>
-                Preencha a senha atual e a nova senha somente se quiser alterá-la.
+                Preencha a nova senha somente se quiser alterá-la.
               </SheetHelpText>
             </SheetBody>
             <SheetFooterForm

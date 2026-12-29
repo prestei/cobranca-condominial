@@ -16,10 +16,9 @@ function parseMinhaContaBody(body: unknown): MinhaContaInput | null {
   const nome = str("nome");
   const email = str("email");
   const telefone = str("telefone");
-  const senhaAtual = str("senhaAtual");
   const senhaNova = str("senhaNova");
   const confirmarSenha = str("confirmarSenha");
-  if (!nome && !email && telefone === "" && !senhaAtual && !senhaNova && !confirmarSenha) {
+  if (!nome && !email && telefone === "" && !senhaNova && !confirmarSenha) {
     return null;
   }
 
@@ -27,7 +26,6 @@ function parseMinhaContaBody(body: unknown): MinhaContaInput | null {
     nome,
     telefone,
     email,
-    ...(senhaAtual ? { senhaAtual } : {}),
     ...(senhaNova ? { senhaNova } : {}),
     ...(confirmarSenha ? { confirmarSenha } : {}),
   };
