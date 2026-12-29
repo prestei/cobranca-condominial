@@ -176,15 +176,12 @@ type DashboardComum = {
 export type DashboardAdministradora = DashboardComum & {
   perfil: "administradora";
   indicadores: DebitoIndicadores;
-  fila: { emCobranca: number; semResponsavel: number; retornosHoje: number };
   operacao: DashboardOperacaoSemana;
-  retornos: { resumo: DashboardRetornoResumo; itens: DashboardRetornoLinha[] };
   rankingCondominio: DashboardRankingCondominio[];
   porGrupo: DashboardDistribuicaoValor[];
   porFaixa: DashboardDistribuicaoValor[];
   porAdvogado: DashboardAdvogadoBarra[];
   parteJuridicaPercentual: number | null;
-  evolucaoMensal: GraficoEvolucaoMes[];
 };
 
 export type DashboardAtendente = DashboardComum & {

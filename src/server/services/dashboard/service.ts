@@ -24,7 +24,6 @@ import {
   type IndicadoresOperacionaisAtendente,
 } from "@/lib/dashboard/indicadores-operacionais-atendente";
 import {
-  evolucaoCarteiraMensal,
   montarGraficosAtendente,
   type DashboardGraficosAtendente,
   type GraficoEvolucaoMes,
@@ -451,25 +450,18 @@ export async function obterDashboard(
     const debitos = debitosAbertosEscopo(userId, dataBase);
     const totalAberto = indicadores.totalAtualizado;
     const parteJuridicaPercentual = totalAberto > 0 ? (indicadores.acimaLimite / totalAberto) * 100 : null;
-    const [fila, operacao, retornos] = await Promise.all([
-      resumoFilaCobranca(userId),
-      calcularOperacaoSemana(userId, periodoOperacao),
-      retornosPendentesDashboard(userId),
-    ]);
+    const operacao = await calcularOperacaoSemana(userId, periodoOperacao);
 
     return {
       perfil,
       ...comum,
       indicadores,
-      fila,
       operacao,
-      retornos,
       rankingCondominio: rankingCondominios(userId, dataBase, limiteDias).slice(0, 12),
       porGrupo: distribuicaoGrupos(debitos, totalAberto),
       porFaixa: distribuicaoFaixas(debitos, dataBase, totalAberto),
       porAdvogado: distribuicaoAdvogados(userId, debitos, dataBase, limiteDias),
       parteJuridicaPercentual,
-      evolucaoMensal: evolucaoCarteiraMensal(userId, dataBase, limiteDias, cadastrosDashboard),
     };
   }
 

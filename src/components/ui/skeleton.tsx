@@ -378,12 +378,6 @@ export function SkeletonDashboard({
         <Skeleton className="h-10 w-44 shrink-0 rounded-full" />
       </div>
 
-      <div className="grid grid-cols-1 gap-5 min-[720px]:grid-cols-2 min-[1100px]:grid-cols-3">
-        {Array.from({ length: 6 }, (_, index) => (
-          <SkeletonMetricResumoCard key={index} />
-        ))}
-      </div>
-
       <div className="grid grid-cols-1 gap-5 min-[1024px]:grid-cols-2">
         <SkeletonPainelGraficoHome tipo="rosca" />
         <SkeletonPainelGraficoHome tipo="rosca" />

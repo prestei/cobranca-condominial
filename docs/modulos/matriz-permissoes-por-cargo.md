@@ -46,7 +46,7 @@ A matriz na tela lista **todas** as ações possíveis por módulo (incluindo CR
 | Cargos | ✓ | ✓ | ✓ | ✓ | — |
 | Auditoria | ✓ | — | — | — | — |
 
-**Início:** painel administrativo (`DashboardAdministradoraView`) — KPIs da carteira, fila, operação 7 dias, gráficos e retornos da equipe.
+**Início:** painel administrativo (`DashboardAdministradoraView`) — gráficos de inadimplência, operação no período e ranking da equipe (KPIs detalhados em Inadimplência e Atendimentos).
 
 **Negociações (decisão de proposta):** confirmar acordo, recusar e cancelar proposta (**Em análise**) — os três marcados no cargo Administrador.
 

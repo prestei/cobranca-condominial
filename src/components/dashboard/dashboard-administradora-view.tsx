@@ -5,20 +5,13 @@ import { useRouter } from "next/navigation";
 import {
   ArrowUpRight,
   BarChart3,
-  BadgeDollarSign,
   Building2,
   CalendarDays,
   ChevronDown,
-  CircleCheck,
-  ClipboardList,
-  Clock,
-  FileText,
-  Percent,
   PieChart,
   Trophy,
   Users,
 } from "lucide-react";
-import { CardMetric, type CardMetricTendencia } from "@/components/ui/card-metric";
 import {
   GraficoBarras,
   GraficoRosca,
@@ -52,25 +45,6 @@ function percentualDuasCasas(valor: number | null | undefined) {
   return `${valor.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
 }
 
-function tendenciaNeutra(): CardMetricTendencia {
-  return { direcao: "neutro", texto: "Sem alteração no período" };
-}
-
-function tendenciaDeVariacao(valor: number | null): CardMetricTendencia {
-  if (valor == null || !Number.isFinite(valor)) return tendenciaNeutra();
-  if (Math.abs(valor) < 0.05) return tendenciaNeutra();
-  const sinal = valor >= 0 ? "+" : "";
-  return {
-    direcao: valor > 0 ? "subiu" : "desceu",
-    texto: `${sinal}${valor.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`,
-  };
-}
-
-function variacaoPercentual(atual: number, anterior: number | null | undefined) {
-  if (anterior == null || anterior <= 0) return null;
-  return ((atual - anterior) / anterior) * 100;
-}
-
 const corTomLegenda: Record<TomGrafico, string> = {
   navy: "var(--color-primary-container)",
   brass: "var(--color-brass)",
@@ -95,12 +69,6 @@ export function DashboardAdministradoraView({
     [dados.porGrupo],
   );
 
-  const evolucao = dados.evolucaoMensal;
-  const mesAtual = evolucao.length > 0 ? evolucao[evolucao.length - 1] : null;
-  const mesAnterior = evolucao.length > 1 ? evolucao[evolucao.length - 2] : null;
-  const variacaoSaldo = mesAtual && mesAnterior ? variacaoPercentual(mesAtual.saldoAberto, mesAnterior.saldoAberto) : null;
-
-  const valorComMulta = Math.max(0, ind.totalAtualizado - ind.totalOriginal);
   const totalFaixas = ind.ateLimite + ind.acimaLimite;
   const pctAteLimite = totalFaixas > 0 ? (ind.ateLimite / totalFaixas) * 100 : null;
   const pctAcimaLimite = totalFaixas > 0 ? (ind.acimaLimite / totalFaixas) * 100 : null;
@@ -169,70 +137,7 @@ export function DashboardAdministradoraView({
         </div>
       </header>
 
-      <section aria-label="Indicadores de inadimplência" className="flex flex-col gap-5">
-        <div className="grid grid-cols-1 gap-5 min-[720px]:grid-cols-2 min-[1100px]:grid-cols-3">
-          <CardMetric
-            variant="resumo"
-            iconClassName="bg-[color-mix(in_srgb,var(--color-status-settled)_14%,white)] text-status-settled"
-            icon={<Icon icon={BadgeDollarSign} size="md" className="text-status-settled" />}
-            rotulo="Total em aberto"
-            valor={dinheiro(ind.totalAtualizado)}
-            tendencia={tendenciaDeVariacao(variacaoSaldo)}
-            onClick={() => router.push("/debitos")}
-          />
-          <CardMetric
-            variant="resumo"
-            iconClassName="bg-primary-fixed/50 text-primary-container"
-            icon={<Icon icon={FileText} size="md" className="text-primary-container" />}
-            rotulo="Em dias em multa"
-            valor={dinheiro(valorComMulta > 0 ? valorComMulta : ind.totalOriginal)}
-            tendencia={tendenciaNeutra()}
-            onClick={() => router.push("/debitos")}
-          />
-          <CardMetric
-            variant="resumo"
-            iconClassName="bg-[color-mix(in_srgb,var(--color-status-pending)_18%,white)] text-status-pending"
-            icon={<Icon icon={Clock} size="md" className="text-status-pending" />}
-            rotulo={`Atraso de até ${dados.limiteDias} dias`}
-            valor={dinheiro(ind.ateLimite)}
-            tendencia={tendenciaNeutra()}
-            onClick={() => router.push("/debitos")}
-          />
-          <CardMetric
-            variant="resumo"
-            iconClassName="bg-primary-fixed/50 text-primary-container"
-            icon={<Icon icon={ClipboardList} size="md" className="text-primary-container" />}
-            rotulo="Cobranças ativas"
-            valor={dados.fila.emCobranca}
-            tendencia={{
-              direcao: "neutro",
-              texto:
-                dados.fila.retornosHoje === 1
-                  ? "1 retorno previsto para hoje"
-                  : `${dados.fila.retornosHoje} retornos previstos para hoje`,
-            }}
-            onClick={() => router.push("/atendimentos")}
-          />
-          <CardMetric
-            variant="resumo"
-            iconClassName="bg-gold-subtle text-brass"
-            icon={<Icon icon={Percent} size="md" className="text-brass" />}
-            rotulo="% de inadimplência (valor)"
-            valor={percentual(ind.percentualValor)}
-            tendencia={tendenciaNeutra()}
-            onClick={() => router.push("/debitos")}
-          />
-          <CardMetric
-            variant="resumo"
-            iconClassName="bg-[color-mix(in_srgb,var(--color-status-settled)_14%,white)] text-status-settled"
-            icon={<Icon icon={CircleCheck} size="md" className="text-status-settled" />}
-            rotulo="% de inadimplência (unidades)"
-            valor={percentual(ind.percentualUnidades)}
-            tendencia={tendenciaNeutra()}
-            onClick={() => router.push("/debitos")}
-          />
-        </div>
-
+      <section aria-label="Inadimplência" className="flex flex-col gap-5">
         <div className="grid grid-cols-1 gap-5 min-[1024px]:grid-cols-2">
           <PainelGrafico
             icone={BarChart3}

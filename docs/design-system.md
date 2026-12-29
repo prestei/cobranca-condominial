@@ -272,7 +272,7 @@ O texto mostra o intervalo visível (`1–20 de 35`). As setas, sem rótulo, fic
 | `SkeletonListPage` | Listagem: filtros + métricas + tabela. |
 | `SkeletonTable` | Só a tabela / cards mobile. |
 | `SkeletonMetrics` | Linha de `CardMetric`. |
-| `SkeletonDashboard` | Home administrativa (cabeçalho, 6 métricas resumo, roscas, equipe); `layout="compact"` para grade genérica. |
+| `SkeletonDashboard` | Home administrativa (cabeçalho, roscas, equipe); `layout="compact"` para grade genérica. |
 | `SkeletonCardList` | Lista em cards (notificações). |
 | `SkeletonPropostaNegociacaoDetalhe` | Tela exclusiva ou corpo incorporado da proposta (alerta, fichas, resumo, parcelas, etapas, histórico). |
 | `SkeletonForm` | Corpo de Sheet / formulário. |
