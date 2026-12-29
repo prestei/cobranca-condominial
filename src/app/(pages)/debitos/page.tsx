@@ -39,6 +39,7 @@ import { InadimplenciaRecorteListagem } from "@/components/debitos/inadimplencia
 import { InadimplenciaRecortePorCondominioLista } from "@/components/debitos/inadimplencia-recorte-por-condominio-lista";
 import { InadimplenciaRecorteSituacaoTabs } from "@/components/debitos/inadimplencia-recorte-situacao-tabs";
 import { HistoricoUnidadeSheet } from "@/components/unidades/historico-unidade-sheet";
+import { UnidadeMinutaSheet, type UnidadeMinutaAlvo } from "@/components/unidades/unidade-minuta-sheet";
 import { Button } from "@/components/ui/button";
 import { CardMetric } from "@/components/ui/card-metric";
 import { KpiMobileCard } from "@/components/ui/kpi-mobile-card";
@@ -314,6 +315,8 @@ function DebitosPage() {
   const [codigoRe, setCodigoRe] = useState("todos");
   const [appliedCodigoRe, setAppliedCodigoRe] = useState("todos");
   const [historicoUnidadeId, setHistoricoUnidadeId] = useState<number | null>(null);
+  const [minutaAlvo, setMinutaAlvo] = useState<UnidadeMinutaAlvo | null>(null);
+  const podeGerarMinuta = pode("negociacoes", "ler") || pode("atendimentos", "ler");
 
   const condominiosVisiveis = escopoCondominios(cadastros, sessao?.userId);
   const unidadesVisiveis = escopoUnidades(cadastros, sessao?.userId);
@@ -940,8 +943,25 @@ function DebitosPage() {
     router.push(`/atendimentos?${params.toString()}`);
   }
 
+  function abrirMinutaDaUnidade(item: Debito) {
+    const unidade = cadastros.unidades.find((u) => u.id === item.unidadeId);
+    setMinutaAlvo({
+      unidadeId: item.unidadeId,
+      condominioId: item.condominioId,
+      identificacao: unidade?.identificacao ?? nomeUnidade(item.unidadeId, cadastros),
+    });
+  }
+
   function acoes(item: Debito): TableAction[] {
     const lista: TableAction[] = [];
+    if (podeGerarMinuta) {
+      lista.push({
+        label: "Gerar minuta",
+        icon: FileText,
+        escopo: "unidade",
+        onSelect: () => abrirMinutaDaUnidade(item),
+      });
+    }
     if (pode("atendimentos", "criar")) {
       lista.push({
         label: "Iniciar atendimento",
@@ -2154,6 +2174,7 @@ function DebitosPage() {
         tituloUnidade={historicoUnidadeId ? nomeUnidade(historicoUnidadeId, cadastros) : undefined}
         onClose={() => setHistoricoUnidadeId(null)}
       />
+      <UnidadeMinutaSheet alvo={minutaAlvo} onClose={() => setMinutaAlvo(null)} />
     </WorkspaceShell>
   );
 }

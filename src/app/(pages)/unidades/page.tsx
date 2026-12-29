@@ -67,6 +67,7 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { UnidadeDetalheSheet } from "@/components/unidades/unidade-detalhe-sheet";
+import { UnidadeMinutaSheet, type UnidadeMinutaAlvo } from "@/components/unidades/unidade-minuta-sheet";
 import { UnidadeVinculosEditor } from "@/components/unidades/unidade-vinculos-editor";
 import {
   agruparUnidadesPorCondominio,
@@ -176,6 +177,8 @@ function UnidadesPage() {
     [cadastros, userIdEscopo],
   );
   const [detalheId, setDetalheId] = useState<number | null>(null);
+  const [minutaAlvo, setMinutaAlvo] = useState<UnidadeMinutaAlvo | null>(null);
+  const podeGerarMinuta = pode("negociacoes", "ler") || pode("atendimentos", "ler");
   const [salvando, setSalvando] = useState(false);
   const [search, setSearch] = useState("");
   const [condominio, setCondominio] = useState("todos");
@@ -785,6 +788,18 @@ function UnidadesPage() {
   function acoes(item: Unidade) {
     const lista = [];
     if (pode("unidades", "ler")) lista.push({ label: "Consultar", icon: Eye, onSelect: () => setDetalheId(item.id) });
+    if (podeGerarMinuta) {
+      lista.push({
+        label: "Gerar minuta",
+        icon: FileText,
+        onSelect: () =>
+          setMinutaAlvo({
+            unidadeId: item.id,
+            condominioId: item.condominioId,
+            identificacao: item.identificacao,
+          }),
+      });
+    }
     if (pode("atendimentos", "criar")) {
       lista.push({
         label: "Agendar atendimento",
@@ -1595,6 +1610,7 @@ function UnidadesPage() {
             : undefined
         }
       />
+      <UnidadeMinutaSheet alvo={minutaAlvo} onClose={() => setMinutaAlvo(null)} />
 
       <ConfirmDialog
         open={deleteTarget !== null}
