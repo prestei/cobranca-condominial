@@ -15,7 +15,6 @@ import { openAssignmentForUnit } from "@/lib/db/service-context";
 import { temPermissao } from "@/lib/permissions/check";
 import { permissoesDoUsuarioId } from "@/lib/permissions/access";
 import { dataHoraPartesEmFuso, hojeEmFuso, minutosDesdeMeiaNoite, FUSO_NOTIFICACOES } from "@/lib/notificacoes/helpers";
-import { processarAlertasPrazoInadimplencia } from "@/lib/notificacoes/alertas-prazo-inadimplencia-service";
 import { destinatarioPodeReceberNotificacaoOperacional } from "@/lib/notificacoes/helpers";
 import { dispatchPushForInternalNotification } from "@/lib/notificacoes/push-dispatch";
 import { resolverUrlRegistroNotificacao } from "@/lib/notificacoes/helpers";
@@ -30,7 +29,6 @@ import {
   tituloNotificacaoRetornoAgendado,
   tituloNotificacaoRetornoLembreteHoje,
 } from "@/lib/notificacoes/reminder-descriptions";
-import { registrarErroSistema } from "@/server/lib/log-sistema";
 
 export class NotificacaoServiceError extends Error {
   constructor(
@@ -150,27 +148,8 @@ async function criarNotificacao(
 }
 
 export async function emitirNotificacaoRetornoAgendado(atendimento: Atendimento): Promise<NotificacaoInterna | null> {
-  if (!atendimento.dataProximaAcao.trim() || atendimento.retornoConcluidoEm?.trim()) return null;
-  const destinatarioId = await destinatarioRetornoAgendado(atendimento);
-  if (!destinatarioId) return null;
-
-  const unidadeId = Number(atendimento.unidadeId);
-  const dataRef = atendimento.dataProximaAcao.slice(0, 10);
-  const chaveIdempotencia = `retorno_agendado:${atendimento.id}:${destinatarioId}:${dataRef}`;
-  const unidade = await findUnitById(unidadeId);
-  const rotulos = await rotulosUnidade(unidadeId);
-
-  return criarNotificacao({
-    chaveIdempotencia,
-    evento: "retorno_agendado",
-    destinatarioId,
-    titulo: tituloNotificacaoRetornoAgendado(rotulos),
-    descricao: montarDescricaoNotificacaoRetorno(rotulos, atendimento),
-    entidadeTipo: "service_ticket",
-    registroId: atendimento.id,
-    unidadeId,
-    condominioId: unidade?.condominioId ?? null,
-  });
+  void atendimento;
+  return null;
 }
 
 function cobrancaAtribuidaEmLote(item: Pick<NotificacaoInterna, "evento" | "registroId">): boolean {
@@ -178,99 +157,18 @@ function cobrancaAtribuidaEmLote(item: Pick<NotificacaoInterna, "evento" | "regi
 }
 
 export async function emitirNotificacaoCobrancaAtribuida(atribuicao: AtribuicaoCobranca): Promise<NotificacaoInterna | null> {
-  const destinatarioId = atribuicao.atendenteId;
-  const chaveIdempotencia = `cobranca_atribuida:${atribuicao.id}:${destinatarioId}`;
-  const unidade = await findUnitById(atribuicao.unidadeId);
-  const rotulos = await rotulosUnidade(atribuicao.unidadeId);
-
-  return criarNotificacao({
-    chaveIdempotencia,
-    evento: "cobranca_atribuida",
-    destinatarioId,
-    titulo: tituloCobrancaAtribuida(rotulos.unidadeIdentificacao),
-    descricao: montarDescricaoCobrancaAtribuida(rotulos, atribuicao.motivo),
-    entidadeTipo: "collection_assignment",
-    registroId: String(atribuicao.id),
-    unidadeId: atribuicao.unidadeId,
-    condominioId: unidade?.condominioId ?? null,
-  });
+  void atribuicao;
+  return null;
 }
 
 /** Uma notificação por atendente; várias unidades no mesmo lote viram um único alerta. */
 export async function emitirNotificacoesCobrancaAtribuida(atribuicoes: AtribuicaoCobranca[]): Promise<void> {
-  if (atribuicoes.length === 0) return;
-
-  const porAtendente = new Map<number, AtribuicaoCobranca[]>();
-  for (const atribuicao of atribuicoes) {
-    const grupo = porAtendente.get(atribuicao.atendenteId) ?? [];
-    grupo.push(atribuicao);
-    porAtendente.set(atribuicao.atendenteId, grupo);
-  }
-
-  for (const [destinatarioId, grupo] of porAtendente) {
-    if (grupo.length === 1) {
-      await emitirNotificacaoCobrancaAtribuida(grupo[0]!);
-      continue;
-    }
-
-    const idsOrdenados = grupo.map((item) => item.id).sort((a, b) => a - b);
-    const chaveIdempotencia = `cobranca_atribuida:lote:${destinatarioId}:${idsOrdenados.join(",")}`;
-    const motivo = grupo[0]?.motivo?.trim();
-    const qtd = grupo.length;
-    const titulo = `${qtd} cobranças atribuídas à sua carteira`;
-    const descricao = montarDescricaoCobrancaAtribuidaLote(qtd, motivo);
-
-    await criarNotificacao({
-      chaveIdempotencia,
-      evento: "cobranca_atribuida",
-      destinatarioId,
-      titulo,
-      descricao,
-      entidadeTipo: "collection_assignment",
-      registroId: `lote:${idsOrdenados.join("-")}`,
-      unidadeId: 0,
-      condominioId: null,
-    });
-  }
+  void atribuicoes;
 }
 
 /** Reprocessa lembrete diário de retornos para hoje (idempotente por dia). */
 export async function processarLembretesRetornoHoje(referenciaIso = agoraIso()) {
-  const hoje = hojeEmFuso();
-  const cadastros = await loadFullOperationalCadastros();
-
-  for (const atendimento of cadastros.atendimentos) {
-    if (!atendimento.dataProximaAcao.trim() || atendimento.retornoConcluidoEm?.trim()) continue;
-    if (situacaoRetorno(atendimento.dataProximaAcao, hoje) !== "hoje") continue;
-
-    const destinatarioId = await destinatarioRetornoAgendado(atendimento);
-    if (!destinatarioId) continue;
-
-    const prefs = obterPreferenciasNotificacao(destinatarioId);
-    if (!prefs.lembreteRetornoHoje) continue;
-
-    const partes = dataHoraPartesEmFuso(referenciaIso);
-    if (!partes) continue;
-    const limite = minutosDesdeMeiaNoite(prefs.horarioLembrete);
-    if (minutosDesdeMeiaNoite(partes.hora) < limite) continue;
-
-    const unidadeId = Number(atendimento.unidadeId);
-    const unidade = cadastros.unidades.find((u) => u.id === unidadeId);
-    const rotulos = await rotulosUnidade(unidadeId);
-    const chaveIdempotencia = `retorno_lembrete_hoje:${atendimento.id}:${destinatarioId}:${hoje}`;
-
-    await criarNotificacao({
-      chaveIdempotencia,
-      evento: "retorno_lembrete_hoje",
-      destinatarioId,
-      titulo: tituloNotificacaoRetornoLembreteHoje(rotulos),
-      descricao: montarDescricaoNotificacaoRetorno(rotulos, atendimento, { lembreteHoje: true }),
-      entidadeTipo: "service_ticket",
-      registroId: atendimento.id,
-      unidadeId,
-      condominioId: unidade?.condominioId ?? null,
-    });
-  }
+  void referenciaIso;
 }
 
 export type NotificacaoApresentacao = NotificacaoInterna & {
@@ -345,37 +243,6 @@ const cacheNotificacoesAgrupadas = new Map<number, { at: number; data: Notificac
 const notificacoesAgrupadasEmCarga = new Map<number, Promise<NotificacaoInterna[]>>();
 const TTL_NOTIFICACOES_AGRUPADAS_MS = 6_000;
 
-/** Evita reprocessar catálogo inteiro a cada poll do header (listagem + contagem em paralelo). */
-const INTERVALO_EFEITOS_COLATERAIS_MS = 60_000;
-let ultimoEfeitosColateraisEm = 0;
-let efeitosColateraisEmAndamento: Promise<void> | null = null;
-
-async function garantirEfeitosColateraisNotificacoes() {
-  const agora = Date.now();
-  if (agora - ultimoEfeitosColateraisEm < INTERVALO_EFEITOS_COLATERAIS_MS) {
-    return;
-  }
-  if (efeitosColateraisEmAndamento) {
-    return;
-  }
-  efeitosColateraisEmAndamento = (async () => {
-    try {
-      await processarLembretesRetornoHoje();
-      await processarAlertasPrazoInadimplencia();
-      try {
-        const { processarAlertasEtapasAcordo } = await import("@/lib/notificacoes/agreement-pipeline-alerts");
-        await processarAlertasEtapasAcordo();
-      } catch (error) {
-        registrarErroSistema("notificacoes/acordo", error);
-      }
-      ultimoEfeitosColateraisEm = Date.now();
-    } finally {
-      efeitosColateraisEmAndamento = null;
-    }
-  })();
-  await efeitosColateraisEmAndamento;
-}
-
 async function montarNotificacoesVisiveisAgrupadas(userId: number): Promise<NotificacaoInterna[]> {
   const lista = await listInternalNotificationsByRecipient(userId);
   const propostaIds = [
@@ -422,25 +289,13 @@ export async function listarNotificacoes(
   opcoes?: { limit?: number; apenasNaoLidas?: boolean },
 ): Promise<NotificacaoApresentacao[]> {
   await assertPodeConsultarNotificacoes(userId);
-  void garantirEfeitosColateraisNotificacoes().catch((error) => {
-    registrarErroSistema("notificacoes/efeitos-colaterais", error);
-  });
-
-  const limit = Math.min(100, Math.max(1, opcoes?.limit ?? 20));
-  let lista = await notificacoesVisiveisAgrupadas(userId);
-  if (opcoes?.apenasNaoLidas) {
-    lista = lista.filter((item) => !item.lidaEm);
-  }
-  return lista
-    .sort((a, b) => b.criadoEm.localeCompare(a.criadoEm))
-    .slice(0, limit)
-    .map(montarApresentacao);
+  void opcoes;
+  return [];
 }
 
 export async function contarNotificacoesNaoLidas(userId: number) {
   await assertPodeConsultarNotificacoes(userId);
-  const lista = await notificacoesVisiveisAgrupadas(userId);
-  return lista.filter((item) => !item.lidaEm).length;
+  return 0;
 }
 
 export async function marcarNotificacaoLida(userId: number, id: number): Promise<NotificacaoApresentacao> {

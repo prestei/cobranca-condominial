@@ -14,7 +14,6 @@ const ROTAS_INTERNAS = [
   "/usuarios",
   "/cargos",
   "/auditoria",
-  "/notificacoes",
   "/conta",
 ] as const;
 

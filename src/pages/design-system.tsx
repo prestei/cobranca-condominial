@@ -1005,7 +1005,7 @@ export default function DesignSystemPage() {
 
         <Showcase id="layout" title="Layout da aplicação">
           <p className="text-body-sm text-on-surface-variant">
-            Barra lateral recolhível (264px / 84px), badge de carteira, header com busca, notificações e conta, faixa
+            Barra lateral recolhível (264px / 84px), badge de carteira, header com busca e conta, faixa
             de página com título e ações, filtros, métricas e tabela. No smartphone, menu em drawer.
           </p>
           <div className="overflow-hidden rounded-lg border border-border-subtle shadow-card">
@@ -1016,7 +1016,6 @@ export default function DesignSystemPage() {
                 initials: "BS",
                 menuSubtitle: "Cobrança · Carteira ativa",
               }}
-              notificationCount={2}
             >
               <AppShellMain>
                 <PageHeader

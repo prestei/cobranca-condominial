@@ -2,15 +2,12 @@
 
 import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
-import { notificationCardSummary } from "@/lib/notificacoes/parse-notification-description";
-import type { NotificacaoInterna } from "@/data/catalogo";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/auth-context";
 import { useCadastrosStatus } from "@/context/cadastros-context";
 import { moduloLeveParaPrefetch } from "@/lib/client/modulos-por-rota";
 import {
-  Bell,
   HelpCircle,
   LogOut,
   Menu,
@@ -30,7 +27,7 @@ import {
   type MouseEvent,
 } from "react";
 import { Icon } from "@/components/ui/icon";
-import { SkeletonAppHeader, SkeletonInlineList } from "@/components/ui/skeleton";
+import { SkeletonAppHeader } from "@/components/ui/skeleton";
 import { useContaProfile } from "@/context/conta-profile-context";
 import { usePwaInstall } from "@/hooks/use-pwa-install";
 
@@ -50,15 +47,6 @@ type AppShellContextValue = {
 
 const AppShellContext = createContext<AppShellContextValue | null>(null);
 
-export type AppShellNotificacao = {
-  id: number;
-  titulo: string;
-  descricao: string;
-  relativo: string;
-  lida: boolean;
-  evento: string;
-};
-
 type AppShellHeaderPage = {
   label: string;
   icon: LucideIcon;
@@ -70,11 +58,6 @@ type AppShellProps = {
   user?: AppShellUser;
   headerPage?: AppShellHeaderPage;
   headerCarregando?: boolean;
-  notificationCount?: number;
-  notificacoes?: AppShellNotificacao[];
-  notificacoesCarregando?: boolean;
-  onMarcarTodasNotificacoesLidas?: () => void;
-  onAbrirNotificacao?: (id: number) => void;
   onLogout?: () => void | Promise<void>;
   className?: string;
   /** Trava a altura da viewport (inbox estilo WhatsApp) — só usar em rotas dedicadas. */
@@ -87,22 +70,15 @@ export function AppShell({
   user,
   headerPage,
   headerCarregando = false,
-  notificationCount = 0,
-  notificacoes = [],
-  notificacoesCarregando = false,
-  onMarcarTodasNotificacoesLidas,
-  onAbrirNotificacao,
   onLogout,
   className,
   viewportLocked = false,
 }: AppShellProps) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [notifOpen, setNotifOpen] = useState(false);
   const [userOpen, setUserOpen] = useState(false);
   const mobileNavId = useId();
 
   const closeMenus = useCallback(() => {
-    setNotifOpen(false);
     setUserOpen(false);
   }, []);
 
@@ -169,7 +145,7 @@ export function AppShell({
             viewportLocked ? "h-dvh min-h-0 w-full overflow-hidden" : ""
           }`}
         >
-          {(notifOpen || userOpen) && (
+          {userOpen && (
             <button
               type="button"
               className="absolute inset-0 top-16 z-10 border-0 bg-transparent"
@@ -181,22 +157,11 @@ export function AppShell({
             user={user}
             headerPage={headerPage}
             headerCarregando={headerCarregando}
-            notificationCount={notificationCount}
-            notificacoes={notificacoes}
-            notificacoesCarregando={notificacoesCarregando}
-            notifOpen={notifOpen}
             userOpen={userOpen}
             onLogout={onLogout}
-            onMarcarTodasNotificacoesLidas={onMarcarTodasNotificacoesLidas}
-            onAbrirNotificacao={onAbrirNotificacao}
             onToggleSidebar={toggleMobileNav}
             toggleLabel={toggleLabel}
-            onToggleNotif={() => {
-              setUserOpen(false);
-              setNotifOpen((open) => !open);
-            }}
             onToggleUser={() => {
-              setNotifOpen(false);
               setUserOpen((open) => !open);
             }}
           />
@@ -386,41 +351,21 @@ type AppShellHeaderProps = {
   user?: AppShellUser;
   headerPage?: AppShellHeaderPage;
   headerCarregando: boolean;
-  notificationCount: number;
-  notificacoes: AppShellNotificacao[];
-  notificacoesCarregando: boolean;
-  notifOpen: boolean;
   userOpen: boolean;
   toggleLabel: string;
   onLogout?: () => void | Promise<void>;
-  onMarcarTodasNotificacoesLidas?: () => void;
-  onAbrirNotificacao?: (id: number) => void;
   onToggleSidebar: () => void;
-  onToggleNotif: () => void;
   onToggleUser: () => void;
 };
-
-function corDotNotificacao(evento: string) {
-  if (evento === "retorno_lembrete_hoje") return "bg-status-critical";
-  if (evento === "cobranca_atribuida") return "bg-primary-container";
-  return "bg-[#E8A317]";
-}
 
 function AppShellHeader({
   user,
   headerPage,
   headerCarregando,
-  notificationCount,
-  notificacoes,
-  notificacoesCarregando,
-  notifOpen,
   userOpen,
   toggleLabel,
   onLogout,
-  onMarcarTodasNotificacoesLidas,
-  onAbrirNotificacao,
   onToggleSidebar,
-  onToggleNotif,
   onToggleUser,
 }: AppShellHeaderProps) {
   const { openContaProfile } = useContaProfile();
@@ -479,67 +424,6 @@ function AppShellHeader({
         <Link href="/ajuda" aria-label="Ajuda" className={headerIconButtonClassName}>
           <HelpCircle className="size-[22px]" strokeWidth={1.8} aria-hidden="true" />
         </Link>
-
-        <div className="relative">
-            <AppShellIconButton
-              label={notificationCount > 0 ? `Notificações, ${notificationCount} novas` : "Notificações"}
-              onClick={onToggleNotif}
-              aria-expanded={notifOpen}
-            >
-              <Bell className="size-[22px]" strokeWidth={1.8} aria-hidden="true" />
-              {notificationCount > 0 ? (
-                <span className="absolute -right-1 -top-1 flex min-h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-surface-card bg-status-critical px-[4px] text-[11px] font-bold leading-none text-on-primary">
-                  {notificationCount}
-                </span>
-              ) : null}
-            </AppShellIconButton>
-
-            {notifOpen ? (
-              <div
-                className="absolute right-0 top-full z-30 w-[380px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-[14px] border border-[#E3E8EF] bg-surface-card shadow-modal"
-                role="dialog"
-                aria-label="Notificações"
-              >
-                <div className="flex items-center justify-between px-md py-sm">
-                  <p className="text-body-lg font-bold text-on-surface">Notificações</p>
-                  <button
-                    type="button"
-                    className="text-body-md font-semibold text-primary-container disabled:opacity-50"
-                    disabled={notificationCount === 0 || !onMarcarTodasNotificacoesLidas}
-                    onClick={() => onMarcarTodasNotificacoesLidas?.()}
-                  >
-                    Marcar como lidas
-                  </button>
-                </div>
-                {notificacoesCarregando ? (
-                  <div className="border-t border-[#EEF1F6]">
-                    <SkeletonInlineList rows={3} label="Carregando notificações" />
-                  </div>
-                ) : notificacoes.length === 0 ? (
-                  <p className="border-t border-[#EEF1F6] px-md py-sm text-body-sm text-on-surface-variant">
-                    Nenhuma notificação recente.
-                  </p>
-                ) : (
-                  notificacoes.map((item) => (
-                    <AppShellNotificationItem
-                      key={item.id}
-                      dotClassName={corDotNotificacao(item.evento)}
-                      title={item.titulo}
-                      description={`${notificationCardSummary(item.descricao, item.evento as NotificacaoInterna["evento"])}${item.relativo ? ` · ${item.relativo}` : ""}`}
-                      unread={!item.lida}
-                      onClick={() => onAbrirNotificacao?.(item.id)}
-                    />
-                  ))
-                )}
-                <Link
-                  href="/notificacoes"
-                  className="flex min-h-11 w-full items-center justify-center border-t border-[#EEF1F6] text-body-md font-semibold text-primary-container hover:bg-[#F8FAFC]"
-                >
-                  Ver todas as notificações
-                </Link>
-              </div>
-            ) : null}
-        </div>
 
         {user ? (
           <div className="relative">
@@ -614,36 +498,6 @@ function AppShellHeader({
       </>
       )}
     </header>
-  );
-}
-
-function AppShellNotificationItem({
-  dotClassName,
-  title,
-  description,
-  unread = false,
-  onClick,
-}: {
-  dotClassName: string;
-  title: string;
-  description: string;
-  unread?: boolean;
-  onClick?: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="flex w-full cursor-pointer gap-md border-t border-[#EEF1F6] px-md py-sm text-left hover:bg-[#F8FAFC]"
-    >
-      <span className={`mt-[6px] size-[10px] shrink-0 rounded-full ${dotClassName}`} aria-hidden="true" />
-      <div className="flex min-w-0 flex-1 flex-col gap-px">
-        <p className={`text-[15px] leading-snug font-semibold text-on-surface ${unread ? "" : "font-medium opacity-90"}`}>
-          {title}
-        </p>
-        <p className="text-body-sm leading-snug text-[#52607A]">{description}</p>
-      </div>
-    </button>
   );
 }
 

@@ -68,7 +68,6 @@ export const MAPA_BLOCOS_FLUXO: readonly BlocoMapaSistema[] = [
         hub: true,
       },
       { id: "agenda", titulo: "Agenda", icone: "calendar", href: "/minha-agenda", modulo: "atendimentos" },
-      { id: "notificacoes", titulo: "Alertas", icone: "bell", href: "/notificacoes", modulo: "dashboard" },
     ],
   },
   {

@@ -1,10 +1,9 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
 import {
-  Bell,
   Building2,
   CalendarClock,
   ClipboardList,
@@ -33,16 +32,10 @@ import {
   AppShellNavSection,
   AppShellSidebar,
 } from "@/components/layout/app-shell";
-import { NotificationDetailSheet } from "@/components/notificacoes/notification-detail-sheet";
 import { SkeletonAppShellBrand, SkeletonSidebarNav } from "@/components/ui/skeleton";
-import { useToast } from "@/components/ui/toast";
 import { useAuth } from "@/context/auth-context";
 import { retornoPendente, usuarioSessaoApp } from "@/data/catalogo";
 import { useCadastrosAtendimentos, useCadastrosStatus } from "@/context/cadastros-context";
-import { useBrowserNotificationReminders } from "@/hooks/use-browser-notification-reminders";
-import { useNotificationAction } from "@/hooks/use-notification-action";
-import { useNotificationSound } from "@/hooks/use-notification-sound";
-import { useNotificacoes, type NotificacaoUi } from "@/hooks/use-notificacoes";
 import { usePermissao } from "@/hooks/use-permissao";
 import { resolverPerfilOperacional } from "@/lib/perfil-operacional";
 import { podeVerModuloNoMenu } from "@/lib/permissions/check";
@@ -53,7 +46,7 @@ type NavLink = {
   label: string;
   icon: LucideIcon;
   modulo: ModuloPermissao;
-  count?: "retornos" | "notificacoes";
+  count?: "retornos";
   /** Destaque quando a fila de atendimentos está aberta sem filtro de retorno na URL. */
   atendimentosSemRetorno?: boolean;
   /** Destaque na rota de agenda (`/atendimentos?retorno=…`). */
@@ -74,7 +67,6 @@ const secoesAdvogado: Array<{ title: string; links: NavLink[] }> = [
       },
       { href: "/juridico", label: "Jurídico", icon: Scale, modulo: "juridico" },
       { href: "/negociacoes", label: "Negociações", icon: Handshake, modulo: "negociacoes" },
-      { href: "/notificacoes", label: "Notificações", icon: Bell, modulo: "dashboard", count: "notificacoes" },
     ],
   },
   {
@@ -118,7 +110,6 @@ const secoesAtendente: Array<{ title: string; links: NavLink[] }> = [
         modulo: "atendimentos",
         agendaRetornos: true,
       },
-      { href: "/notificacoes", label: "Notificações", icon: Bell, modulo: "dashboard", count: "notificacoes" },
     ],
   },
   {
@@ -209,8 +200,6 @@ function navLinkAtivo(pathname: string, retornoNaUrl: string | null, link: NavLi
 function WorkspaceShellInner({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const router = useRouter();
-  const { toast } = useToast();
   const { user: sessao, loading: sessaoCarregando, logout } = useAuth();
   const [layoutMontado, setLayoutMontado] = useState(false);
   useEffect(() => {
@@ -258,65 +247,16 @@ function WorkspaceShellInner({ children }: { children: ReactNode }) {
     sessaoCarregando || !sessao?.userId
       ? undefined
       : usuarioSessaoApp({ usuarios: [], cargos: [] }, sessao.userId, sessao);
-  const { itens, naoLidas, carregando, marcarTodasLidas, lerNotificacao, abrirNotificacao, recarregar } =
-    useNotificacoes();
-  const [notificacaoSelecionada, setNotificacaoSelecionada] = useState<NotificacaoUi | null>(null);
-  const [sheetNotificacaoAberto, setSheetNotificacaoAberto] = useState(false);
-  useNotificationSound(naoLidas, carregando);
-  useBrowserNotificationReminders(itens, carregando);
-  const seguirNotificacao = useNotificationAction({ abrirNotificacao, lerNotificacao, router });
-
   const rotaAtendimentos =
     pathname === "/atendimentos" || (pathname?.startsWith("/atendimentos/") ?? false);
   /** Fila operacional (admin e atendente): viewport fixa para rolagem só no conteúdo. */
   const layoutViewportFilaAtendimentos = rotaAtendimentos;
-
-  const handleAbrirNotificacao = useCallback(
-    (id: number) => {
-      const item = itens.find((entrada) => entrada.id === id);
-      if (!item) return;
-      void (async () => {
-        const resultado = await seguirNotificacao(item);
-        if (resultado.erro) {
-          toast({ variant: "error", title: "Notificação", description: resultado.erro });
-        }
-        if (resultado.sheet) {
-          setNotificacaoSelecionada(resultado.sheet);
-          setSheetNotificacaoAberto(true);
-        }
-      })();
-    },
-    [itens, seguirNotificacao, toast],
-  );
-
-  const consultarNotificacaoHeader = useCallback(
-    async (id: number) => {
-      const resultado = await lerNotificacao(id);
-      if (!resultado.ok) {
-        toast({ variant: "error", title: "Notificação", description: resultado.error });
-      }
-      return resultado;
-    },
-    [lerNotificacao, toast],
-  );
 
   return (
     <AppShell
       viewportLocked={layoutViewportFilaAtendimentos}
       onLogout={logout}
       headerCarregando={sessaoCarregando}
-      notificationCount={naoLidas}
-      notificacoes={itens.map((item) => ({
-        id: item.id,
-        titulo: item.titulo,
-        descricao: item.descricao,
-        relativo: item.relativo,
-        lida: Boolean(item.lidaEm),
-        evento: item.evento,
-      }))}
-      notificacoesCarregando={carregando}
-      onMarcarTodasNotificacoesLidas={() => void marcarTodasLidas()}
-      onAbrirNotificacao={(id) => void handleAbrirNotificacao(id)}
       sidebar={
         <AppShellSidebar>
           {sessaoCarregando ? <SkeletonAppShellBrand /> : <AppShellBrand />}
@@ -337,13 +277,7 @@ function WorkspaceShellInner({ children }: { children: ReactNode }) {
                         href={link.href}
                         icon={link.icon}
                         active={navLinkAtivo(pathname ?? "", retornoNaUrl, link)}
-                        count={
-                          link.count === "retornos" && retornos > 0
-                            ? retornos
-                            : link.count === "notificacoes" && naoLidas > 0
-                              ? naoLidas
-                              : undefined
-                        }
+                        count={link.count === "retornos" && retornos > 0 ? retornos : undefined}
                       >
                         {link.label}
                       </AppShellNavLink>
@@ -366,14 +300,6 @@ function WorkspaceShellInner({ children }: { children: ReactNode }) {
       >
         {children}
       </AppShellMain>
-
-      <NotificationDetailSheet
-        open={sheetNotificacaoAberto}
-        onOpenChange={setSheetNotificacaoAberto}
-        notificacao={notificacaoSelecionada}
-        onConsultar={consultarNotificacaoHeader}
-        onAtualizado={() => void recarregar()}
-      />
     </AppShell>
   );
 }

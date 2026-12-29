@@ -59,26 +59,7 @@ export async function emitirNotificacaoPropostaAtualizada(
   contexto: ContextoNotificacaoProposta,
   detalhe?: string,
 ) {
-  const momento = agoraIso();
-  const rotulos = await rotulosUnidade(proposta);
-  const destinatarios = await destinatariosAlertaNegociacao(proposta);
-  const tituloBase =
-    contexto === "status"
-      ? `Proposta ${proposta.status} · ${rotulos.unidadeIdentificacao}`
-      : `Proposta alterada · ${rotulos.unidadeIdentificacao}`;
-  const descricao = montarDescricaoPropostaNegociacaoAtualizada(rotulos, proposta.status, detalhe);
-
-  for (const destinatarioId of destinatarios) {
-    await persistir({
-      chaveIdempotencia: `proposta_negociacao_atualizada:${proposta.id}:${contexto}:${destinatarioId}:${momento}`,
-      evento: "proposta_negociacao_atualizada",
-      destinatarioId,
-      titulo: tituloBase,
-      descricao,
-      entidadeTipo: "negotiation_proposal",
-      registroId: String(proposta.id),
-      unidadeId: proposta.unidadeId,
-      condominioId: proposta.condominioId,
-    });
-  }
+  void proposta;
+  void contexto;
+  void detalhe;
 }

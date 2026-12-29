@@ -91,7 +91,6 @@ function guiaIdPorPathname(pathname: string): string | undefined {
     { prefix: "/usuarios", id: "colaboradores" },
     { prefix: "/cargos", id: "cargos" },
     { prefix: "/auditoria", id: "auditoria" },
-    { prefix: "/notificacoes", id: "notificacoes" },
     { prefix: "/conta", id: "conta" },
   ];
   if (pathname === "/" || pathname.startsWith("/?")) return "inicio";

@@ -112,7 +112,7 @@ export function AppLayout({ children }: AppLayoutProps) {
 
   return (
     <CarteiraNavContext.Provider value={navValue}>
-      <AppShell sidebar={sidebar} user={appUser} notificationCount={2}>
+      <AppShell sidebar={sidebar} user={appUser}>
         <AppShellMain>{children}</AppShellMain>
       </AppShell>
     </CarteiraNavContext.Provider>

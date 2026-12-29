@@ -113,7 +113,7 @@ export const ETAPAS_FLUXO_PRINCIPAL: readonly EtapaFluxoPrincipal[] = [
     titulo: "Retornos e agenda",
     resumo: "Compromissos e conclusão",
     detalhe:
-      "Retornos aparecem na fila e em Minha agenda. Concluir retorno não apaga o agendamento original; notificações lembram prazos e carteira.",
+      "Retornos aparecem na fila e em Minha agenda. Concluir retorno não apaga o agendamento original.",
     icone: "calendar",
     href: "/minha-agenda",
     modulo: "atendimentos",

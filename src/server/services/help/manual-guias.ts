@@ -1,5 +1,4 @@
 import {
-  Bell,
   Building2,
   CalendarClock,
   ClipboardList,
@@ -55,7 +54,7 @@ export const GUIAS_MANUAL: GuiaManual[] = [
       "Os números no topo refletem só o que seu cargo pode consultar; se algo não aparecer no menu, normalmente é falta de permissão.",
       "Card com link leva para outra tela já com o filtro adequado — o valor do card não muda só porque você filtrou outra lista.",
       "O painel não substitui a fila de atendimentos nem a lista de débitos: é orientação, não operação.",
-      "Notificações no sino são complemento: retornos e unidades novas na sua carteira.",
+      "Retornos e unidades novas na carteira aparecem na fila e na agenda.",
     ],
     passos: [
       {
@@ -64,7 +63,7 @@ export const GUIAS_MANUAL: GuiaManual[] = [
       },
       {
         titulo: "Negociador: priorize agenda e retornos",
-        descricao: "Antes de puxar caso novo, veja compromissos do dia e alertas no sino.",
+        descricao: "Antes de puxar caso novo, veja compromissos do dia e retornos pendentes.",
       },
     ],
     dicas: ["Número zerado pode ser carteira vazia ou módulo que seu cargo não enxerga — confira com a administradora."],
@@ -117,7 +116,7 @@ export const GUIAS_MANUAL: GuiaManual[] = [
       "Mostra contatos que você registrou e retornos que ainda estão pendentes ou já foram concluídos.",
       "Compromisso agendado em outra tela aparece aqui e também na fila de atendimentos na data combinada.",
       "Retorno vencido precisa ser tratado na fila — a agenda só avisa, não encerra sozinha.",
-      "Datas seguem o fuso da Bahia, alinhado às notificações do sistema.",
+      "Datas seguem o fuso da Bahia.",
     ],
     passos: [
       { titulo: "Navegue pelo mês", descricao: "Dias com movimento ficam destacados; clique no dia para ver a lista." },
@@ -368,27 +367,6 @@ export const GUIAS_MANUAL: GuiaManual[] = [
       { titulo: "Abra o detalhe", descricao: "Confira valor anterior e novo quando for alteração financeira." },
     ],
     dicas: ["Ausência de evento após correção manual deve ser reportada à gestão."],
-  },
-  {
-    id: "notificacoes",
-    titulo: "Notificações",
-    resumo: "Alertas de retorno e de unidade na sua carteira.",
-    href: "/notificacoes",
-    icon: Bell,
-    modulo: "dashboard",
-    palavrasChave: ["sino", "alerta", "retorno", "distribuição"],
-    objetivo: "Não perder retorno combinado nem ignorar unidade recém-atribuída.",
-    regras: [
-      "Só avisa dentro do sistema — e-mail e SMS externos ainda não fazem parte do fluxo padrão.",
-      "Tipos principais: retorno na data, lembrete no dia e unidade atribuída ou redistribuída na sua carteira.",
-      "O mesmo evento não deve gerar alerta duplicado.",
-      "Ao abrir o alerta, o sistema leva ao contexto (fila ou unidade) se você ainda tiver permissão.",
-      "Marcar como lida não substitui registrar o contato na fila.",
-    ],
-    passos: [
-      { titulo: "Use o sino no topo", descricao: "Veja quantas não lidas há e abra a lista completa se precisar." },
-      { titulo: "Clique no alerta urgente", descricao: "Priorize retorno do dia antes de marcar tudo como lido." },
-    ],
   },
   {
     id: "conta",

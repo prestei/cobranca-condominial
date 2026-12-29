@@ -5,10 +5,6 @@ import {
   mapNotificationFailureToFalha,
   mapNotificationToNotificacao,
 } from "@/lib/db/mappers";
-import {
-  isPrismaUniqueOnField,
-  retryCreateAfterIdSequenceBump,
-} from "@/lib/db/repositories/prisma-insert-retry";
 
 export type InternalNotificationCreateInput = Omit<NotificacaoInterna, "id">;
 
@@ -74,19 +70,8 @@ export async function findInternalNotificationByIdempotencyKey(
 }
 
 export async function createInternalNotification(item: InternalNotificationCreateInput): Promise<NotificacaoInterna> {
-  const data = notificacaoPersistFields(item);
-  try {
-    const row = await retryCreateAfterIdSequenceBump("notificacao_interna", () =>
-      prisma.notificacao_interna.create({ data }),
-    );
-    return mapNotificationToNotificacao(row);
-  } catch (error) {
-    if (isPrismaUniqueOnField(error, "chave_idempotencia")) {
-      const existente = await findInternalNotificationByIdempotencyKey(item.chaveIdempotencia);
-      if (existente) return existente;
-    }
-    throw error;
-  }
+  // Notificações internas desativadas: não persistir novos alertas.
+  return { id: 0, ...item };
 }
 
 export async function updateInternalNotification(item: NotificacaoInterna): Promise<NotificacaoInterna> {

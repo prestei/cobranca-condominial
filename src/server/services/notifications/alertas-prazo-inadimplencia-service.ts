@@ -155,60 +155,6 @@ export type ResultadoProcessamentoAlertasPrazo = {
 export async function processarAlertasPrazoInadimplencia(
   dataReferencia = dataReferenciaPadraoAlertasPrazo(),
 ): Promise<ResultadoProcessamentoAlertasPrazo> {
-  const cadastros = await loadFullOperationalCadastros();
-  const config = obterConfigAlertasPrazoInadimplencia();
-  let candidatos = 0;
-  let emitidas = 0;
-  let ignoradas = 0;
-
-  for (const debito of cadastros.debitos) {
-    const elegivel = debitoElegivelAlertaPrazo(debito, cadastros);
-    if (!elegivel) continue;
-
-    const marcos = marcosAlertaParaDebito(
-      debito,
-      elegivel.condominio,
-      dataReferencia,
-      config,
-    );
-    if (marcos.length === 0) continue;
-
-    candidatos += marcos.length;
-    const destinatario = await resolverDestinatarioAlerta(cadastros, elegivel.unidade.id);
-    if (!destinatario) {
-      ignoradas += marcos.length;
-      continue;
-    }
-
-    const trackingDays = resolveDelinquencyTrackingDays(elegivel.condominio);
-    const tracking = computeDelinquencyTracking(debito.dataVencimento, dataReferencia, trackingDays);
-
-    for (const marco of marcos) {
-      const criada = await persistirNotificacaoPrazo({
-        chaveIdempotencia: chaveIdempotenciaAlertaPrazo(debito.id, trackingDays, marco),
-        evento: eventoNotificacaoParaMarco(marco),
-        destinatarioId: destinatario.destinatarioId,
-        titulo: tituloNotificacaoPrazo(marco),
-        descricao: montarDescricaoNotificacaoPrazo({
-          condominioNome: elegivel.condominio.nome,
-          unidadeIdentificacao: elegivel.unidade.identificacao,
-          inadimplenciaRotulo: rotuloInadimplencia(debito),
-          prazoDias: trackingDays,
-          dataReferencia,
-          diasTranscorridos: tracking.elapsedDays,
-          diasRestantes: tracking.remainingDays,
-          status: tracking.status,
-          responsavelRotulo: destinatario.responsavelRotulo,
-        }),
-        entidadeTipo: "debt",
-        registroId: String(debito.id),
-        unidadeId: elegivel.unidade.id,
-        condominioId: elegivel.condominio.id,
-      });
-      if (criada) emitidas += 1;
-      else ignoradas += 1;
-    }
-  }
-
-  return { candidatos, emitidas, ignoradas };
+  void dataReferencia;
+  return { candidatos: 0, emitidas: 0, ignoradas: 0 };
 }

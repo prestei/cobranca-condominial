@@ -15,7 +15,6 @@ import {
 } from "@/lib/db/repositories/negotiation-repository";
 import { listServiceTicketsForUnitIds } from "@/lib/db/repositories/service-ticket-repository";
 import { listLegalReferrals, listLegalDocuments } from "@/lib/db/repositories/legal-repository";
-import { listInternalNotifications, listNotificationFailures } from "@/lib/db/repositories/notification-repository";
 import { listImports } from "@/lib/db/repositories/import-repository";
 import { listResponsibleParties } from "@/lib/db/repositories/responsible-party-repository";
 import { listUnitLinks } from "@/lib/db/repositories/unit-repository";
@@ -131,8 +130,6 @@ async function montarCadastrosOperacionaisCompletos(): Promise<Cadastros> {
     pagamentosAcordo,
     encaminhamentosJuridicos,
     documentosJuridicos,
-    notificacoesInternas,
-    notificacaoFalhas,
   ] = await Promise.all([
     listRoles(),
     listUsers(),
@@ -150,8 +147,6 @@ async function montarCadastrosOperacionaisCompletos(): Promise<Cadastros> {
     listAgreementPayments(),
     listLegalReferrals(),
     listLegalDocuments(),
-    listInternalNotifications(),
-    listNotificationFailures(),
   ]);
   return {
     cargos,
@@ -170,8 +165,8 @@ async function montarCadastrosOperacionaisCompletos(): Promise<Cadastros> {
     pagamentosAcordo,
     encaminhamentosJuridicos,
     documentosJuridicos,
-    notificacoesInternas,
-    notificacaoFalhas,
+    notificacoesInternas: [],
+    notificacaoFalhas: [],
   };
 }
 

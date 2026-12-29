@@ -93,19 +93,10 @@ async function emitirParaDestinatarios(
 
 /** Aviso imediato da etapa atual (idempotente por proposta + etapa + destinatário). */
 export async function emitirNotificacaoEtapaAcordoPendente(proposta: PropostaNegociacao) {
-  const step = pendingAgreementPipelineStep(proposta);
-  if (!step) return;
-  await emitirParaDestinatarios(proposta, step, "acordo_etapa_pendente", "v1");
+  void proposta;
 }
 
 /** Varre acordos em aberto e reemite aviso da etapa pendente, com lembrete diário. */
 export async function processarAlertasEtapasAcordo() {
-  const propostas = await listNegotiationProposals();
-  const hoje = hojeEmFuso();
-  for (const proposta of propostas) {
-    const step = pendingAgreementPipelineStep(proposta);
-    if (!step) continue;
-    await emitirParaDestinatarios(proposta, step, "acordo_etapa_pendente", "v1");
-    await emitirParaDestinatarios(proposta, step, "acordo_etapa_lembrete", hoje);
-  }
+  return;
 }

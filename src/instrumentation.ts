@@ -15,14 +15,6 @@ export async function register() {
   const { ensureIdentitySeed } = await import("@/lib/db/repositories/identity-repository");
   await ensureIdentitySeed();
 
-  const { hidratarConfigAlertasPrazoDoPostgres } = await import(
-    "@/lib/notificacoes/alertas-prazo-inadimplencia-service"
-  );
-  await hidratarConfigAlertasPrazoDoPostgres();
-
-  const { agendarAlertasPrazoInadimplenciaPeriodicos } = await import("@/lib/notificacoes/job-alertas-prazo");
-  agendarAlertasPrazoInadimplenciaPeriodicos();
-
   const { agendarLancamentosMensaisPeriodicos } = await import("@/lib/relatorios/lancamentos-mensais/job-periodico");
   agendarLancamentosMensaisPeriodicos();
 

@@ -291,7 +291,7 @@ async function montarFilaCobrancaBase(
   };
 
   let t = performance.now();
-  await reconciliarDisparoParaFilaSeDevido();
+  void reconciliarDisparoParaFilaSeDevido();
   mark("reconciliarDisparoMs", t);
 
   t = performance.now();
