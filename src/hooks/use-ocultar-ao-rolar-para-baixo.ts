@@ -8,33 +8,37 @@ const SCROLL_TOPO_VISIVEL_PX = 48;
 
 const CHAVE_SCROLL_DOCUMENTO = "__documento__";
 
-function chaveOrigemScroll(alvo: EventTarget): string | EventTarget {
-  if (
-    alvo === document ||
-    alvo === document.documentElement ||
-    alvo === document.body
-  ) {
-    return CHAVE_SCROLL_DOCUMENTO;
-  }
-  return alvo;
-}
+type OrigemScroll = {
+  chave: string | EventTarget;
+  y: number;
+};
 
-function lerPosicaoScroll(alvo: EventTarget | null | undefined): number | null {
-  if (alvo == null) return window.scrollY;
-  if (
+/**
+ * Usa o painel que realmente rola na vertical; ignora containers só com scroll horizontal
+ * (ex.: tabelas `overflow-x-auto` nas listagens), que disparam `scroll` sem mudar `scrollTop`.
+ */
+function resolverOrigemScrollVertical(alvo: EventTarget | null | undefined): OrigemScroll {
+  let elemento: HTMLElement | null = null;
+
+  if (alvo instanceof HTMLElement) {
+    elemento = alvo;
+  } else if (
     alvo === document ||
     alvo === document.documentElement ||
     alvo === document.body
   ) {
-    return window.scrollY;
+    elemento = document.documentElement;
   }
-  if (alvo instanceof HTMLElement) {
-    const podeRolar =
-      alvo.scrollHeight > alvo.clientHeight + 1 || alvo.scrollWidth > alvo.clientWidth + 1;
-    if (!podeRolar) return null;
-    return alvo.scrollTop;
+
+  if (elemento && elemento.scrollHeight > elemento.clientHeight + 1) {
+    const y =
+      elemento === document.documentElement || elemento === document.body
+        ? window.scrollY
+        : elemento.scrollTop;
+    return { chave: elemento === document.documentElement ? CHAVE_SCROLL_DOCUMENTO : elemento, y };
   }
-  return null;
+
+  return { chave: CHAVE_SCROLL_DOCUMENTO, y: window.scrollY };
 }
 
 /**
@@ -56,19 +60,12 @@ export function useOcultarAoRolarParaBaixo(ativo: boolean): boolean {
       return;
     }
 
-    const chaveDoc = CHAVE_SCROLL_DOCUMENTO;
-    ultimoY.current.set(chaveDoc, window.scrollY);
-    acumuladoDelta.current.set(chaveDoc, 0);
+    ultimoY.current.set(CHAVE_SCROLL_DOCUMENTO, window.scrollY);
+    acumuladoDelta.current.set(CHAVE_SCROLL_DOCUMENTO, 0);
 
     const sincronizar = () => {
-      const alvo = alvoPendente.current ?? document;
-      const y = lerPosicaoScroll(alvo);
-      if (y == null) {
-        aguardandoFrame.current = false;
-        return;
-      }
+      const { chave, y } = resolverOrigemScrollVertical(alvoPendente.current);
 
-      const chave = chaveOrigemScroll(alvo);
       const anterior = ultimoY.current.get(chave) ?? y;
       const delta = y - anterior;
       const acumulado = (acumuladoDelta.current.get(chave) ?? 0) + delta;
@@ -97,10 +94,10 @@ export function useOcultarAoRolarParaBaixo(ativo: boolean): boolean {
       requestAnimationFrame(sincronizar);
     };
 
-    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("scroll", onScroll, { passive: true, capture: true });
     document.addEventListener("scroll", onScroll, { passive: true, capture: true });
     return () => {
-      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("scroll", onScroll, { capture: true });
       document.removeEventListener("scroll", onScroll, { capture: true });
     };
   }, [ativo]);

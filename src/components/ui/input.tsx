@@ -364,7 +364,7 @@ export function Select({
               role="option"
               aria-selected={item.value === valor}
               disabled={item.disabled}
-              className={`block w-full px-md py-sm text-left text-body-md text-on-surface hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-60 ${item.value === valor ? "bg-surface-subtle font-semibold" : ""}`}
+              className={`block w-full cursor-pointer px-md py-sm text-left text-body-md text-on-surface hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-60 ${item.value === valor ? "bg-surface-subtle font-semibold" : ""}`}
               onClick={() => escolher(item)}
             >
               {item.label}
