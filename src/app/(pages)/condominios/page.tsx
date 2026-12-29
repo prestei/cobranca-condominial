@@ -914,21 +914,21 @@ export default function CondominiosPage() {
 
         <h2 className="sr-only">Condomínios por cidade</h2>
         <div className="flex flex-col gap-md">
-          <div className="flex flex-col gap-sm border-b border-border-subtle min-[768px]:flex-row min-[768px]:items-end min-[768px]:justify-end">
+          <div className="flex flex-col gap-1">
             <TableDataBar
-              className="hidden w-full shrink-0 justify-end pb-sm min-[768px]:flex min-[768px]:w-auto"
+              className="hidden w-full shrink-0 justify-end py-0 min-[768px]:flex min-[768px]:w-auto"
               onExport={aoExportar}
               onImport={abrirImportacao}
               showImport={podeImportar}
             />
             <TableDataBar
-              className={`min-[768px]:hidden ${condominiosMobileDataBarClassName}`}
+              className={`min-[768px]:hidden py-0 ${condominiosMobileDataBarClassName}`}
               onExport={aoExportar}
               onImport={abrirImportacao}
               showImport={podeImportar}
             />
+            <ResponsiveTable desktop={desktopTableCidade} mobile={mobileTableCidade} showExport={false} />
           </div>
-          <ResponsiveTable desktop={desktopTableCidade} mobile={mobileTableCidade} showExport={false} />
         </div>
           </>
           )}

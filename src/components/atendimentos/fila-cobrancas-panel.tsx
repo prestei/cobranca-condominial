@@ -37,6 +37,10 @@ import {
 import { rotuloIdentificacaoUnidade } from "@/shared/lib/fila-helpers";
 import { createCoalescedFetcher } from "@/lib/client/coalesced-fetch";
 import { useAtendimentoFilaCondominio } from "@/hooks/use-atendimento-fila-condominio";
+import {
+  lerCondominioFilaAtendimentoSalvo,
+  salvarCondominioFilaAtendimento,
+} from "@/shared/lib/atendimento-fila-condominio-local";
 
 const INTERVALO_MINIMO_REFRESH_FOCUS_MS = 8_000;
 
@@ -97,12 +101,19 @@ function FilaCobrancasOperacaoPanel({
   useAtendimentoFilaCondominio(condominioFilaId);
 
   useEffect(() => {
-    if (condominiosFila.length === 0) return;
+    if (condominiosFila.length === 0 || !user?.userId) return;
     setCondominioFilaId((atual) => {
       if (atual != null && condominiosFila.some((item) => item.id === atual)) return atual;
+      const salvo = lerCondominioFilaAtendimentoSalvo(user.userId);
+      if (salvo != null && condominiosFila.some((item) => item.id === salvo)) return salvo;
       return condominiosFila[0]!.id;
     });
-  }, [condominiosFila]);
+  }, [condominiosFila, user?.userId]);
+
+  useEffect(() => {
+    if (!user?.userId || condominioFilaId == null) return;
+    salvarCondominioFilaAtendimento(user.userId, condominioFilaId);
+  }, [condominioFilaId, user?.userId]);
 
   const [sortKey, setSortKey] = useState<FilaOrdenacaoCampo | null>(FILA_OPERACAO_ORDENACAO_PADRAO.sort);
   const [sortDirection, setSortDirection] = useState<Exclude<TableSortDirection, "none">>(

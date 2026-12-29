@@ -25,6 +25,10 @@ import {
   type CopyAtendimentoOperacao,
   type VisaoOperacaoAtendimentos,
 } from "@/shared/lib/atendimentos-visao-operacao-copy";
+import {
+  classeAreaVaziaOperacao,
+  classeHeaderOperacaoDesktop,
+} from "@/components/atendimentos/atendimento-operacao-layout";
 import type { FilaCobrancaItem } from "@/shared/types/fila";
 import { CalendarClock, CalendarX2, Handshake, ListOrdered, Scale } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -210,7 +214,7 @@ export function AtendimentoOperacaoView({
             }`}
           >
             <div
-              className={`relative z-20 flex shrink-0 flex-col gap-2 border-b border-border-subtle px-2 py-2 ${
+              className={`relative z-20 flex shrink-0 flex-col justify-center gap-2 border-b border-border-subtle px-2 py-2 ${classeHeaderOperacaoDesktop} ${
                 visaoAdvogado ? "border-l-4 border-l-secondary-container bg-secondary-fixed/25" : "bg-surface-container-low"
               }`}
             >
@@ -239,14 +243,16 @@ export function AtendimentoOperacaoView({
               ) : null}
             </div>
             <div
-              className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-surface-container-low"
+              className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain bg-surface-container-low"
               role="list"
               aria-label={copy.listaAria}
             >
               {carregando && itens.length === 0 ? (
-                <p className="px-lg py-xl text-center text-body-sm text-on-surface-variant">{copy.carregandoFila}</p>
+                <div className={classeAreaVaziaOperacao}>
+                  <p className="text-center text-body-sm text-on-surface-variant">{copy.carregandoFila}</p>
+                </div>
               ) : filaVazia ? (
-                <div className="flex min-h-full items-center justify-center p-lg">
+                <div className={classeAreaVaziaOperacao}>
                   <EmptyState
                     icon={
                       <Icon
@@ -257,6 +263,7 @@ export function AtendimentoOperacaoView({
                     }
                     title={copy.filtroVazioTitulo}
                     description={copy.filtroVazioDescricao}
+                    className="py-0"
                   />
                 </div>
               ) : null}

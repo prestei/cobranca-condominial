@@ -1555,25 +1555,15 @@ function DebitosPage() {
         </FiltrosSection>
 
         <section className="flex flex-col gap-md">
-          <div className="flex flex-col gap-sm border-b border-border-subtle min-[768px]:flex-row min-[768px]:items-end min-[768px]:justify-end">
+          <div className="flex flex-col gap-1">
             <TableDataBar
-              className="w-full shrink-0 justify-end pb-sm min-[768px]:w-auto"
+              className="w-full shrink-0 justify-end py-0"
               onExport={aoExportar}
               onImport={abrirImportacao}
               showImport={podeImportar}
             />
+            <InadimplenciaRecorteSituacaoTabs className="min-w-0 w-full" />
           </div>
-          <InadimplenciaRecorteSituacaoTabs
-            value={recorteSituacao}
-            onValueChange={(next) => {
-              setRecorteSituacao(next);
-              if (next !== "em_aberto" && next !== "em_negociacao") {
-                setCodigoRe("todos");
-                setAppliedCodigoRe("todos");
-              }
-              setPage(1);
-            }}
-          />
 
           {recorteSituacao === "historico" && appliedUnidadeId === "todas" ? (
             <p className="rounded-lg border border-border-subtle bg-surface-subtle px-md py-sm text-body-sm text-on-surface-variant">

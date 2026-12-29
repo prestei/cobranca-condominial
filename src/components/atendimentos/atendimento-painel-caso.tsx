@@ -8,7 +8,6 @@ import { AtalhosContatoAtendente } from "@/components/atendimentos/atalhos-conta
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
-import { nomeCondominio } from "@/data/catalogo";
 import { useCadastros, useCadastrosAtendimentos } from "@/context/cadastros-context";
 import { usePermissao } from "@/hooks/use-permissao";
 import {
@@ -22,12 +21,11 @@ import {
   type CopyAtendimentoOperacao,
   type VisaoOperacaoAtendimentos,
 } from "@/shared/lib/atendimentos-visao-operacao-copy";
+import { rotuloSituacaoFila, variantBadgeSituacaoFila } from "@/shared/lib/fila-helpers";
 import {
-  formatarProximoRetorno,
-  rotuloIdentificacaoUnidade,
-  rotuloSituacaoFila,
-  variantBadgeSituacaoFila,
-} from "@/shared/lib/fila-helpers";
+  classeAreaVaziaOperacao,
+  classeHeaderOperacaoDesktop,
+} from "@/components/atendimentos/atendimento-operacao-layout";
 import { FilaNegociacaoIndicador } from "@/components/atendimentos/fila-negociacao-indicador";
 import type { FilaCobrancaItem } from "@/shared/types/fila";
 
@@ -106,34 +104,26 @@ export function AtendimentoPainelCaso({
 
   if (!item) {
     return (
-      <div className="flex h-full min-h-0 w-full min-w-0 flex-1 flex-col justify-center self-stretch bg-surface-container-low px-lg py-xl">
-        <p className="mx-auto max-w-[22rem] text-center text-body-md leading-relaxed text-on-surface-variant">
-          {copy.painelVazio}
-        </p>
-      </div>
+      <article className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface-card">
+        <div
+          className={`shrink-0 border-b border-border-subtle bg-surface-container-low ${classeHeaderOperacaoDesktop}`}
+          aria-hidden
+        />
+        <div className={`bg-surface-container-low ${classeAreaVaziaOperacao}`}>
+          <p className="w-full max-w-[var(--container-sm)] text-center text-body-md text-on-surface-variant">
+            {copy.painelVazio}
+          </p>
+        </div>
+      </article>
     );
   }
 
-  const rotulo = rotuloIdentificacaoUnidade(item.identificacao, item.bloco);
-  const condominio = nomeCondominio(item.condominioId, cadastros);
   const nomeResponsavel = contato.nome.trim();
-  const proximoRetorno = formatarProximoRetorno(item.proximoRetorno);
-  const temRetorno = proximoRetorno !== "—" && item.retornoSituacao !== "concluido";
-
-  const condominioVisivel = condominio.trim() && condominio !== "—" ? condominio : null;
-  const partesContexto = [
-    condominioVisivel,
-    item.valorInadimplencia?.trim() ? item.valorInadimplencia : null,
-    item.diasAtrasoMax > 0 ? `${item.diasAtrasoMax}d` : null,
-    temRetorno ? `${copy.rotuloFollowUp} ${proximoRetorno}` : null,
-    visaoAdvogado && item.codigoRe ? `Equipe ${item.codigoRe}` : null,
-  ].filter((parte): parte is string => Boolean(parte));
-  const partesSubtitulo = [rotulo, ...partesContexto];
 
   return (
     <article className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface-card">
       <header
-        className={`flex shrink-0 items-center gap-sm border-b border-border-subtle px-sm py-2 min-[1024px]:px-md ${
+        className={`flex shrink-0 items-center gap-sm overflow-hidden border-b border-border-subtle px-sm py-2 ${classeHeaderOperacaoDesktop} ${
           visaoAdvogado ? "bg-secondary-fixed/20" : "bg-surface-container-low"
         }`}
       >
@@ -149,7 +139,10 @@ export function AtendimentoPainelCaso({
             <Icon icon={ChevronLeft} size="md" />
           </Button>
         ) : null}
-        <UnidadeIdentificacaoCirculo identificacao={item.identificacao} className="max-[1023px]:size-12" />
+        <UnidadeIdentificacaoCirculo
+          identificacao={item.identificacao}
+          className="max-[1023px]:size-12 min-[1024px]:size-12"
+        />
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-2 max-[1023px]:flex-col max-[1023px]:items-start max-[1023px]:gap-1">
             <h2
@@ -160,14 +153,10 @@ export function AtendimentoPainelCaso({
             </h2>
             <ChipSituacao situacao={item.situacao} />
           </div>
-          <FilaNegociacaoIndicador negociacao={item.negociacao} className="mt-0.5 max-[1023px]:line-clamp-2" />
-          <p
-            className="text-body-sm text-on-surface-variant max-[1023px]:line-clamp-2 min-[1024px]:truncate"
-            title={partesSubtitulo.join(" · ")}
-          >
-            <span className="min-[1024px]:hidden">{partesContexto.join(" · ")}</span>
-            <span className="hidden min-[1024px]:inline">{partesSubtitulo.join(" · ")}</span>
-          </p>
+          <FilaNegociacaoIndicador
+            negociacao={item.negociacao}
+            className="mt-0.5 max-[1023px]:line-clamp-2 min-[1024px]:truncate"
+          />
         </div>
         {podeRegistrar ? (
           <AtalhosContatoAtendente

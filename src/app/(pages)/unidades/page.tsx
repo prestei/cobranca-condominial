@@ -1134,21 +1134,20 @@ function UnidadesPage() {
         </FiltrosSection>
 
         <section className="flex flex-col gap-md">
-          <div className="flex flex-col gap-sm border-b border-border-subtle min-[768px]:flex-row min-[768px]:items-end min-[768px]:justify-end">
+          <div className="flex flex-col gap-1">
             <TableDataBar
-              className="hidden w-full shrink-0 justify-end pb-sm min-[768px]:flex min-[768px]:w-auto"
+              className="hidden w-full shrink-0 justify-end py-0 min-[768px]:flex min-[768px]:w-auto"
               onExport={aoExportar}
               onImport={abrirImportacao}
               showImport={podeImportar}
             />
             <TableDataBar
-              className={`min-[768px]:hidden ${unidadesMobileDataBarClassName}`}
+              className={`min-[768px]:hidden py-0 ${unidadesMobileDataBarClassName}`}
               onExport={aoExportar}
               onImport={abrirImportacao}
               showImport={podeImportar}
             />
-          </div>
-          <ResponsiveTable
+            <ResponsiveTable
             desktop={
               <UnidadesPorCondominioLista
                 grupos={gruposCondominio}
@@ -1187,7 +1186,8 @@ function UnidadesPage() {
             onImport={abrirImportacao}
             showImport={podeImportar}
             showExport={false}
-          />
+            />
+          </div>
         </section>
         </>
         )}
