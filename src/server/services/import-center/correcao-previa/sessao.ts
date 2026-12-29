@@ -52,7 +52,11 @@ export function obterSessaoPreviaImportacao<TPayload, TContexto>(
 export function atualizarSessaoPreviaImportacao<TPayload, TContexto>(
   userId: number,
   sessaoPreviaId: string,
-  atualizar: Pick<SessaoPreviaImportacao<TPayload, TContexto>, "parseadas" | "linhasInternas" | "historicoCorrecoes" | "correcoesPorLinha">,
+  atualizar: Pick<
+    SessaoPreviaImportacao<TPayload, TContexto>,
+  "parseadas" | "linhasInternas" | "historicoCorrecoes" | "correcoesPorLinha"
+  > &
+    Partial<Pick<SessaoPreviaImportacao<TPayload, TContexto>, "matriz" | "inconsistenciasArquivo" | "contexto">>,
 ): void {
   const sessao = obterSessaoPreviaImportacao<TPayload, TContexto>(userId, sessaoPreviaId);
   if (!sessao) return;
@@ -60,6 +64,9 @@ export function atualizarSessaoPreviaImportacao<TPayload, TContexto>(
   sessao.linhasInternas = atualizar.linhasInternas;
   sessao.historicoCorrecoes = atualizar.historicoCorrecoes;
   sessao.correcoesPorLinha = atualizar.correcoesPorLinha;
+  if (atualizar.matriz) sessao.matriz = atualizar.matriz;
+  if (atualizar.inconsistenciasArquivo) sessao.inconsistenciasArquivo = atualizar.inconsistenciasArquivo;
+  if (atualizar.contexto) sessao.contexto = atualizar.contexto;
 }
 
 export function removerSessaoPreviaImportacao(userId: number, sessaoPreviaId: string): void {

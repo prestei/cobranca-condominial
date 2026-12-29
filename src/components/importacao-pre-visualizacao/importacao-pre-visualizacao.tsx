@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useId, useMemo, useState } from "react";
-import { DoorOpen, Trash2 } from "lucide-react";
+import { Building2, DoorOpen, Trash2 } from "lucide-react";
 import {
   inadimplenciaRelatorioEmbeddedTableContainerClassName,
   inadimplenciaRelatorioEmbeddedTableHeaderClassName,
@@ -40,9 +40,14 @@ import {
   valoresEditadosDaLinha,
 } from "@/shared/lib/importacao";
 import type { PreviewImportacaoModulo } from "@/shared/types/preview-importacao-modulo";
-import type { PreviewImportacaoDebitos, ResultadoCorrecaoPreviewDebitos } from "@/shared/types/debitos-import-preview";
+import type {
+  PreviewImportacaoDebitos,
+  ResultadoAtribuirCondominioPreviewDebitos,
+  ResultadoCorrecaoPreviewDebitos,
+} from "@/shared/types/debitos-import-preview";
 import { DateInput } from "@/components/ui/date-input";
-import { FormField, Input } from "@/components/ui/input";
+import { FormField, Input, Select } from "@/components/ui/input";
+import { useCadastros } from "@/context/cadastros-context";
 import { useToast } from "@/components/ui/toast";
 
 function mapLinhasUi(
@@ -276,6 +281,8 @@ export type ImportacaoPreVisualizacaoProps = {
   motivoBloqueioContinuar?: string;
   /** Conferência de débitos: edição da data-base (mesmo padrão dos demais campos do fluxo). */
   onDataBaseChange?: (value: string) => void;
+  /** PDF sem condomínio no cabeçalho — exibe seletor em vez de bloquear a etapa. */
+  exigeCondominioManual?: boolean;
 };
 
 export function ImportacaoPreVisualizacao({
@@ -290,17 +297,34 @@ export function ImportacaoPreVisualizacao({
   podeContinuarAprovacao = true,
   motivoBloqueioContinuar,
   onDataBaseChange,
+  exigeCondominioManual = false,
 }: ImportacaoPreVisualizacaoProps) {
   const dataBaseFieldId = useId();
+  const condominioFieldId = useId();
+  const cadastros = useCadastros();
   const { toast } = useToast();
   const [page, setPage] = useState(1);
   const [ignoradas, setIgnoradas] = useState<Set<number>>(() => new Set(linhasIgnoradas ?? []));
   const [salvandoCorrecao, setSalvandoCorrecao] = useState(false);
+  const [atribuindoCondominio, setAtribuindoCondominio] = useState(false);
+  const [condominioSelecionadoId, setCondominioSelecionadoId] = useState("");
+
+  const condominiosOrdenados = useMemo(
+    () =>
+      [...cadastros.condominios].sort((a, b) =>
+        a.nome.localeCompare(b.nome, "pt-BR", { sensitivity: "base" }),
+      ),
+    [cadastros.condominios],
+  );
 
   useEffect(() => {
     if (linhasIgnoradas === undefined) return;
     setIgnoradas(new Set(linhasIgnoradas));
   }, [linhasIgnoradas]);
+
+  useEffect(() => {
+    if (!exigeCondominioManual) setCondominioSelecionadoId("");
+  }, [exigeCondominioManual]);
 
   const exibirColunaExcluir = permissaoCorrigir;
   const colSpanColunasFixas = exibirColunaExcluir ? 3 : 2;
@@ -404,6 +428,51 @@ export function ImportacaoPreVisualizacao({
     return chaveUnidadeGrupo(ultima);
   }
 
+  async function atribuirCondominioRelatorio(condominioId: string): Promise<void> {
+    if (!permissaoCorrigir) return;
+    if (!condominioId) return;
+    if (!sessaoPreviaId?.trim() || !hashArquivo?.trim()) {
+      toast({
+        variant: "error",
+        title: "Sessão indisponível",
+        description: "Valide o arquivo novamente para informar o condomínio.",
+      });
+      return;
+    }
+    setAtribuindoCondominio(true);
+    try {
+      const response = await fetch("/api/importacoes/debitos/preview/atribuir-condominio", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sessaoPreviaId,
+          hashArquivo,
+          condominioId: Number(condominioId),
+        }),
+      });
+      const body = (await response.json()) as ResultadoAtribuirCondominioPreviewDebitos & { error?: string };
+      if (!response.ok || !body.preview) {
+        toast({
+          variant: "error",
+          title: "Condomínio não atribuído",
+          description: body.error ?? "Verifique o condomínio selecionado.",
+        });
+        return;
+      }
+      onPreviewAtualizado?.(body.preview);
+      toast({
+        variant: "success",
+        title: "Condomínio informado",
+        description: "As linhas foram revalidadas com o condomínio selecionado.",
+      });
+    } catch {
+      toast({ variant: "error", title: "Erro de rede", description: "Não foi possível atribuir o condomínio." });
+    } finally {
+      setAtribuindoCondominio(false);
+    }
+  }
+
   async function salvarEdicoes(linha: number, valores: Record<string, string>): Promise<boolean> {
     if (!permissaoCorrigir) return false;
     if (!sessaoPreviaId?.trim()) {
@@ -488,6 +557,36 @@ export function ImportacaoPreVisualizacao({
             value={cabecalho.dataBase ?? ""}
             onChange={onDataBaseChange}
           />
+        </FormField>
+      ) : null}
+
+      {exigeCondominioManual ? (
+        <Alert variant="warning" title="Condomínio não identificado no relatório">
+          O PDF não trouxe o nome do condomínio no cabeçalho. Selecione abaixo para aplicar a todas as linhas desta
+          importação.
+        </Alert>
+      ) : null}
+
+      {exigeCondominioManual && permissaoCorrigir ? (
+        <FormField label="Condomínio" htmlFor={condominioFieldId} required>
+          <Select
+            id={condominioFieldId}
+            icon={Building2}
+            value={condominioSelecionadoId}
+            disabled={atribuindoCondominio || salvandoCorrecao}
+            onChange={(event) => {
+              const valor = event.target.value;
+              setCondominioSelecionadoId(valor);
+              void atribuirCondominioRelatorio(valor);
+            }}
+          >
+            <option value="">Selecione o condomínio</option>
+            {condominiosOrdenados.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.nome}
+              </option>
+            ))}
+          </Select>
         </FormField>
       ) : null}
 
@@ -808,7 +907,7 @@ export function ImportacaoPreVisualizacao({
         ) : null}
       </section>
 
-      {!podeContinuarAprovacao && motivoBloqueioContinuar ? (
+      {!podeContinuarAprovacao && motivoBloqueioContinuar && !exigeCondominioManual ? (
         <Alert variant="warning" title="Conferência concluída — próximo passo bloqueado">
           {motivoBloqueioContinuar}
         </Alert>

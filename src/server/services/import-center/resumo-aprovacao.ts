@@ -11,8 +11,26 @@ import type { ContadoresImportacao, LinhaConferencia, PreviewImportacaoCentral }
 export type { ResumoAprovacaoImportacao, TotalFinanceiroResumoAprovacao } from "@/shared/types/import-approval";
 import type { ResumoAprovacaoImportacao, TotalFinanceiroResumoAprovacao } from "@/shared/types/import-approval";
 
-function errosBloqueantesArquivo(inconsistencias: InconsistenciaValidacao[]): string[] {
-  return [...new Set(inconsistencias.filter((item) => item.severidade === "erro").map((item) => item.mensagem))];
+export const CODIGO_INCONSISTENCIA_CONDOMINIO_AUSENTE = "estrutural.condominio_ausente";
+
+const MOTIVO_SELECIONE_CONDOMINIO =
+  "Selecione o condomínio do relatório para continuar.";
+
+function classificarErrosArquivoAprovacao(inconsistencias: InconsistenciaValidacao[]): {
+  errosBloqueantes: string[];
+  exigeCondominioManual: boolean;
+} {
+  const erros = new Set<string>();
+  let exigeCondominioManual = false;
+  for (const item of inconsistencias) {
+    if (item.severidade !== "erro") continue;
+    if (item.codigo === CODIGO_INCONSISTENCIA_CONDOMINIO_AUSENTE) {
+      exigeCondominioManual = true;
+      continue;
+    }
+    erros.add(item.mensagem);
+  }
+  return { errosBloqueantes: [...erros], exigeCondominioManual };
 }
 
 function somarValoresGravacaoDebitos(linhas: LinhaConferencia[], ignoradas?: ReadonlySet<number>): string | undefined {
@@ -111,8 +129,9 @@ export function montarResumoAprovacaoImportacao(params: {
   const seraoIgnorados = contarJaNaBase(params.preview.linhas, ignoradas);
   const exclusoesPorProblema = contarExclusoesPorProblema(params.preview.linhas, ignoradas);
 
-  const errosArquivo = errosBloqueantesArquivo(params.preview.inconsistenciasArquivo ?? []);
-  const errosBloqueantes = [...errosArquivo];
+  const { errosBloqueantes, exigeCondominioManual } = classificarErrosArquivoAprovacao(
+    params.preview.inconsistenciasArquivo ?? [],
+  );
 
   const importacaoParcial =
     politica.permitirImportacaoParcial && seraoGravados > 0 && exclusoesPorProblema > 0;
@@ -133,6 +152,8 @@ export function montarResumoAprovacaoImportacao(params: {
       errosBloqueantes.length === 1
         ? errosBloqueantes[0]
         : "O arquivo contém erros impeditivos que precisam ser corrigidos antes da gravação.";
+  } else if (exigeCondominioManual) {
+    motivoBloqueio = MOTIVO_SELECIONE_CONDOMINIO;
   } else if (params.preview.arquivoJaImportado) {
     podeConfirmar = true;
   } else if (seraoGravados === 0 && seraoIgnorados > 0 && exclusoesPorProblema === 0) {
@@ -176,6 +197,7 @@ export function montarResumoAprovacaoImportacao(params: {
     permitirImportacaoParcial: politica.permitirImportacaoParcial,
     arquivoJaImportado: params.preview.arquivoJaImportado,
     errosBloqueantes,
+    exigeCondominioManual: exigeCondominioManual || undefined,
     podeConfirmar,
     motivoBloqueio,
     mensagemImpacto,

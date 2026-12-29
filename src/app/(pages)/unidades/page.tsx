@@ -45,7 +45,6 @@ import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 import { Icon } from "@/components/ui/icon";
 import { FormSteps } from "@/components/ui/form-steps";
 import { FormField, Input, Select } from "@/components/ui/input";
-import { PAGE_SIZE, Pagination } from "@/components/ui/pagination";
 import { PageContent, PageHeader } from "@/components/layout/page-header";
 import { SkeletonListPage } from "@/components/ui/skeleton";
 import {
@@ -66,25 +65,10 @@ import {
 } from "@/components/ui/sheet";
 import {
   ResponsiveTable,
-  Table,
   TableDataBar,
-  TableActionsButton,
-  TableActionsCell,
-  TableBody,
-  TableCell,
-  TableEmpty,
-  TableHead,
-  TableHeader,
-  TableMobileCard,
-  TableMobileCardHeader,
-  TableMobileEmpty,
-  TableMobileList,
-  TableMobileTitle,
-  TableRow,
   type TableExportFormat,
   type TableSortDirection,
 } from "@/components/ui/table";
-import { inadimplenciaDebitoRowClassName } from "@/components/ui/list-group-accordion";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { UnidadeDetalheSheet } from "@/components/unidades/unidade-detalhe-sheet";
 import { UnidadeVinculosEditor } from "@/components/unidades/unidade-vinculos-editor";
@@ -92,7 +76,6 @@ import {
   agruparUnidadesPorCondominio,
   UnidadesPorCondominioLista,
 } from "@/components/unidades/unidades-por-condominio-lista";
-import { UnidadesVisaoListagemTabs } from "@/components/unidades/unidades-visao-listagem-tabs";
 import { useToast } from "@/components/ui/toast";
 import { WorkspaceShell } from "@/components/layout/workspace-shell";
 import { garantirCondominiosPersistidosNoServidor } from "@/lib/condominios/issued-amounts";
@@ -140,7 +123,6 @@ type SortKey =
   | "diasAtraso"
   | "situacao"
   | "debito";
-type VisaoListagem = "geral" | "condominio";
 type EditarUnidadeAba = "unidade" | "responsaveis";
 const etapasCadastroUnidade = ["Unidade", "Responsável"] as const;
 
@@ -213,8 +195,6 @@ function UnidadesPage() {
   const [appliedDebito, setAppliedDebito] = useState("todos");
   const [sortKey, setSortKey] = useState<SortKey>("identificacao");
   const [sortDirection, setSortDirection] = useState<Exclude<TableSortDirection, "none">>("asc");
-  const [page, setPage] = useState(1);
-  const [visao, setVisao] = useState<VisaoListagem>("condominio");
   const [sheetOpen, setSheetOpen] = useState(false);
   const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Unidade | null>(null);
@@ -257,7 +237,6 @@ function UnidadesPage() {
     if (!existe) return;
     setCondominio(condominioQuery);
     setAppliedCondominio(condominioQuery);
-    setPage(1);
 
     const editarQuery = searchParams?.get("editar");
     if (editarQuery) {
@@ -423,13 +402,11 @@ function UnidadesPage() {
       );
     })
     .sort((a, b) => {
-      if (visao === "condominio") {
-        const condo = nomeCondominio(a.condominioId, cadastros).localeCompare(
-          nomeCondominio(b.condominioId, cadastros),
-          "pt-BR",
-        );
-        if (condo !== 0) return condo;
-      }
+      const condo = nomeCondominio(a.condominioId, cadastros).localeCompare(
+        nomeCondominio(b.condominioId, cadastros),
+        "pt-BR",
+      );
+      if (condo !== 0) return condo;
       return compararUnidadesListagem(a, b);
     });
 
@@ -439,9 +416,6 @@ function UnidadesPage() {
   }));
   const descricaoPrazoCondominio = (condominioId: number) =>
     delinquencyTrackingDaysCaptionForCondominiumId(condominioId, cadastros);
-  const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
-  const currentPage = Math.min(page, pageCount);
-  const pageRows = visible.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
   const ativas = visible.filter((item) => item.status === "Ativa").length;
   const devendo = visible.filter((item) => emDebitoOperacional(item)).length;
   const emCobranca = visible.filter((item) => unidadeNaFilaCobrancaAtiva(item)).length;
@@ -471,7 +445,6 @@ function UnidadesPage() {
     setAppliedStatus(status);
     setAppliedCobranca(cobranca);
     setAppliedDebito(debito);
-    setPage(1);
   }
 
   function handleClear() {
@@ -485,7 +458,6 @@ function UnidadesPage() {
     setAppliedStatus("todos");
     setAppliedCobranca("todos");
     setAppliedDebito("todos");
-    setPage(1);
   }
 
   function openCreate() {
@@ -1043,165 +1015,6 @@ function UnidadesPage() {
     />
   );
 
-  const desktopTable = (
-    <Table aria-label="Unidades" showExport={false} fitContainer>
-      <colgroup>
-        <col className="w-[10%]" />
-        <col className="w-[12%]" />
-        <col className="w-[15%]" />
-        <col className="w-[14%]" />
-        <col className="w-[9%]" />
-        <col className="w-[10%]" />
-        <col className="w-[14%]" />
-        <col className="w-[9%]" />
-        <col className="w-[7%]" />
-      </colgroup>
-      <TableHeader>
-        <TableRow className="border-border-subtle/50 hover:bg-transparent">
-          <TableHead sortable sortDirection={directionFor("identificacao")} onSort={() => handleSort("identificacao")}>
-            Unidade
-          </TableHead>
-          <TableHead sortable sortDirection={directionFor("condominio")} onSort={() => handleSort("condominio")}>
-            Condomínio
-          </TableHead>
-          <TableHead sortable sortDirection={directionFor("responsavel")} onSort={() => handleSort("responsavel")}>
-            Responsável
-          </TableHead>
-          <TableHead sortable sortDirection={directionFor("email")} onSort={() => handleSort("email")}>
-            E-mail
-          </TableHead>
-          <TableHead sortable sortDirection={directionFor("status")} onSort={() => handleSort("status")}>
-            Cadastro
-          </TableHead>
-          <TableHead
-            className="min-w-[7rem] whitespace-nowrap"
-            sortable
-            sortDirection={directionFor("diasAtraso")}
-            onSort={() => handleSort("diasAtraso")}
-          >
-            Dias em atraso
-          </TableHead>
-          <TableHead sortable sortDirection={directionFor("situacao")} onSort={() => handleSort("situacao")}>
-            Situações
-          </TableHead>
-          <TableHead sortable sortDirection={directionFor("debito")} onSort={() => handleSort("debito")}>
-            Débito
-          </TableHead>
-          <TableHead actions />
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {visible.length === 0 ? (
-          <TableEmpty colSpan={9}>{emptyState}</TableEmpty>
-        ) : (
-          pageRows.map((item) => (
-            <TableRow key={item.id} className={inadimplenciaDebitoRowClassName}>
-              <TableCell className="max-w-0 align-middle font-medium">
-                <div className="flex min-w-0 items-center gap-sm">
-                  <span
-                    className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface-subtle text-on-surface-variant"
-                    aria-hidden="true"
-                  >
-                    <Icon icon={DoorOpen} size="sm" />
-                  </span>
-                  <span className="truncate">{item.identificacao}</span>
-                </div>
-              </TableCell>
-              <TableCell className="max-w-0 align-middle">
-                <div className="flex min-w-0 items-center gap-sm">
-                  <Icon icon={Building2} size="sm" className="shrink-0 text-on-surface-variant" aria-hidden="true" />
-                  <span className="truncate">{nomeCondominio(item.condominioId, cadastros)}</span>
-                </div>
-              </TableCell>
-              <TableCell className="max-w-0 align-middle">
-                {celulaResponsavel(item)}
-              </TableCell>
-              <TableCell className="max-w-0 align-middle">
-                {celulaEmail(item)}
-              </TableCell>
-              <TableCell className="align-middle">
-                <Badge variant={badgeStatus[item.status] ?? "secondary"}>{item.status}</Badge>
-              </TableCell>
-              <TableCell className="align-middle whitespace-nowrap">
-                {celulaDiasAtraso(item)}
-              </TableCell>
-              <TableCell className="max-w-0 align-middle">
-                {celulaSituacao(item)}
-              </TableCell>
-              <TableCell className="max-w-0 align-middle">
-                {celulaDebito(item)}
-              </TableCell>
-              <TableActionsCell label={`Ações da unidade ${item.identificacao}`} actions={acoes(item)} />
-            </TableRow>
-          ))
-        )}
-      </TableBody>
-    </Table>
-  );
-
-  const mobileTable =
-    visible.length === 0 ? (
-      <TableMobileEmpty>{emptyState}</TableMobileEmpty>
-    ) : (
-      <TableMobileList aria-label="Unidades">
-        {pageRows.map((item, index) => {
-          return (
-            <TableMobileCard key={item.id}>
-              <TableMobileCardHeader>
-                <span
-                  className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-surface-subtle text-on-surface-variant"
-                  aria-hidden="true"
-                >
-                  <Icon icon={DoorOpen} size="sm" />
-                </span>
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-start justify-between gap-x-sm gap-y-xs">
-                    <TableMobileTitle className="min-w-0 flex-1 text-body-md font-semibold leading-snug">
-                      {item.identificacao}
-                    </TableMobileTitle>
-                    <span className="shrink-0 rounded-full border border-border-subtle bg-surface-subtle px-2 py-0.5 text-body-sm tabular-nums text-on-surface-variant">
-                      {index + 1 + (currentPage - 1) * PAGE_SIZE} de {visible.length}
-                    </span>
-                  </div>
-                  <p className="mt-xs truncate text-body-sm text-on-surface-variant">
-                    {nomeCondominio(item.condominioId, cadastros)}
-                  </p>
-                </div>
-                <TableActionsButton label={`Ações da unidade ${item.identificacao}`} actions={acoes(item)} />
-              </TableMobileCardHeader>
-              <div className="mt-sm flex flex-col gap-sm border-t border-border-subtle/30 pt-sm">
-                <div className="min-w-0">
-                  <p className="text-label-sm uppercase text-on-surface-variant">Responsável</p>
-                  {celulaResponsavel(item)}
-                </div>
-                <div className="min-w-0 border-t border-border-subtle/30 pt-sm">
-                  <p className="text-label-sm uppercase text-on-surface-variant">E-mail</p>
-                  <div className="mt-xs">{celulaEmail(item)}</div>
-                </div>
-                <div className="min-w-0 border-t border-border-subtle/30 pt-sm">
-                  <p className="text-label-sm uppercase text-on-surface-variant">Dias em atraso</p>
-                  <div className="mt-xs">{celulaDiasAtraso(item)}</div>
-                </div>
-                <div className="min-w-0 border-t border-border-subtle/30 pt-sm">
-                  <p className="text-label-sm uppercase text-on-surface-variant">Situações</p>
-                  <div className="mt-xs">{celulaSituacao(item)}</div>
-                </div>
-                <div className="flex items-start justify-between gap-md border-t border-border-subtle/30 pt-sm">
-                  <div className="min-w-0">
-                    <p className="text-label-sm uppercase text-on-surface-variant">Débito</p>
-                    <div className="mt-xs">{celulaDebito(item)}</div>
-                  </div>
-                  <div className="flex shrink-0 flex-col items-end gap-xs">
-                    <Badge variant={badgeStatus[item.status] ?? "secondary"}>{item.status}</Badge>
-                  </div>
-                </div>
-              </div>
-            </TableMobileCard>
-          );
-        })}
-      </TableMobileList>
-    );
-
   return (
     <WorkspaceShell>
       <PageHeader
@@ -1320,24 +1133,8 @@ function UnidadesPage() {
           />
         </FiltrosSection>
 
-        <Tabs
-          value={visao}
-          onValueChange={(value) => {
-            setVisao(value as VisaoListagem);
-            setPage(1);
-          }}
-          defaultValue="condominio"
-          className="flex flex-col gap-md"
-        >
-          <div className="flex flex-col gap-sm border-b border-border-subtle min-[768px]:flex-row min-[768px]:items-end min-[768px]:justify-between">
-            <UnidadesVisaoListagemTabs
-              className="min-w-0 w-full flex-1"
-              value={visao}
-              onValueChange={(next) => {
-                setVisao(next);
-                setPage(1);
-              }}
-            />
+        <section className="flex flex-col gap-md">
+          <div className="flex flex-col gap-sm border-b border-border-subtle min-[768px]:flex-row min-[768px]:items-end min-[768px]:justify-end">
             <TableDataBar
               className="hidden w-full shrink-0 justify-end pb-sm min-[768px]:flex min-[768px]:w-auto"
               onExport={aoExportar}
@@ -1351,62 +1148,47 @@ function UnidadesPage() {
               showImport={podeImportar}
             />
           </div>
-          <TabsContent value="condominio" className="flex flex-col gap-md !bg-transparent !p-0">
-            <ResponsiveTable
-              desktop={
-                <UnidadesPorCondominioLista
-                  grupos={gruposCondominio}
-                  emptyState={emptyState}
-                  variante="desktop"
-                  badgeStatus={badgeStatus}
-                  renderResponsavel={celulaResponsavel}
-                  renderEmail={celulaEmail}
-                  renderDiasAtraso={celulaDiasAtraso}
-                  renderSituacao={celulaSituacao}
-                  renderDebito={celulaDebito}
-                  acoes={acoes}
-                  descricaoPrazoCondominio={descricaoPrazoCondominio}
-                  directionFor={directionFor}
-                  onSort={handleSort}
-                />
-              }
-              mobile={
-                <UnidadesPorCondominioLista
-                  grupos={gruposCondominio}
-                  emptyState={emptyState}
-                  variante="mobile"
-                  badgeStatus={badgeStatus}
-                  renderResponsavel={celulaResponsavel}
-                  renderEmail={celulaEmail}
-                  renderDiasAtraso={celulaDiasAtraso}
-                  renderSituacao={celulaSituacao}
-                  renderDebito={celulaDebito}
-                  acoes={acoes}
-                  descricaoPrazoCondominio={descricaoPrazoCondominio}
-                  directionFor={directionFor}
-                  onSort={handleSort}
-                />
-              }
-              onExport={aoExportar}
-              onImport={abrirImportacao}
-              showImport={podeImportar}
-              showExport={false}
-            />
-          </TabsContent>
-          <TabsContent value="geral" className="flex flex-col gap-md !bg-transparent !p-0">
-            <ResponsiveTable
-              desktop={desktopTable}
-              mobile={mobileTable}
-              onExport={aoExportar}
-              onImport={abrirImportacao}
-              showImport={podeImportar}
-              showExport={false}
-            />
-            {visible.length > 0 ? (
-              <Pagination page={currentPage} total={visible.length} onPageChange={setPage} />
-            ) : null}
-          </TabsContent>
-        </Tabs>
+          <ResponsiveTable
+            desktop={
+              <UnidadesPorCondominioLista
+                grupos={gruposCondominio}
+                emptyState={emptyState}
+                variante="desktop"
+                badgeStatus={badgeStatus}
+                renderResponsavel={celulaResponsavel}
+                renderEmail={celulaEmail}
+                renderDiasAtraso={celulaDiasAtraso}
+                renderSituacao={celulaSituacao}
+                renderDebito={celulaDebito}
+                acoes={acoes}
+                descricaoPrazoCondominio={descricaoPrazoCondominio}
+                directionFor={directionFor}
+                onSort={handleSort}
+              />
+            }
+            mobile={
+              <UnidadesPorCondominioLista
+                grupos={gruposCondominio}
+                emptyState={emptyState}
+                variante="mobile"
+                badgeStatus={badgeStatus}
+                renderResponsavel={celulaResponsavel}
+                renderEmail={celulaEmail}
+                renderDiasAtraso={celulaDiasAtraso}
+                renderSituacao={celulaSituacao}
+                renderDebito={celulaDebito}
+                acoes={acoes}
+                descricaoPrazoCondominio={descricaoPrazoCondominio}
+                directionFor={directionFor}
+                onSort={handleSort}
+              />
+            }
+            onExport={aoExportar}
+            onImport={abrirImportacao}
+            showImport={podeImportar}
+            showExport={false}
+          />
+        </section>
         </>
         )}
       </PageContent>

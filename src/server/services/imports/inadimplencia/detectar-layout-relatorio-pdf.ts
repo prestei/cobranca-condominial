@@ -6,6 +6,7 @@ export function textoPareceRelatorioInadimplenciaGestao(texto: string): boolean 
   if (t.includes("Gestão Condominial") || t.includes("Condomínio21")) return true;
   if (/Gestão\s+e\s+Cobrança\s+Condominial/i.test(t)) return true;
   if (/Unidade:\s*[A-Z][A-Z0-9]{0,3}-\d{3,5}/i.test(t) && /Proj\.\s*Rec/i.test(t)) return true;
+  if (/\bcondom[ií]nio\s*:?/i.test(t) && /Proj\.\s*Rec/i.test(t)) return true;
   return false;
 }
 

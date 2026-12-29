@@ -639,6 +639,8 @@ model whatsapp_disparo_lote {
   gerado_em      DateTime  @default(now()) @db.Timestamptz(6)
   aprovado_por_usuario_id Int?
   aprovado_em       DateTime? @db.Timestamptz(6)
+  /** Enquanto `enviando`, pacotes só consideram destinos deste condomínio. */
+  condominio_escopo_id Int?
 
   aprovado_por usuario?                 @relation("WhatsappDisparoApprovedBy", fields: [aprovado_por_usuario_id], references: [id])
   itens      whatsapp_disparo_item[]

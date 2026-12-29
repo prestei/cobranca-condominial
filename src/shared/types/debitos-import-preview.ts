@@ -17,4 +17,8 @@ export type ResultadoCorrecaoPreviewDebitos = {
   correcaoAceita: boolean;
 };
 
+export type ResultadoAtribuirCondominioPreviewDebitos = {
+  preview: PreviewImportacaoDebitos;
+};
+
 export type ResultadoConfirmacaoDebitos = ResultadoConfirmacaoModulo;

@@ -243,6 +243,9 @@ export function NegociacoesPorCondominioLista({
           onPageChange={pagina.setPage}
           itemLabel={pagina.total === 1 ? "condomínio" : "condomínios"}
           summaryMode="total"
+          navigationMode="adjacent"
+          previousLabel="Condomínio anterior"
+          nextLabel="Próximo condomínio"
         />
       ) : null}
     </div>

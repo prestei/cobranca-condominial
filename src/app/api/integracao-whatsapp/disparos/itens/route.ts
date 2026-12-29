@@ -14,6 +14,7 @@ export async function PATCH(request: Request) {
 
   let body: {
     selecaoMassa?: "incluir" | "excluir";
+    condominioId?: number;
     itens?: Array<{
       id: number;
       incluido?: boolean;
@@ -30,10 +31,19 @@ export async function PATCH(request: Request) {
 
   if (body.selecaoMassa === "incluir" || body.selecaoMassa === "excluir") {
     try {
-      const painel = await alterarInclusaoMassaItensDisparoWhatsapp(body.selecaoMassa, {
-        usuarioId: session.userId,
-        meta: requestMeta(request),
-      });
+      const painel = await alterarInclusaoMassaItensDisparoWhatsapp(
+        body.selecaoMassa,
+        {
+          usuarioId: session.userId,
+          meta: requestMeta(request),
+        },
+        {
+          condominioId:
+            typeof body.condominioId === "number" && Number.isFinite(body.condominioId)
+              ? body.condominioId
+              : undefined,
+        },
+      );
       return Response.json(painel);
     } catch (error) {
       if (error instanceof IntegracaoWhatsappServiceError) {

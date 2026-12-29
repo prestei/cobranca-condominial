@@ -691,8 +691,8 @@ export async function preencherMarcadoresNoDocx(
 /** Espelha google-apps-script/termo-acordo-confissao-divida/Code.gs (Anexo I). */
 const FONTE_TABELA_ANEXO = "Arial";
 /** DOCX baixado pelo usuário; PDF usa {@link TAMANHO_FONTE_TABELA_ANEXO_PDF_PT}. */
-export const TAMANHO_FONTE_TABELA_ANEXO_DOCX_PT = 4;
-export const TAMANHO_FONTE_TABELA_ANEXO_PDF_PT = 4;
+export const TAMANHO_FONTE_TABELA_ANEXO_DOCX_PT = 5;
+export const TAMANHO_FONTE_TABELA_ANEXO_PDF_PT = 5;
 const COR_FAIXA_TITULO_UNIDADE = "E4E8EB";
 const COR_LINHA_ZEBRA = "EDF1F4";
 const COR_FUNDO_CLARO = "FFFFFF";

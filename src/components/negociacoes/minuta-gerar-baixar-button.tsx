@@ -41,6 +41,7 @@ import { rotuloIdentificacaoUnidade } from "@/shared/lib/fila-helpers";
 import { digitosTelefone } from "@/lib/telefone";
 import {
   MinutaComplementoSheet,
+  type AlvoMinutaApi,
   type MinutaPendenciasResposta,
 } from "@/components/negociacoes/minuta-complemento-sheet";
 
@@ -65,23 +66,46 @@ const opcoesFormatoMinuta: Array<{ id: FormatoTermo; label: string; icon: Lucide
 /** Reative quando o envio manual da minuta pelo WhatsApp estiver liberado. */
 const EXIBIR_ENVIO_MINUTA_WHATSAPP = false;
 
-type Props = {
-  propostaId: number;
+type PropsBase = {
   unidadeId: number;
   condominioId: number;
-  minutaGoogleDocumentId?: string | null;
-  onMinutaDocumentIdChange?: (documentId: string) => void;
   className?: string;
   disabled?: boolean;
-  /** Botões exibidos na mesma linha do download (ex.: confirmar etapa). */
   children?: ReactNode;
-  /** Cabeçalho destacado da etapa «Envio dos documentos» (passo atual do pipeline). */
   cabecalhoEtapaEnvio?: {
     indice: number;
     titulo: string;
     descricao: string;
   };
 };
+
+type PropsProposta = PropsBase & {
+  origem?: "proposta";
+  propostaId: number;
+  minutaGoogleDocumentId?: string | null;
+  onMinutaDocumentIdChange?: (documentId: string) => void;
+};
+
+type PropsUnidade = PropsBase & {
+  origem: "unidade";
+  propostaId?: never;
+  minutaGoogleDocumentId?: never;
+  onMinutaDocumentIdChange?: never;
+};
+
+type Props = PropsProposta | PropsUnidade;
+
+function alvoMinutaDeProps(props: Props): AlvoMinutaApi {
+  return props.origem === "unidade"
+    ? { tipo: "unidade", id: props.unidadeId }
+    : { tipo: "proposta", id: props.propostaId };
+}
+
+function urlBaseMinuta(alvo: AlvoMinutaApi) {
+  return alvo.tipo === "unidade"
+    ? `/api/unidades/${alvo.id}/minuta`
+    : `/api/propostas/${alvo.id}/minuta`;
+}
 
 /** Desacelera perto do fim — a geração costuma levar 1–3 min no servidor + Google Docs. */
 function progressoGeracaoTermo(elapsedMs: number) {
@@ -130,17 +154,21 @@ function dispararDownloadBlob(blob: Blob, nome: string) {
   URL.revokeObjectURL(url);
 }
 
-export function MinutaGerarBaixarButton({
-  propostaId,
-  unidadeId,
-  condominioId,
-  minutaGoogleDocumentId,
-  onMinutaDocumentIdChange,
-  className,
-  disabled,
-  children,
-  cabecalhoEtapaEnvio,
-}: Props) {
+export function MinutaGerarBaixarButton(props: Props) {
+  const {
+    unidadeId,
+    condominioId,
+    className,
+    disabled,
+    children,
+    cabecalhoEtapaEnvio,
+  } = props;
+  const origemUnidade = props.origem === "unidade";
+  const propostaId = props.origem === "unidade" ? 0 : props.propostaId;
+  const minutaGoogleDocumentId = props.origem === "unidade" ? undefined : props.minutaGoogleDocumentId;
+  const onMinutaDocumentIdChange =
+    props.origem === "unidade" ? undefined : props.onMinutaDocumentIdChange;
+  const alvoMinuta = alvoMinutaDeProps(props);
   const { toast, dismiss, updateToast } = useToast();
   const { cadastros, refetchReferencias } = useCadastrosStatus();
   const { pode } = usePermissao();
@@ -186,7 +214,7 @@ export function MinutaGerarBaixarButton({
   useEffect(() => {
     autoClicksignDisparadoRef.current = false;
     pendenciasMinutaJaBloquearamRef.current = false;
-  }, [propostaId]);
+  }, [propostaId, unidadeId, origemUnidade]);
 
   useEffect(() => {
     if (contagemPendenciasMinuta != null && contagemPendenciasMinuta > 0) {
@@ -195,7 +223,7 @@ export function MinutaGerarBaixarButton({
   }, [contagemPendenciasMinuta]);
 
   useEffect(() => {
-    if (!podeGerar) return;
+    if (!podeGerar || origemUnidade) return;
     let cancelado = false;
     void fetch(API_ASSINATURA_CLICKSIGN(propostaId), { credentials: "same-origin" })
       .then(async (res) => {
@@ -214,7 +242,7 @@ export function MinutaGerarBaixarButton({
     return () => {
       cancelado = true;
     };
-  }, [podeGerar, propostaId, atualizarPendenciasToken]);
+  }, [origemUnidade, podeGerar, propostaId, atualizarPendenciasToken]);
 
   useEffect(() => {
     if (!podeGerar) return;
@@ -227,7 +255,7 @@ export function MinutaGerarBaixarButton({
     if (pv) params.set("primeiroVencimento", pv);
     if (vb) params.set("vencimentoBoletoHonorarios", vb);
     const qs = params.toString();
-    void fetch(`/api/propostas/${propostaId}/minuta/pendencias${qs ? `?${qs}` : ""}`, {
+    void fetch(`${urlBaseMinuta(alvoMinuta)}/pendencias${qs ? `?${qs}` : ""}`, {
       credentials: "same-origin",
     })
       .then(async (res) => {
@@ -249,7 +277,7 @@ export function MinutaGerarBaixarButton({
     return () => {
       ativo = false;
     };
-  }, [atualizarPendenciasToken, opcoesMinutaDownload, podeGerar, propostaId]);
+  }, [alvoMinuta, atualizarPendenciasToken, opcoesMinutaDownload, podeGerar]);
 
   useLayoutEffect(() => {
     if (!menuAberto) return;
@@ -310,6 +338,7 @@ export function MinutaGerarBaixarButton({
   }
 
   async function atualizarDocumentIdDaProposta() {
+    if (origemUnidade || !propostaId) return;
     const res = await fetch(`/api/propostas/${propostaId}`, { credentials: "same-origin" });
     if (!res.ok) return;
     const data = (await res.json()) as { proposta?: { minutaGoogleDocumentId?: string } };
@@ -361,7 +390,7 @@ export function MinutaGerarBaixarButton({
     const vb = opcoes?.vencimentoBoletoHonorarios?.trim();
     if (pv) params.set("primeiroVencimento", pv);
     if (vb) params.set("vencimentoBoletoHonorarios", vb);
-    const res = await fetch(`/api/propostas/${propostaId}/minuta/download?${params}`, {
+    const res = await fetch(`${urlBaseMinuta(alvoMinuta)}/download?${params}`, {
       credentials: "same-origin",
     });
     if (!res.ok) {
@@ -383,7 +412,8 @@ export function MinutaGerarBaixarButton({
 
     const ext = formatoEscolhido === "pdf" ? ".pdf" : ".docx";
     const nome =
-      nomeArquivoResposta(res.headers.get("Content-Disposition")) ?? `termo-acordo-${propostaId}${ext}`;
+      nomeArquivoResposta(res.headers.get("Content-Disposition")) ??
+      `termo-acordo-${origemUnidade ? `unidade-${unidadeId}` : `proposta-${propostaId}`}${ext}`;
     const avisoHeader = res.headers.get("X-Minuta-Aviso");
     const aviso = avisoHeader ? decodeURIComponent(avisoHeader) : "";
     await atualizarDocumentIdDaProposta();
@@ -482,7 +512,7 @@ export function MinutaGerarBaixarButton({
     if (pv) params.set("primeiroVencimento", pv);
     if (vb) params.set("vencimentoBoletoHonorarios", vb);
     const qs = params.toString();
-    const res = await fetch(`/api/propostas/${propostaId}/minuta/pendencias${qs ? `?${qs}` : ""}`, {
+    const res = await fetch(`${urlBaseMinuta(alvoMinuta)}/pendencias${qs ? `?${qs}` : ""}`, {
       credentials: "same-origin",
     });
     const data = (await res.json()) as MinutaPendenciasResposta & { error?: string };
@@ -528,6 +558,7 @@ export function MinutaGerarBaixarButton({
     primeiroVencimento?: string;
     vencimentoBoletoHonorarios?: string;
   }): Promise<boolean> {
+    if (origemUnidade) return false;
     if (clicksignEmAndamentoRef.current || enviandoClicksign || disabled) return false;
     if (!clicksignConectada) return false;
     clicksignEmAndamentoRef.current = true;
@@ -618,6 +649,7 @@ export function MinutaGerarBaixarButton({
   }
 
   useEffect(() => {
+    if (origemUnidade) return;
     if (!cabecalhoEtapaEnvio || autoClicksignDisparadoRef.current || pendenciasMinutaJaBloquearamRef.current) {
       return;
     }
@@ -647,6 +679,7 @@ export function MinutaGerarBaixarButton({
     disabled,
     enviandoClicksign,
     gerando,
+    origemUnidade,
     podeGerar,
     sheetComplementoAberto,
   ]);
@@ -902,7 +935,7 @@ export function MinutaGerarBaixarButton({
             sinalizarAtualizacaoPendencias();
           }
         }}
-        propostaId={propostaId}
+        alvoMinuta={alvoMinuta}
         dadosIniciais={pendenciasMinuta}
         exigirContatoWhatsapp={exigirContatoWhatsapp}
         destinoComplemento={destinoAposComplemento}

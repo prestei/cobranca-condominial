@@ -65,6 +65,9 @@ import { lancarErroPdfMinutaUsuario } from "@/lib/minutas/erro-pdf";
 import { converterDocxParaPdfLocal } from "@/lib/minutas/docx-para-pdf-local";
 import { registrarLogSistema } from "@/server/lib/log-sistema";
 import { gravarPdfTempClicksign } from "@/lib/integracao-clicksign/pdf-temp-proposta";
+import { findUnitById } from "@/lib/db/repositories/unit-repository";
+import { scopeCondominiumIds } from "@/lib/db/service-context";
+import { montarPropostaIndicativaParaMinutaUnidade } from "@/lib/minutas/proposta-indicativa-unidade";
 
 export { MinutaServiceError };
 
@@ -766,15 +769,10 @@ async function cadastrosParaMinutaProposta(
   return { ...cadastrosBase, debitos, vinculos, responsaveis };
 }
 
-async function carregarVariaveisParaProposta(
-  propostaId: number,
+async function montarPayloadVariaveisMinuta(
+  proposta: PropostaNegociacao,
   options?: MinutaVariaveisOpcoes,
 ): Promise<MinutaPropostaVariaveis> {
-  const proposta = await findNegotiationProposalById(propostaId);
-  if (!proposta) throw new MinutaServiceError("Proposta não encontrada.", 404);
-  if (proposta.status === "Recusada" || proposta.status === "Cancelada") {
-    throw new MinutaServiceError("Minuta indisponível para proposta encerrada.", 400);
-  }
   const templates = await prisma.acordo_modelo_minuta.findMany({
     select: {
       id: true,
@@ -791,9 +789,12 @@ async function carregarVariaveisParaProposta(
   }
   const cadastros = await cadastrosParaMinutaProposta(proposta);
   const datasMinuta = await opcoesDatasMinutaEfetivas(proposta, options);
-  const parcelasCronograma = (await listAgreementInstallmentsByProposal(propostaId))
-    .filter((item) => !item.canceladoEm?.trim())
-    .map((item) => ({ numero: item.numero, valorPrevisto: item.valorPrevisto }));
+  const parcelasCronograma =
+    proposta.id > 0
+      ? (await listAgreementInstallmentsByProposal(proposta.id))
+          .filter((item) => !item.canceladoEm?.trim())
+          .map((item) => ({ numero: item.numero, valorPrevisto: item.valorPrevisto }))
+      : [];
   const variaveis = montarMapaVariaveisMinuta({
     proposta,
     cadastros,
@@ -801,7 +802,8 @@ async function carregarVariaveisParaProposta(
     vencimentoBoletoHonorarios: datasMinuta.vencimentoBoletoHonorarios,
     parcelasCronograma,
   });
-  const vinculosDebito = await listProposalDebtLinksByProposal(propostaId);
+  const vinculosDebito =
+    proposta.id > 0 ? await listProposalDebtLinksByProposal(proposta.id) : [];
   const debitoIdsAnexo = resolverDebitoIdsVinculadosProposta(
     proposta,
     vinculosDebito.map((item) => item.debtId),
@@ -824,12 +826,52 @@ async function carregarVariaveisParaProposta(
   }
   const googleDocumentId = modelo.id_documento_google?.trim() || null;
   return {
-    propostaId,
+    propostaId: proposta.id,
     tituloModelo: modelo.titulo,
     googleDocumentId,
     variaveis,
     anexoComposicaoDebitos,
   };
+}
+
+async function carregarVariaveisParaProposta(
+  propostaId: number,
+  options?: MinutaVariaveisOpcoes,
+): Promise<MinutaPropostaVariaveis> {
+  const proposta = await findNegotiationProposalById(propostaId);
+  if (!proposta) throw new MinutaServiceError("Proposta não encontrada.", 404);
+  if (proposta.status === "Recusada" || proposta.status === "Cancelada") {
+    throw new MinutaServiceError("Minuta indisponível para proposta encerrada.", 400);
+  }
+  return montarPayloadVariaveisMinuta(proposta, options);
+}
+
+async function assertLeituraMinutaUnidade(userId: number, unidadeId: number) {
+  const perm = await permissionsForUserId(userId);
+  if (!temPermissao(perm, "negociacoes", "ler") && !temPermissao(perm, "atendimentos", "ler")) {
+    throw new MinutaServiceError("Sem permissão para gerar o termo.", 403);
+  }
+  const unidade = await findUnitById(unidadeId);
+  if (!unidade) throw new MinutaServiceError("Unidade não encontrada.", 404);
+  const escopo = await scopeCondominiumIds(userId);
+  if (!escopo.has(unidade.condominioId)) {
+    throw new MinutaServiceError("Unidade fora do seu escopo.", 403);
+  }
+  return unidade;
+}
+
+async function carregarVariaveisParaUnidade(
+  userId: number,
+  unidadeId: number,
+  options?: MinutaVariaveisOpcoes,
+): Promise<MinutaPropostaVariaveis> {
+  const unidade = await assertLeituraMinutaUnidade(userId, unidadeId);
+  const cadastros = await cadastrosParaMinutaProposta({
+    unidadeId: unidade.id,
+    condominioId: unidade.condominioId,
+  } as PropostaNegociacao);
+  const proposta = montarPropostaIndicativaParaMinutaUnidade(unidade, cadastros.debitos, userId);
+  return montarPayloadVariaveisMinuta(proposta, options);
 }
 
 export type { MinutaDownloadFormato, MinutaExportLinks };
@@ -1573,6 +1615,144 @@ export async function complementarMinutaProposta(
     meta,
   );
   return obterPendenciasMinutaProposta(userId, propostaId, {
+    primeiroVencimento: input.primeiroVencimento,
+    vencimentoBoletoHonorarios: input.vencimentoBoletoHonorarios,
+  });
+}
+
+export async function obterVariaveisMinutaUnidade(
+  userId: number,
+  unidadeId: number,
+  options?: MinutaVariaveisOpcoes,
+): Promise<MinutaPropostaVariaveis> {
+  return carregarVariaveisParaUnidade(userId, unidadeId, options);
+}
+
+export async function obterPendenciasMinutaUnidade(
+  userId: number,
+  unidadeId: number,
+  options?: MinutaVariaveisOpcoes,
+): Promise<MinutaPendenciasProposta> {
+  const payload = await carregarVariaveisParaUnidade(userId, unidadeId, options);
+  const unidade = await findUnitById(unidadeId);
+  if (!unidade) throw new MinutaServiceError("Unidade não encontrada.", 404);
+  const cadastros = await cadastrosParaMinutaProposta({
+    unidadeId: unidade.id,
+    condominioId: unidade.condominioId,
+  } as PropostaNegociacao);
+  const propostaIndicativa = montarPropostaIndicativaParaMinutaUnidade(
+    unidade,
+    cadastros.debitos,
+    userId,
+  );
+  const condominio = cadastros.condominios.find((item) => item.id === unidade.condominioId);
+  const contato = contatoResponsavelDaUnidade(cadastros, unidadeId);
+  const responsavel = contato.responsavelId
+    ? cadastros.responsaveis.find((item) => item.id === contato.responsavelId)
+    : undefined;
+  const datasMinuta = await opcoesDatasMinutaEfetivas(propostaIndicativa, options);
+  let pendencias = listarPendenciasVariaveisMinuta(payload.variaveis);
+  pendencias = filtrarPendenciasParcelamentoSemCronograma(pendencias);
+  return {
+    pendencias,
+    contexto: {
+      condominioId: unidade.condominioId,
+      condominioNome: condominio?.nome?.trim() ?? "",
+      unidadeId: unidade.id,
+      responsavelId: contato.responsavelId,
+      condominio: {
+        cnpjCredor: cnpjCredorCondominioParaMinuta(condominio),
+        logradouro: condominio?.logradouro?.trim() ?? "",
+        numero: condominio?.numero?.trim() ?? "",
+        complemento: condominio?.complemento?.trim() ?? "",
+        cidade: condominio?.cidade?.trim() ?? "",
+        estado: condominio?.estado?.trim() ?? "",
+        cep: condominio?.cep?.trim() ?? "",
+      },
+      responsavel: responsavel
+        ? {
+            nome: responsavel.nome?.trim() ?? "",
+            cpfCnpj: identificadorExternoParaCnpjCredorMinuta(responsavel.cpfCnpj),
+            endereco: responsavel.endereco?.trim() ?? "",
+          }
+        : null,
+      contato: {
+        responsavelId: contato.responsavelId,
+        nome: contato.nome,
+        telefone: contato.telefone,
+        whatsapp: contato.whatsapp,
+        email: contato.email,
+      },
+      opcoesMinuta: datasMinuta,
+    },
+  };
+}
+
+/** Gera o termo a partir do cadastro da unidade (sem acordo confirmado). */
+export async function gerarArquivoMinutaUnidade(
+  userId: number,
+  unidadeId: number,
+  options?: MinutaVariaveisOpcoes & { formato?: MinutaDownloadFormato; regenerar?: boolean },
+): Promise<MinutaGeracaoArquivo> {
+  const formato: MinutaDownloadFormato = options?.formato === "pdf" ? "pdf" : "docx";
+  const payload = await carregarVariaveisParaUnidade(userId, unidadeId, options);
+  if (!payload.googleDocumentId) {
+    throw new MinutaServiceError("O modelo desta unidade não tem documento vinculado. Peça ao administrador.", 400);
+  }
+
+  const tituloBase = montarTituloBaseArquivoMinuta(payload.variaveis, hojeIsoOperacional());
+  const nomeArquivo = nomeArquivoMinuta(unidadeId, "docx", tituloBase);
+  const exportarPdf =
+    formato === "pdf"
+      ? (docx: ArrayBuffer) =>
+          exportarMinutaPdfViaGoogleDocs(unidadeId, docx, {
+            tituloArquivo: tituloBase,
+            variaveis: payload.variaveis,
+            linhasAnexoEsperadas: payload.anexoComposicaoDebitos.linhas.length,
+            googleDocumentId: payload.googleDocumentId,
+            anexoComposicaoDebitos: payload.anexoComposicaoDebitos,
+          })
+      : undefined;
+
+  try {
+    return await comRetryMinuta(() =>
+      gerarMinutaArquivoLocal({
+        googleDocumentId: payload.googleDocumentId,
+        variaveis: payload.variaveis,
+        anexo: payload.anexoComposicaoDebitos,
+        formato,
+        nomeArquivo,
+        exportarPdf,
+      }),
+    );
+  } catch (error) {
+    throw erroGeracaoMinutaLocal(error);
+  }
+}
+
+export async function complementarMinutaUnidade(
+  userId: number,
+  unidadeId: number,
+  input: MinutaComplementoInput,
+  meta?: { ip?: string; userAgent?: string },
+): Promise<MinutaPendenciasProposta> {
+  const unidade = await assertLeituraMinutaUnidade(userId, unidadeId);
+  const cadastros = await cadastrosParaMinutaProposta({
+    unidadeId: unidade.id,
+    condominioId: unidade.condominioId,
+  } as PropostaNegociacao);
+  const contato = contatoResponsavelDaUnidade(cadastros, unidadeId);
+  await aplicarComplementoCadastroMinuta(
+    userId,
+    input,
+    {
+      condominioId: unidade.condominioId,
+      unidadeId: unidade.id,
+      responsavelId: contato.responsavelId,
+    },
+    meta,
+  );
+  return obterPendenciasMinutaUnidade(userId, unidadeId, {
     primeiroVencimento: input.primeiroVencimento,
     vencimentoBoletoHonorarios: input.vencimentoBoletoHonorarios,
   });

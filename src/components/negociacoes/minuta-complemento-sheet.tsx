@@ -79,10 +79,22 @@ export type MinutaPendenciasResposta = {
 
 type DestinoComplementoMinuta = "download" | "whatsapp" | "clicksign";
 
+export type AlvoMinutaApi =
+  | { tipo: "proposta"; id: number }
+  | { tipo: "unidade"; id: number };
+
+function urlComplementarMinuta(alvo: AlvoMinutaApi) {
+  return alvo.tipo === "unidade"
+    ? `/api/unidades/${alvo.id}/minuta/complementar`
+    : `/api/propostas/${alvo.id}/minuta/complementar`;
+}
+
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  propostaId: number;
+  /** @deprecated Use `alvoMinuta`. */
+  propostaId?: number;
+  alvoMinuta?: AlvoMinutaApi;
   dadosIniciais: MinutaPendenciasResposta | null;
   /** Abre a seção de WhatsApp/telefone do responsável antes do envio pelo WhatsApp. */
   exigirContatoWhatsapp?: boolean;
@@ -116,11 +128,14 @@ export function MinutaComplementoSheet({
   open,
   onOpenChange,
   propostaId,
+  alvoMinuta: alvoMinutaProp,
   dadosIniciais,
   exigirContatoWhatsapp = false,
   destinoComplemento = "download",
   onComplementado,
 }: Props) {
+  const alvoMinuta: AlvoMinutaApi =
+    alvoMinutaProp ?? (propostaId != null ? { tipo: "proposta", id: propostaId } : { tipo: "unidade", id: 0 });
   const { toast } = useToast();
   const { cadastros } = useCadastrosStatus();
   const [dados, setDados] = useState<MinutaPendenciasResposta | null>(dadosIniciais);
@@ -351,7 +366,7 @@ export function MinutaComplementoSheet({
         body.vencimentoBoletoHonorarios = vencimentoBoletoHonorarios.trim();
       }
 
-      const res = await fetch(`/api/propostas/${propostaId}/minuta/complementar`, {
+      const res = await fetch(urlComplementarMinuta(alvoMinuta), {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },

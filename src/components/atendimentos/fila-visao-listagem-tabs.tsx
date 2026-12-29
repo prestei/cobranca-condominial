@@ -1,12 +1,12 @@
 "use client";
 
-import { Building2, List, User } from "lucide-react";
+import { Building2, User } from "lucide-react";
 import {
   criarListagemRecorteVisaoTab,
   ListagemRecorteTabs,
 } from "@/components/ui/listagem-recorte-tabs";
 
-export type FilaVisaoListagemId = "condominio" | "atendente" | "geral";
+export type FilaVisaoListagemId = "condominio" | "atendente";
 
 type Props = {
   value: FilaVisaoListagemId;
@@ -18,8 +18,6 @@ type Props = {
 
 const ITEM_CONDOMINIO = criarListagemRecorteVisaoTab("condominio", "Por condomínio", Building2);
 const ITEM_ATENDENTE = criarListagemRecorteVisaoTab("atendente", "Por negociador", User);
-const ITEM_GERAL = criarListagemRecorteVisaoTab("geral", "Geral", List);
-
 export function FilaVisaoListagemTabs({
   value,
   onValueChange,
@@ -27,9 +25,7 @@ export function FilaVisaoListagemTabs({
   className,
   variant = "toolbar",
 }: Props) {
-  const itens = mostrarPorAtendente
-    ? [ITEM_ATENDENTE, ITEM_CONDOMINIO, ITEM_GERAL]
-    : [ITEM_CONDOMINIO, ITEM_GERAL];
+  const itens = mostrarPorAtendente ? [ITEM_ATENDENTE, ITEM_CONDOMINIO] : [ITEM_CONDOMINIO];
 
   return (
     <ListagemRecorteTabs

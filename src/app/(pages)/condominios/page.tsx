@@ -11,7 +11,6 @@ import {
   Briefcase,
   Building2,
   CheckCircle2,
-  ChevronRight,
   CircleOff,
   DoorOpen,
   Eye,
@@ -25,7 +24,6 @@ import {
   Wallet,
   Trash2,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { CardMetric } from "@/components/ui/card-metric";
@@ -36,7 +34,6 @@ import { FiltrosSection } from "@/components/ui/filtros-section";
 import { FormSteps } from "@/components/ui/form-steps";
 import { Icon } from "@/components/ui/icon";
 import { FormField, Input, Select, Switch, Textarea } from "@/components/ui/input";
-import { PAGE_SIZE, Pagination } from "@/components/ui/pagination";
 import { PageContent, PageHeader } from "@/components/layout/page-header";
 import { SkeletonListPage } from "@/components/ui/skeleton";
 import {
@@ -61,29 +58,7 @@ import {
   CondominiosPorCidadeLista,
   agruparCondominiosPorCidade,
 } from "@/components/condominios/condominios-por-cidade-lista";
-import { CondominiosVisaoListagemTabs } from "@/components/condominios/condominios-visao-listagem-tabs";
-import { inadimplenciaDebitoRowClassName } from "@/components/ui/list-group-accordion";
-import { Tabs, TabsContent } from "@/components/ui/tabs";
-import {
-  ResponsiveTable,
-  Table,
-  TableActionsButton,
-  TableActionsCell,
-  TableBody,
-  TableCell,
-  TableDataBar,
-  TableEmpty,
-  TableHead,
-  TableHeader,
-  TableMobileCard,
-  TableMobileCardHeader,
-  TableMobileEmpty,
-  TableMobileList,
-  TableMobileTitle,
-  TableRow,
-  type TableExportFormat,
-  type TableSortDirection,
-} from "@/components/ui/table";
+import { ResponsiveTable, TableDataBar, type TableExportFormat } from "@/components/ui/table";
 import { exportarCsv, exportarExcel, exportarPdf } from "@/lib/exportar";
 import { useToast } from "@/components/ui/toast";
 import { WorkspaceShell } from "@/components/layout/workspace-shell";
@@ -153,17 +128,6 @@ const estados = [
   "TO",
 ] as const;
 
-type SortKey =
-  | "nome"
-  | "administradora"
-  | "cidade"
-  | "advogado"
-  | "unidades"
-  | "status"
-  | "delinquencyTrackingDays";
-
-type VisaoListagem = "cidade" | "geral";
-
 function DetalheCampo({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex flex-col gap-xs">
@@ -227,10 +191,6 @@ export default function CondominiosPage() {
   const [appliedCidade, setAppliedCidade] = useState("todas");
   const [appliedLawyer, setAppliedLawyer] = useState("todos");
   const [appliedSituacao, setAppliedSituacao] = useState("Ativo");
-  const [sortKey, setSortKey] = useState<SortKey>("nome");
-  const [sortDirection, setSortDirection] = useState<Exclude<TableSortDirection, "none">>("asc");
-  const [page, setPage] = useState(1);
-  const [visao, setVisao] = useState<VisaoListagem>("geral");
   const [sheetOpen, setSheetOpen] = useState(false);
   const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
   const [statusTarget, setStatusTarget] = useState<Condominio | null>(null);
@@ -353,40 +313,8 @@ export default function CondominiosPage() {
         (query.length === 0 || haystack.includes(query))
       );
     })
-    .sort((a, b) => {
-      const factor = sortDirection === "asc" ? 1 : -1;
-      if (sortKey === "unidades") {
-        return (contarUnidades(a.id) - contarUnidades(b.id)) * factor;
-      }
-      if (sortKey === "delinquencyTrackingDays") {
-        return (resolveDelinquencyTrackingDays(a) - resolveDelinquencyTrackingDays(b)) * factor;
-      }
-      const left =
-        sortKey === "administradora"
-          ? a.administradora
-          : sortKey === "cidade"
-            ? a.cidade
-            : sortKey === "advogado"
-              ? rotuloAdvogadosCondominio(a)
-              : sortKey === "status"
-                ? a.status
-                : a.nome;
-      const right =
-        sortKey === "administradora"
-          ? b.administradora
-          : sortKey === "cidade"
-            ? b.cidade
-            : sortKey === "advogado"
-              ? rotuloAdvogadosCondominio(b)
-              : sortKey === "status"
-                ? b.status
-                : b.nome;
-      return left.localeCompare(right, "pt-BR") * factor;
-    });
+    .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 
-  const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
-  const currentPage = Math.min(page, pageCount);
-  const pageRows = visible.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
   const gruposCidade = useMemo(() => agruparCondominiosPorCidade(visible), [visible]);
 
   const ativos = visible.filter((item) => item.status === "Ativo").length;
@@ -400,51 +328,6 @@ export default function CondominiosPage() {
   ).length;
   const comEndereco = visible.filter((item) => item.cidade.trim().length > 0).length;
 
-  function condominioComInadimplencia(item: Condominio) {
-    return unidadesEscopo.some((u) => u.condominioId === item.id && unidadesComDebitoAberto.has(u.id));
-  }
-
-  function celulaAdvogados(item: Condominio) {
-    if (item.advogados.length === 0) return <span className="text-on-surface-variant">—</span>;
-    const [principal, ...demais] = item.advogados;
-    const detalhe = demais.length > 0 ? demais.join(", ") : "";
-    return (
-      <div className="min-w-0 text-left">
-        <p className="truncate text-on-surface">{principal}</p>
-        {detalhe ? <p className="truncate text-body-sm text-on-surface-variant">{detalhe}</p> : null}
-      </div>
-    );
-  }
-
-  function celulaInadimplencia(item: Condominio) {
-    if (condominioComInadimplencia(item)) {
-      return <Badge variant="error">Inadimplente</Badge>;
-    }
-    return <Badge variant="success">Em dia</Badge>;
-  }
-
-  function celulaPrazoInadimplencia(item: Condominio) {
-    const dias = resolveDelinquencyTrackingDays(item);
-    const usaPadrao = item.delinquencyTrackingDays == null;
-    const dicaPrazo = usaPadrao
-      ? `Prazo padrão (${DEFAULT_DELINQUENCY_TRACKING_DAYS} dias)`
-      : "Prazo configurado para o condomínio";
-
-    return (
-      <div className="flex items-center justify-between gap-xs">
-        <span className="tabular-nums text-on-surface">{dias} dias</span>
-        <button
-          type="button"
-          className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-on-surface-variant transition-colors hover:bg-surface-subtle hover:text-on-surface focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
-          title={dicaPrazo}
-          aria-label={`Consultar prazo de inadimplência de ${item.nome}`}
-          onClick={() => setDetalheId(item.id)}
-        >
-          <Icon icon={ChevronRight} size="sm" />
-        </button>
-      </div>
-    );
-  }
   const metricValor = (n: number) => String(n).padStart(2, "0");
   const detalhe = detalheId === null ? null : (condominios.find((item) => item.id === detalheId) ?? null);
   const unidadesDoDetalhe = detalhe ? unidadesEscopo.filter((item) => item.condominioId === detalhe.id) : [];
@@ -454,31 +337,12 @@ export default function CondominiosPage() {
     return [nomeResp || "Sem responsável", tipo].filter((parte) => parte.trim()).join(" · ");
   }
 
-  function directionFor(key: SortKey): TableSortDirection {
-    return sortKey === key ? sortDirection : "none";
-  }
-
-  function handleSort(key: SortKey) {
-    if (sortKey !== key) {
-      setSortKey(key);
-      setSortDirection("asc");
-      return;
-    }
-    if (sortDirection === "asc") {
-      setSortDirection("desc");
-      return;
-    }
-    setSortKey("nome");
-    setSortDirection("asc");
-  }
-
   function handleApply() {
     setAppliedSearch(search);
     setAppliedAdministradora(administradora);
     setAppliedCidade(cidade);
     setAppliedLawyer(lawyer);
     setAppliedSituacao(situacao);
-    setPage(1);
   }
 
   function handleClear() {
@@ -492,7 +356,6 @@ export default function CondominiosPage() {
     setAppliedCidade("todas");
     setAppliedLawyer("todos");
     setAppliedSituacao("Ativo");
-    setPage(1);
   }
 
   function openCreate() {
@@ -932,169 +795,6 @@ export default function CondominiosPage() {
     />
   );
 
-  const desktopTable = (
-    <Table aria-label="Condomínios" showExport={false} fitContainer>
-      <colgroup>
-        <col className="w-[15%]" />
-        <col className="w-[11%]" />
-        <col className="w-[13%]" />
-        <col className="w-[8%]" />
-        <col className="w-[10%]" />
-        <col className="w-[12%]" />
-        <col className="w-[13%]" />
-        <col className="w-[5.5rem]" />
-        <col className="w-[4.5rem]" />
-      </colgroup>
-      <TableHeader>
-        <TableRow className="border-border-subtle/50 hover:bg-transparent">
-          <TableHead sortable sortDirection={directionFor("nome")} onSort={() => handleSort("nome")}>
-            Condomínio
-          </TableHead>
-          <TableHead sortable sortDirection={directionFor("cidade")} onSort={() => handleSort("cidade")}>
-            Cidade
-          </TableHead>
-          <TableHead sortable sortDirection={directionFor("advogado")} onSort={() => handleSort("advogado")}>
-            Advogado responsável
-          </TableHead>
-          <TableHead sortable sortDirection={directionFor("status")} onSort={() => handleSort("status")}>
-            Situação
-          </TableHead>
-          <TableHead>Inadimplência</TableHead>
-          <TableHead
-            className="w-36"
-            sortable
-            sortDirection={directionFor("delinquencyTrackingDays")}
-            onSort={() => handleSort("delinquencyTrackingDays")}
-          >
-            Prazo de inadimplência
-          </TableHead>
-          <TableHead
-            sortable
-            sortDirection={directionFor("administradora")}
-            onSort={() => handleSort("administradora")}
-          >
-            Administradora
-          </TableHead>
-          <TableHead
-            align="right"
-            className="w-[5.5rem]"
-            sortable
-            sortDirection={directionFor("unidades")}
-            onSort={() => handleSort("unidades")}
-          >
-            Unidades
-          </TableHead>
-          <TableHead actions />
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {visible.length === 0 ? (
-          <TableEmpty colSpan={9}>{emptyState}</TableEmpty>
-        ) : (
-          pageRows.map((item) => (
-            <TableRow key={item.id} className={inadimplenciaDebitoRowClassName}>
-              <TableCell className="max-w-0 font-medium">
-                <div className="flex min-w-0 items-center gap-sm">
-                  <span
-                    className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface-subtle text-on-surface-variant"
-                    aria-hidden="true"
-                  >
-                    <Icon icon={Building2} size="sm" />
-                  </span>
-                  <span className="min-w-0 truncate">{item.nome}</span>
-                </div>
-              </TableCell>
-              <TableCell className="max-w-0">
-                {item.cidade.trim() ? (
-                  <div className="flex min-w-0 items-center justify-start gap-sm">
-                    <Icon icon={MapPin} size="sm" className="shrink-0 text-on-surface-variant" aria-hidden="true" />
-                    <span className="min-w-0 truncate">{item.cidade}</span>
-                  </div>
-                ) : (
-                  <span className="text-on-surface-variant">—</span>
-                )}
-              </TableCell>
-              <TableCell className="max-w-0 truncate">{celulaAdvogados(item)}</TableCell>
-              <TableCell>
-                <Badge variant={item.status === "Ativo" ? "success" : "secondary"}>{item.status}</Badge>
-              </TableCell>
-              <TableCell>{celulaInadimplencia(item)}</TableCell>
-              <TableCell>{celulaPrazoInadimplencia(item)}</TableCell>
-              <TableCell className="max-w-0">
-                {item.administradora.trim() ? (
-                  <div className="flex min-w-0 items-center justify-start gap-sm">
-                    <Icon icon={Briefcase} size="sm" className="shrink-0 text-on-surface-variant" aria-hidden="true" />
-                    <span className="min-w-0 truncate">{item.administradora}</span>
-                  </div>
-                ) : (
-                  <span className="text-on-surface-variant">—</span>
-                )}
-              </TableCell>
-              <TableCell align="right" className="whitespace-nowrap tabular-nums">
-                {contarUnidades(item.id)}
-              </TableCell>
-              <TableActionsCell label={`Ações de ${item.nome}`} actions={acoes(item)} />
-            </TableRow>
-          ))
-        )}
-      </TableBody>
-    </Table>
-  );
-
-  const mobileTable =
-    visible.length === 0 ? (
-      <TableMobileEmpty>{emptyState}</TableMobileEmpty>
-    ) : (
-      <TableMobileList aria-label="Condomínios">
-        {pageRows.map((item, index) => (
-          <TableMobileCard key={item.id}>
-            <TableMobileCardHeader>
-              <span
-                className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-surface-subtle text-on-surface-variant"
-                aria-hidden="true"
-              >
-                <Icon icon={Building2} size="sm" />
-              </span>
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-start justify-between gap-x-sm gap-y-xs">
-                  <TableMobileTitle className="min-w-0 flex-1 text-body-md font-semibold leading-snug">
-                    {item.nome}
-                  </TableMobileTitle>
-                  <span className="shrink-0 rounded-full border border-border-subtle bg-surface-subtle px-2 py-0.5 text-body-sm tabular-nums text-on-surface-variant">
-                    {index + 1 + (currentPage - 1) * PAGE_SIZE} de {visible.length}
-                  </span>
-                </div>
-                <p className="mt-xs truncate text-body-sm text-on-surface-variant">
-                  {item.cidade.trim() || "Sem cidade cadastrada"}
-                </p>
-              </div>
-              <TableActionsButton label={`Ações de ${item.nome}`} actions={acoes(item)} />
-            </TableMobileCardHeader>
-            <div className="mt-sm flex flex-col gap-sm border-t border-border-subtle/30 pt-sm">
-              <div className="min-w-0">
-                <p className="text-label-sm uppercase text-on-surface-variant">Advogado responsável</p>
-                {celulaAdvogados(item)}
-              </div>
-              <div className="flex items-start justify-between gap-md border-t border-border-subtle/30 pt-sm">
-                <div className="min-w-0">
-                  <p className="text-label-sm uppercase text-on-surface-variant">Inadimplência</p>
-                  <div className="mt-xs">{celulaInadimplencia(item)}</div>
-                  <p className="mt-sm text-label-sm uppercase text-on-surface-variant">Prazo de inadimplência</p>
-                  <div className="mt-xs">{celulaPrazoInadimplencia(item)}</div>
-                </div>
-                <div className="flex shrink-0 flex-col items-end gap-xs">
-                  <Badge variant={item.status === "Ativo" ? "success" : "secondary"}>{item.status}</Badge>
-                  <span className="text-body-sm tabular-nums text-on-surface-variant">
-                    {contarUnidades(item.id)} unidade{contarUnidades(item.id) === 1 ? "" : "s"}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </TableMobileCard>
-        ))}
-      </TableMobileList>
-    );
-
   return (
     <WorkspaceShell>
         <PageHeader
@@ -1212,24 +912,9 @@ export default function CondominiosPage() {
             />
           </FiltrosSection>
 
-        <Tabs
-          value={visao}
-          onValueChange={(value) => {
-            setVisao(value as VisaoListagem);
-            setPage(1);
-          }}
-          defaultValue="geral"
-          className="flex flex-col gap-md"
-        >
-          <div className="flex flex-col gap-sm border-b border-border-subtle min-[768px]:flex-row min-[768px]:items-end min-[768px]:justify-between">
-            <CondominiosVisaoListagemTabs
-              className="min-w-0 w-full flex-1"
-              value={visao}
-              onValueChange={(next) => {
-                setVisao(next);
-                setPage(1);
-              }}
-            />
+        <h2 className="sr-only">Condomínios por cidade</h2>
+        <div className="flex flex-col gap-md">
+          <div className="flex flex-col gap-sm border-b border-border-subtle min-[768px]:flex-row min-[768px]:items-end min-[768px]:justify-end">
             <TableDataBar
               className="hidden w-full shrink-0 justify-end pb-sm min-[768px]:flex min-[768px]:w-auto"
               onExport={aoExportar}
@@ -1243,18 +928,8 @@ export default function CondominiosPage() {
               showImport={podeImportar}
             />
           </div>
-
-          <TabsContent value="cidade" className="flex flex-col gap-md !bg-transparent !p-0">
-            <ResponsiveTable desktop={desktopTableCidade} mobile={mobileTableCidade} showExport={false} />
-          </TabsContent>
-
-          <TabsContent value="geral" className="flex flex-col gap-md !bg-transparent !p-0">
-            <ResponsiveTable desktop={desktopTable} mobile={mobileTable} showExport={false} />
-            {visible.length > 0 ? (
-              <Pagination page={currentPage} total={visible.length} onPageChange={setPage} />
-            ) : null}
-          </TabsContent>
-        </Tabs>
+          <ResponsiveTable desktop={desktopTableCidade} mobile={mobileTableCidade} showExport={false} />
+        </div>
           </>
           )}
         </PageContent>

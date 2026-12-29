@@ -831,14 +831,26 @@ export function FilaPorGruposLista({
     setAbertos(abrirSomente(grupoVisivelId));
   }, [grupoVisivelId]);
 
-  function carregarProximoGrupo() {
-    pagina.setPage(pagina.page + 1);
+  function irParaPaginaGrupo(novaPagina: number) {
+    pagina.setPage(novaPagina);
     const reduzirMovimento = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     listaRef.current?.scrollIntoView({
       behavior: reduzirMovimento ? "auto" : "smooth",
       block: "start",
     });
   }
+
+  const rotuloGrupo =
+    modo === "condominio"
+      ? pagina.total === 1
+        ? "condomínio"
+        : "condomínios"
+      : pagina.total === 1
+        ? "negociador"
+        : "negociadores";
+  const rotuloAnterior =
+    modo === "condominio" ? "Condomínio anterior" : "Negociador anterior";
+  const rotuloProximo = modo === "condominio" ? "Próximo condomínio" : "Próximo negociador";
 
   if (grupos.length === 0) {
     return (
@@ -883,20 +895,17 @@ export function FilaPorGruposLista({
           podeProposta={podeProposta}
         />
       ))}
-      {pagina.page < pagina.pageCount ? (
-        <div className="flex w-full justify-center">
-          <Button
-            type="button"
-            variant="outline"
-            className="w-full min-[768px]:w-auto"
-            onClick={carregarProximoGrupo}
-          >
-            {modo === "condominio"
-              ? "Carregar próximo condomínio"
-              : "Carregar próximo negociador"}
-          </Button>
-        </div>
-      ) : null}
+      <Pagination
+        page={pagina.page}
+        total={pagina.total}
+        pageCount={pagina.pageCount}
+        onPageChange={irParaPaginaGrupo}
+        itemLabel={rotuloGrupo}
+        summaryMode="total"
+        navigationMode="adjacent"
+        previousLabel={rotuloAnterior}
+        nextLabel={rotuloProximo}
+      />
     </div>
   );
 }

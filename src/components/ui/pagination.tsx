@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 
 export const PAGE_SIZE = 20;
@@ -18,6 +19,10 @@ type PaginationProps = {
   itemLabel?: string;
   /** `range` (padrão): intervalo na página; `total`: só o total com `itemLabel`. */
   summaryMode?: "range" | "total";
+  /** `pages`: numeração; `adjacent`: só anterior e próximo (ex.: um condomínio por tela). */
+  navigationMode?: "pages" | "adjacent";
+  previousLabel?: string;
+  nextLabel?: string;
 };
 
 function itemClass(current: boolean) {
@@ -40,12 +45,57 @@ export function Pagination({
   range: rangeInformado,
   itemLabel,
   summaryMode = "range",
+  navigationMode = "pages",
+  previousLabel = "Anterior",
+  nextLabel = "Próximo",
 }: PaginationProps) {
   const pageCount = Math.max(1, pageCountInformado ?? Math.ceil(total / pageSize));
   const current = Math.min(Math.max(page, 1), pageCount);
   const from =
     rangeInformado?.from ?? (total === 0 ? 0 : (current - 1) * pageSize + 1);
   const to = rangeInformado?.to ?? Math.min(current * pageSize, total);
+
+  const resumo =
+    summaryMode === "total" && navigationMode === "adjacent" && pageCount > 1
+      ? `${current} de ${pageCount}${itemLabel ? ` ${itemLabel}` : ""}`
+      : summaryMode === "total"
+        ? `${total}${itemLabel ? ` ${itemLabel}` : ""}`
+        : `${from}–${to} de ${total}${itemLabel ? ` ${itemLabel}` : ""}`;
+
+  if (navigationMode === "adjacent") {
+    return (
+      <nav
+        aria-label="Paginação"
+        className="flex flex-col items-stretch gap-sm min-[768px]:flex-row min-[768px]:items-center min-[768px]:justify-between"
+      >
+        <p className="text-body-sm text-on-surface-variant tabular-nums">{resumo}</p>
+        <div className="flex flex-col gap-sm min-[768px]:flex-row min-[768px]:justify-end">
+          <Button
+            type="button"
+            variant="surface"
+            size="sm"
+            className="w-full min-[768px]:w-auto"
+            disabled={pageCount <= 1 || current <= 1}
+            onClick={() => onPageChange(current - 1)}
+          >
+            <Icon icon={ChevronLeft} size="sm" />
+            {previousLabel}
+          </Button>
+          <Button
+            type="button"
+            variant="surface"
+            size="sm"
+            className="w-full min-[768px]:w-auto"
+            disabled={pageCount <= 1 || current >= pageCount}
+            onClick={() => onPageChange(current + 1)}
+          >
+            {nextLabel}
+            <Icon icon={ChevronRight} size="sm" />
+          </Button>
+        </div>
+      </nav>
+    );
+  }
 
   const pages: Array<number | "gap"> = [];
   if (pageCount <= 7) {
@@ -65,11 +115,7 @@ export function Pagination({
       aria-label="Paginação"
       className="flex flex-col items-end gap-sm min-[768px]:flex-row min-[768px]:items-center min-[768px]:justify-between"
     >
-      <p className="text-body-sm text-on-surface-variant tabular-nums">
-        {summaryMode === "total"
-          ? `${total}${itemLabel ? ` ${itemLabel}` : ""}`
-          : `${from}–${to} de ${total}${itemLabel ? ` ${itemLabel}` : ""}`}
-      </p>
+      <p className="text-body-sm text-on-surface-variant tabular-nums">{resumo}</p>
       <div className="flex items-center gap-xs">
         <button
           type="button"

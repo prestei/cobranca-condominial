@@ -1,18 +1,12 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import {
-  BotaoExpandirDebitosFila,
-  CelulaInadimplenciaExpansivel,
-} from "@/components/atendimentos/celula-inadimplencia-expansivel";
-import { FilaInadimplenciaDebitosExpandido } from "@/components/atendimentos/fila-inadimplencia-debitos-expandido";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ImportacaoWizardSheet,
   type ImportacaoWizardHandle,
 } from "@/components/importacao-wizard/importacao-wizard-sheet";
 import {
-  CalendarClock,
   Check,
   ClipboardList,
   Clock,
@@ -26,15 +20,12 @@ import {
 } from "lucide-react";
 import { PropostaNegociacaoSheet } from "@/components/negociacoes/proposta-negociacao-sheet";
 import { HistoricoUnidadeSheet } from "@/components/unidades/historico-unidade-sheet";
-import { AtalhosContatoAtendente } from "@/components/atendimentos/atalhos-contato-atendente";
 import {
   agruparFilaPorAtendente,
   agruparFilaPorCondominio,
   FilaPorGruposLista,
 } from "@/components/atendimentos/fila-por-grupos-lista";
 import { FilaVisaoListagemTabs } from "@/components/atendimentos/fila-visao-listagem-tabs";
-import { inadimplenciaDebitoRowClassName } from "@/components/ui/list-group-accordion";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CardMetric } from "@/components/ui/card-metric";
 import { KpiMobileCard } from "@/components/ui/kpi-mobile-card";
@@ -43,8 +34,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { FilterBar } from "@/components/ui/filter-bar";
 import { FiltrosSection } from "@/components/ui/filtros-section";
 import { Icon } from "@/components/ui/icon";
-import { Checkbox, FormField, Select, Textarea } from "@/components/ui/input";
-import { PAGE_SIZE, Pagination } from "@/components/ui/pagination";
+import { FormField, Select, Textarea } from "@/components/ui/input";
 import { SkeletonMetrics, SkeletonTable } from "@/components/ui/skeleton";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import {
@@ -64,31 +54,15 @@ import {
 import {
   ResponsiveTable,
   TableDataBar,
-  Table,
-  TableActionsCell,
-  TableBody,
-  TableCell,
-  TableEmpty,
-  TableHead,
-  TableHeader,
-  TableActionsButton,
-  TableMobileCard,
-  TableMobileCardHeader,
   TableMobileEmpty,
-  TableMobileList,
-  TableMobileTitle,
-  TableRow,
   type TableExportFormat,
-  type TableSortDirection,
 } from "@/components/ui/table";
 import { useToast } from "@/components/ui/toast";
 import {
   escopoCondominios,
   formatarData,
   nomeCondominio,
-  type Atendimento,
   type AtribuicaoCobranca,
-  type Cadastros,
 } from "@/data/catalogo";
 import { useAuth } from "@/context/auth-context";
 import { useCadastros, useCadastrosAtendimentos, useCadastrosStatus } from "@/context/cadastros-context";
@@ -101,15 +75,8 @@ import {
   exportarListagem,
   linhasFilaExport,
 } from "@/lib/atendimentos/exportar-listagem";
-import { FilaNegociacaoIndicador } from "@/components/atendimentos/fila-negociacao-indicador";
-import {
-  formatarDataHoraUltimoAtendimentoFila,
-  formatarProximoRetorno,
-  rotuloIdentificacaoUnidade,
-  rotuloSituacaoFila,
-  variantBadgeSituacaoFila,
-} from "@/shared/lib/fila-helpers";
-import type { FilaCobrancaItem, FilaCobrancaResumo, FilaOrdenacaoCampo } from "@/shared/types/fila";
+import { rotuloIdentificacaoUnidade } from "@/shared/lib/fila-helpers";
+import type { FilaCobrancaItem, FilaCobrancaResumo } from "@/shared/types/fila";
 import { FILA_PAGE_SIZE_MAX_AGRUPADA } from "@/shared/types/fila";
 import { createCoalescedFetcher } from "@/lib/client/coalesced-fetch";
 import {
@@ -125,27 +92,10 @@ const retornoOpcoes = [
   { value: "sem", label: "Sem retorno" },
 ] as const;
 
-type VisaoListagem = "condominio" | "atendente" | "geral";
+type VisaoListagem = "condominio" | "atendente";
 
 function rotuloUnidade(item: FilaCobrancaItem) {
   return rotuloIdentificacaoUnidade(item.identificacao, item.bloco, { separador: " - " });
-}
-
-function tituloCobrancaMobile(item: FilaCobrancaItem, cadastros: Cadastros) {
-  return `${nomeCondominio(item.condominioId, cadastros)} - ${rotuloUnidade(item)}`;
-}
-
-function CelulaProximoRetorno({ data }: { data: string | null }) {
-  const texto = formatarProximoRetorno(data);
-  if (!data?.trim() || texto === "—") {
-    return <span className="text-on-surface-variant">—</span>;
-  }
-  return (
-    <span className="inline-flex items-center gap-sm text-body-md text-on-surface">
-      <CalendarClock className="size-4 shrink-0 text-on-surface-variant" aria-hidden />
-      {texto}
-    </span>
-  );
 }
 
 export function FilaGestaoAdminPanel({ className }: { className?: string }) {
@@ -172,7 +122,6 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
   const [itens, setItens] = useState<FilaCobrancaItem[]>([]);
   const [total, setTotal] = useState(0);
   const [resumo, setResumo] = useState<FilaCobrancaResumo>({ emCobranca: 0, semResponsavel: 0, retornosHoje: 0 });
-  const [page, setPage] = useState(1);
   const [visao, setVisao] = useState<VisaoListagem>(() => (visaoGeral ? "atendente" : "condominio"));
 
   const [search, setSearch] = useState("");
@@ -187,9 +136,6 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
   const [appliedSituacao, setAppliedSituacao] = useState("todos");
   const [appliedFiltroRe, setAppliedFiltroRe] = useState("todos");
   const [appliedRetorno, setAppliedRetorno] = useState(retornoInicial);
-
-  const [sortKey, setSortKey] = useState<FilaOrdenacaoCampo | null>(null);
-  const [sortDirection, setSortDirection] = useState<Exclude<TableSortDirection, "none">>("asc");
 
   const [selecionadas, setSelecionadas] = useState<Set<number>>(new Set());
   const [sheetAtribuirOpen, setSheetAtribuirOpen] = useState(false);
@@ -206,18 +152,10 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
     condominio: string;
     debitoIds?: number[];
   } | null>(null);
-  const [inadimplenciasExpandidas, setInadimplenciasExpandidas] = useState<Set<number>>(() => new Set());
   const [concluirAtendimentoId, setConcluirAtendimentoId] = useState<string | null>(null);
   const [destaqueUnidadeId, setDestaqueUnidadeId] = useState<number | null>(() =>
     destaqueUnidadeIdFromSearchParams(searchParams),
   );
-
-  useEffect(() => {
-    if (!visaoGeral && visao === "atendente") {
-      setVisao("geral");
-      setPage(1);
-    }
-  }, [visao, visaoGeral]);
 
   const atendentesKey = snapshotAtendentesComRe(cadastros);
   const atendentes = useMemo(() => listarAtendentesComRe(cadastros), [atendentesKey, cadastros]);
@@ -253,11 +191,10 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
   }, [carregando, destaqueUnidadeId, itens]);
 
   const recarregar = useCallback(async (opcoes?: { silencioso?: boolean }) => {
-    const agrupado = visao !== "geral";
     const params = new URLSearchParams();
-    params.set("page", agrupado ? "1" : String(page));
-    if (agrupado) params.set("listagemAgrupada", "1");
-    params.set("pageSize", String(agrupado ? FILA_PAGE_SIZE_MAX_AGRUPADA : PAGE_SIZE));
+    params.set("page", "1");
+    params.set("listagemAgrupada", "1");
+    params.set("pageSize", String(FILA_PAGE_SIZE_MAX_AGRUPADA));
     if (appliedSearch.trim()) params.set("q", appliedSearch.trim());
     if (appliedCondominioId !== "todos") params.set("condominioId", appliedCondominioId);
     if (appliedSituacao !== "todos") params.set("situacao", appliedSituacao);
@@ -266,10 +203,6 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
       params.set("semResponsavel", "1");
     } else if (visaoGeral && appliedFiltroRe !== "todos") {
       params.set("codigoRe", appliedFiltroRe);
-    }
-    if (sortKey) {
-      params.set("sort", sortKey);
-      params.set("order", sortDirection);
     }
 
     const paramsKey = params.toString();
@@ -310,36 +243,11 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
     appliedSearch,
     appliedSituacao,
     filaFetchCoalesced,
-    page,
-    sortDirection,
-    sortKey,
-    visao,
     visaoGeral,
   ]);
 
   const filtroRePrecisaAtendentes =
     visaoGeral && appliedFiltroRe !== "todos" && appliedFiltroRe !== "sem";
-
-  function directionFor(key: FilaOrdenacaoCampo): TableSortDirection {
-    return sortKey === key ? sortDirection : "none";
-  }
-
-  function alternarOrdenacao(key: FilaOrdenacaoCampo) {
-    if (sortKey !== key) {
-      setSortKey(key);
-      setSortDirection("asc");
-      setPage(1);
-      return;
-    }
-    if (sortDirection === "asc") {
-      setSortDirection("desc");
-      setPage(1);
-      return;
-    }
-    setSortKey(null);
-    setSortDirection("asc");
-    setPage(1);
-  }
 
   useEffect(() => {
     if (!user?.userId) return;
@@ -381,19 +289,6 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
     user?.userId,
   ]);
 
-  const idsPagina = itens.map((item) => item.unidadeId);
-  const allSelected = idsPagina.length > 0 && idsPagina.every((id) => selecionadas.has(id));
-  const someSelected = idsPagina.some((id) => selecionadas.has(id)) && !allSelected;
-
-  function toggleAll(checked: boolean) {
-    setSelecionadas((current) => {
-      const next = new Set(current);
-      if (checked) idsPagina.forEach((id) => next.add(id));
-      else idsPagina.forEach((id) => next.delete(id));
-      return next;
-    });
-  }
-
   function toggleUnidade(unidadeId: number, checked: boolean) {
     setSelecionadas((current) => {
       const next = new Set(current);
@@ -418,7 +313,6 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
     setAppliedSituacao(situacao);
     setAppliedFiltroRe(filtroRe);
     setAppliedRetorno(retorno);
-    setPage(1);
     sincronizarQueryRetorno(retorno);
   }
 
@@ -433,7 +327,6 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
     setAppliedSituacao("todos");
     setAppliedFiltroRe("todos");
     setAppliedRetorno("todos");
-    setPage(1);
     sincronizarQueryRetorno("todos");
   }
 
@@ -458,15 +351,6 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
       unidade: rotuloUnidade(item),
       condominio: nomeCondominio(item.condominioId, cadastros),
       debitoIds,
-    });
-  }
-
-  function alternarInadimplenciaExpandida(unidadeId: number) {
-    setInadimplenciasExpandidas((atual) => {
-      const proximo = new Set(atual);
-      if (proximo.has(unidadeId)) proximo.delete(unidadeId);
-      else proximo.add(unidadeId);
-      return proximo;
     });
   }
 
@@ -587,6 +471,7 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
   function montarParamsFila(pageSize: number) {
     const params = new URLSearchParams();
     params.set("page", "1");
+    params.set("listagemAgrupada", "1");
     params.set("pageSize", String(pageSize));
     if (appliedSearch.trim()) params.set("q", appliedSearch.trim());
     if (appliedCondominioId !== "todos") params.set("condominioId", appliedCondominioId);
@@ -596,10 +481,6 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
       params.set("semResponsavel", "1");
     } else if (visaoGeral && appliedFiltroRe !== "todos") {
       params.set("codigoRe", appliedFiltroRe);
-    }
-    if (sortKey) {
-      params.set("sort", sortKey);
-      params.set("order", sortDirection);
     }
     return params;
   }
@@ -764,7 +645,6 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
             value={visao}
             onValueChange={(value) => {
               setVisao(value as VisaoListagem);
-              setPage(1);
             }}
             defaultValue={visaoGeral ? "atendente" : "condominio"}
             className="flex min-w-0 w-full max-w-full flex-col gap-md"
@@ -776,7 +656,6 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
                 mostrarPorAtendente={visaoGeral}
                 onValueChange={(next) => {
                   setVisao(next);
-                  setPage(1);
                 }}
               />
               <TableDataBar
@@ -877,385 +756,6 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
               </TabsContent>
             ) : null}
 
-            <TabsContent value="geral" className="flex min-w-0 w-full max-w-full flex-col gap-md !bg-transparent !p-0">
-              {total === 0 ? (
-                <ResponsiveTable
-                  onExport={(formato) => void aoExportar(formato)}
-                  onImport={abrirImportacao}
-                  showImport={podeImportar}
-                  showExport={false}
-                  desktop={
-                    <Table aria-label="Fila de cobranças" showExport={false}>
-                      <TableBody>
-                        <TableEmpty colSpan={9}>{emptyStateFila}</TableEmpty>
-                      </TableBody>
-                    </Table>
-                  }
-                  mobile={<TableMobileEmpty>Nenhuma cobrança na fila.</TableMobileEmpty>}
-                />
-              ) : (
-                <div className="flex min-w-0 w-full max-w-full flex-col gap-sm min-[768px]:overflow-hidden min-[768px]:rounded-xl min-[768px]:border min-[768px]:border-border-subtle min-[768px]:bg-surface-card min-[768px]:shadow-card">
-                  <ResponsiveTable
-                    onExport={(formato) => void aoExportar(formato)}
-                    onImport={abrirImportacao}
-                    showImport={podeImportar}
-                    showExport={false}
-                    desktop={
-                      <Table
-                        aria-label="Fila de cobranças ativas"
-                        showExport={false}
-                        fitContainer
-                        containerClassName="rounded-none border-0 shadow-none"
-                      >
-                        {visaoGeral ? (
-                          <colgroup>
-                            <col className="w-[4%]" />
-                            <col className="w-[13%]" />
-                            <col className="w-[10%]" />
-                            <col className="w-[13%]" />
-                            <col className="w-[16%]" />
-                            <col className="w-[11%]" />
-                            <col className="w-[12%]" />
-                            <col className="w-[12%]" />
-                            <col className="w-[9%]" />
-                          </colgroup>
-                        ) : (
-                          <colgroup>
-                            <col className="w-[4%]" />
-                            <col className="w-[13%]" />
-                            <col className="w-[10%]" />
-                            <col className="w-[13%]" />
-                            <col className="w-[16%]" />
-                            <col className="w-[14%]" />
-                            <col className="w-[13%]" />
-                            <col className="w-[9%]" />
-                            <col className="w-[5%]" />
-                          </colgroup>
-                        )}
-                        <TableHeader className="bg-[#E8EEF7]">
-                          <TableRow className="border-b border-border-subtle hover:bg-transparent">
-                            <TableHead className="w-12" scope="col" aria-label="Expandir débitos" />
-                            <TableHead
-                              align="center"
-                              sortable
-                              sortDirection={directionFor("condominio")}
-                              onSort={() => alternarOrdenacao("condominio")}
-                            >
-                              Condomínio
-                            </TableHead>
-                            <TableHead
-                              align="center"
-                              sortable
-                              sortDirection={directionFor("unidade")}
-                              onSort={() => alternarOrdenacao("unidade")}
-                            >
-                              Unidade
-                            </TableHead>
-                            <TableHead
-                              align="center"
-                              sortable
-                              sortDirection={directionFor("inadimplencia")}
-                              onSort={() => alternarOrdenacao("inadimplencia")}
-                            >
-                              Inadimplência
-                            </TableHead>
-                            <TableHead
-                              align="center"
-                              sortable
-                              sortDirection={directionFor("situacao")}
-                              onSort={() => alternarOrdenacao("situacao")}
-                            >
-                              Situação
-                            </TableHead>
-                            {visaoGeral ? (
-                              <TableHead
-                                align="center"
-                                sortable
-                                sortDirection={directionFor("re")}
-                                onSort={() => alternarOrdenacao("re")}
-                              >
-                                RE responsável
-                              </TableHead>
-                            ) : (
-                              <TableHead align="center">Iniciar contato</TableHead>
-                            )}
-                            <TableHead
-                              align="center"
-                              sortable
-                              sortDirection={directionFor("ultimoAtendimento")}
-                              onSort={() => alternarOrdenacao("ultimoAtendimento")}
-                            >
-                              Último atendimento
-                            </TableHead>
-                            <TableHead
-                              align="center"
-                              sortable
-                              sortDirection={directionFor("proximoRetorno")}
-                              onSort={() => alternarOrdenacao("proximoRetorno")}
-                            >
-                              Próximo retorno
-                            </TableHead>
-                            <TableHead actions />
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {itens.map((item) => {
-                            const expandido = inadimplenciasExpandidas.has(item.unidadeId);
-                            const colSpanGeral = 9;
-                            return (
-                            <Fragment key={item.unidadeId}>
-                            <TableRow
-                              id={`fila-unidade-${item.unidadeId}`}
-                              className={
-                                destaqueUnidadeId === item.unidadeId
-                                  ? "border-b border-border-subtle bg-gold-subtle/50 hover:bg-gold-subtle/50"
-                                  : inadimplenciaDebitoRowClassName
-                              }
-                            >
-                              <TableCell align="center" className="w-12">
-                                <div className="flex justify-center">
-                                  <BotaoExpandirDebitosFila
-                                    expandido={expandido}
-                                    rotuloUnidade={rotuloUnidade(item)}
-                                    onToggle={() => alternarInadimplenciaExpandida(item.unidadeId)}
-                                  />
-                                </div>
-                              </TableCell>
-                              <TableCell align="center" className="text-on-surface">
-                                {nomeCondominio(item.condominioId, cadastros)}
-                              </TableCell>
-                              <TableCell align="center" className="font-medium text-on-surface">
-                                {rotuloUnidade(item)}
-                              </TableCell>
-                              <TableCell align="center">
-                                <CelulaInadimplenciaExpansivel item={item} />
-                              </TableCell>
-                              <TableCell align="center" className="align-middle whitespace-nowrap">
-                                <div className="flex flex-col items-center gap-0.5">
-                                  <Badge variant={variantBadgeSituacaoFila(item.situacao)}>
-                                    {rotuloSituacaoFila(item.situacao)}
-                                  </Badge>
-                                  <FilaNegociacaoIndicador
-                                    negociacao={item.negociacao}
-                                    className="max-w-[12rem] truncate text-center text-[11px]"
-                                  />
-                                </div>
-                              </TableCell>
-                              {visaoGeral ? (
-                                <TableCell align="center" className="text-on-surface">
-                                  {item.codigoRe ?? (
-                                    <span className="text-on-surface-variant">Sem responsável</span>
-                                  )}
-                                </TableCell>
-                              ) : (
-                                <TableCell align="center">
-                                  <div className="flex justify-center">
-                                    <AtalhosContatoAtendente
-                                      compacto
-                                      unidadeId={item.unidadeId}
-                                      condominioId={item.condominioId}
-                                      identificacao={item.identificacao}
-                                      bloco={item.bloco}
-                                      onIniciar={(canal) => registrarAtendimento(item.unidadeId, canal)}
-                                    />
-                                  </div>
-                                </TableCell>
-                              )}
-                              <TableCell align="center" className="text-on-surface-variant tabular-nums">
-                                {item.ultimoAtendimento
-                                  ? formatarDataHoraUltimoAtendimentoFila(item.ultimoAtendimento) || "—"
-                                  : "—"}
-                              </TableCell>
-                              <TableCell align="center" className="align-middle">
-                                <div className="flex justify-center">
-                                  <CelulaProximoRetorno data={item.proximoRetorno} />
-                                </div>
-                              </TableCell>
-                              <TableActionsCell
-                                label={`Ações da cobrança ${rotuloUnidade(item)}`}
-                                actions={acoesLinha(item)}
-                              />
-                            </TableRow>
-                            {expandido ? (
-                              <TableRow className="border-b border-border-subtle bg-surface-card hover:bg-surface-card">
-                                <TableCell colSpan={colSpanGeral} className="p-sm">
-                                  <FilaInadimplenciaDebitosExpandido
-                                    cadastros={cadastros}
-                                    unidadeId={item.unidadeId}
-                                    totalRotulo={item.valorInadimplencia}
-                                    variante="desktop"
-                                    podeProposta={podePropostaFila}
-                                    onFechar={() => alternarInadimplenciaExpandida(item.unidadeId)}
-                                    onVerDetalhes={() => abrirHistorico(item)}
-                                    onFazerProposta={(debitoIds) => abrirProposta(item, debitoIds)}
-                                  />
-                                </TableCell>
-                              </TableRow>
-                            ) : null}
-                            </Fragment>
-                            );
-                          })}
-                        </TableBody>
-                      </Table>
-                    }
-                    mobile={
-                      <TableMobileList aria-label="Fila de cobranças">
-                        {itens.map((item, index) => {
-                          const expandido = inadimplenciasExpandidas.has(item.unidadeId);
-                          const acoes = acoesLinha(item);
-                          const acoesRapidas = acoes.filter((acao) =>
-                            ["Histórico", "Registrar contato", "Proposta"].includes(acao.label),
-                          );
-                          const acoesExtras = acoes.filter(
-                            (acao) =>
-                              !["Histórico", "Registrar contato", "Proposta"].includes(acao.label),
-                          );
-                          return (
-                            <TableMobileCard
-                              key={item.unidadeId}
-                              className={
-                                visaoGeral
-                                  ? undefined
-                                  : "border-brass/25 bg-gradient-to-b from-gold-subtle/70 to-surface-card"
-                              }
-                            >
-                              <TableMobileCardHeader>
-                                <span className="flex size-10 shrink-0 items-center justify-center">
-                                  <BotaoExpandirDebitosFila
-                                    expandido={expandido}
-                                    rotuloUnidade={rotuloUnidade(item)}
-                                    onToggle={() => alternarInadimplenciaExpandida(item.unidadeId)}
-                                  />
-                                </span>
-                                <div className="min-w-0">
-                                  <div className="flex flex-wrap items-start justify-between gap-x-sm gap-y-xs">
-                                    <TableMobileTitle className="min-w-0 flex-1 text-body-md font-semibold leading-snug">
-                                      {tituloCobrancaMobile(item, cadastros)}
-                                    </TableMobileTitle>
-                                    <span className="shrink-0 rounded-full border border-border-subtle bg-surface-subtle px-2 py-0.5 text-body-sm tabular-nums text-on-surface-variant">
-                                      {index + 1} de {itens.length}
-                                    </span>
-                                  </div>
-                                </div>
-                                {acoesExtras.length > 0 ? (
-                                  <TableActionsButton
-                                    label={`Mais ações — ${rotuloUnidade(item)}`}
-                                    actions={acoesExtras}
-                                  />
-                                ) : (
-                                  <span aria-hidden="true" />
-                                )}
-                              </TableMobileCardHeader>
-                              <div className="mt-sm flex flex-col gap-sm border-t border-border-subtle/30 pt-sm">
-                                <div className="flex items-start justify-between gap-md">
-                                  <div className="min-w-0">
-                                    <p className="text-label-sm uppercase text-on-surface-variant">Inadimplência</p>
-                                    <CelulaInadimplenciaExpansivel item={item} alinhamento="start" />
-                                  </div>
-                                  <div className="flex shrink-0 flex-col items-end gap-0.5">
-                                    <Badge variant={variantBadgeSituacaoFila(item.situacao)} className="shrink-0">
-                                      {rotuloSituacaoFila(item.situacao)}
-                                    </Badge>
-                                    <FilaNegociacaoIndicador
-                                      negociacao={item.negociacao}
-                                      className="max-w-[10rem] truncate text-end text-[11px]"
-                                    />
-                                  </div>
-                                </div>
-                                <div className="grid grid-cols-2 gap-sm text-body-sm">
-                                  {visaoGeral ? (
-                                    <div className="min-w-0">
-                                      <p className="text-label-sm uppercase text-on-surface-variant">RE</p>
-                                      <p className="text-body-md text-on-surface">
-                                        {item.codigoRe ?? "Sem responsável"}
-                                      </p>
-                                    </div>
-                                  ) : (
-                                    <div className="min-w-0">
-                                      <p className="text-label-sm uppercase text-on-surface-variant">Último</p>
-                                      <p className="text-body-md text-on-surface">
-                                        {item.ultimoAtendimento
-                                          ? formatarDataHoraUltimoAtendimentoFila(item.ultimoAtendimento) || "—"
-                                          : "—"}
-                                      </p>
-                                    </div>
-                                  )}
-                                  <div className="min-w-0 text-end">
-                                    <p className="text-label-sm uppercase text-on-surface-variant">Retorno</p>
-                                    <div className="flex justify-end text-body-md">
-                                      <CelulaProximoRetorno data={item.proximoRetorno} />
-                                    </div>
-                                  </div>
-                                </div>
-                              </div>
-                              {expandido ? (
-                                <FilaInadimplenciaDebitosExpandido
-                                  cadastros={cadastros}
-                                  unidadeId={item.unidadeId}
-                                  totalRotulo={item.valorInadimplencia}
-                                  variante="mobile"
-                                  podeProposta={podePropostaFila}
-                                  onFechar={() => alternarInadimplenciaExpandida(item.unidadeId)}
-                                  onVerDetalhes={() => abrirHistorico(item)}
-                                  onFazerProposta={(debitoIds) => abrirProposta(item, debitoIds)}
-                                />
-                              ) : null}
-                              {!visaoGeral ? (
-                                <div className="mt-sm">
-                                  <AtalhosContatoAtendente
-                                    unidadeId={item.unidadeId}
-                                    condominioId={item.condominioId}
-                                    identificacao={item.identificacao}
-                                    bloco={item.bloco}
-                                    onIniciar={(canal) => registrarAtendimento(item.unidadeId, canal)}
-                                  />
-                                </div>
-                              ) : null}
-                              {acoesRapidas.length > 0 ? (
-                                <div className="mt-sm flex flex-col gap-xs">
-                                  {acoesRapidas.find((a) => a.label === "Registrar contato") ? (
-                                    <Button
-                                      type="button"
-                                      size="sm"
-                                      className="min-h-11 w-full"
-                                      variant={visaoGeral ? "primary" : "outline"}
-                                      onClick={() => registrarAtendimento(item.unidadeId)}
-                                    >
-                                      <Icon icon={ClipboardList} size="sm" aria-hidden />
-                                      {visaoGeral ? "Registrar contato" : "Registrar sem abrir canal"}
-                                    </Button>
-                                  ) : null}
-                                  <div className="grid grid-cols-2 gap-xs">
-                                    {acoesRapidas
-                                      .filter((acao) => acao.label !== "Registrar contato")
-                                      .map((acao) => (
-                                        <Button
-                                          key={acao.label}
-                                          type="button"
-                                          variant="outline"
-                                          size="sm"
-                                          className="min-h-10 w-full px-sm text-body-sm"
-                                          onClick={acao.onSelect}
-                                        >
-                                          <Icon icon={acao.icon} size="sm" className="shrink-0" aria-hidden />
-                                          {acao.label}
-                                        </Button>
-                                      ))}
-                                  </div>
-                                </div>
-                              ) : null}
-                            </TableMobileCard>
-                          );
-                        })}
-                      </TableMobileList>
-                    }
-                  />
-                  <div className="min-[768px]:border-t min-[768px]:border-border-subtle min-[768px]:px-md min-[768px]:py-md">
-                    <Pagination page={page} total={total} onPageChange={setPage} />
-                  </div>
-                </div>
-              )}
-            </TabsContent>
           </Tabs>
         </>
       )}

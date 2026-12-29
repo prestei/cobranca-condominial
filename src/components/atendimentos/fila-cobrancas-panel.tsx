@@ -441,7 +441,7 @@ function FilaCobrancasOperacaoPanel({
   );
 }
 
-/** Atendente: master–detail operacional; administradora: visão por condomínio/atendente/geral. */
+/** Atendente: master–detail operacional; administradora: visão por condomínio e por negociador. */
 export function FilaCobrancasPanel(props: {
   topoAcoes?: ReactNode;
   className?: string;

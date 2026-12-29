@@ -30,6 +30,8 @@ export type ResumoAprovacaoImportacao = {
   permitirImportacaoParcial: boolean;
   arquivoJaImportado: boolean;
   errosBloqueantes: string[];
+  /** PDF/planilha sem condomínio no cabeçalho — o operador informa na conferência. */
+  exigeCondominioManual?: boolean;
   podeConfirmar: boolean;
   motivoBloqueio?: string;
   mensagemImpacto: string;

@@ -76,12 +76,49 @@ export type ResultadoInterpretacaoRelatorioInadimplencia = {
 };
 
 const REGEX_PAGINA = /Pág:\s*(\d+)\s*\/\s*(\d+)/i;
-const REGEX_CONDOMINIO = /Condomínio\s+(.+?)(?:\s+Data Base:.*)?$/i;
+/** Aceita `Condomínio Nome`, `CONDOMINIO: Nome` e variações sem acento (pdftotext). */
+const REGEX_CONDOMINIO =
+  /condom[ií]nio\s*:?\s*(.+?)(?:\s+Data\s*Base\s*:.*)?$/i;
+const REGEX_ROTULO_CONDOMINIO_VAZIO = /^condom[ií]nio\s*:?\s*$/i;
 const REGEX_DATA_BASE_RELATORIO = /Data\s*Base\s*:\s*(\d{1,2}\/\d{1,2}\/\d{2,4})/i;
 const REGEX_INADIMPLENCIA_ATE = /Inadimpl[eê]ncia\s+at[eé]\s*:\s*(\d{1,2}\/\d{1,2}\/\d{2,4})/i;
 const REGEX_ATUALIZADOS_ATE = /valores\s+atualizados\s+at[eé]\s*:?\s*(\d{1,2}\/\d{1,2}\/\d{2,4})/i;
 
 /** Data-base do relatório: data a que se referem os valores (juros, multa, correção, honorários, proj. rec.). */
+/** Nome do condomínio no cabeçalho (inclui rótulo `CONDOMINIO:` em linha separada do nome). */
+export function extrairCondominioNomeRelatorioGestao(textoBruto: string): string {
+  const linhas = textoBruto.split(/\r?\n/);
+  for (let i = 0; i < linhas.length; i += 1) {
+    const compacta = normalizarLinhaLayout(linhas[i]!);
+    if (!compacta) continue;
+    if (REGEX_ROTULO_CONDOMINIO_VAZIO.test(compacta)) {
+      const proxima = normalizarLinhaLayout(linhas[i + 1] ?? "");
+      if (
+        proxima &&
+        proxima.length >= 3 &&
+        !REGEX_ROTULO_CONDOMINIO_VAZIO.test(proxima) &&
+        !/^crit[eé]rio\b/i.test(proxima) &&
+        !/^\d{2}\/\d{2}\/\d{4}$/.test(proxima)
+      ) {
+        return proxima.replace(/\s+Data\s*Base:.*$/i, "").trim();
+      }
+      continue;
+    }
+    const inline = compacta.match(REGEX_CONDOMINIO);
+    if (inline?.[1]?.trim()) {
+      return inline[1].replace(/\s+Data\s*Base:.*$/i, "").trim();
+    }
+  }
+  const compacto = textoBruto.replace(/\s+/g, " ");
+  const global = compacto.match(
+    /condom[ií]nio\s*:?\s*([^:]+?)(?=\s+(?:Crit[eé]rio|Inadimpl[eê]ncia|M[eê]s\s*:|Corre[cç][aã]o:|Juros:|Multa:|UNIDADES)\b)/i,
+  );
+  if (global?.[1]?.trim()) {
+    return global[1].replace(/\s+Data\s*Base:.*$/i, "").trim();
+  }
+  return "";
+}
+
 export function extrairDataBaseRelatorioInadimplencia(texto: string): string | undefined {
   const compacta = texto.replace(/\s+/g, " ");
   const bruto =
@@ -163,7 +200,10 @@ function linhaPareceNomeResponsavel(linha: string): boolean {
   if (/\d/.test(compacta)) return false;
   if (REGEX_UNIDADE.test(compacta) || /^Unidade:/i.test(compacta)) return false;
   if (categoriaDebitoReconhecida(compacta) || REGEX_DEBITO.test(compacta)) return false;
-  if (/^(Total|Mês|Proj\.|Juros|Correção|Data Base|Condomínio|UNIDADES|Inadimplência)/i.test(compacta)) {
+  if (
+    /^(Total|Mês|Proj\.|Juros|Correção|Data Base|UNIDADES|Inadimplência)/i.test(compacta) ||
+    /^condom[ií]nio\b/i.test(compacta)
+  ) {
     return false;
   }
   return /^[\p{L}\s&'.-]+$/u.test(compacta);
@@ -204,7 +244,7 @@ function unirLinhasDebitoQuebradas(linhasTexto: string[]): string[] {
         /^Total\b/i.test(compacta) ||
         REGEX_PAGINA.test(compacta) ||
         compacta.includes("UNIDADES INADIMPLENTES") ||
-        compacta.includes("Condomínio") ||
+        /^condom[ií]nio\b/i.test(compacta) ||
         compacta.includes("TOTAL GERAL")
       ) {
         break;
@@ -253,7 +293,8 @@ export function interpretarTextoRelatorioInadimplenciaGestao(textoBruto: string)
   let linhaRelatorio = 0;
   let totaisGerais: TotaisGeraisRelatorio | undefined;
 
-  for (const linhaBruta of linhasTexto) {
+  for (let indiceLinha = 0; indiceLinha < linhasTexto.length; indiceLinha += 1) {
+    const linhaBruta = linhasTexto[indiceLinha]!;
     const linha = linhaBruta.trimEnd();
     if (!linha.trim()) continue;
     const compacta = normalizarLinhaLayout(linha);
@@ -265,9 +306,16 @@ export function interpretarTextoRelatorioInadimplenciaGestao(textoBruto: string)
       continue;
     }
 
+    if (REGEX_ROTULO_CONDOMINIO_VAZIO.test(compacta)) {
+      const proxima = normalizarLinhaLayout(linhasTexto[indiceLinha + 1] ?? "");
+      if (proxima && proxima.length >= 3 && !/^crit[eé]rio\b/i.test(proxima)) {
+        condominioNome = proxima.replace(/\s+Data\s*Base:.*$/i, "").trim();
+      }
+      continue;
+    }
     const cond = compacta.match(REGEX_CONDOMINIO);
-    if (cond && !linha.includes("Corporate")) {
-      condominioNome = cond[1].trim();
+    if (cond?.[1]?.trim() && !linha.includes("Corporate")) {
+      condominioNome = cond[1].replace(/\s+Data\s*Base:.*$/i, "").trim();
       continue;
     }
 
@@ -387,7 +435,7 @@ export function interpretarTextoRelatorioInadimplenciaGestao(textoBruto: string)
       !compacta.includes("Correção:") &&
       !compacta.includes("Juros:") &&
       !compacta.includes("Data Base") &&
-      !compacta.includes("Condomínio") &&
+      !/^condom[ií]nio\b/i.test(compacta) &&
       !compacta.includes("Inadimplência") &&
       !REGEX_PAGINA.test(compacta) &&
       !REGEX_DEBITO.test(compacta) &&
@@ -397,6 +445,10 @@ export function interpretarTextoRelatorioInadimplenciaGestao(textoBruto: string)
     ) {
       responsavelAtual = compacta;
     }
+  }
+
+  if (!condominioNome.trim()) {
+    condominioNome = extrairCondominioNomeRelatorioGestao(textoBruto);
   }
 
   if (!totaisGerais) {

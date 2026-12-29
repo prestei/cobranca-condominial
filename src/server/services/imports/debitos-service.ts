@@ -1,16 +1,21 @@
 export type {
   LinhaPreviewImportacaoDebito,
   PreviewImportacaoDebitos,
+  ResultadoAtribuirCondominioPreviewDebitos,
   ResultadoConfirmacaoDebitos,
   ResultadoCorrecaoPreviewDebitos,
 } from "@/shared/types/debitos-import-preview";
 
 import type {
   PreviewImportacaoDebitos,
+  ResultadoAtribuirCondominioPreviewDebitos,
   ResultadoCorrecaoPreviewDebitos,
 } from "@/shared/types/debitos-import-preview";
 import { adaptadorImportacaoDebitos } from "@/lib/importacao-centro/adaptadores/debitos";
-import { corrigirLinhaPreviaDebitos } from "@/lib/importacao-centro/correcao-previa/servico";
+import {
+  atribuirCondominioArquivoPreviaDebitos,
+  corrigirLinhaPreviaDebitos,
+} from "@/lib/importacao-centro/correcao-previa/servico";
 import {
   criarServicoImportacaoModulo,
   ImportacaoCentroError,
@@ -55,6 +60,23 @@ export async function corrigirLinhaPreviewImportacaoDebitos(
     historicoCorrecoes: resultado.historicoCorrecoes,
     correcaoAceita: resultado.correcaoAceita,
   };
+}
+
+export async function atribuirCondominioPreviewImportacaoDebitos(
+  userId: number,
+  input: {
+    sessaoPreviaId: string;
+    hashArquivo: string;
+    condominioId: number;
+  },
+): Promise<ResultadoAtribuirCondominioPreviewDebitos> {
+  const resultado = await atribuirCondominioArquivoPreviaDebitos(userId, input, adaptadorImportacaoDebitos);
+  const preview = mapearPreviewImportacaoModulo(resultado.preview, "debitos", {
+    sessaoPreviaId: input.sessaoPreviaId,
+    userId,
+    hashArquivo: input.hashArquivo,
+  }) as PreviewImportacaoDebitos;
+  return { preview };
 }
 
 export { listarImportacoesHistorico as listarImportacoes } from "@/lib/importacoes/historico-service";

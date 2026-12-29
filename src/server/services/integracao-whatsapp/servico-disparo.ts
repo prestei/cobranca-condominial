@@ -2072,9 +2072,27 @@ function resolverResponsavelIdAtualizacaoContatoDisparo(
   return porNome ?? dados?.contato?.responsavelId ?? undefined;
 }
 
+async function unidadeIdsDoCondominioDisparo(condominioId: number) {
+  const rows = await prisma.unidade.findMany({
+    where: { condominio_id: condominioId },
+    select: { id: true },
+  });
+  return rows.map((row) => row.id);
+}
+
+async function filtroItensDisparoPorCondominio(
+  condominioId?: number | null,
+): Promise<Pick<Prisma.whatsapp_disparo_itemWhereInput, "unidade_id"> | Record<string, never>> {
+  if (condominioId == null) return {};
+  const unidadeIds = await unidadeIdsDoCondominioDisparo(condominioId);
+  if (unidadeIds.length === 0) return { unidade_id: { in: [-1] } };
+  return { unidade_id: { in: unidadeIds } };
+}
+
 export async function alterarInclusaoMassaItensDisparoWhatsapp(
   modo: "incluir" | "excluir",
   contexto?: ContextoAuditoriaDisparo,
+  opcoes?: { condominioId?: number },
 ) {
   const lote = await prisma.whatsapp_disparo_lote.findFirst({
     where: { situacao: "em_revisao" },
@@ -2082,9 +2100,12 @@ export async function alterarInclusaoMassaItensDisparoWhatsapp(
   });
   if (!lote) throw new IntegracaoWhatsappServiceError("Não há lote em revisão.", 404);
 
+  const filtroCondominio = await filtroItensDisparoPorCondominio(opcoes?.condominioId);
+  const filtroBase = { lote_id: lote.id, situacao: "pendente_revisao" as const, ...filtroCondominio };
+
   if (modo === "excluir") {
     const resultado = await prisma.whatsapp_disparo_item.updateMany({
-      where: { lote_id: lote.id, situacao: "pendente_revisao", incluido: true },
+      where: { ...filtroBase, incluido: true },
       data: { incluido: false },
     });
     if (contexto && resultado.count > 0) {
@@ -2105,7 +2126,7 @@ export async function alterarInclusaoMassaItensDisparoWhatsapp(
   }
 
   const itens = await prisma.whatsapp_disparo_item.findMany({
-    where: { lote_id: lote.id, situacao: "pendente_revisao", incluido: false },
+    where: { ...filtroBase, incluido: false },
     select: { id: true, telefone: true, unidade_id: true },
   });
 
@@ -2860,8 +2881,15 @@ async function validarConfigParaEnvioDisparoWhatsapp(opcoes?: {
 }
 
 async function finalizarSituacaoLoteDisparoWhatsapp(loteId: number) {
+  const lote = await prisma.whatsapp_disparo_lote.findUnique({
+    where: { id: loteId },
+    select: { condominio_escopo_id: true },
+  });
+  const filtroCondominio = await filtroItensDisparoPorCondominio(lote?.condominio_escopo_id ?? null);
+  const filtroPendente = { lote_id: loteId, situacao: "pendente_revisao" as const, ...filtroCondominio };
+
   const restantesIncluidos = await prisma.whatsapp_disparo_item.count({
-    where: { lote_id: loteId, incluido: true, situacao: "pendente_revisao" },
+    where: { ...filtroPendente, incluido: true },
   });
   const outrosPendentesFila = await prisma.whatsapp_disparo_item.count({
     where: { lote_id: loteId, situacao: "pendente_revisao" },
@@ -2885,8 +2913,9 @@ async function finalizarSituacaoLoteDisparoWhatsapp(loteId: number) {
             situacao: "em_revisao",
             aprovado_por_usuario_id: null,
             aprovado_em: null,
+            condominio_escopo_id: null,
           }
-        : { situacao: "concluido" },
+        : { situacao: "concluido", condominio_escopo_id: null },
   });
   logFluxoEnvioDisparoWhatsapp(
     "info",
@@ -2913,7 +2942,12 @@ async function recuperarLotesDisparoWhatsappTravados() {
     if (!lote.aprovado_em) {
       await prisma.whatsapp_disparo_lote.update({
         where: { id: lote.id },
-        data: { situacao: "em_revisao", aprovado_por_usuario_id: null, aprovado_em: null },
+        data: {
+          situacao: "em_revisao",
+          aprovado_por_usuario_id: null,
+          aprovado_em: null,
+          condominio_escopo_id: null,
+        },
       });
       logFluxoEnvioDisparoWhatsapp("aviso", `Lote ${lote.id} revertido (enviando sem aprovação registrada)`);
       continue;
@@ -2935,7 +2969,12 @@ async function recuperarLotesDisparoWhatsappTravados() {
     if (!algumProcessado) {
       await prisma.whatsapp_disparo_lote.update({
         where: { id: lote.id },
-        data: { situacao: "em_revisao", aprovado_por_usuario_id: null, aprovado_em: null },
+        data: {
+          situacao: "em_revisao",
+          aprovado_por_usuario_id: null,
+          aprovado_em: null,
+          condominio_escopo_id: null,
+        },
       });
       logFluxoEnvioDisparoWhatsapp(
         "aviso",
@@ -2988,7 +3027,12 @@ async function executarEnvioPacoteDisparoWhatsapp(
     );
     await prisma.whatsapp_disparo_lote.update({
       where: { id: loteId },
-      data: { situacao: "em_revisao", aprovado_por_usuario_id: null, aprovado_em: null },
+      data: {
+        situacao: "em_revisao",
+        aprovado_por_usuario_id: null,
+        aprovado_em: null,
+        condominio_escopo_id: null,
+      },
     });
     logFluxoEnvioDisparoWhatsapp("erro", `Lote ${loteId} revertido para em_revisao após falha no pacote`);
     throw error;
@@ -2998,8 +3042,13 @@ async function executarEnvioPacoteDisparoWhatsapp(
 }
 
 async function enviarPacoteDisparoWhatsapp(loteId: number, usuario_id: number) {
+  const lote = await prisma.whatsapp_disparo_lote.findUnique({
+    where: { id: loteId },
+    select: { condominio_escopo_id: true },
+  });
+  const filtroCondominio = await filtroItensDisparoPorCondominio(lote?.condominio_escopo_id ?? null);
   const itens = await prisma.whatsapp_disparo_item.findMany({
-    where: { lote_id: loteId, incluido: true, situacao: "pendente_revisao" },
+    where: { lote_id: loteId, incluido: true, situacao: "pendente_revisao", ...filtroCondominio },
     orderBy: { id: "asc" },
     take: TAMANHO_PACOTE_ENVIO_DISPARO_WHATSAPP,
   });
@@ -3125,7 +3174,7 @@ async function enviarPacoteDisparoWhatsapp(loteId: number, usuario_id: number) {
   }
 
   const restantes = await prisma.whatsapp_disparo_item.count({
-    where: { lote_id: loteId, incluido: true, situacao: "pendente_revisao" },
+    where: { lote_id: loteId, incluido: true, situacao: "pendente_revisao", ...filtroCondominio },
   });
   const emAndamento = restantes > 0;
   await finalizarSituacaoLoteDisparoWhatsapp(loteId);
@@ -3167,8 +3216,13 @@ export async function executarPacotesDisparoWhatsappPendentes() {
 export async function aprovarEnvioDisparoWhatsapp(
   usuario_id: number,
   meta?: { ip?: string; userAgent?: string },
+  opcoes?: { condominioId?: number },
 ) {
   await recuperarLotesDisparoWhatsappTravados();
+
+  if (opcoes?.condominioId == null || !Number.isFinite(opcoes.condominioId)) {
+    throw new IntegracaoWhatsappServiceError("Informe o condomínio do disparo.", 400);
+  }
 
   const envioEmAndamento = await prisma.whatsapp_disparo_lote.findFirst({
     where: { situacao: "enviando" },
@@ -3176,23 +3230,27 @@ export async function aprovarEnvioDisparoWhatsapp(
   });
   if (envioEmAndamento) {
     throw new IntegracaoWhatsappServiceError(
-      "Já há um envio em andamento. Aguarde até concluir os destinos pendentes.",
+      "Já há um envio em andamento. Aguarde até concluir os destinos pendentes do condomínio em curso.",
       409,
     );
   }
 
+  const filtroCondominio = await filtroItensDisparoPorCondominio(opcoes.condominioId);
   const lote = await prisma.whatsapp_disparo_lote.findFirst({
     where: { situacao: "em_revisao" },
     orderBy: { gerado_em: "desc" },
     include: {
       itens: {
-        where: { incluido: true, situacao: "pendente_revisao" },
+        where: { incluido: true, situacao: "pendente_revisao", ...filtroCondominio },
         select: { id: true, unidade_id: true },
       },
     },
   });
   if (!lote || lote.itens.length === 0) {
-    throw new IntegracaoWhatsappServiceError("Nenhum destino selecionado para envio.", 400);
+    throw new IntegracaoWhatsappServiceError(
+      "Nenhum destino selecionado neste condomínio para envio.",
+      400,
+    );
   }
 
   const configEnvio = await carregarConfigDisparoWhatsappDoPostgres();
@@ -3215,11 +3273,12 @@ export async function aprovarEnvioDisparoWhatsapp(
       situacao: "enviando",
       aprovado_por_usuario_id: usuario_id,
       aprovado_em: aprovadoEm,
+      condominio_escopo_id: opcoes.condominioId,
     },
   });
 
   const filaEnvio = await prisma.whatsapp_disparo_item.findMany({
-    where: { lote_id: lote.id, incluido: true, situacao: "pendente_revisao" },
+    where: { lote_id: lote.id, incluido: true, situacao: "pendente_revisao", ...filtroCondominio },
     orderBy: { id: "asc" },
   });
   for (const item of filaEnvio) {

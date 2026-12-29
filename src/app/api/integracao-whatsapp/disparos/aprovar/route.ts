@@ -11,8 +11,20 @@ export async function POST(request: Request) {
   const denied = await requirePermissao(session, "disparos_whatsapp", "editar");
   if (denied) return denied;
 
+  let body: { condominioId?: number };
   try {
-    const resultado = await aprovarEnvioDisparoWhatsapp(session.userId, requestMeta(request));
+    body = (await request.json()) as typeof body;
+  } catch {
+    return Response.json({ error: "Corpo JSON inválido." }, { status: 400 });
+  }
+
+  try {
+    const resultado = await aprovarEnvioDisparoWhatsapp(session.userId, requestMeta(request), {
+      condominioId:
+        typeof body.condominioId === "number" && Number.isFinite(body.condominioId)
+          ? body.condominioId
+          : undefined,
+    });
     return Response.json(resultado);
   } catch (error) {
     if (error instanceof IntegracaoWhatsappServiceError) {

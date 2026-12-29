@@ -34,9 +34,6 @@ import {
   Wallet,
 } from "lucide-react";
 import { useAgendarAtendimento } from "@/context/agendar-atendimento-context";
-import {
-  InadimplenciaPainelGraficos,
-} from "@/components/debitos/inadimplencia-painel-graficos";
 import { InadimplenciaHistoricoPainel } from "@/components/debitos/inadimplencia-historico-painel";
 import { InadimplenciaRecorteListagem } from "@/components/debitos/inadimplencia-recorte-listagem";
 import { InadimplenciaRecortePorCondominioLista } from "@/components/debitos/inadimplencia-recorte-por-condominio-lista";
@@ -136,10 +133,6 @@ import {
   ROTULOS_RECORTE_LISTAGEM,
   type RecorteListagemInadimplenciaId,
 } from "@/lib/debitos/painel-situacao";
-import {
-  assinaturaResumoPainelUnidade,
-  montarResumoPainelUnidade,
-} from "@/lib/debitos/painel-unidade";
 import { exportarCsv, exportarExcel, exportarPdf } from "@/lib/exportar";
 import {
   COLUNAS_ANEXO_COMPOSICAO_DEBITOS,
@@ -587,17 +580,22 @@ function DebitosPage() {
   const emAbertoNaData = debitosFiltrados.filter((item) => debitoAbertoNaData(item, appliedDataBase));
   const condominiosNoFiltro = useMemo(
     () =>
-      cadastros.condominios.filter((item) => {
+      condominiosVisiveis.filter((item) => {
         const matchesCondominio = appliedCondominioId === "todos" || String(item.id) === appliedCondominioId;
         const matchesCidade = appliedCidade === "todas" || item.cidade.trim() === appliedCidade;
         return matchesCondominio && matchesCidade;
       }),
-    [cadastros.condominios, appliedCondominioId, appliedCidade],
+    [condominiosVisiveis, appliedCondominioId, appliedCidade],
   );
-  const condominiosListagem = useMemo(
-    () => [...condominiosNoFiltro].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")),
-    [condominiosNoFiltro],
-  );
+  const condominiosListagem = useMemo(() => {
+    const ordenados = [...condominiosNoFiltro].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+    if (!usarRelatorioCondominio || appliedCondominioId !== "todos") {
+      return ordenados;
+    }
+    const idsComDebito = new Set(gruposCondominio.map((grupo) => grupo.condominioId));
+    const comDadosNoRecorte = ordenados.filter((item) => idsComDebito.has(item.id));
+    return comDadosNoRecorte.length > 0 ? comDadosNoRecorte : ordenados;
+  }, [condominiosNoFiltro, usarRelatorioCondominio, appliedCondominioId, gruposCondominio]);
   const pageCount = Math.max(1, condominiosListagem.length);
   const currentPage = Math.min(page, pageCount);
   const condominioPagina = condominiosListagem[currentPage - 1];
@@ -665,7 +663,6 @@ function DebitosPage() {
     ],
   );
   const unidadesCarteira = unidadesNoRecorte.length;
-  const inadimplenciasPrescritasRecorte = emAbertoNaData.filter((item) => debitoPrescrito(item)).length;
   const indicadores = calcularIndicadoresInadimplencia({
     debitos: emAbertoNaData,
     dataBase: appliedDataBase,
@@ -683,58 +680,6 @@ function DebitosPage() {
     totalAtualizado > 0 ? (acimaLimite / totalAtualizado) * 100 : null;
   const percentualValorAte =
     totalAtualizado > 0 ? (ateLimite / totalAtualizado) * 100 : null;
-  const resumoPainelUnidade = useMemo(
-    () => montarResumoPainelUnidade(unidadesNoRecorte, debitosFiltrados, appliedDataBase, cadastros),
-    [unidadesNoRecorte, debitosFiltrados, appliedDataBase, cadastros],
-  );
-  const chaveGraficos = useMemo(
-    () =>
-      [
-        appliedPeriodo.preset,
-        appliedPeriodo.de,
-        appliedPeriodo.ate,
-        appliedCondominioId,
-        appliedUnidadeId,
-        appliedCidade,
-        appliedStatus,
-        appliedSituacaoCobranca,
-        appliedSituacaoInadimplencia,
-        appliedOrigem,
-        appliedDataBase,
-        query,
-        assinaturaResumoPainelUnidade(resumoPainelUnidade),
-        `${totalAtualizado.toFixed(2)}|${ateLimite.toFixed(2)}|${acimaLimite.toFixed(2)}`,
-      ].join("::"),
-    [
-      appliedPeriodo.preset,
-      appliedPeriodo.de,
-      appliedPeriodo.ate,
-      appliedCondominioId,
-      appliedUnidadeId,
-      appliedCidade,
-      appliedStatus,
-      appliedSituacaoCobranca,
-      appliedSituacaoInadimplencia,
-      appliedOrigem,
-      appliedDataBase,
-      query,
-      resumoPainelUnidade,
-      totalAtualizado,
-      ateLimite,
-      acimaLimite,
-    ],
-  );
-  const subtituloUnidadesGrafico =
-    unidadesCarteira > 0
-      ? `${unidadesDevedoras} de ${unidadesCarteira} unidades com débito vencido na data-base ${formatarData(appliedDataBase)}${
-          inadimplenciasPrescritasRecorte > 0
-            ? ` · ${inadimplenciasPrescritasRecorte} inadimplência(s) prescrita(s) no recorte`
-            : ""
-        }`
-      : "Sem unidades no recorte filtrado";
-  const vazioGrafico = (
-    <p className="py-lg text-center text-body-sm text-on-surface-variant">Sem dados no recorte.</p>
-  );
 
   function handleApply() {
     setAppliedSearch(search);
@@ -1615,14 +1560,6 @@ function DebitosPage() {
           />
         </FiltrosSection>
 
-        <InadimplenciaPainelGraficos
-          key={chaveGraficos}
-          chaveGraficos={chaveGraficos}
-          vazioGrafico={vazioGrafico}
-          resumo={resumoPainelUnidade}
-          subtituloEvolucao={subtituloUnidadesGrafico}
-        />
-
         <section className="flex flex-col gap-md">
           <div className="flex flex-col gap-sm border-b border-border-subtle min-[768px]:flex-row min-[768px]:items-end min-[768px]:justify-end">
             <TableDataBar
@@ -1736,6 +1673,9 @@ function DebitosPage() {
                 onPageChange={setPage}
                 itemLabel={condominiosListagem.length === 1 ? "condomínio" : "condomínios"}
                 summaryMode="total"
+                navigationMode="adjacent"
+                previousLabel="Condomínio anterior"
+                nextLabel="Próximo condomínio"
               />
             ) : null}
           </div>

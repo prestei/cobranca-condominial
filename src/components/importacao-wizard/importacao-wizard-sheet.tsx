@@ -704,6 +704,7 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
                       podeContinuarAprovacao={avancoPrevia.pode}
                       motivoBloqueioContinuar={avancoPrevia.motivo}
                       onDataBaseChange={moduloWizard === "debitos" ? setDataBaseImportacao : undefined}
+                      exigeCondominioManual={Boolean(preview.resumoAprovacao?.exigeCondominioManual)}
                     />
                     {preview.resumoAprovacao ? (
                       <ImportacaoAprovacao

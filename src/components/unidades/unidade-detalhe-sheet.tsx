@@ -4,6 +4,7 @@ import { useCadastros } from "@/context/cadastros-context";
 import { useCallback, useEffect, useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarClock, DoorOpen, Link2, Pencil } from "lucide-react";
+import { MinutaGerarBaixarButton } from "@/components/negociacoes/minuta-gerar-baixar-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
@@ -94,6 +95,7 @@ export function UnidadeDetalheSheet({ unidadeId, onClose, responsaveisDisponivei
   const router = useRouter();
   const { toast } = useToast();
   const { pode } = usePermissao();
+  const podeGerarMinuta = pode("negociacoes", "ler") || pode("atendimentos", "ler");
   const { abrir: abrirAgendar } = useAgendarAtendimento();
   const [detalhe, setDetalhe] = useState<DetalheUnidade | null>(null);
   const [loading, setLoading] = useState(false);
@@ -241,6 +243,22 @@ export function UnidadeDetalheSheet({ unidadeId, onClose, responsaveisDisponivei
                       formularioVinculo="sheet"
                       idPrefix={`${formId}-detalhe-vinculos`}
                     />
+                    {podeGerarMinuta ? (
+                      <SheetPanel variant="tint">
+                        <div className="flex flex-col gap-sm">
+                          <p className="text-label-md font-semibold text-on-surface">Termo de acordo</p>
+                          <p className="text-body-sm text-on-surface-variant">
+                            Gere a minuta com os dados cadastrais e os débitos em aberto desta unidade, sem precisar de
+                            acordo confirmado.
+                          </p>
+                          <MinutaGerarBaixarButton
+                            origem="unidade"
+                            unidadeId={detalhe.unidade.id}
+                            condominioId={detalhe.unidade.condominioId}
+                          />
+                        </div>
+                      </SheetPanel>
+                    ) : null}
                   </TabsContent>
                   <TabsContent value="historico" className="flex flex-col gap-md !bg-transparent !p-0">
                     {historicoReferencia ? (

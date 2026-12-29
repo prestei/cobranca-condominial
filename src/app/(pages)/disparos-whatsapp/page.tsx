@@ -516,14 +516,21 @@ function aplicarSelecaoMassaItensDisparoLocais(
     rascunhosTelefone: Record<number, string>;
     rascunhosResponsavelId: Record<number, number>;
   },
+  nomeCondominio?: string,
 ): ItemDisparo[] {
+  const noEscopo = (item: ItemDisparo) => {
+    if (!nomeCondominio?.trim()) return true;
+    return (item.nomeCondominio.trim() || "Sem condomínio") === nomeCondominio.trim();
+  };
   if (modo === "excluir") {
     return itens.map((item) =>
-      item.status === "pendente_revisao" && item.incluido ? { ...item, incluido: false } : item,
+      noEscopo(item) && item.status === "pendente_revisao" && item.incluido
+        ? { ...item, incluido: false }
+        : item,
     );
   }
   return itens.map((item) => {
-    if (item.status !== "pendente_revisao" || item.incluido) return item;
+    if (!noEscopo(item) || item.status !== "pendente_revisao" || item.incluido) return item;
     const tel = digitosTelefoneParaInclusaoMassaDisparo(
       item,
       opcoes.rascunhosTelefone,
@@ -738,6 +745,7 @@ export default function DisparosWhatsappPage() {
   const [salvandoAlteracoes, setSalvandoAlteracoes] = useState(false);
   const [condominiosAbertos, setCondominiosAbertos] = useState<Set<string>>(() => new Set());
   const autoCargaCondominioRef = useRef("");
+  const filaListaRef = useRef<HTMLDivElement>(null);
   const [visao, setVisao] = useState<DisparoWhatsappVisaoId>("fila");
   const [historicoVersao, setHistoricoVersao] = useState(0);
   const envioManualEmAndamentoRef = useRef<Set<number>>(new Set());
@@ -801,9 +809,11 @@ export default function DisparosWhatsappPage() {
     gruposCondominioPagina.flatMap((grupo) => grupo.itens.map((item) => item.condominioId)),
     gruposCondominioPagina[0]?.itens[0]?.condominioId,
   );
-  const selecionados =
-    painel?.resumoFila?.totalIncluidos ?? itens.filter((item) => item.incluido).length;
-  const primeiroPacote = Math.min(selecionados, 25);
+  const condominioPaginaAtual = gruposCondominioPagina[0];
+  const condominioIdPaginaAtual = condominioPaginaAtual?.itens[0]?.condominioId;
+  const selecionadosCondominioPagina = condominioPaginaAtual?.qtdIncluidos ?? 0;
+  const totalUnidadesCondominioPagina = condominioPaginaAtual?.qtdUnidades ?? 0;
+  const primeiroPacoteCondominio = Math.min(selecionadosCondominioPagina, 25);
 
   const configSheetDisparo = useMemo(
     () =>
@@ -882,6 +892,15 @@ export default function DisparosWhatsappPage() {
       return primeira ? new Set([primeira]) : new Set();
     });
   }, [chavesCondominios]);
+
+  function irParaPaginaCondominio(novaPagina: number) {
+    paginaCondominio.setPage(novaPagina);
+    const reduzirMovimento = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    filaListaRef.current?.scrollIntoView({
+      behavior: reduzirMovimento ? "auto" : "smooth",
+      block: "start",
+    });
+  }
 
   function alternarCondominio(grupo: GrupoDisparoCondominio) {
     const abria = condominiosAbertos.has(grupo.chave);
@@ -1028,7 +1047,6 @@ export default function DisparosWhatsappPage() {
     void carregar();
   }, [carregar]);
 
-  const condominioPaginaAtual = gruposCondominioPagina[0];
   useEffect(() => {
     if (carregando || !condominioPaginaAtual) return;
     const { nome, qtdUnidades, itens } = condominioPaginaAtual;
@@ -1164,12 +1182,15 @@ export default function DisparosWhatsappPage() {
     );
   }
 
-  async function alternarInclusaoMassa(selecaoMassa: "incluir" | "excluir") {
+  async function alternarInclusaoMassa(selecaoMassa: "incluir" | "excluir", condominioId?: number) {
     const response = await fetch("/api/integracao-whatsapp/disparos/itens", {
       method: "PATCH",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ selecaoMassa }),
+      body: JSON.stringify({
+        selecaoMassa,
+        ...(condominioId != null ? { condominioId } : {}),
+      }),
     });
     if (!response.ok) {
       const data = await response.json();
@@ -1178,10 +1199,15 @@ export default function DisparosWhatsappPage() {
     const data = (await response.json()) as PainelDisparo;
     setPainel((atual) => {
       const itensLocais = atual?.lote?.itens ?? [];
-      const itensAtualizados = aplicarSelecaoMassaItensDisparoLocais(itensLocais, selecaoMassa, {
-        rascunhosTelefone,
-        rascunhosResponsavelId,
-      });
+      const itensAtualizados = aplicarSelecaoMassaItensDisparoLocais(
+        itensLocais,
+        selecaoMassa,
+        {
+          rascunhosTelefone,
+          rascunhosResponsavelId,
+        },
+        condominioPaginaAtual?.nome,
+      );
       const loteBase = data.lote ?? atual?.lote;
       return {
         ...data,
@@ -1192,23 +1218,32 @@ export default function DisparosWhatsappPage() {
   }
 
   async function alternarInclusaoTodos() {
-    if (!podeEditar || pacoteDisparoRodando || totalItensFila === 0) return;
+    if (
+      !podeEditar ||
+      pacoteDisparoRodando ||
+      totalUnidadesCondominioPagina === 0 ||
+      condominioIdPaginaAtual == null
+    ) {
+      return;
+    }
 
     setAcao("incluir-massa");
     try {
-      if (selecionados > 0) {
-        await alternarInclusaoMassa("excluir");
+      if (selecionadosCondominioPagina > 0) {
+        await alternarInclusaoMassa("excluir", condominioIdPaginaAtual);
         return;
       }
-      const incluidosAntes = painel?.resumoFila?.totalIncluidos ?? selecionados;
-      const data = await alternarInclusaoMassa("incluir");
-      const incluidosDepois = data?.resumoFila?.totalIncluidos ?? incluidosAntes;
-      const ignorados = (data?.resumoFila?.totalItens ?? totalItensFila) - incluidosDepois;
+      const incluidosAntes = selecionadosCondominioPagina;
+      const data = await alternarInclusaoMassa("incluir", condominioIdPaginaAtual);
+      const incluidosDepois =
+        data?.resumoFila?.grupos?.find((grupo) => grupo.nome === condominioPaginaAtual?.nome)
+          ?.qtdIncluidos ?? selecionadosCondominioPagina;
+      const ignorados = totalUnidadesCondominioPagina - incluidosDepois;
       if (incluidosDepois === incluidosAntes) {
         toast({
           variant: "error",
           title: "WhatsApp",
-          description: "Nenhum destino com WhatsApp válido para incluir na fila inteira.",
+          description: "Nenhum destino com WhatsApp válido para incluir neste condomínio.",
         });
       } else if (ignorados > 0) {
         toast({
@@ -1400,18 +1435,23 @@ export default function DisparosWhatsappPage() {
       variant: "info",
       title: "Enviando mensagens",
       description:
-        selecionados <= 25
-          ? `Processando ${selecionados} destino(s) pelo assistente. Isso pode levar alguns minutos.`
-          : `Processando o primeiro grupo de até ${primeiroPacote} destino(s). Isso pode levar alguns minutos.`,
+        selecionadosCondominioPagina <= 25
+          ? `Processando ${selecionadosCondominioPagina} destino(s) pelo assistente. Isso pode levar alguns minutos.`
+          : `Processando o primeiro grupo de até ${primeiroPacoteCondominio} destino(s). Isso pode levar alguns minutos.`,
       loading: true,
       duration: 0,
     });
     const controller = new AbortController();
     const timeoutId = window.setTimeout(() => controller.abort(), 45_000);
     try {
+      if (condominioIdPaginaAtual == null) {
+        throw new Error("Selecione um condomínio na fila antes de enviar.");
+      }
       const response = await fetch("/api/integracao-whatsapp/disparos/aprovar", {
         method: "POST",
         credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ condominioId: condominioIdPaginaAtual }),
         signal: controller.signal,
       });
       const data = (await response.json()) as {
@@ -1587,7 +1627,7 @@ export default function DisparosWhatsappPage() {
         ) : null}
         <div className="flex flex-wrap items-center justify-between gap-md rounded-xl border border-border-subtle bg-surface-subtle px-md py-sm">
           <div className="flex flex-wrap items-center gap-sm">
-            {podeEditar && totalItensFila > 0 ? (
+            {podeEditar && totalUnidadesCondominioPagina > 0 ? (
               <Button
                 type="button"
                 variant="ghost"
@@ -1595,7 +1635,7 @@ export default function DisparosWhatsappPage() {
                 onClick={() => void alternarInclusaoTodos()}
                 disabled={pacoteDisparoRodando || acao === "incluir-massa"}
               >
-                {selecionados > 0 ? (
+                {selecionadosCondominioPagina > 0 ? (
                   <>
                     <ListX className="size-4" aria-hidden />
                     Desmarcar tudo
@@ -1622,7 +1662,7 @@ export default function DisparosWhatsappPage() {
             <Button
               type="button"
               onClick={() => setConfirmarEnvio(true)}
-              disabled={selecionados === 0 || bloqueioBotaoEnviar}
+              disabled={selecionadosCondominioPagina === 0 || bloqueioBotaoEnviar}
               aria-busy={acao === "enviar"}
             >
               {acao === "enviar" ? (
@@ -1639,6 +1679,7 @@ export default function DisparosWhatsappPage() {
           emptyState
         ) : (
           <div
+            ref={filaListaRef}
             className="flex flex-col gap-lg"
             aria-label="Fila de disparos por condomínio"
             aria-busy={filaEmAtualizacao}
@@ -1994,9 +2035,12 @@ export default function DisparosWhatsappPage() {
                 page={paginaCondominio.page}
                 total={paginaCondominio.total}
                 pageCount={paginaCondominio.pageCount}
-                onPageChange={paginaCondominio.setPage}
+                onPageChange={irParaPaginaCondominio}
                 itemLabel={paginaCondominio.total === 1 ? "condomínio" : "condomínios"}
                 summaryMode="total"
+                navigationMode="adjacent"
+                previousLabel="Condomínio anterior"
+                nextLabel="Próximo condomínio"
               />
             ) : null}
           </div>
@@ -2009,9 +2053,9 @@ export default function DisparosWhatsappPage() {
           onOpenChange={setConfirmarEnvio}
           title="Confirmar envio"
           description={
-            selecionados <= 25
-              ? `Serão enviadas ${selecionados} mensagem(ns). Cada envio bem-sucedido registra uma tentativa de cobrança no painel de atendimento da unidade.`
-              : `O envio usa grupos de até 25 mensagens, com 5 minutos entre grupos. Agora sai o primeiro grupo (${primeiroPacote}). As demais continuam sozinhas. Cada envio bem-sucedido registra uma tentativa de cobrança no painel de atendimento.`
+            selecionadosCondominioPagina <= 25
+              ? `Serão enviadas ${selecionadosCondominioPagina} mensagem(ns) deste condomínio. Cada envio bem-sucedido registra uma tentativa de cobrança no painel de atendimento da unidade.`
+              : `O envio deste condomínio usa grupos de até 25 mensagens, com 5 minutos entre grupos. Agora sai o primeiro grupo (${primeiroPacoteCondominio}). As demais continuam sozinhas. Cada envio bem-sucedido registra uma tentativa de cobrança no painel de atendimento.`
           }
           confirmLabel="Enviar"
           onConfirm={() => void enviarSelecionados()}

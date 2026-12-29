@@ -1,0 +1,1 @@
+ALTER TABLE "whatsapp_disparo_lote" ADD COLUMN "condominio_escopo_id" INTEGER;

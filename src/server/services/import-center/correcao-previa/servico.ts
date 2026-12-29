@@ -1,4 +1,10 @@
-import { montarResumoLinhaDebitoImportacao } from "@/lib/importacao-centro/adaptadores/debitos";
+import {
+  enriquecerLinhasConferenciaDebitos,
+  montarResumoLinhaDebitoImportacao,
+} from "@/lib/importacao-centro/adaptadores/debitos";
+import { escopoCondominios } from "@/data/catalogo";
+import { aplicarMotorValidacaoImportacao } from "@/lib/importacao-centro/motor-validacao";
+import { CODIGO_INCONSISTENCIA_CONDOMINIO_AUSENTE } from "@/lib/importacao-centro/resumo-aprovacao";
 import type { ContextoImportacaoContatosUnidades } from "@/lib/importacao-centro/adaptadores/contatos-unidades-types";
 import { aplicarCorrecoesPayloadDebitos } from "@/lib/importacao-centro/correcao-previa/modulos/debitos";
 import { aplicarCorrecoesPayloadContatosUnidades } from "@/lib/importacao-centro/correcao-previa/modulos/contatos-unidades";
@@ -388,4 +394,114 @@ export function obterEstadoSessaoPreviaParaConfirmacao<TPayload, TContexto>(
 export function encerrarSessaoPrevia(userId: number, sessaoPreviaId: string | undefined): void {
   if (!sessaoPreviaId) return;
   removerSessaoPreviaImportacao(userId, sessaoPreviaId);
+}
+
+function filtrarInconsistenciaCondominioAusente(
+  inconsistencias: import("@/lib/importacao-centro/motor-validacao/types").InconsistenciaValidacao[],
+): import("@/lib/importacao-centro/motor-validacao/types").InconsistenciaValidacao[] {
+  return inconsistencias.filter((item) => item.codigo !== CODIGO_INCONSISTENCIA_CONDOMINIO_AUSENTE);
+}
+
+function aplicarNomeCondominioNaMatrizImportacao(matriz: string[][], nomeCondominio: string): void {
+  if (matriz.length < 2 || !nomeCondominio.trim()) return;
+  const cabecalho = matriz[0] ?? [];
+  const idx = cabecalho.findIndex((celula) => {
+    const norm = celula.trim().toLocaleLowerCase("pt-BR");
+    return norm === "condomínio" || norm === "condominio";
+  });
+  if (idx < 0) return;
+  for (let i = 1; i < matriz.length; i += 1) {
+    const linha = matriz[i];
+    if (!linha) continue;
+    while (linha.length <= idx) linha.push("");
+    const atual = (linha[idx] ?? "").trim();
+    if (!atual || atual === "—" || atual === "-") {
+      linha[idx] = nomeCondominio;
+    }
+  }
+}
+
+export async function atribuirCondominioArquivoPreviaDebitos(
+  userId: number,
+  input: {
+    sessaoPreviaId: string;
+    hashArquivo: string;
+    condominioId: number;
+  },
+  adapter: AdaptadorImportacao<DebitoImportRow, import("@/lib/importacao-centro/adaptadores/debitos").ContextoImportacaoDebitos>,
+): Promise<{ preview: PreviewImportacaoCentral }> {
+  await assertPermissaoAcaoImportacao(userId, "corrigirRegistros");
+  const sessao = obterSessaoPreviaImportacao<
+    DebitoImportRow,
+    import("@/lib/importacao-centro/adaptadores/debitos").ContextoImportacaoDebitos
+  >(userId, input.sessaoPreviaId, input.hashArquivo);
+  if (!sessao) {
+    throw new ImportacaoCentroError("Sessão de pré-visualização expirada ou inválida. Valide o arquivo novamente.", 404);
+  }
+  if (adapter.modulo !== "debitos") {
+    throw new ImportacaoCentroError("Atribuição de condomínio não suportada para este módulo.", 400);
+  }
+  if (!Number.isFinite(input.condominioId) || input.condominioId <= 0) {
+    throw new ImportacaoCentroError("Selecione um condomínio válido.", 400);
+  }
+
+  const contexto = sessao.contexto;
+  const condominio = contexto.condominios.find((item) => item.id === input.condominioId);
+  if (!condominio) {
+    throw new ImportacaoCentroError("Condomínio inválido ou fora do escopo.", 400);
+  }
+
+  const leitura = leituraDoContextoImportacao(contexto);
+  const permitido = escopoCondominios(leitura.cadastros, userId).some((item) => item.id === input.condominioId);
+  if (!permitido) {
+    throw new ImportacaoCentroError("Condomínio fora do seu escopo operacional.", 403);
+  }
+
+  const nomeCondominio = condominio.nome.trim();
+  if (!nomeCondominio) {
+    throw new ImportacaoCentroError("Condomínio sem nome cadastrado.", 400);
+  }
+
+  aplicarNomeCondominioNaMatrizImportacao(sessao.matriz, nomeCondominio);
+  contexto.inconsistenciasRelatorio = filtrarInconsistenciaCondominioAusente(
+    contexto.inconsistenciasRelatorio ?? [],
+  );
+
+  const interpretadas = adapter.interpretarMatriz(sessao.matriz, contexto);
+  const resultadoMotor = await aplicarMotorValidacaoImportacao(interpretadas, {
+    modulo: adapter.modulo,
+    matriz: sessao.matriz,
+    contexto,
+  });
+  const extras = adapter.inconsistenciasArquivo?.(contexto) ?? [];
+  const inconsistenciasArquivo = filtrarInconsistenciaCondominioAusente([
+    ...resultadoMotor.inconsistenciasArquivo,
+    ...extras,
+  ]);
+
+  let linhasInternas = await pipelineConferencia(resultadoMotor.linhas, adapter, contexto);
+  linhasInternas = enriquecerLinhasConferenciaDebitos(linhasInternas);
+
+  atualizarSessaoPreviaImportacao(userId, input.sessaoPreviaId, {
+    parseadas: resultadoMotor.linhas,
+    linhasInternas,
+    historicoCorrecoes: sessao.historicoCorrecoes,
+    correcoesPorLinha: new Map(),
+    matriz: sessao.matriz,
+    inconsistenciasArquivo,
+    contexto,
+  });
+
+  const preview = montarPreview({
+    hashArquivo: sessao.hashArquivo,
+    origem: sessao.origem,
+    arquivo: sessao.arquivo,
+    adapter,
+    contexto,
+    leitura,
+    linhas: linhasInternas,
+    inconsistenciasArquivo,
+  });
+
+  return { preview };
 }
