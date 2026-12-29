@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { Building2, ChevronDown, MapPin } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Icon } from "@/components/ui/icon";
@@ -13,14 +13,11 @@ import {
   listGroupAccordionDesktopToggleSubgridClassName,
   listGroupAccordionLeadIconClassName,
   listGroupAccordionPanelClassName,
-  listGroupAccordionPanelFooterClassName,
   listGroupAccordionToggleClassName,
   listGroupEmbeddedTableContainerClassName,
   listGroupEmbeddedTableHeaderClassName,
   listGroupEmbeddedTableScrollClassName,
 } from "@/components/ui/list-group-accordion";
-import { PAGE_SIZE, Pagination } from "@/components/ui/pagination";
-import { abrirSomente, usePaginaUmGrupo } from "@/hooks/use-pagina-um-grupo";
 import {
   Table,
   TableActionsButton,
@@ -81,8 +78,6 @@ type TabelaProps = {
   rotuloAdvogados: (item: Condominio) => string;
   acoes: (item: Condominio) => CondominioLinhaAcao[];
   embutida?: boolean;
-  pageOffset?: number;
-  totalItens?: number;
 };
 
 function TabelaDesktop({
@@ -146,37 +141,21 @@ function TabelaDesktop({
   );
 }
 
-function TabelaMobile({
-  itens,
-  contarUnidades,
-  rotuloAdvogados,
-  acoes,
-  pageOffset = 0,
-  totalItens = 0,
-}: TabelaProps) {
+function TabelaMobile({ itens, contarUnidades, rotuloAdvogados, acoes }: TabelaProps) {
   if (itens.length === 0) {
     return null;
   }
 
   return (
     <TableMobileList aria-label="Condomínios da cidade">
-      {itens.map((item, index) => (
+      {itens.map((item) => (
         <TableMobileCard key={item.id}>
           <TableMobileCardHeader>
             <span className={listGroupAccordionLeadIconClassName} aria-hidden="true">
               <Icon icon={Building2} size="sm" />
             </span>
             <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-start justify-between gap-x-sm gap-y-xs">
-                <TableMobileTitle className="min-w-0 flex-1 text-body-md font-semibold leading-snug">
-                  {item.nome}
-                </TableMobileTitle>
-                {totalItens > 0 ? (
-                  <span className="shrink-0 rounded-full border border-border-subtle bg-surface-subtle px-2 py-0.5 text-body-sm tabular-nums text-on-surface-variant">
-                    {index + 1 + pageOffset} de {totalItens}
-                  </span>
-                ) : null}
-              </div>
+              <TableMobileTitle className="min-w-0 text-body-md font-semibold leading-snug">{item.nome}</TableMobileTitle>
             </div>
             <TableActionsButton label={`Ações de ${item.nome}`} actions={acoes(item)} />
           </TableMobileCardHeader>
@@ -222,19 +201,7 @@ function PainelCidade({
   acoes: (item: Condominio) => CondominioLinhaAcao[];
 }) {
   const painelId = useId();
-  const [page, setPage] = useState(1);
   const total = grupo.itens.length;
-  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const currentPage = Math.min(page, pageCount);
-  const pageItens = useMemo(
-    () => grupo.itens.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE),
-    [grupo.itens, currentPage],
-  );
-
-  useEffect(() => {
-    setPage(1);
-  }, [grupo.cidade, total]);
-
   const ativos = grupo.itens.filter((item) => item.status === "Ativo").length;
 
   const tituloResumo = (
@@ -307,7 +274,7 @@ function PainelCidade({
           {variante === "desktop" ? (
             <div className={listGroupEmbeddedTableScrollClassName}>
               <TabelaDesktop
-                itens={pageItens}
+                itens={grupo.itens}
                 emptyState={emptyState}
                 contarUnidades={contarUnidades}
                 rotuloAdvogados={rotuloAdvogados}
@@ -315,24 +282,17 @@ function PainelCidade({
                 embutida
               />
             </div>
-          ) : pageItens.length === 0 ? (
+          ) : grupo.itens.length === 0 ? (
             <TableMobileEmpty>{emptyState}</TableMobileEmpty>
           ) : (
             <TabelaMobile
-              itens={pageItens}
+              itens={grupo.itens}
               emptyState={emptyState}
               contarUnidades={contarUnidades}
               rotuloAdvogados={rotuloAdvogados}
               acoes={acoes}
-              pageOffset={(currentPage - 1) * PAGE_SIZE}
-              totalItens={total}
             />
           )}
-          {total > 0 ? (
-            <div className={listGroupAccordionPanelFooterClassName}>
-              <Pagination page={currentPage} total={total} onPageChange={setPage} />
-            </div>
-          ) : null}
         </div>
       ) : null}
     </section>
@@ -356,14 +316,11 @@ export function CondominiosPorCidadeLista({
   rotuloAdvogados,
   acoes,
 }: ListaProps) {
-  const pagina = usePaginaUmGrupo(grupos);
-  const visiveis = pagina.visiveis;
   const [abertos, setAbertos] = useState<Set<string>>(() => new Set());
 
-  const grupoVisivelId = visiveis[0]?.cidade;
   useEffect(() => {
-    setAbertos(abrirSomente(grupoVisivelId));
-  }, [grupoVisivelId]);
+    setAbertos(new Set(grupos.map((grupo) => grupo.cidade)));
+  }, [grupos]);
 
   if (grupos.length === 0) {
     return (
@@ -384,7 +341,7 @@ export function CondominiosPorCidadeLista({
 
   return (
     <div className="flex flex-col gap-lg" aria-label="Condomínios por cidade">
-      {visiveis.map((grupo) => (
+      {grupos.map((grupo) => (
         <PainelCidade
           key={grupo.cidade}
           grupo={grupo}
@@ -397,16 +354,6 @@ export function CondominiosPorCidadeLista({
           acoes={acoes}
         />
       ))}
-      {pagina.total > 0 ? (
-        <Pagination
-          page={pagina.page}
-          total={pagina.total}
-          pageCount={pagina.pageCount}
-          onPageChange={pagina.setPage}
-          itemLabel={pagina.total === 1 ? "cidade" : "cidades"}
-          summaryMode="total"
-        />
-      ) : null}
     </div>
   );
 }

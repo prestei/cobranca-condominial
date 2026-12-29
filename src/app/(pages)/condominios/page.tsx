@@ -176,12 +176,10 @@ export default function CondominiosPage() {
   }
   const contarUnidades = (condominioId: number) => unidadesPorCondominio.get(condominioId) ?? 0;
   const [search, setSearch] = useState("");
-  const [administradora, setAdministradora] = useState("todas");
   const [cidade, setCidade] = useState("todas");
   const [lawyer, setLawyer] = useState("todos");
   const [situacao, setSituacao] = useState("Ativo");
   const [appliedSearch, setAppliedSearch] = useState("");
-  const [appliedAdministradora, setAppliedAdministradora] = useState("todas");
   const [appliedCidade, setAppliedCidade] = useState("todas");
   const [appliedLawyer, setAppliedLawyer] = useState("todos");
   const [appliedSituacao, setAppliedSituacao] = useState("Ativo");
@@ -284,23 +282,18 @@ export default function CondominiosPage() {
     };
   }, [editingId, form.cep]);
 
-  const administradoras = [...new Set(condominios.map((item) => item.administradora.trim()).filter(Boolean))].sort((a, b) =>
-    a.localeCompare(b, "pt-BR"),
-  );
   const cidades = [...new Set(condominios.map((item) => item.cidade.trim()).filter(Boolean))].sort((a, b) =>
     a.localeCompare(b, "pt-BR"),
   );
   const query = appliedSearch.trim().toLocaleLowerCase("pt-BR");
   const visible = condominios
     .filter((item) => {
-      const matchesAdministradora = appliedAdministradora === "todas" || item.administradora.trim() === appliedAdministradora;
       const matchesCidade = appliedCidade === "todas" || item.cidade.trim() === appliedCidade;
       const matchesLawyer = appliedLawyer === "todos" || condominioAtendeAdvogado(item, appliedLawyer);
       const matchesSituacao = appliedSituacao === "todos" || item.status === appliedSituacao;
       const haystack =
         `${item.nome} ${item.identificadorExterno} ${item.cidade} ${item.administradora}`.toLocaleLowerCase("pt-BR");
       return (
-        matchesAdministradora &&
         matchesCidade &&
         matchesLawyer &&
         matchesSituacao &&
@@ -333,7 +326,6 @@ export default function CondominiosPage() {
 
   function handleApply() {
     setAppliedSearch(search);
-    setAppliedAdministradora(administradora);
     setAppliedCidade(cidade);
     setAppliedLawyer(lawyer);
     setAppliedSituacao(situacao);
@@ -341,12 +333,10 @@ export default function CondominiosPage() {
 
   function handleClear() {
     setSearch("");
-    setAdministradora("todas");
     setCidade("todas");
     setLawyer("todos");
     setSituacao("Ativo");
     setAppliedSearch("");
-    setAppliedAdministradora("todas");
     setAppliedCidade("todas");
     setAppliedLawyer("todos");
     setAppliedSituacao("Ativo");
@@ -858,16 +848,6 @@ export default function CondominiosPage() {
               onApply={handleApply}
               onClear={handleClear}
               fields={[
-                {
-                  id: "administradora",
-                  label: "Administradora",
-                  value: administradora,
-                  onChange: setAdministradora,
-                  options: [
-                    { value: "todas", label: "Todas" },
-                    ...administradoras.map((nome) => ({ value: nome, label: nome })),
-                  ],
-                },
                 {
                   id: "cidade",
                   label: "Cidade",
