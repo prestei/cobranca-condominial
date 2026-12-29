@@ -1155,7 +1155,29 @@ function aplicarSubstituicoesClausulaPagamentoPorParagrafo_(variaveis, doc) {
         }
         if (cpf) novo = normalizarAdvogadoItemA_(novo, cpf);
       }
-      if (qtd && qtdEx && parcela && parcelaEx && /Mais \d+ .*parcelas (?:no valor de |de )/i.test(texto)) {
+      if (
+        qtd === "1" &&
+        parcela &&
+        parcelaEx &&
+        /CONDOM[IÍ]NIO CREDOR/i.test(texto) &&
+        !/honorários advocatícios/i.test(texto) &&
+        /Mais\s+1\b/i.test(texto)
+      ) {
+        var primeiroVencAvista = valorPreenchimentoVariavel_(variaveis, "PRIMEIRO_VENCIMENTO");
+        if (primeiroVencAvista) {
+          var exParAvista = extensoMinutaComPonto_(parcelaEx).replace(/\.$/, "");
+          var fraseItemBAvista =
+            "A importância de " +
+            moedaMinutaCanonico_(parcela) +
+            " (" +
+            exParAvista +
+            ".) para o CONDOMÍNIO CREDOR, a ser recebida por meio de boleto bancário, com vencimento para o dia " +
+            primeiroVencAvista +
+            ".";
+          var prefItemB = (texto.match(/^(\s*[bB]\)\s*)/) || [])[1] || "";
+          novo = prefItemB + fraseItemBAvista;
+        }
+      } else if (qtd && qtdEx && parcela && parcelaEx && /Mais \d+ .*parcelas (?:no valor de |de )/i.test(texto)) {
         novo = novo.replace(
           reMaisParcelas,
           "Mais " + qtd + " (" + qtdEx + ") parcelas " + fraseValorMinuta_(parcela, parcelaEx),

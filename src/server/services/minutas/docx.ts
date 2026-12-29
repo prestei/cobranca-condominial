@@ -20,6 +20,7 @@ import {
   manterBlocoAssinaturaNaMesmaPaginaXml,
   normalizarBlocoAssinaturaDuasColunasParaPdfXml,
 } from "@/lib/minutas/bloco-assinatura-pagina";
+import { normalizarClausulaPagamentoAvistaNoXml } from "@/lib/minutas/clausula-pagamento-avista";
 import {
   normalizarTermosNeutrosMinutaNoXml,
   normalizarTermosNeutrosMinutaParagrafosParaPdfNoXml,
@@ -674,6 +675,7 @@ function aplicarNormalizacoesPosPreenchimentoNasPartesWord(
     xml = colapsarIdentificacaoAdvogadoRepetidaNoXml(xml);
     if (dataVenc) xml = normalizarVencimentoHonorariosNoXml(xml, dataVenc);
     xml = normalizarTermosNeutrosMinutaNoXml(xml);
+    xml = normalizarClausulaPagamentoAvistaNoXml(xml, variaveis);
     xml = negritarValoresReaisNoXml(xml);
     xml = completarClausula1ParcelasAcordoInadimplidasNoXml(
       xml,
