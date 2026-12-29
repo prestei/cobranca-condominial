@@ -10,6 +10,7 @@ import { SkeletonDashboard } from "@/components/ui/skeleton";
 import { WorkspaceShell } from "@/components/layout/workspace-shell";
 import { tituloInicio, usuarioSessaoApp } from "@/data/catalogo";
 import { useAuth } from "@/context/auth-context";
+import { resolverPerfilOperacional } from "@/lib/perfil-operacional";
 import { useCadastros } from "@/context/cadastros-context";
 import type { DashboardPayload } from "@/shared/types/dashboard";
 import { resolverPeriodo, type PeriodValue } from "@/lib/periodo";
@@ -18,7 +19,8 @@ import { DashboardAtendenteView } from "@/components/dashboard/dashboard-atenden
 import { DashboardAdvogadoView } from "@/components/dashboard/dashboard-advogado-view";
 export function DashboardHome() {
   const router = useRouter();
-  const { user: sessao, loading: sessaoCarregando } = useAuth();
+  const { user: sessao, permissoes, loading: sessaoCarregando } = useAuth();
+  const perfilOperacionalSessao = permissoes ? resolverPerfilOperacional(permissoes) : null;
   const cadastros = useCadastros();
   const usuario = usuarioSessaoApp(cadastros, sessao?.userId, sessao);
   const [dados, setDados] = useState<DashboardPayload | null>(null);
@@ -92,7 +94,7 @@ export function DashboardHome() {
 
   return (
     <WorkspaceShell>
-      {perfilAtendente || perfilAdvogado || perfilAdministradora ? null : (
+      {perfilAtendente || perfilAdvogado || perfilAdministradora || perfilOperacionalSessao === "atendente" ? null : (
         <PageHeader
           icon={LayoutDashboard}
           title={tituloInicio(usuario.name)}
@@ -100,7 +102,14 @@ export function DashboardHome() {
         />
       )}
       <PageContent className="flex flex-col gap-xl">
-        {carregando ? <SkeletonDashboard label="Carregando dashboard" /> : null}
+        {carregando ? (
+          <SkeletonDashboard
+            label="Carregando dashboard"
+            layout={perfilOperacionalSessao === "atendente" ? "compact" : "home-administradora"}
+            metrics={4}
+            panels={2}
+          />
+        ) : null}
 
         {!carregando && erro ? (
           <Alert variant="error" title="Erro ao carregar">

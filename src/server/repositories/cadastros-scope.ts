@@ -1,4 +1,6 @@
 import { Cadastros, escopoCondominios, escopoUnidades } from "@/data/catalogo";
+import { permissoesDoUsuarioId } from "@/lib/permissions/access";
+import { resolverPerfilOperacional } from "@/lib/perfil-operacional";
 import { listRoles, listUsers } from "@/lib/db/repositories/identity-repository";
 import { listCondominiums } from "@/lib/db/repositories/condominium-repository";
 import { listUnits } from "@/lib/db/repositories/unit-repository";
@@ -224,16 +226,35 @@ async function montarCadastrosParaFila(
   return { ...parcial, debitos, atendimentos, propostasNegociacao };
 }
 
-async function montarCadastrosParaDashboard(userId: number): Promise<Cadastros> {
-  const [base, responsaveis, vinculos] = await Promise.all([
-    loadCadastrosForScope(),
-    listResponsibleParties(),
-    listUnitLinks(),
-  ]);
-  const parcial: Cadastros = { ...base, ...vazioEscopo, responsaveis, vinculos };
+/** Home do atendente — sem parcelas globais, jurídico nem palitagem de condomínio inteiro. */
+async function montarCadastrosParaDashboardAtendente(userId: number, parcial: Cadastros): Promise<Cadastros> {
   const idsEscopo = escopoCondominios(parcial, userId).map((item) => item.id);
+  const unidadeIds = [...new Set(escopoUnidades(parcial, userId).map((item) => item.id))];
+  const [debitos, atendimentos, propostasNegociacao] = await Promise.all([
+    listDebtsByCondominiumIds(idsEscopo),
+    listServiceTicketsForUnitIds(unidadeIds),
+    listNegotiationProposalsByCondominiumIds(idsEscopo),
+  ]);
+  return { ...parcial, debitos, atendimentos, propostasNegociacao };
+}
+
+function perfilDashboardAtendente(userId: number, parcial: Cadastros): boolean {
+  const perm = permissoesDoUsuarioId(userId, parcial);
+  return resolverPerfilOperacional(perm) === "atendente";
+}
+
+async function montarCadastrosParaDashboard(userId: number): Promise<Cadastros> {
+  const base = await loadCadastrosForScope();
+  const parcial: Cadastros = { ...base, ...vazioEscopo };
+  if (perfilDashboardAtendente(userId, parcial)) {
+    return montarCadastrosParaDashboardAtendente(userId, parcial);
+  }
+
+  const [responsaveis, vinculos] = await Promise.all([listResponsibleParties(), listUnitLinks()]);
+  const parcialAdmin: Cadastros = { ...parcial, responsaveis, vinculos };
+  const idsEscopo = escopoCondominios(parcialAdmin, userId).map((item) => item.id);
   const idsCondominioSet = new Set(idsEscopo);
-  const unidadeIds = new Set(escopoUnidades(parcial, userId).map((item) => item.id));
+  const unidadeIds = new Set(escopoUnidades(parcialAdmin, userId).map((item) => item.id));
   for (const unidade of base.unidades) {
     if (idsCondominioSet.has(unidade.condominioId)) unidadeIds.add(unidade.id);
   }
@@ -258,7 +279,7 @@ async function montarCadastrosParaDashboard(userId: number): Promise<Cadastros> 
   const encaminhamentosEscopo = encaminhamentosJuridicos.filter((item) => idsCondominioSet.has(item.condominioId));
   const encaminhamentoIds = new Set(encaminhamentosEscopo.map((item) => item.id));
   return {
-    ...parcial,
+    ...parcialAdmin,
     debitos,
     atendimentos,
     propostasNegociacao,

@@ -265,6 +265,15 @@ export async function resumoFilaCobranca(userId: number, filtros?: FilaCobrancaF
   return resumoFilaFromItens(lista);
 }
 
+/** KPIs da fila reutilizando catálogo já carregado (ex.: `GET /api/dashboard` atendente). */
+export function resumoFilaCobrancaComCadastros(userId: number, cadastros: Cadastros): FilaCobrancaResumo {
+  const indexes = buildFilaCadastrosIndexes(cadastros);
+  const unidades = unidadesBase(cadastros, userId);
+  const base = unidades.map((unidade) => montarItem(cadastros, unidade, indexes));
+  const listaCarteira = aplicarFiltros(cadastros, base, undefined, userId);
+  return resumoFilaFromItens(listaCarteira);
+}
+
 function limitarPageSizeFila(pageSize: number, listagemAgrupada: boolean): number {
   const max = listagemAgrupada ? FILA_PAGE_SIZE_MAX_AGRUPADA : FILA_PAGE_SIZE_MAX_PAGINADA;
   return Math.min(max, Math.max(1, pageSize));

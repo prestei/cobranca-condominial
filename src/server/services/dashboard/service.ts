@@ -6,7 +6,7 @@ import {
 import type { DebitoIndicadores } from "@/shared/types/dashboard";
 import { calcularIndicadoresInadimplencia, somarValorAtualizado } from "@/lib/debitos/indicadores";
 import { percentuaisInadimplenciaCondominio } from "@/lib/debitos/percentual-inadimplencia";
-import { resumoFilaCobranca } from "@/lib/fila/service";
+import { resumoFilaCobrancaComCadastros } from "@/lib/fila/service";
 import { calcularResumoAcordo } from "@/lib/acordos/resumo";
 import { listarEncaminhamentosJuridicos } from "@/lib/juridico/service";
 import { listarPropostasNegociacao } from "@/lib/negociacoes/service";
@@ -23,11 +23,7 @@ import {
   contarIndicadoresOperacionaisAtendente,
   type IndicadoresOperacionaisAtendente,
 } from "@/lib/dashboard/indicadores-operacionais-atendente";
-import {
-  montarGraficosAtendente,
-  type DashboardGraficosAtendente,
-  type GraficoEvolucaoMes,
-} from "@/lib/dashboard/graficos-atendente";
+import type { DashboardGraficosAtendente, DashboardOperacaoSemana, GraficoEvolucaoMes } from "@/shared/types/dashboard";
 
 export class DashboardServiceError extends Error {
   constructor(
@@ -208,6 +204,49 @@ async function calcularOperacaoSemana(
   };
 }
 
+/** Home atendente — só taxa de resposta; evita segunda ida à agenda de retornos e série/colaboradores. */
+function calcularOperacaoAtendenteHome(
+  userId: number,
+  periodo: { inicio: string; fim: string },
+  retornosPendentes: number,
+): DashboardOperacaoSemana {
+  const atendimentos = atendimentosEscopoDashboard(userId).filter((item) =>
+    atendimentoNoPeriodo(item.dataHora.slice(0, 10), periodo),
+  );
+  const responderam = atendimentos.filter((item) => item.respondeu === "Sim").length;
+  const taxaResposta = atendimentos.length ? (responderam / atendimentos.length) * 100 : null;
+  return {
+    periodo,
+    contatos: atendimentos.length,
+    responderam,
+    taxaResposta,
+    unidadesContatadas: new Set(atendimentos.map((item) => item.unidadeId)).size,
+    retornosPendentes,
+    serie: [],
+    colaboradores: [],
+  };
+}
+
+const INDICADORES_LINK_DEBITOS_ATENDENTE: DebitoIndicadores = {
+  totalOriginal: 0,
+  totalAtualizado: 0,
+  ateLimite: 0,
+  acimaLimite: 0,
+  unidadesDevedoras: 0,
+  percentualUnidades: null,
+  percentualValor: null,
+  valorVencidoNaoPagoPeriodo: 0,
+  valorTotalEmitidoPeriodo: null,
+  quantidadeEmAberto: 0,
+};
+
+/** Exibe atalho para `/debitos`; números completos ficam na tela de inadimplência. */
+function indicadoresAtendenteHome(userId: number): DebitoIndicadores | null {
+  const perm = permissoesDoUsuarioId(userId, cadastrosDash());
+  if (!temPermissao(perm, "debitos", "ler")) return null;
+  return INDICADORES_LINK_DEBITOS_ATENDENTE;
+}
+
 function debitosAbertosEscopo(userId: number, dataBase: string): Debito[] {
   return debitosEscopoDashboard(userId).filter((item) => debitoAbertoNaData(item, dataBase));
 }
@@ -342,6 +381,7 @@ async function retornosPendentesDashboard(userId: number) {
   return {
     resumo: resumoRetornosPorUnidade(agrupados),
     itens: mapRetornoItens(agrupados),
+    totalPendentes: resultado.total,
   };
 }
 
@@ -466,16 +506,14 @@ export async function obterDashboard(
   }
 
   if (perfil === "atendente") {
+    const cadastros = cadastrosDash();
     const atendimentosHoje = atendimentosEscopoDashboard(userId).filter(
       (item) => item.dataHora.slice(0, 10) === hoje,
     ).length;
-    const indicadoresOperacionais = contarIndicadoresOperacionaisAtendente(userId, periodoOperacao, cadastrosDashboard);
-    const [operacao, fila, retornos, graficos] = await Promise.all([
-      calcularOperacaoSemana(userId, periodoOperacao),
-      resumoFilaCobranca(userId),
-      retornosPendentesDashboard(userId),
-      montarGraficosAtendente(userId, { dataBase, limiteDias }, cadastrosDashboard),
-    ]);
+    const indicadoresOperacionais = contarIndicadoresOperacionaisAtendente(userId, periodoOperacao, cadastros);
+    const fila = resumoFilaCobrancaComCadastros(userId, cadastros);
+    const retornos = await retornosPendentesDashboard(userId);
+    const operacao = calcularOperacaoAtendenteHome(userId, periodoOperacao, retornos.totalPendentes);
     return {
       perfil,
       ...comum,
@@ -483,9 +521,9 @@ export async function obterDashboard(
       atendimentosHoje,
       operacao,
       indicadoresOperacionais,
-      retornos,
-      indicadores: indicadoresEscopo(userId, dataBase, limiteDias),
-      graficos,
+      retornos: { resumo: retornos.resumo, itens: retornos.itens },
+      indicadores: indicadoresAtendenteHome(userId),
+      graficos: null,
     };
   }
 
