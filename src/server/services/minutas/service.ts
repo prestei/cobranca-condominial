@@ -194,7 +194,7 @@ export type GoogleDocsModeloMinuta = {
 /** URLs distintas para tentar listar modelos no Drive (dedicada, depois principal). */
 function urlsWebAppListagemMinutaModelos(): string[] {
   const dedicada = process.env.MINUTA_GOOGLE_DOCS_LIST_WEB_APP_URL?.trim() || "";
-  const principal = process.env.MINUTA_GOOGLE_SCRIPT_WEB_APP_URL?.trim() || "";
+  const principal = resolverUrlWebAppMinutaScript();
   const urls: string[] = [];
   if (dedicada) urls.push(dedicada);
   if (principal && principal !== dedicada) urls.push(principal);
@@ -453,7 +453,7 @@ export async function listarMinutasDoGoogleDrive(
       minutas,
       avisoListagemDrive:
         "Não foi possível sincronizar com o Google Drive neste momento. Exibindo os modelos já cadastrados no sistema. " +
-        "Para listar todos os Docs do Drive, reimplante o Apps Script (ação listarModelosGoogleDocs) ou confira MINUTA_GOOGLE_SCRIPT_WEB_APP_URL.",
+        "Para listar todos os Docs do Drive, reimplante o Apps Script (ação listarModelosGoogleDocs) ou confira a URL em modelo.ts (MINUTA_GOOGLE_SCRIPT_WEB_APP_URL_PADRAO).",
     };
   }
 }
@@ -1251,7 +1251,7 @@ async function exportarMinutaPdfViaGoogleDocs(
   }
 }
 
-/** URL do aplicativo da Web que lista modelos no Drive (opcional; padrão = MINUTA_GOOGLE_SCRIPT_WEB_APP_URL). */
+/** URL do aplicativo da Web que lista modelos no Drive (opcional `MINUTA_GOOGLE_DOCS_LIST_WEB_APP_URL`; senão o script do termo). */
 function webAppUrlListagemMinutaModelos(): string {
   return resolverUrlWebAppMinutaScript();
 }
@@ -1413,7 +1413,7 @@ async function getMinutaGoogleScriptListagem(
     });
   } catch {
     throw new MinutaServiceError(
-      "O aplicativo da Web que lista os documentos no Google Drive não respondeu. Confira MINUTA_GOOGLE_SCRIPT_WEB_APP_URL e a implantação.",
+      "O aplicativo da Web que lista os documentos no Google Drive não respondeu. Confira a implantação do Apps Script (URL em modelo.ts).",
       502,
     );
   }

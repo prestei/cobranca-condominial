@@ -138,15 +138,11 @@ export const MINUTA_GOOGLE_EXPORT_DOCX_TIMEOUT_MS = 120_000;
 
 /** URL do aplicativo da Web (termo) — alinhada ao seed e ao deploy na VPS. */
 export const MINUTA_GOOGLE_SCRIPT_WEB_APP_URL_PADRAO =
-  "https://script.google.com/macros/s/AKfycbxR8MSwn-jIdYHFX-ZcnkY_DffB_Kjg5cTb9KsuHCYEMf_qg1FCNfvXoGuwb_H494B95Q/exec";
+  "https://script.google.com/macros/s/AKfycbypkehhOVFftIufx7J0zKxms9ddZDGbTXmfAvS4QvUg20Lf3JzwtXgdqBVIXZaEUNzXDg/exec";
 
-/** `MINUTA_GOOGLE_SCRIPT_WEB_APP_URL` → listagem opcional → padrão do escritório. */
+/** URL fixa do Apps Script do termo (não usa `.env`). Para listagem dedicada, ver `MINUTA_GOOGLE_DOCS_LIST_WEB_APP_URL`. */
 export function resolverUrlWebAppMinutaScript(): string {
-  return (
-    process.env.MINUTA_GOOGLE_SCRIPT_WEB_APP_URL?.trim() ||
-    process.env.MINUTA_GOOGLE_DOCS_LIST_WEB_APP_URL?.trim() ||
-    MINUTA_GOOGLE_SCRIPT_WEB_APP_URL_PADRAO
-  );
+  return MINUTA_GOOGLE_SCRIPT_WEB_APP_URL_PADRAO;
 }
 
 export class GoogleDocumentoMinutaErro extends Error {

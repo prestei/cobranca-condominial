@@ -7,8 +7,8 @@
  * - COBRANCA_MINUTA_TOKEN — mesmo valor de MINUTA_GOOGLE_SCRIPT_TOKEN no servidor
  *
  * No editor: Serviços > Google Docs API (ativar).
- * Para «Gerar e baixar» no sistema: implantar como aplicativo da Web (doPost) e informar a URL em
- * MINUTA_GOOGLE_SCRIPT_WEB_APP_URL no servidor.
+ * Para «Gerar e baixar» no sistema: implantar como aplicativo da Web (doPost). A URL `/exec` deve
+ * coincidir com MINUTA_GOOGLE_SCRIPT_WEB_APP_URL_PADRAO em src/server/services/minutas/modelo.ts.
  */
 
 var MENU_TITULO_ = "Termo de acordo e confissão da dívida";

@@ -15,7 +15,7 @@ Config de deploy local em **`.env`** na raiz (`vps:push` / `vps:subir`).
 
 `vps:env` **não** usa o `.env` local: você cola (ou passa `-f`) o env de produção; sobe só `KEY=valor` sem comentários; `VPS_*` no colar/`--host`/`--password` servem só para o SSH e não vão para o arquivo remoto.
 
-No auto-deploy pelo GitHub Actions, cadastre também os secrets **`MINUTA_GOOGLE_SCRIPT_TOKEN`** e **`MINUTA_GOOGLE_SCRIPT_WEB_APP_URL`** (mesmos valores do `.env` local / Apps Script), além de `VPS_*` e WhatsApp.
+No auto-deploy pelo GitHub Actions, cadastre também o secret **`MINUTA_GOOGLE_SCRIPT_TOKEN`** (mesmo valor do `.env` local / `COBRANCA_MINUTA_TOKEN` no Apps Script). A URL do web app fica em `modelo.ts` (`MINUTA_GOOGLE_SCRIPT_WEB_APP_URL_PADRAO`), além de `VPS_*` e WhatsApp.
 
 ## Na VPS
 

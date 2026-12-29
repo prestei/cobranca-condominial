@@ -1057,7 +1057,10 @@ cmd_sync_env() {
   ensure_env WHATSAPP_ASSISTANT_API_URL "${WHATSAPP_ASSISTANT_API_URL:-https://assistente.prestei.com}"
   ensure_env WHATSAPP_ASSISTANT_INTEGRATION_SECRET "${WHATSAPP_ASSISTANT_INTEGRATION_SECRET:-}"
   ensure_env MINUTA_GOOGLE_SCRIPT_TOKEN "${MINUTA_GOOGLE_SCRIPT_TOKEN:-}"
-  ensure_env MINUTA_GOOGLE_SCRIPT_WEB_APP_URL "${MINUTA_GOOGLE_SCRIPT_WEB_APP_URL:-}"
+  if grep -qE '^MINUTA_GOOGLE_SCRIPT_WEB_APP_URL=' "$ENV_FILE" 2>/dev/null; then
+    sed -i '/^MINUTA_GOOGLE_SCRIPT_WEB_APP_URL=/d' "$ENV_FILE"
+    echo "==> sync-env: removido MINUTA_GOOGLE_SCRIPT_WEB_APP_URL (URL fixa no código)"
+  fi
   chmod 600 "$ENV_FILE"
   echo "==> sync-env: integrações (WhatsApp/minuta) atualizadas em .env"
 }

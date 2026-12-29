@@ -21,7 +21,7 @@ Preencher no **Google Docs** os marcadores `[CREDOR_NOME]`, `[DEVEDOR_NOME]`, et
 5. Salve o projeto e **autorize** na primeira execução.
 6. Recarregue o documento; deve aparecer o menu **Termo de acordo e confissão da dívida**.
 7. **Configurar conexão com o sistema…** — URL pública do app e token (passo abaixo).
-8. **Gerar PDF pelo sistema (etapa 2 da negociação):** **Implantar** → **Nova implantação** → tipo **Aplicativo da Web** → função `doPost`, executar como **Eu**, acesso **Qualquer pessoa**. Copie a URL de execução para `MINUTA_GOOGLE_SCRIPT_WEB_APP_URL` no servidor (mesmo token `MINUTA_GOOGLE_SCRIPT_TOKEN`).
+8. **Gerar PDF pelo sistema (etapa 2 da negociação):** **Implantar** → **Nova implantação** → tipo **Aplicativo da Web** → função `doPost`, executar como **Eu**, acesso **Qualquer pessoa**. A URL `/exec` deve estar em `MINUTA_GOOGLE_SCRIPT_WEB_APP_URL_PADRAO` (`src/server/services/minutas/modelo.ts`); token no servidor: `MINUTA_GOOGLE_SCRIPT_TOKEN`.
 9. Habilite o manifesto `appsscript.json` no editor e mantenha os escopos `drive` e `documents` (ver pasta `google-apps-script/termo-acordo-confissao-divida/`). Execute **`autorizarEscoposMinuta`** uma vez para conceder acesso ao modelo no Drive.
 10. Após alterar `Code.gs`, use **Gerenciar implantações** → **Nova versão** → **Implantar** (a URL `/exec` não muda). O `doPost` com `modo: "exportar"` (padrão) preenche uma cópia do modelo, compartilha com link de visualização e devolve `exportUrlDocx` / `exportUrlPdf` — o navegador baixa pelo endpoint nativo do Google Docs (`…/export?format=`), sem passar o arquivo pelo servidor.
 11. **Cadastro de minutas no sistema:** a ação `listarModelosGoogleDocs` (`doPost` / `doGet` com `acao=listarModelosGoogleDocs`) lista Google Docs cujo **nome começa com `minuta`** (ex.: `minuta-oficial`) na conta que implantou o Apps Script. Sem uma nova versão implantada após atualizar o `Code.gs`, a tela Minutas não carrega a lista. Alternativa: projeto leve em `google-apps-script/listar-modelos-minuta/` (só listagem) implantado como outro aplicativo da Web; no servidor, `MINUTA_GOOGLE_DOCS_LIST_WEB_APP_URL` aponta para a URL `/exec` desse implantador (o token continua o mesmo).
@@ -32,12 +32,12 @@ Variável de ambiente (mesmo valor configurado no script):
 
 ```bash
 MINUTA_GOOGLE_SCRIPT_TOKEN=<string longa aleatória>
-MINUTA_GOOGLE_SCRIPT_WEB_APP_URL=https://script.google.com/macros/s/AKfycbypkehhOVFftIufx7J0zKxms9ddZDGbTXmfAvS4QvUg20Lf3JzwtXgdqBVIXZaEUNzXDg/exec
+# URL do web app: MINUTA_GOOGLE_SCRIPT_WEB_APP_URL_PADRAO em modelo.ts (não vai no .env)
 ```
 
 Timeout das chamadas ao Apps Script: **10 minutos**, constante `MINUTA_GOOGLE_SCRIPT_TIMEOUT_MS` em `modelo.ts` (não vai no `.env`).
 
-No seed (`prisma/seed.ts`) e no `.env` inicial do `deploy/vps.py` a URL do Apps Script já vem preenchida; o token precisa ser o mesmo das propriedades do script (`COBRANCA_MINUTA_TOKEN`). No GitHub Actions, cadastre os secrets `MINUTA_GOOGLE_SCRIPT_TOKEN` e `MINUTA_GOOGLE_SCRIPT_WEB_APP_URL`.
+O token precisa ser o mesmo das propriedades do script (`COBRANCA_MINUTA_TOKEN`). No GitHub Actions, cadastre o secret `MINUTA_GOOGLE_SCRIPT_TOKEN`. Se a URL `/exec` mudar (nova implantação no Google), atualize `MINUTA_GOOGLE_SCRIPT_WEB_APP_URL_PADRAO` no repositório e faça deploy do app.
 
 API usada pelo script (GET, header `Authorization: Bearer <token>`):
 

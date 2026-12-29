@@ -10,7 +10,11 @@ import {
   PERMISSAO_JSON_ADVOGADO,
   PERMISSAO_JSON_ATENDENTE,
 } from "../src/server/services/permissions/seeds";
-import { extrairIdGoogleDocumento, MINUTA_PADRAO_FABRICA_ID } from "../src/server/services/minutas/modelo";
+import {
+  extrairIdGoogleDocumento,
+  MINUTA_GOOGLE_SCRIPT_WEB_APP_URL_PADRAO,
+  MINUTA_PADRAO_FABRICA_ID,
+} from "../src/server/services/minutas/modelo";
 import {
   CHAVE_APP_SETTING_DISTRIBUICAO_AUTOMATICA,
   CONFIG_DISTRIBUICAO_AUTOMATICA_PADRAO,
@@ -101,19 +105,15 @@ const USERS = [
 const MINUTA_PADRAO_LINK_GOOGLE_DOCS =
   "https://docs.google.com/document/d/1WGNvfWvoK_hcJEnBDirHDbEXhEzzBS55fADYC8kNANE/edit";
 
-/**
- * URL do Aplicativo da Web (Apps Script `doPost`).
- * Deve ser a mesma de `MINUTA_GOOGLE_SCRIPT_WEB_APP_URL` no `.env` / VPS / secrets do deploy.
- */
-const MINUTA_GOOGLE_SCRIPT_WEB_APP_URL =
-  "https://script.google.com/macros/s/AKfycbxR8MSwn-jIdYHFX-ZcnkY_DffB_Kjg5cTb9KsuHCYEMf_qg1FCNfvXoGuwb_H494B95Q/exec";
-
 const MINUTA_PADRAO_GOOGLE_DOCUMENT_ID = extrairIdGoogleDocumento(MINUTA_PADRAO_LINK_GOOGLE_DOCS);
 if (!MINUTA_PADRAO_GOOGLE_DOCUMENT_ID) {
   throw new Error("Link da minuta padrão inválido no seed.");
 }
-if (!MINUTA_GOOGLE_SCRIPT_WEB_APP_URL.includes("/macros/s/") || !MINUTA_GOOGLE_SCRIPT_WEB_APP_URL.endsWith("/exec")) {
-  throw new Error("MINUTA_GOOGLE_SCRIPT_WEB_APP_URL inválida no seed.");
+if (
+  !MINUTA_GOOGLE_SCRIPT_WEB_APP_URL_PADRAO.includes("/macros/s/") ||
+  !MINUTA_GOOGLE_SCRIPT_WEB_APP_URL_PADRAO.endsWith("/exec")
+) {
+  throw new Error("MINUTA_GOOGLE_SCRIPT_WEB_APP_URL_PADRAO inválida em modelo.ts.");
 }
 
 async function alinharSequences() {
@@ -205,7 +205,7 @@ async function main() {
   console.log(
     `Seed OK: ${ROLES.length} cargos, ${USERS.length} colaboradores, minuta padrão (Google Docs), WhatsApp padrão (${conexaoWhatsappPadrao.displayPhone}).`,
   );
-  console.log(`Minuta Apps Script (env): MINUTA_GOOGLE_SCRIPT_WEB_APP_URL=${MINUTA_GOOGLE_SCRIPT_WEB_APP_URL}`);
+  console.log(`Minuta Apps Script (código): ${MINUTA_GOOGLE_SCRIPT_WEB_APP_URL_PADRAO}`);
 }
 
 main()

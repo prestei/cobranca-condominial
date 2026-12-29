@@ -396,13 +396,6 @@ DEFAULT_APP_DIR = "/opt/cobranca-condominial"
 DEFAULT_DB_NAME = "cobranca_condominial"
 DEFAULT_DB_USER = "cobranca"
 DEFAULT_REMOTE_HTTPS = "https://github.com/prestei/cobranca-condominial.git"
-# Apps Script (Aplicativo da Web) do termo — mesmo valor do seed / produção.
-DEFAULT_MINUTA_GOOGLE_SCRIPT_WEB_APP_URL = (
-    "https://script.google.com/macros/s/"
-    "AKfycbxR8MSwn-jIdYHFX-ZcnkY_DffB_Kjg5cTb9KsuHCYEMf_qg1FCNfvXoGuwb_H494B95Q/exec"
-)
-
-
 def die(msg: str, code: int = 1) -> None:
     print(f"\nERROR: {msg}", file=sys.stderr)
     raise SystemExit(code)
@@ -705,8 +698,6 @@ def prepare_local_env_for_subir(
     if len(auth) < 32:
         updates["AUTH_SECRET"] = secrets_mod.token_hex(32)
 
-    if not (current.get("MINUTA_GOOGLE_SCRIPT_WEB_APP_URL") or "").strip():
-        updates["MINUTA_GOOGLE_SCRIPT_WEB_APP_URL"] = DEFAULT_MINUTA_GOOGLE_SCRIPT_WEB_APP_URL
     if not (current.get("MINUTA_GOOGLE_SCRIPT_TOKEN") or "").strip():
         updates["MINUTA_GOOGLE_SCRIPT_TOKEN"] = secrets_mod.token_hex(32)
     if not (current.get("WHATSAPP_ASSISTANT_API_URL") or "").strip():
@@ -728,13 +719,11 @@ def write_env_file(
     user: str,
     app_dir: str,
     minuta_script_token: str | None = None,
-    minuta_web_app_url: str | None = None,
 ) -> None:
     database_url = (
         f"postgresql://{DEFAULT_DB_USER}:{db_password}@127.0.0.1:5432/{DEFAULT_DB_NAME}"
     )
     minuta_token = (minuta_script_token or "").strip() or secrets_mod.token_hex(32)
-    minuta_url = (minuta_web_app_url or "").strip() or DEFAULT_MINUTA_GOOGLE_SCRIPT_WEB_APP_URL
     values: dict[str, str] = {
         "VPS_HOST": host,
         "VPS_USER": user,
@@ -750,7 +739,6 @@ def write_env_file(
         "POSTGRES_DB": DEFAULT_DB_NAME,
         "POSTGRES_USER": DEFAULT_DB_USER,
         "POSTGRES_PASSWORD": db_password,
-        "MINUTA_GOOGLE_SCRIPT_WEB_APP_URL": minuta_url,
         "MINUTA_GOOGLE_SCRIPT_TOKEN": minuta_token,
         "WHATSAPP_ASSISTANT_API_URL": "https://assistente.prestei.com",
     }
@@ -867,8 +855,6 @@ def cmd_subir(argv: list[str]) -> int:
             user=DEFAULT_USER,
             app_dir=app_dir,
             minuta_script_token=existing_env.get("MINUTA_GOOGLE_SCRIPT_TOKEN"),
-            minuta_web_app_url=existing_env.get("MINUTA_GOOGLE_SCRIPT_WEB_APP_URL")
-            or DEFAULT_MINUTA_GOOGLE_SCRIPT_WEB_APP_URL,
         )
     else:
         prepare_local_env_for_subir(
