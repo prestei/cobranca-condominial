@@ -1,12 +1,8 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, Suspense } from "react";
+import { useEffect, useId, useMemo, useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { ChangeEvent, FormEvent } from "react";
-import {
-  ImportacaoWizardSheet,
-  type ImportacaoWizardHandle,
-} from "@/components/importacao-wizard/importacao-wizard-sheet";
 import {
   Building2,
   CalendarClock,
@@ -161,12 +157,10 @@ function UnidadesPage() {
   const { toast } = useToast();
   const { pode, permissoes } = usePermissao();
   const { abrir: abrirAgendar } = useAgendarAtendimento();
-  const podeImportar = pode("importacoes", "criar");
   const { user, loading: authLoading } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
   const formId = useId();
-  const importacaoWizardRef = useRef<ImportacaoWizardHandle>(null);
   const cadastros = useCadastros();
   const { refetch, refetchReferencias, refetchModulos, loading: referenciasCarregando } =
     useCadastrosStatus();
@@ -752,10 +746,6 @@ function UnidadesPage() {
     });
   }
 
-  function abrirImportacao() {
-    importacaoWizardRef.current?.abrir("unidades");
-  }
-
   function aoExportar(formato: TableExportFormat) {
     if (visible.length === 0) {
       toast({
@@ -1138,14 +1128,10 @@ function UnidadesPage() {
             <TableDataBar
               className="hidden w-full shrink-0 justify-end py-0 min-[768px]:flex min-[768px]:w-auto"
               onExport={aoExportar}
-              onImport={abrirImportacao}
-              showImport={podeImportar}
             />
             <TableDataBar
               className={`min-[768px]:hidden py-0 ${unidadesMobileDataBarClassName}`}
               onExport={aoExportar}
-              onImport={abrirImportacao}
-              showImport={podeImportar}
             />
             <ResponsiveTable
             desktop={
@@ -1183,8 +1169,6 @@ function UnidadesPage() {
               />
             }
             onExport={aoExportar}
-            onImport={abrirImportacao}
-            showImport={podeImportar}
             showExport={false}
             />
           </div>
@@ -1623,9 +1607,6 @@ function UnidadesPage() {
         cancelLabel="Cancelar"
         onConfirm={confirmDelete}
       />
-      {podeImportar ? (
-        <ImportacaoWizardSheet ref={importacaoWizardRef} moduloInicial="unidades" moduloTravado />
-      ) : null}
     </WorkspaceShell>
   );
 }

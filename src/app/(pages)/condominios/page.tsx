@@ -4,10 +4,6 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
-  ImportacaoWizardSheet,
-  type ImportacaoWizardHandle,
-} from "@/components/importacao-wizard/importacao-wizard-sheet";
-import {
   Briefcase,
   Building2,
   CheckCircle2,
@@ -158,11 +154,9 @@ const formularioVazio: Omit<Condominio, "id"> = {
 export default function CondominiosPage() {
   const { toast } = useToast();
   const { pode } = usePermissao();
-  const podeImportar = pode("importacoes", "criar");
   const { user, loading: authLoading } = useAuth();
   const router = useRouter();
   const formId = useId();
-  const importacaoWizardRef = useRef<ImportacaoWizardHandle>(null);
   const cadastros = useCadastros();
   const { refetch } = useCadastrosStatus();
   const userIdEscopo = user?.userId;
@@ -713,10 +707,6 @@ export default function CondominiosPage() {
     ]);
   }
 
-  function abrirImportacao() {
-    importacaoWizardRef.current?.abrir("condominios");
-  }
-
   function aoExportar(formato: TableExportFormat) {
     if (visible.length === 0) {
       toast({
@@ -918,14 +908,10 @@ export default function CondominiosPage() {
             <TableDataBar
               className="hidden w-full shrink-0 justify-end py-0 min-[768px]:flex min-[768px]:w-auto"
               onExport={aoExportar}
-              onImport={abrirImportacao}
-              showImport={podeImportar}
             />
             <TableDataBar
               className={`min-[768px]:hidden py-0 ${condominiosMobileDataBarClassName}`}
               onExport={aoExportar}
-              onImport={abrirImportacao}
-              showImport={podeImportar}
             />
             <ResponsiveTable desktop={desktopTableCidade} mobile={mobileTableCidade} showExport={false} />
           </div>
@@ -1379,9 +1365,6 @@ export default function CondominiosPage() {
         confirmVariant="critical"
         onConfirm={confirmDelete}
       />
-      {podeImportar ? (
-        <ImportacaoWizardSheet ref={importacaoWizardRef} moduloInicial="condominios" moduloTravado />
-      ) : null}
     </WorkspaceShell>
   );
 }
