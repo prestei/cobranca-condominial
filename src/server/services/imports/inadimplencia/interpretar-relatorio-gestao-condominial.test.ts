@@ -60,6 +60,8 @@ test("ignora rodapé Condomínio21 e lê nome na linha antes de Inadimplência",
   const relatorio = interpretarTextoRelatorioInadimplenciaGestao(TEXTO_SALVADOR_LIFE_LAYOUT_PDF);
   assert.equal(relatorio.condominioNome, "Residencial Salvador Life III");
   assert.equal(relatorio.linhas[0]?.unidade, "F-0104");
+  assert.equal(relatorio.linhas[0]?.condominioNome, "Residencial Salvador Life III");
+  assert.equal(relatorio.matriz[1]?.[0], "Residencial Salvador Life III");
   assert.equal(extrairDataBaseRelatorioInadimplencia(TEXTO_SALVADOR_LIFE_LAYOUT_PDF), "2026-12-22");
 });
 
@@ -70,6 +72,9 @@ test("fixture PDF Salvador Life F-0104 (Gestão Condominial / Condomínio21)", (
   assert.equal(relatorio.condominioNome, "Residencial Salvador Life III");
   assert.ok(relatorio.linhas.length >= 6);
   assert.equal(relatorio.linhas[0]?.unidade, "F-0104");
+  for (const linha of relatorio.linhas) {
+    assert.equal(linha.condominioNome, "Residencial Salvador Life III");
+  }
   assert.ok(relatorio.dataBase);
   assert.ok(readFileSync(fixture).length > 1000);
 });

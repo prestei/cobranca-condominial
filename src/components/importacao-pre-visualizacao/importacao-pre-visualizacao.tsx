@@ -551,7 +551,12 @@ export function ImportacaoPreVisualizacao({
       ) : null}
 
       {cabecalho.moduloDestino === "debitos" && onDataBaseChange ? (
-        <FormField label="Data-base" htmlFor={dataBaseFieldId} required>
+        <FormField
+          label="Data-base"
+          htmlFor={dataBaseFieldId}
+          required
+          className="ml-auto w-full max-w-[200px]"
+        >
           <DateInput
             id={dataBaseFieldId}
             value={cabecalho.dataBase ?? ""}

@@ -135,6 +135,25 @@ function extrairNomeCondominioAntesInadimplencia(linhas: string[]): string {
   return "";
 }
 
+function condominioNomeAusenteNaLinhaRelatorio(nome: string | undefined): boolean {
+  const atual = nome?.trim() ?? "";
+  return !atual || atual === "—" || atual === "-" || atual === "–";
+}
+
+/** Nome já identificado no cabeçalho deve ir em cada linha da matriz (evita “—” na conferência). */
+function propagarCondominioNomeNasLinhasRelatorio(
+  registros: LinhaRelatorioInadimplencia[],
+  condominioNome: string,
+): void {
+  const nome = condominioNome.trim();
+  if (!nome) return;
+  for (const registro of registros) {
+    if (condominioNomeAusenteNaLinhaRelatorio(registro.condominioNome)) {
+      registro.condominioNome = nome;
+    }
+  }
+}
+
 /** Data-base do relatório: data a que se referem os valores (juros, multa, correção, honorários, proj. rec.). */
 /** Nome do condomínio no cabeçalho (inclui rótulo `CONDOMINIO:` em linha separada do nome). */
 export function extrairCondominioNomeRelatorioGestao(textoBruto: string): string {
@@ -384,6 +403,13 @@ export function interpretarTextoRelatorioInadimplenciaGestao(textoBruto: string)
       condominioNome = limparNomeCondominioExtraido(compacta);
       continue;
     }
+    if (linhaPareceNomeCondominioCabecalho(compacta)) {
+      const proxima = normalizarLinhaLayout(linhasTexto[indiceLinha + 1] ?? "");
+      if (/^Inadimpl[eê]ncia\b/i.test(proxima)) {
+        condominioNome = limparNomeCondominioExtraido(compacta);
+        continue;
+      }
+    }
 
     const subtotal = compacta.match(REGEX_SUBTOTAL);
     if (subtotal) {
@@ -515,6 +541,9 @@ export function interpretarTextoRelatorioInadimplenciaGestao(textoBruto: string)
 
   if (!condominioNome.trim()) {
     condominioNome = extrairCondominioNomeRelatorioGestao(textoBruto);
+  }
+  if (condominioNome.trim()) {
+    propagarCondominioNomeNasLinhasRelatorio(registros, condominioNome);
   }
 
   if (!totaisGerais) {
