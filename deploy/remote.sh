@@ -2,7 +2,58 @@
 # Lógica na VPS — invocado só via: python3 deploy/vps.py remote <comando>
 set -euo pipefail
 usage() {
-  echo "Uso: python3 deploy/vps.py remote {bootstrap|deploy|git-sync|sync-env|auto-pull|reset|zerar-banco|install-timer}"
+  echo "Uso: python3 deploy/vps.py remote {bootstrap|deploy|git-sync|sync-env|auto-pull|reset|zerar-banco|install-timer|disk-guard}"
+}
+
+git_sync_backup_dir() {
+  local app_dir="${1:-${APP_DIR:-/opt/cobranca-condominial}}"
+  echo "${app_dir}/deploy/runtime/.git-sync-backup"
+}
+
+prune_deploy_disk() {
+  local app_dir="${APP_DIR:-/opt/cobranca-condominial}"
+  local backup_dir="${app_dir}/deploy/runtime/backups"
+  local keep_dumps="${DEPLOY_KEEP_DB_DUMPS:-5}"
+
+  rm -rf \
+    "${app_dir}/.next-candidate" \
+    "${app_dir}/.next-deploy-backup" \
+    "${app_dir}/.deploy-modules-staging" \
+    "${app_dir}/node_modules.previous" \
+    "${app_dir}/node_modules.runtime" \
+    "$(git_sync_backup_dir "$app_dir")" \
+    2>/dev/null || true
+
+  find /tmp -maxdepth 1 \( -type f -o -type d \) -name 'tmp.*' -mmin +30 -exec rm -rf {} + 2>/dev/null || true
+
+  if [[ -d "$backup_dir" ]]; then
+    # shellcheck disable=SC2012
+    mapfile -t old_dumps < <(ls -1t "$backup_dir"/*.sql.gz 2>/dev/null | tail -n +"$((keep_dumps + 1))" || true)
+    if ((${#old_dumps[@]} > 0)); then
+      rm -f "${old_dumps[@]}"
+      echo "==> Removidos ${#old_dumps[@]} dump(s) antigo(s)"
+    fi
+  fi
+
+  npm cache clean --force >/dev/null 2>&1 || true
+  journalctl --vacuum-size=200M >/dev/null 2>&1 || true
+  command -v apt-get >/dev/null 2>&1 && apt-get clean >/dev/null 2>&1 || true
+}
+
+cmd_disk_guard() {
+  APP_DIR="${APP_DIR:-/opt/cobranca-condominial}"
+  echo "==> Limpeza de artefatos (${APP_DIR})"
+  prune_deploy_disk
+  df -h
+}
+
+acquire_deploy_lock() {
+  local wait_s="${1:-300}"
+  exec 9>/var/lock/cobranca-deploy.lock
+  if ! flock -w "$wait_s" 9; then
+    echo "ERROR: outro deploy/git-sync em andamento (lock /var/lock/cobranca-deploy.lock)" >&2
+    exit 1
+  fi
 }
 
 write_systemd_units() {
@@ -831,16 +882,14 @@ GIT=(git -c "safe.directory=${APP_DIR}")
 
 ENV_FILE="${APP_DIR}/.env"
 ENV_BACKUP=""
-RUNTIME_BACKUP=""
+SYNC_BACKUP_DIR="$(git_sync_backup_dir "$APP_DIR")"
 
 backup_local_state() {
+  rm -rf "$SYNC_BACKUP_DIR"
+  mkdir -p "$SYNC_BACKUP_DIR"
   if [[ -f "$ENV_FILE" ]]; then
-    ENV_BACKUP="$(mktemp)"
+    ENV_BACKUP="${SYNC_BACKUP_DIR}/.env"
     cp -a "$ENV_FILE" "$ENV_BACKUP"
-  fi
-  if [[ -d "${APP_DIR}/deploy/runtime" ]]; then
-    RUNTIME_BACKUP="$(mktemp -d)"
-    cp -a "${APP_DIR}/deploy/runtime/." "$RUNTIME_BACKUP/" || true
   fi
 }
 
@@ -848,13 +897,8 @@ restore_local_state() {
   if [[ -n "$ENV_BACKUP" && -f "$ENV_BACKUP" ]]; then
     cp -a "$ENV_BACKUP" "$ENV_FILE"
     chmod 600 "$ENV_FILE"
-    rm -f "$ENV_BACKUP"
   fi
-  if [[ -n "$RUNTIME_BACKUP" && -d "$RUNTIME_BACKUP" ]]; then
-    mkdir -p "${APP_DIR}/deploy/runtime"
-    cp -a "$RUNTIME_BACKUP"/. "${APP_DIR}/deploy/runtime/"
-    rm -rf "$RUNTIME_BACKUP"
-  fi
+  rm -rf "$SYNC_BACKUP_DIR"
 }
 
 sync_tree() {
@@ -868,6 +912,8 @@ sync_tree() {
 }
 
 mkdir -p "$APP_DIR"
+prune_deploy_disk
+acquire_deploy_lock 120
 
 if [[ ! -d "${APP_DIR}/.git" ]]; then
   log "Git: primeiro checkout (${BRANCH}) em ${APP_DIR}"
@@ -926,19 +972,6 @@ if [[ ! -d .git ]]; then
   exit 1
 fi
 
-# Preserva env + estado blue/green fora do tracking
-ENV_FILE=".env"
-ENV_BACKUP=""
-RUNTIME_BACKUP=""
-if [[ -f "$ENV_FILE" ]]; then
-  ENV_BACKUP="$(mktemp)"
-  cp -a "$ENV_FILE" "$ENV_BACKUP"
-fi
-if [[ -d deploy/runtime ]]; then
-  RUNTIME_BACKUP="$(mktemp -d)"
-  cp -a deploy/runtime/. "$RUNTIME_BACKUP/" || true
-fi
-
 "${GIT_SAFE[@]}" fetch --prune "$REMOTE" "$BRANCH"
 LOCAL=$("${GIT_SAFE[@]}" rev-parse HEAD)
 REMOTE_SHA=$("${GIT_SAFE[@]}" rev-parse "refs/remotes/${REMOTE}/${BRANCH}")
@@ -947,19 +980,24 @@ if [[ "$LOCAL" == "$REMOTE_SHA" ]]; then
   exit 0
 fi
 
+ENV_FILE=".env"
+ENV_BACKUP=""
+SYNC_BACKUP_DIR="$(git_sync_backup_dir "$APP_DIR")"
+rm -rf "$SYNC_BACKUP_DIR"
+mkdir -p "$SYNC_BACKUP_DIR"
+if [[ -f "$ENV_FILE" ]]; then
+  ENV_BACKUP="${SYNC_BACKUP_DIR}/.env"
+  cp -a "$ENV_FILE" "$ENV_BACKUP"
+fi
+
 logger -t "$LOG_TAG" "atualizando ${LOCAL:0:7} → ${REMOTE_SHA:0:7}"
 "${GIT_SAFE[@]}" reset --hard "refs/remotes/${REMOTE}/${BRANCH}"
 
 if [[ -n "$ENV_BACKUP" && -f "$ENV_BACKUP" ]]; then
   cp -a "$ENV_BACKUP" "$ENV_FILE"
   chmod 600 "$ENV_FILE"
-  rm -f "$ENV_BACKUP"
 fi
-if [[ -n "$RUNTIME_BACKUP" && -d "$RUNTIME_BACKUP" ]]; then
-  mkdir -p deploy/runtime
-  cp -a "$RUNTIME_BACKUP"/. deploy/runtime/
-  rm -rf "$RUNTIME_BACKUP"
-fi
+rm -rf "$SYNC_BACKUP_DIR"
 
 chmod +x deploy/vps.py 2>/dev/null || true
 APP_DIR="$APP_DIR" python3 deploy/vps.py remote deploy
@@ -1088,6 +1126,7 @@ case "$CMD" in
   reset) cmd_reset "$@" ;;
   zerar-banco) cmd_zerar_banco "$@" ;;
   install-timer) cmd_install_timer "$@" ;;
+  disk-guard) cmd_disk_guard "$@" ;;
   "") usage; exit 1 ;;
   *) usage; exit 1 ;;
 esac

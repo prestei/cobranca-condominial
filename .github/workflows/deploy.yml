@@ -36,6 +36,15 @@ jobs:
             BRANCH="${DEPLOY_BRANCH:-main}"
             REMOTE_URL="${REMOTE_URL:-https://github.com/prestei/cobranca-condominial.git}"
 
+            echo "==> Limpeza rápida (vazamento histórico em /tmp no auto-pull)"
+            df -h || true
+            find /tmp -maxdepth 1 \( -type f -o -type d \) -name 'tmp.*' -mmin +30 -exec rm -rf {} + 2>/dev/null || true
+            rm -rf \
+              "${APP_DIR}/.next-candidate" \
+              "${APP_DIR}/.next-deploy-backup" \
+              "${APP_DIR}/.deploy-modules-staging" \
+              2>/dev/null || true
+
             APP_DIR="${APP_DIR}" DEPLOY_BRANCH="${BRANCH}" REMOTE_URL="${REMOTE_URL}" \
               GITHUB_DEPLOY_TOKEN="${GITHUB_DEPLOY_TOKEN:-}" \
               python3 "${APP_DIR}/deploy/vps.py" remote git-sync
