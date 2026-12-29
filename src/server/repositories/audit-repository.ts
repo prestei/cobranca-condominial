@@ -70,6 +70,38 @@ export type AuditListFilters = {
   userId?: number;
 };
 
+/** Auditoria vinculada a uma unidade (histórico T12) — sem varrer o log global. */
+export async function listAuditLogsForUnitHistory(
+  unidadeId: number,
+  opcoes: {
+    atendimentoIds: string[];
+    propostaIds: string[];
+    encaminhamentoIds: string[];
+  },
+): Promise<Auditoria[]> {
+  if (!Number.isFinite(unidadeId) || unidadeId <= 0) return [];
+  const or: Prisma.log_auditoriaWhereInput[] = [
+    { entidade: "unit", registro_id: String(unidadeId) },
+  ];
+  const atendimentos = [...new Set(opcoes.atendimentoIds.filter(Boolean))];
+  if (atendimentos.length > 0) {
+    or.push({ entidade: "service_ticket", registro_id: { in: atendimentos } });
+  }
+  const propostas = [...new Set(opcoes.propostaIds.filter(Boolean))];
+  if (propostas.length > 0) {
+    or.push({ entidade: "negotiation_proposal", registro_id: { in: propostas } });
+  }
+  const encaminhamentos = [...new Set(opcoes.encaminhamentoIds.filter(Boolean))];
+  if (encaminhamentos.length > 0) {
+    or.push({ entidade: "legal_case_referral", registro_id: { in: encaminhamentos } });
+  }
+  const rows = await prisma.log_auditoria.findMany({
+    where: { acao: "UPDATE", OR: or },
+    orderBy: { data_hora: "desc" },
+  });
+  return rows.map(mapAuditToAuditoria);
+}
+
 /** Lista registros de auditoria para consulta administrativa. */
 export async function listAuditLogs(filters: AuditListFilters = {}): Promise<Auditoria[]> {
   const where: Prisma.log_auditoriaWhereInput = {};

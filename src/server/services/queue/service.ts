@@ -482,12 +482,14 @@ export async function listarFilaCobrancaPaginadaComResumo(
 
   t = performance.now();
   const listaCarteira = aplicarFiltros(cadastros, base, undefined, userId);
-  const resumo = resumoFilaFromItens(listaCarteira);
   mark("resumoMs", t);
 
   t = performance.now();
   const filtrada =
     filtrosAlteramLista(filtros) ? aplicarFiltros(cadastros, base, filtros, userId) : listaCarteira;
+  const resumo = resumoFilaFromItens(
+    filtros?.condominioId ? filtrada : listaCarteira,
+  );
   const listaFiltrada = ordenarFila(cadastros, filtrada, filtros);
   mark("filtrarOrdenarMs", t);
 

@@ -43,6 +43,15 @@ export async function listLegalReferrals(): Promise<EncaminhamentoJuridico[]> {
   return rows.map(mapReferralToEncaminhamento);
 }
 
+export async function listLegalReferralsByUnitId(unitId: number): Promise<EncaminhamentoJuridico[]> {
+  if (!Number.isFinite(unitId) || unitId <= 0) return [];
+  const rows = await prisma.encaminhamento_juridico.findMany({
+    where: { unidade_id: unitId },
+    orderBy: [{ encaminhado_em: "asc" }, { id: "asc" }],
+  });
+  return rows.map(mapReferralToEncaminhamento);
+}
+
 export async function findLegalReferralById(id: string): Promise<EncaminhamentoJuridico | null> {
   const row = await prisma.encaminhamento_juridico.findUnique({ where: { id } });
   return row ? mapReferralToEncaminhamento(row) : null;

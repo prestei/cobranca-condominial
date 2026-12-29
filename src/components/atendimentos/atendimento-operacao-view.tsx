@@ -12,7 +12,6 @@ import {
   useCadastrosPropostasNegociacao,
   useCadastrosReferencias,
 } from "@/context/cadastros-context";
-import { Pagination } from "@/components/ui/pagination";
 import { contatoResponsavelDaUnidade } from "@/lib/contato-responsavel";
 import { FilaNegociacaoIndicador } from "@/components/atendimentos/fila-negociacao-indicador";
 import {
@@ -27,11 +26,8 @@ import {
   type VisaoOperacaoAtendimentos,
 } from "@/shared/lib/atendimentos-visao-operacao-copy";
 import type { FilaCobrancaItem } from "@/shared/types/fila";
-import { Building2, CalendarClock, CalendarX2, Handshake, ListOrdered, Scale } from "lucide-react";
+import { CalendarClock, CalendarX2, Handshake, ListOrdered, Scale } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-
-const filaChipBase =
-  "inline-flex h-9 min-w-0 w-full cursor-pointer items-center justify-center gap-xs rounded-full border px-sm text-body-sm font-semibold transition-colors";
 
 export type RecorteFilaAtendente = "todos" | "com_proposta";
 
@@ -42,22 +38,19 @@ type Props = {
   visao?: VisaoOperacaoAtendimentos;
   copy?: CopyAtendimentoOperacao;
   headerActions?: ReactNode;
-  recorteFila?: RecorteFilaAtendente;
-  onRecorteFilaChange?: (recorte: RecorteFilaAtendente) => void;
   condominiosFila?: Condominio[];
   condominioFilaId?: number | null;
-  onCondominioFilaChange?: (condominioId: number | null) => void;
-  onLimparFiltros?: () => void;
+  onCondominioFilaChange?: (condominioId: number) => void;
   onNovaProposta?: (item: FilaCobrancaItem, debitoIds?: number[]) => void;
   onEncaminharJuridico?: (item: FilaCobrancaItem) => void;
   onConcluirRetorno?: (item: FilaCobrancaItem) => void;
   onSalvoAtendimento: () => void;
   onRegistrarCompleto?: (unidadeId: number, canal?: "WhatsApp" | "E-mail" | "Telefone") => void;
-  paginacao?: {
-    page: number;
+  filaCarregarMais?: {
     total: number;
-    pageSize: number;
-    onPageChange: (page: number) => void;
+    temMais: boolean;
+    carregandoMais: boolean;
+    onCarregarMais: () => void;
   };
 };
 
@@ -121,27 +114,20 @@ export function AtendimentoOperacaoView({
   visao = "atendente",
   copy: copyProp,
   headerActions,
-  recorteFila = "todos",
-  onRecorteFilaChange,
   condominiosFila = [],
   condominioFilaId = null,
   onCondominioFilaChange,
-  onLimparFiltros,
   onNovaProposta,
   onEncaminharJuridico,
   onConcluirRetorno,
   onSalvoAtendimento,
   onRegistrarCompleto,
-  paginacao,
+  filaCarregarMais,
 }: Props) {
   const referencias = useCadastrosReferencias();
   const propostasNegociacao = useCadastrosPropostasNegociacao();
   const copy = copyProp ?? copyAtendimentoOperacao(visao);
   const visaoAdvogado = visao === "advogado";
-  const chipAtivo =
-    "border-secondary-container bg-secondary-fixed text-on-secondary-fixed";
-  const chipInativo =
-    "border-border-subtle bg-surface-card text-on-surface hover:bg-surface-subtle";
   const itemAtivoClass = visaoAdvogado ? "bg-secondary-fixed/40" : "bg-primary-fixed-dim";
   const [selecionadaId, setSelecionadaId] = useState<number | null>(null);
   const [detalheMobileAberto, setDetalheMobileAberto] = useState(false);
@@ -201,49 +187,21 @@ export function AtendimentoOperacaoView({
           null)
       : null;
 
-  const filtroAtivo = recorteFila !== "todos";
-  const totalFila = paginacao?.total ?? itens.length;
-  const exibirSeletorCondominio = condominiosFila.length > 1 && onCondominioFilaChange;
-  const filaVazia = !carregando && itens.length === 0 && totalFila === 0 && !filtroAtivo;
-  const filtroSemResultados = !carregando && totalFila === 0 && filtroAtivo;
-
-  const emptyFiltro = (
-    <EmptyState
-      icon={<Icon icon={CalendarClock} size="lg" className="text-on-surface-variant" />}
-      title={copy.filtroVazioTitulo}
-      description={copy.filtroVazioDescricao}
-      action={
-        onLimparFiltros ? (
-          <Button type="button" variant="outline" size="sm" onClick={onLimparFiltros}>
-            Limpar filtros
-          </Button>
-        ) : null
-      }
-    />
-  );
+  const totalFila = filaCarregarMais?.total ?? itens.length;
+  const exibirSeletorCondominio = condominiosFila.length > 0 && onCondominioFilaChange;
+  const aguardandoCondominio = condominiosFila.length > 0 && condominioFilaId == null;
+  const filaVazia = !carregando && !aguardandoCondominio && itens.length === 0 && totalFila === 0;
+  const skeletonTelaCheia =
+    aguardandoCondominio || (carregando && itens.length === 0 && condominioFilaId == null);
 
   return (
     <div className="flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden bg-surface-card">
-      {carregando && itens.length === 0 ? (
+      {skeletonTelaCheia ? (
         <SkeletonAtendimentosOperacao
           className="min-h-0 flex-1"
           label={copy.carregandoFila}
           showHeaderAction={Boolean(headerActions)}
         />
-      ) : filaVazia ? (
-        <div className="flex min-h-0 flex-1 items-center justify-center p-lg">
-          <EmptyState
-            icon={
-              <Icon
-                icon={visaoAdvogado ? Scale : ListOrdered}
-                size="lg"
-                className="text-on-surface-variant"
-              />
-            }
-            title={copy.filaVaziaTitulo}
-            description={copy.filaVaziaDescricao}
-          />
-        </div>
       ) : (
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden min-[1024px]:flex-row">
           <aside
@@ -259,83 +217,52 @@ export function AtendimentoOperacaoView({
               {copy.faixaContexto ? (
                 <p className="px-1 text-body-sm leading-snug text-on-secondary-fixed-variant">{copy.faixaContexto}</p>
               ) : null}
-              {exibirSeletorCondominio ? (
+              {exibirSeletorCondominio && condominioFilaId != null ? (
                 <Select
                   aria-label="Condomínio da fila"
                   className="h-9 w-full min-w-0 text-body-sm"
-                  value={condominioFilaId != null ? String(condominioFilaId) : "todos"}
+                  value={String(condominioFilaId)}
                   onChange={(event) => {
-                    const raw = event.target.value;
-                    if (raw === "todos" || raw === "") {
-                      onCondominioFilaChange(null);
-                      return;
-                    }
-                    const id = Number(raw);
+                    const id = Number(event.target.value);
                     if (Number.isFinite(id) && id > 0) onCondominioFilaChange(id);
                   }}
                 >
-                  <option value="todos">Todos os condomínios</option>
                   {condominiosFila.map((condominio) => (
                     <option key={condominio.id} value={condominio.id}>
                       {condominio.nome}
                     </option>
                   ))}
                 </Select>
-              ) : condominiosFila.length === 1 ? (
-                <p className="truncate px-1 text-body-sm font-medium text-on-surface-variant">
-                  {condominiosFila[0]?.nome}
-                </p>
               ) : null}
-              <div className="flex items-center gap-2">
-                <div className="grid min-w-0 flex-1 grid-cols-2 gap-1 overflow-hidden">
-                  <button
-                    type="button"
-                    aria-pressed={recorteFila === "todos"}
-                    className={`${filaChipBase} ${
-                      recorteFila === "todos"
-                        ? visaoAdvogado
-                          ? chipAtivo
-                          : "border-primary-container bg-primary-container text-on-primary"
-                        : chipInativo
-                    }`}
-                    onClick={() => onRecorteFilaChange?.("todos")}
-                  >
-                    <Icon
-                      icon={visaoAdvogado ? Building2 : ListOrdered}
-                      size="sm"
-                      className="shrink-0"
-                      aria-hidden
-                    />
-                    <span className="truncate">{copy.chipTodos}</span>
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={recorteFila === "com_proposta"}
-                    className={`${filaChipBase} ${
-                      recorteFila === "com_proposta"
-                        ? visaoAdvogado
-                          ? chipAtivo
-                          : "border-primary-container bg-primary-container text-on-primary"
-                        : chipInativo
-                    }`}
-                    onClick={() => onRecorteFilaChange?.("com_proposta")}
-                  >
-                    <Icon icon={Handshake} size="sm" className="shrink-0" aria-hidden />
-                    <span className="truncate">{copy.chipComProposta}</span>
-                  </button>
-                </div>
-                {headerActions ? <div className="flex shrink-0 items-center gap-sm">{headerActions}</div> : null}
-              </div>
+              {headerActions ? (
+                <div className="flex shrink-0 items-center justify-end gap-sm">{headerActions}</div>
+              ) : null}
             </div>
             <div
               className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-surface-container-low"
               role="list"
               aria-label={copy.listaAria}
             >
-              {filtroSemResultados ? (
-                <div className="flex min-h-full items-center justify-center p-lg min-[1024px]:hidden">{emptyFiltro}</div>
+              {carregando && itens.length === 0 ? (
+                <p className="px-lg py-xl text-center text-body-sm text-on-surface-variant">{copy.carregandoFila}</p>
+              ) : filaVazia ? (
+                <div className="flex min-h-full items-center justify-center p-lg">
+                  <EmptyState
+                    icon={
+                      <Icon
+                        icon={visaoAdvogado ? Scale : ListOrdered}
+                        size="lg"
+                        className="text-on-surface-variant"
+                      />
+                    }
+                    title={copy.filtroVazioTitulo}
+                    description={copy.filtroVazioDescricao}
+                  />
+                </div>
               ) : null}
-              {itensFiltrados.map((item) => {
+              {!filaVazia && !(carregando && itens.length === 0) ? (
+                <>
+                  {itensFiltrados.map((item) => {
                 const ativo = selecionadaId === item.unidadeId;
                 const refData = referenciaDataHoraLista(item);
                 const rotuloDataHora =
@@ -452,18 +379,24 @@ export function AtendimentoOperacaoView({
                     </div>
                   </button>
                 );
-              })}
+                  })}
+                  {filaCarregarMais?.temMais ? (
+                    <div className="border-b border-border-subtle px-3 py-3">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="w-full"
+                        disabled={filaCarregarMais.carregandoMais || carregando}
+                        onClick={() => filaCarregarMais.onCarregarMais()}
+                      >
+                        {filaCarregarMais.carregandoMais ? "Carregando…" : "Carregar mais"}
+                      </Button>
+                    </div>
+                  ) : null}
+                </>
+              ) : null}
             </div>
-            {paginacao ? (
-              <div className="shrink-0 border-t border-border-subtle bg-surface-container-low px-2 py-1">
-                <Pagination
-                  page={paginacao.page}
-                  total={paginacao.total}
-                  pageSize={paginacao.pageSize}
-                  onPageChange={paginacao.onPageChange}
-                />
-              </div>
-            ) : null}
           </aside>
 
           <div
@@ -471,12 +404,7 @@ export function AtendimentoOperacaoView({
               detalheMobileAberto ? "max-[1023px]:flex" : "max-[1023px]:hidden"
             } min-[1024px]:flex`}
           >
-            {filtroSemResultados ? (
-              <div className="flex min-h-0 flex-1 items-center justify-center bg-surface-container-low p-lg max-[1023px]:hidden">
-                {emptyFiltro}
-              </div>
-            ) : (
-              <AtendimentoPainelCaso
+            <AtendimentoPainelCaso
                 visao={visao}
                 copy={copy}
                 item={selecionada}
@@ -498,7 +426,6 @@ export function AtendimentoOperacaoView({
                 onRegistrarCompleto={onRegistrarCompleto}
                 onVoltar={() => setDetalheMobileAberto(false)}
               />
-            )}
           </div>
         </div>
       )}

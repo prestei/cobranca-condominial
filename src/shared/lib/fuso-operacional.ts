@@ -10,7 +10,12 @@ type PartesDataHora = {
   second: string;
 };
 
-function partesEmFuso(instant: Date, withTime: boolean, timeZone = FUSO_OPERACIONAL): PartesDataHora {
+const cacheFormatadores = new Map<string, Intl.DateTimeFormat>();
+
+function formatadorEmFuso(withTime: boolean, timeZone: string): Intl.DateTimeFormat {
+  const chave = `${timeZone}|${withTime ? "t" : "d"}`;
+  const existente = cacheFormatadores.get(chave);
+  if (existente) return existente;
   const formatter = new Intl.DateTimeFormat("en-CA", {
     timeZone,
     year: "numeric",
@@ -20,7 +25,12 @@ function partesEmFuso(instant: Date, withTime: boolean, timeZone = FUSO_OPERACIO
       ? { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }
       : {}),
   });
-  const parts = formatter.formatToParts(instant);
+  cacheFormatadores.set(chave, formatter);
+  return formatter;
+}
+
+function partesEmFuso(instant: Date, withTime: boolean, timeZone = FUSO_OPERACIONAL): PartesDataHora {
+  const parts = formatadorEmFuso(withTime, timeZone).formatToParts(instant);
   const pick = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? "00";
   return {
     year: pick("year"),

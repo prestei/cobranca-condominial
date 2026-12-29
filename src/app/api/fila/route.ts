@@ -80,6 +80,12 @@ export async function GET(request: Request) {
   try {
     const filtros = parseFiltros(searchParams);
     const listagemAgrupada = searchParams.get("listagemAgrupada") === "1";
+    if (!listagemAgrupada && !filtros.condominioId) {
+      return Response.json(
+        { error: "Informe o condomínio (condominioId) para carregar a fila." },
+        { status: 400 },
+      );
+    }
     const servicePerf: FilaCobrancaPerfMark = {};
 
     t = performance.now();

@@ -105,6 +105,15 @@ export async function listNegotiationProposals(): Promise<PropostaNegociacao[]> 
   return rows.map(mapProposalToProposta);
 }
 
+export async function listNegotiationProposalsByUnitId(unitId: number): Promise<PropostaNegociacao[]> {
+  if (!Number.isFinite(unitId) || unitId <= 0) return [];
+  const rows = await prisma.proposta_negociacao.findMany({
+    where: { unidade_id: unitId },
+    orderBy: [{ criado_em: "asc" }, { id: "asc" }],
+  });
+  return rows.map(mapProposalToProposta);
+}
+
 export async function listNegotiationProposalsByCondominiumIds(
   condominiumIds: number[],
 ): Promise<PropostaNegociacao[]> {
@@ -245,6 +254,15 @@ function pagamentoToData(item: PagamentoAcordo) {
 
 export async function listAgreementPayments(): Promise<PagamentoAcordo[]> {
   const rows = await prisma.acordo_pagamento.findMany({
+    orderBy: [{ data_pagamento: "asc" }, { id: "asc" }],
+  });
+  return rows.map(mapPaymentToPagamento);
+}
+
+export async function listAgreementPaymentsByUnitId(unitId: number): Promise<PagamentoAcordo[]> {
+  if (!Number.isFinite(unitId) || unitId <= 0) return [];
+  const rows = await prisma.acordo_pagamento.findMany({
+    where: { unidade_id: unitId },
     orderBy: [{ data_pagamento: "asc" }, { id: "asc" }],
   });
   return rows.map(mapPaymentToPagamento);

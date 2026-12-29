@@ -129,7 +129,7 @@ async function calcularOperacaoSemana(
   const responderam = atendimentos.filter((item) => item.respondeu === "Sim").length;
   const taxaResposta = atendimentos.length ? (responderam / atendimentos.length) * 100 : null;
   const unidadesContatadas = new Set(atendimentos.map((item) => item.unidadeId)).size;
-  const retornosAgenda = await listarRetornosAgenda(userId, { estado: "pendente" });
+  const retornosAgenda = await listarRetornosAgenda(userId, { estado: "pendente" }, undefined, cadastrosDash());
   const retornosPendentes = retornosAgenda.total;
 
   const serieMapa = new Map<string, { quantidade: number; respostas: number }>();
@@ -376,7 +376,12 @@ function resumoRetornosPorUnidade(
 }
 
 async function retornosPendentesDashboard(userId: number) {
-  const resultado = await listarRetornosAgenda(userId, { estado: "pendente" }, { page: 1, pageSize: 100 });
+  const resultado = await listarRetornosAgenda(
+    userId,
+    { estado: "pendente" },
+    { page: 1, pageSize: 100 },
+    cadastrosDash(),
+  );
   const agrupados = agruparRetornosPorUnidade(resultado.itens);
   return {
     resumo: resumoRetornosPorUnidade(agrupados),

@@ -106,8 +106,10 @@ export function AtendimentoPainelCaso({
 
   if (!item) {
     return (
-      <div className="flex h-full min-h-0 w-full min-w-0 flex-1 flex-col items-center justify-center self-stretch bg-surface-container-low p-lg">
-        <p className="w-full max-w-md text-balance text-center text-body-md text-on-surface-variant">{copy.painelVazio}</p>
+      <div className="flex h-full min-h-0 w-full min-w-0 flex-1 flex-col justify-center self-stretch bg-surface-container-low px-lg py-xl">
+        <p className="mx-auto max-w-[22rem] text-center text-body-md leading-relaxed text-on-surface-variant">
+          {copy.painelVazio}
+        </p>
       </div>
     );
   }

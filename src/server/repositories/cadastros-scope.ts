@@ -5,16 +5,25 @@ import { listRoles, listUsers } from "@/lib/db/repositories/identity-repository"
 import { listCondominiums } from "@/lib/db/repositories/condominium-repository";
 import { listUnits } from "@/lib/db/repositories/unit-repository";
 import { listCollectionAssignments } from "@/lib/db/repositories/collection-repository";
-import { listDebts, listDebtsByCondominiumIds } from "@/lib/db/repositories/debt-repository";
+import { listDebts, listDebtsByCondominiumIds, listDebtsByUnit } from "@/lib/db/repositories/debt-repository";
 import { listServiceTickets } from "@/lib/db/repositories/service-ticket-repository";
 import {
   listNegotiationProposals,
   listNegotiationProposalsByCondominiumIds,
+  listNegotiationProposalsByUnitId,
   listAgreementInstallments,
+  listAgreementInstallmentsByProposal,
   listAgreementPayments,
+  listAgreementPaymentsByUnitId,
 } from "@/lib/db/repositories/negotiation-repository";
 import { listServiceTicketsForUnitIds } from "@/lib/db/repositories/service-ticket-repository";
-import { listLegalReferrals, listLegalDocuments } from "@/lib/db/repositories/legal-repository";
+import {
+  listLegalReferrals,
+  listLegalDocuments,
+  listLegalReferralsByUnitId,
+  listLegalDocumentsByReferral,
+} from "@/lib/db/repositories/legal-repository";
+import { listAuditLogsForUnitHistory } from "@/lib/db/repositories/audit-repository";
 import { listImports } from "@/lib/db/repositories/import-repository";
 import { listResponsibleParties } from "@/lib/db/repositories/responsible-party-repository";
 import { listUnitLinks } from "@/lib/db/repositories/unit-repository";
@@ -314,6 +323,62 @@ export async function loadCadastrosParaDashboard(userId: number): Promise<Cadast
     });
   dashboardCadastrosEmCarga.set(userId, promessa);
   return promessa;
+}
+
+/** Agenda de retornos — escopo + atendimentos + propostas (sem débitos, auditoria ou jurídico). */
+export async function loadCadastrosParaRetornos(): Promise<Cadastros> {
+  const base = await loadCadastrosForScope();
+  const unidadeIds = base.unidades.map((item) => item.id);
+  const idsEscopo = base.condominios.map((item) => item.id);
+  const [atendimentos, propostasNegociacao] = await Promise.all([
+    listServiceTicketsForUnitIds(unidadeIds),
+    listNegotiationProposalsByCondominiumIds(idsEscopo),
+  ]);
+  return { ...base, ...vazioEscopo, atendimentos, propostasNegociacao };
+}
+
+/** `GET /api/unidades/:id/historico` — só a unidade e vínculos diretos (sem catálogo operacional completo). */
+export async function loadCadastrosParaHistoricoUnidade(unidadeId: number): Promise<Cadastros | null> {
+  if (!Number.isFinite(unidadeId) || unidadeId <= 0) return null;
+  const base = await loadCadastrosForScope();
+  const unidade = base.unidades.find((item) => item.id === unidadeId);
+  if (!unidade) return null;
+
+  const [debitos, atendimentos, propostasNegociacao, encaminhamentosJuridicos] = await Promise.all([
+    listDebtsByUnit(unidadeId),
+    listServiceTicketsForUnitIds([unidadeId]),
+    listNegotiationProposalsByUnitId(unidadeId),
+    listLegalReferralsByUnitId(unidadeId),
+  ]);
+
+  const propostaIds = propostasNegociacao.map((item) => item.id);
+  const [parcelasPorProposta, pagamentosAcordo, documentosPorEncaminhamento, auditoria] =
+    await Promise.all([
+      Promise.all(propostaIds.map((id) => listAgreementInstallmentsByProposal(id))),
+      listAgreementPaymentsByUnitId(unidadeId),
+      Promise.all(encaminhamentosJuridicos.map((item) => listLegalDocumentsByReferral(item.id))),
+      listAuditLogsForUnitHistory(unidadeId, {
+        atendimentoIds: atendimentos.map((item) => item.id),
+        propostaIds: propostaIds.map(String),
+        encaminhamentoIds: encaminhamentosJuridicos.map((item) => item.id),
+      }),
+    ]);
+
+  const atribuicoesCobranca = base.atribuicoesCobranca.filter((item) => item.unidadeId === unidadeId);
+
+  return {
+    ...base,
+    ...vazioEscopo,
+    debitos,
+    atendimentos,
+    propostasNegociacao,
+    parcelasAcordo: parcelasPorProposta.flat(),
+    pagamentosAcordo,
+    encaminhamentosJuridicos,
+    documentosJuridicos: documentosPorEncaminhamento.flat(),
+    atribuicoesCobranca,
+    auditoria,
+  };
 }
 
 /** Subconjunto para `/api/fila` — sem auditoria, importações nem catálogo global de débitos. */

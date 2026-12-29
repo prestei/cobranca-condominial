@@ -1,6 +1,6 @@
 import { Atendimento, AtribuicaoCobranca, Cadastros } from "@/data/catalogo";
 import { escopoCondominios, situacaoRetorno } from "@/data/catalogo";
-import { loadFullOperationalCadastros } from "@/lib/db/cadastros-scope";
+import { loadCadastrosParaRetornos } from "@/lib/db/cadastros-scope";
 import { codigoReDoUsuario } from "@/lib/colaboradores/re";
 import { temPermissao } from "@/lib/permissions/check";
 import { unidadeNoEscopoRetornoOperacional } from "@/lib/fila/fila-helpers";
@@ -107,8 +107,9 @@ export async function listarRetornosAgenda(
   userId: number,
   filtros?: RetornoAgendaFiltros,
   paginacao?: { page: number; pageSize: number },
+  cadastrosPrecarregados?: Cadastros,
 ): Promise<RetornoAgendaResultado> {
-  const cadastros = await loadFullOperationalCadastros();
+  const cadastros = cadastrosPrecarregados ?? (await loadCadastrosParaRetornos());
 
   const idsCondominio = new Set(escopoCondominios(cadastros, userId).map((item) => item.id));
 

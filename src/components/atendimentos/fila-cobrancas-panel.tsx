@@ -9,10 +9,7 @@ import {
 import { EncaminhamentoJuridicoSheet } from "@/components/juridico/encaminhamento-juridico-sheet";
 import { PropostaNegociacaoSheet } from "@/components/negociacoes/proposta-negociacao-sheet";
 import { HistoricoUnidadeSheet } from "@/components/unidades/historico-unidade-sheet";
-import {
-  AtendimentoOperacaoView,
-  type RecorteFilaAtendente,
-} from "@/components/atendimentos/atendimento-operacao-view";
+import { AtendimentoOperacaoView } from "@/components/atendimentos/atendimento-operacao-view";
 import { FilaGestaoAdminPanel } from "@/components/atendimentos/fila-gestao-admin-panel";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -43,15 +40,15 @@ import { useAtendimentoFilaCondominio } from "@/hooks/use-atendimento-fila-condo
 
 const INTERVALO_MINIMO_REFRESH_FOCUS_MS = 8_000;
 
-/** Atalhos legados da fila (`?retorno=`). */
-function recorteDaQuery(retorno: string | null): RecorteFilaAtendente | null {
-  if (!retorno) return null;
-  if (retorno === "sem") return "com_proposta";
-  if (retorno === "todos") return "todos";
-  return null;
-}
-
 type AbrirRegistrarContato = (unidadeId: number, canal?: "WhatsApp" | "E-mail" | "Telefone") => void;
+
+function mesclarItensFila(anteriores: FilaCobrancaItem[], novos: FilaCobrancaItem[]) {
+  if (novos.length === 0) return anteriores;
+  const ids = new Set(anteriores.map((item) => item.unidadeId));
+  const incremento = novos.filter((item) => !ids.has(item.unidadeId));
+  if (incremento.length === 0) return anteriores;
+  return [...anteriores, ...incremento];
+}
 
 function FilaCobrancasOperacaoPanel({
   topoAcoes,
@@ -86,9 +83,9 @@ function FilaCobrancasOperacaoPanel({
   const [total, setTotal] = useState(0);
   const [resumo, setResumo] = useState<FilaCobrancaResumo>({ emCobranca: 0, semResponsavel: 0, retornosHoje: 0 });
 
-  const [appliedRecorteFila, setAppliedRecorteFila] = useState<RecorteFilaAtendente>("todos");
   const [condominioFilaId, setCondominioFilaId] = useState<number | null>(null);
-  const [page, setPage] = useState(1);
+  const [paginaCarregada, setPaginaCarregada] = useState(1);
+  const [carregandoMais, setCarregandoMais] = useState(false);
 
   const condominiosFila = useMemo(() => {
     if (!user?.userId) return [];
@@ -98,6 +95,14 @@ function FilaCobrancasOperacaoPanel({
   }, [cadastros, user?.userId]);
 
   useAtendimentoFilaCondominio(condominioFilaId);
+
+  useEffect(() => {
+    if (condominiosFila.length === 0) return;
+    setCondominioFilaId((atual) => {
+      if (atual != null && condominiosFila.some((item) => item.id === atual)) return atual;
+      return condominiosFila[0]!.id;
+    });
+  }, [condominiosFila]);
 
   const [sortKey, setSortKey] = useState<FilaOrdenacaoCampo | null>(FILA_OPERACAO_ORDENACAO_PADRAO.sort);
   const [sortDirection, setSortDirection] = useState<Exclude<TableSortDirection, "none">>(
@@ -133,18 +138,12 @@ function FilaCobrancasOperacaoPanel({
   const ultimaCargaFilaEmRef = useRef(0);
 
   const aplicarQueryInicial = useCallback(() => {
-    const retornoQuery = searchParams?.get("retorno");
-    const recorteQuery = recorteDaQuery(retornoQuery);
-    if (recorteQuery) {
-      setAppliedRecorteFila(recorteQuery);
-    }
     const unidadeQuery = searchParams?.get("unidade");
     const unidadeNum = Number(unidadeQuery);
     if (Number.isFinite(unidadeNum) && unidadeNum > 0) {
       setDestaqueUnidadeId(unidadeNum);
       if (unidadeDeepLinkTratadoRef.current !== unidadeNum) {
         unidadeDeepLinkTratadoRef.current = unidadeNum;
-        setAppliedRecorteFila("todos");
       }
     }
     const atendimentoQuery = searchParams?.get("atendimento")?.trim();
@@ -175,22 +174,29 @@ function FilaCobrancasOperacaoPanel({
     }
   }, [carregando, destaqueUnidadeId, itens, router, searchParams]);
 
-  const recarregar = useCallback(async (opcoes?: { silencioso?: boolean }) => {
-    const params = new URLSearchParams();
-    params.set("page", String(page));
-    params.set("pageSize", String(FILA_PAGE_SIZE_PADRAO));
-    if (appliedRecorteFila === "com_proposta") params.set("recorte", "com_proposta");
-    if (condominioFilaId) params.set("condominioId", String(condominioFilaId));
-    if (sortKey) {
-      params.set("sort", sortKey);
-      params.set("order", sortDirection);
-    }
+  const buscarPaginaFila = useCallback(
+    async (
+      pagina: number,
+      opcoes?: {
+        pageSize?: number;
+        silencioso?: boolean;
+        append?: boolean;
+        coalescer?: boolean;
+      },
+    ) => {
+      if (!condominioFilaId) return null;
+      const pageSize = opcoes?.pageSize ?? FILA_PAGE_SIZE_PADRAO;
+      const params = new URLSearchParams();
+      params.set("page", String(pagina));
+      params.set("pageSize", String(pageSize));
+      params.set("condominioId", String(condominioFilaId));
+      if (sortKey) {
+        params.set("sort", sortKey);
+        params.set("order", sortDirection);
+      }
 
-    const paramsKey = params.toString();
-    try {
-      const resultado = await filaFetchCoalesced(paramsKey, async (signal) => {
-        if (!opcoes?.silencioso) setCarregando(true);
-        setErro("");
+      const paramsKey = params.toString();
+      const executar = async (signal: AbortSignal) => {
         const filaRes = await fetch(`/api/fila?${params}`, { credentials: "same-origin", signal });
         const payload = (await filaRes.json()) as {
           error?: string;
@@ -200,23 +206,84 @@ function FilaCobrancasOperacaoPanel({
         };
         if (!filaRes.ok) throw new Error(payload.error ?? "Falha ao carregar a fila.");
         return payload;
-      });
+      };
 
+      if (opcoes?.coalescer === false) {
+        return executar(new AbortController().signal);
+      }
+      return filaFetchCoalesced(paramsKey, executar);
+    },
+    [condominioFilaId, filaFetchCoalesced, sortDirection, sortKey],
+  );
+
+  const recarregar = useCallback(
+    async (opcoes?: { silencioso?: boolean }) => {
+      if (!condominioFilaId) return;
+      const quantidadeExibida = opcoes?.silencioso ? Math.max(itens.length, FILA_PAGE_SIZE_PADRAO) : FILA_PAGE_SIZE_PADRAO;
+      const pagina = 1;
+      try {
+        if (!opcoes?.silencioso) setCarregando(true);
+        if (!opcoes?.silencioso) setErro("");
+        const resultado = await buscarPaginaFila(pagina, {
+          pageSize: quantidadeExibida,
+          silencioso: opcoes?.silencioso,
+        });
+
+        if (!resultado) return;
+
+        ultimaCargaFilaEmRef.current = Date.now();
+        setItens(resultado.itens ?? []);
+        setTotal(resultado.total ?? 0);
+        setResumo(resultado.resumo ?? { emCobranca: 0, semResponsavel: 0, retornosHoje: 0 });
+        setPaginaCarregada(
+          Math.max(1, Math.ceil((resultado.itens?.length ?? 0) / FILA_PAGE_SIZE_PADRAO)),
+        );
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") return;
+        if (!opcoes?.silencioso) {
+          setErro(error instanceof Error ? error.message : "Erro ao carregar dados.");
+          setItens([]);
+          setTotal(0);
+          setPaginaCarregada(1);
+        }
+      } finally {
+        if (!opcoes?.silencioso) setCarregando(false);
+      }
+    },
+    [buscarPaginaFila, condominioFilaId, itens.length],
+  );
+
+  const carregarMaisFila = useCallback(async () => {
+    if (carregandoMais || carregando) return;
+    if (itens.length >= total) return;
+
+    const proximaPagina = paginaCarregada + 1;
+    try {
+      setCarregandoMais(true);
+      setErro("");
+      const resultado = await buscarPaginaFila(proximaPagina, { coalescer: false });
       if (!resultado) return;
 
       ultimaCargaFilaEmRef.current = Date.now();
-      setItens(resultado.itens ?? []);
-      setTotal(resultado.total ?? 0);
-      setResumo(resultado.resumo ?? { emCobranca: 0, semResponsavel: 0, retornosHoje: 0 });
+      setItens((atual) => mesclarItensFila(atual, resultado.itens ?? []));
+      setTotal(resultado.total ?? total);
+      setResumo(resultado.resumo ?? resumo);
+      setPaginaCarregada(proximaPagina);
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return;
-      setErro(error instanceof Error ? error.message : "Erro ao carregar dados.");
-      setItens([]);
-      setTotal(0);
+      setErro(error instanceof Error ? error.message : "Erro ao carregar mais itens.");
     } finally {
-      setCarregando(false);
+      setCarregandoMais(false);
     }
-  }, [appliedRecorteFila, condominioFilaId, filaFetchCoalesced, page, sortDirection, sortKey]);
+  }, [
+    buscarPaginaFila,
+    carregando,
+    carregandoMais,
+    itens.length,
+    paginaCarregada,
+    resumo,
+    total,
+  ]);
 
   useEffect(() => {
     if (!user?.userId) return;
@@ -234,16 +301,13 @@ function FilaCobrancasOperacaoPanel({
     void recarregar({ silencioso: true });
   }, [atribuicoesKey, recarregar, user?.userId]);
 
-  useEffect(() => {
-    setPage(1);
-  }, [appliedRecorteFila, condominioFilaId, sortDirection, sortKey]);
-
-  function alterarCondominioFila(condominioId: number | null) {
+  function alterarCondominioFila(condominioId: number) {
+    if (!Number.isFinite(condominioId) || condominioId <= 0) return;
     setCondominioFilaId(condominioId);
-    setPage(1);
   }
 
   useEffect(() => {
+    setPaginaCarregada(1);
     setItens([]);
     setTotal(0);
   }, [condominioFilaId]);
@@ -270,16 +334,6 @@ function FilaCobrancasOperacaoPanel({
       document.removeEventListener("visibilitychange", atualizarAoVoltar);
     };
   }, [recarregar, user?.userId]);
-
-  function limparFiltros() {
-    setAppliedRecorteFila("todos");
-    setPage(1);
-  }
-
-  function alterarRecorteFila(recorte: RecorteFilaAtendente) {
-    setAppliedRecorteFila(recorte);
-    setPage(1);
-  }
 
   function registrarAtendimento(unidadeId: number, canal?: "WhatsApp" | "E-mail" | "Telefone") {
     if (onAbrirRegistrarContato) {
@@ -362,22 +416,15 @@ function FilaCobrancasOperacaoPanel({
         visao={visao}
         copy={copy}
         headerActions={topoAcoes}
-        recorteFila={appliedRecorteFila}
-        onRecorteFilaChange={alterarRecorteFila}
         condominiosFila={condominiosFila}
         condominioFilaId={condominioFilaId}
         onCondominioFilaChange={alterarCondominioFila}
-        onLimparFiltros={limparFiltros}
-        paginacao={
-          total > FILA_PAGE_SIZE_PADRAO
-            ? {
-                page,
-                total,
-                pageSize: FILA_PAGE_SIZE_PADRAO,
-                onPageChange: setPage,
-              }
-            : undefined
-        }
+        filaCarregarMais={{
+          total,
+          temMais: itens.length < total,
+          carregandoMais,
+          onCarregarMais: () => void carregarMaisFila(),
+        }}
         onNovaProposta={podePropostaFila ? abrirProposta : undefined}
         onEncaminharJuridico={podeJuridicoFila ? abrirJuridico : undefined}
         onConcluirRetorno={podeEditarAtendimento ? solicitarConcluirRetorno : undefined}

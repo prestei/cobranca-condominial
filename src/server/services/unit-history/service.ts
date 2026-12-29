@@ -15,7 +15,7 @@ import {
   type Unidade,
 } from "@/data/catalogo";
 import { getCadastros } from "@/data/catalogo-store";
-import { loadFullOperationalCadastros } from "@/lib/db/cadastros-scope";
+import { loadCadastrosParaHistoricoUnidade } from "@/lib/db/cadastros-scope";
 import { reconciliarPalitagemDisparoUnidade } from "@/lib/integracao-whatsapp/servico-disparo";
 import { calcularResumoAcordo, type ResumoAcordo } from "@/lib/acordos/resumo";
 import { codigoReDoUsuario } from "@/lib/colaboradores/re";
@@ -496,13 +496,22 @@ export async function obterHistoricoUnidade(
       error instanceof Error ? error.message : error,
     );
   }
-  const base =
-    cadastros && !reconciliouDisparo ? cadastros : await loadFullOperationalCadastros();
+  let base =
+    cadastros && !reconciliouDisparo
+      ? cadastros
+      : await loadCadastrosParaHistoricoUnidade(unidadeId);
+  if (!base) {
+    throw new HistoricoUnidadeServiceError("Unidade não encontrada.", 404);
+  }
   const unidade = base.unidades.find((item) => item.id === unidadeId);
   if (!unidade) {
     throw new HistoricoUnidadeServiceError("Unidade não encontrada.", 404);
   }
   await assertAcessoHistorico(userId, unidade, base);
+  if (reconciliouDisparo) {
+    const atualizado = await loadCadastrosParaHistoricoUnidade(unidadeId);
+    if (atualizado) base = atualizado;
+  }
   const condominio = base.condominios.find((item) => item.id === unidade.condominioId);
   const atendimentos = base.atendimentos.filter((item) => Number(item.unidadeId) === unidadeId);
   const debitos = base.debitos.filter((item) => item.unidadeId === unidadeId);
