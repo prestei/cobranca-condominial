@@ -10,8 +10,6 @@ import {
   type Cadastros,
 } from "@/data/catalogo";
 import { loadFullOperationalCadastros } from "@/lib/db/cadastros-scope";
-import { resolverPermissoesUsuario } from "@/lib/permissions/access";
-import { usuarioRestritoCarteiraDisparoWhatsapp } from "@/lib/integracao-whatsapp/escopo-disparo";
 import { promoverUnidadeParaCobrancaSeDebitoEmAberto } from "@/lib/debitos/promover-unidade-cobranca";
 import {
   computeDelinquencyTracking,
@@ -1054,27 +1052,11 @@ function deduplicarHistoricoDisparoPorChave<
   });
 }
 
-async function unidadeIdsEscopoDisparoWhatsapp(usuarioId?: number): Promise<Set<number> | null> {
-  if (usuarioId == null) return null;
-  const perm = await resolverPermissoesUsuario(usuarioId);
-  if (!usuarioRestritoCarteiraDisparoWhatsapp(perm)) return null;
-  const rows = await prisma.atribuicao_cobranca.findMany({
-    where: { atendente_id: usuarioId, encerrado_em: null },
-    select: { unidade_id: true },
-  });
-  return new Set(rows.map((row) => row.unidade_id));
-}
-
 export async function listarHistoricoEnvioDisparoWhatsapp(
   limit = LIMITE_HISTORICO_ENVIO_DISPARO_WHATSAPP,
-  usuarioId?: number,
+  _usuarioId?: number,
 ) {
   const limite = Math.min(Math.max(limit, 1), LIMITE_HISTORICO_ENVIO_DISPARO_WHATSAPP);
-  const escopo = await unidadeIdsEscopoDisparoWhatsapp(usuarioId);
-  if (escopo && escopo.size === 0) {
-    return [];
-  }
-  const filtroUnidade = escopo ? { unidade_id: { in: [...escopo] } } : undefined;
 
   const linhasBrutas: Array<{
     chave: string;
@@ -1086,7 +1068,6 @@ export async function listarHistoricoEnvioDisparoWhatsapp(
 
   try {
     const registros = await prisma.whatsapp_disparo_envio_registro.findMany({
-      where: filtroUnidade,
       orderBy: { registrado_em: "desc" },
       take: limite * 3,
     });
@@ -1139,7 +1120,7 @@ export async function listarHistoricoEnvioDisparoWhatsapp(
   }
 
   const enviadosLegado = await prisma.whatsapp_disparo_item.findMany({
-    where: { situacao: { in: ["enviado", "falha"] }, ...filtroUnidade },
+    where: { situacao: { in: ["enviado", "falha"] } },
     orderBy: [{ enviado_em: "desc" }, { id: "desc" }],
     take: limite,
     include: { lote: { select: { aprovado_em: true } } },
@@ -1174,7 +1155,6 @@ export async function listarHistoricoEnvioDisparoWhatsapp(
       incluido: true,
       situacao: "pendente_revisao",
       lote: { situacao: "enviando", aprovado_em: { not: null } },
-      ...filtroUnidade,
     },
     include: { lote: { select: { aprovado_em: true } } },
   });
@@ -1210,15 +1190,6 @@ export type DetalheTecnicoHistoricoEnvioDisparoWhatsapp = {
   log: Record<string, unknown>;
 };
 
-function assertUnidadeNoEscopoDisparoWhatsapp(
-  unidadeId: number,
-  escopo: Set<number> | null,
-): void {
-  if (escopo && !escopo.has(unidadeId)) {
-    throw new IntegracaoWhatsappServiceError("Registro fora do seu escopo de disparo.", 403);
-  }
-}
-
 /** Dados brutos do item/registro de histórico para suporte e diagnóstico na UI. */
 export async function obterDetalheTecnicoHistoricoEnvioDisparoWhatsapp(opcoes: {
   usuarioId: number;
@@ -1229,8 +1200,6 @@ export async function obterDetalheTecnicoHistoricoEnvioDisparoWhatsapp(opcoes: {
   if (!Number.isInteger(historicoId) || historicoId <= 0) {
     throw new IntegracaoWhatsappServiceError("Registro de histórico inválido.", 400);
   }
-  const escopo = await unidadeIdsEscopoDisparoWhatsapp(opcoes.usuarioId);
-
   let registro = await prisma.whatsapp_disparo_envio_registro.findUnique({
     where: { id: historicoId },
   });
@@ -1277,9 +1246,6 @@ export async function obterDetalheTecnicoHistoricoEnvioDisparoWhatsapp(opcoes: {
   if (!registro && !item) {
     throw new IntegracaoWhatsappServiceError("Registro de envio não encontrado.", 404);
   }
-
-  const unidadeId = item?.unidade_id ?? registro!.unidade_id;
-  assertUnidadeNoEscopoDisparoWhatsapp(unidadeId, escopo);
 
   const registrosRelacionados = await prisma.whatsapp_disparo_envio_registro.findMany({
     where: item
@@ -1545,15 +1511,14 @@ async function montarPainelDisparoWhatsapp(
       },
     },
   });
-  const escopo = await unidadeIdsEscopoDisparoWhatsapp(opcoes?.usuarioId);
-  const itensLoteBrutos = lote
-    ? escopo
-      ? lote.itens.filter((item) => escopo.has(item.unidade_id))
-      : lote.itens
-    : [];
+  const itensLoteBrutos = lote ? lote.itens : [];
   const situacaoLote = lote?.situacao ?? "";
-  const itensLote = itensLoteBrutos.filter((item) =>
+  const itensLoteVisiveis = itensLoteBrutos.filter((item) =>
     itemVisivelNaFilaRevisaoDisparoWhatsapp(item, situacaoLote),
+  );
+  const itensLote = await filtrarItensLotePorCondominiosAtivos(
+    itensLoteVisiveis,
+    config.condominiosAtivos,
   );
 
   const resumoFila = itensLote.length > 0 ? montarResumoFilaDisparo(itensLote) : null;
@@ -1590,7 +1555,7 @@ async function montarPainelDisparoWhatsapp(
 export type ObterPainelDisparoWhatsappOpcoes = {
   /** Quando true (padrão), dispara manutenção pesada sem bloquear a resposta do painel. */
   agendarManutencao?: boolean;
-  /** Quando informado, a fila exibida ao atendente fica restrita à carteira vigente. */
+  /** Usuário da sessão (auditoria e palitagem; fila não é filtrada por carteira). */
   usuarioId?: number;
   /** Só metadados da fila (grupos/contagens), sem enriquecer vínculos. */
   somenteResumo?: boolean;
@@ -1616,6 +1581,39 @@ async function obterOuCriarLoteEmRevisao() {
   if (existente) return existente;
   return prisma.whatsapp_disparo_lote.create({
     data: { situacao: "em_revisao" },
+  });
+}
+
+/** Remove da fila operacional candidatos pendentes (disparo sem condomínio ativo ou após desligar todos). */
+async function excluirItensPendentesFilaDisparoEmRevisao() {
+  const lote = await prisma.whatsapp_disparo_lote.findFirst({
+    where: { situacao: "em_revisao" },
+    orderBy: { gerado_em: "desc" },
+    select: { id: true },
+  });
+  if (!lote) return 0;
+  const resultado = await prisma.whatsapp_disparo_item.updateMany({
+    where: { lote_id: lote.id, situacao: "pendente_revisao" },
+    data: { situacao: "excluido", incluido: false },
+  });
+  return resultado.count;
+}
+
+async function filtrarItensLotePorCondominiosAtivos<
+  T extends { unidade_id: number },
+>(itens: T[], condominiosAtivos: number[]): Promise<T[]> {
+  if (condominiosAtivos.length === 0) return [];
+  const ativos = new Set(condominiosAtivos);
+  const unidadeIds = [...new Set(itens.map((item) => item.unidade_id))];
+  if (unidadeIds.length === 0) return [];
+  const unidades = await prisma.unidade.findMany({
+    where: { id: { in: unidadeIds } },
+    select: { id: true, condominio_id: true },
+  });
+  const condominioPorUnidade = new Map(unidades.map((row) => [row.id, row.condominio_id]));
+  return itens.filter((item) => {
+    const condominioId = condominioPorUnidade.get(item.unidade_id);
+    return condominioId != null && ativos.has(condominioId);
   });
 }
 
@@ -1656,7 +1654,8 @@ async function promoverUnidadesParaFilaDisparoWhatsapp(
 export async function sincronizarCandidatosDisparoWhatsapp() {
   const config = await carregarConfigDisparoWhatsappDoPostgres();
   if (!config.ativo) {
-    return { atualizados: 0, motivo: "desativado" as const };
+    const excluidos = await excluirItensPendentesFilaDisparoEmRevisao();
+    return { atualizados: excluidos, motivo: "desativado" as const };
   }
 
   const envioEmAndamento = await prisma.whatsapp_disparo_lote.findFirst({
@@ -2036,7 +2035,7 @@ export async function atualizarConfigDisparoWhatsapp(
   }
 
   const salva = await salvarConfigDisparoWhatsapp(parseDisparoWhatsappConfig(atual));
-  if (condominiosAlterados && salva.ativo) {
+  if (condominiosAlterados) {
     await sincronizarCandidatosDisparoWhatsapp();
   }
   if (contexto) {
@@ -2517,12 +2516,8 @@ export async function reverterEnvioManualDisparoWhatsapp(
     throw new IntegracaoWhatsappServiceError("Usuário não informado.", 401);
   }
 
-  const escopo = await unidadeIdsEscopoDisparoWhatsapp(usuarioId);
   const item = await prisma.whatsapp_disparo_item.findUnique({ where: { id: itemId } });
   if (!item) throw new IntegracaoWhatsappServiceError("Item não encontrado.", 404);
-  if (escopo && !escopo.has(item.unidade_id)) {
-    throw new IntegracaoWhatsappServiceError("Item fora do seu escopo de disparo.", 403);
-  }
   if (item.situacao !== "enviado") {
     throw new IntegracaoWhatsappServiceError("Só é possível reverter envios marcados como enviados.", 409);
   }
@@ -2577,12 +2572,8 @@ export async function devolverFalhaDisparoParaFilaWhatsapp(
     throw new IntegracaoWhatsappServiceError("Usuário não informado.", 401);
   }
 
-  const escopo = await unidadeIdsEscopoDisparoWhatsapp(usuarioId);
   const item = await prisma.whatsapp_disparo_item.findUnique({ where: { id: itemId } });
   if (!item) throw new IntegracaoWhatsappServiceError("Item não encontrado.", 404);
-  if (escopo && !escopo.has(item.unidade_id)) {
-    throw new IntegracaoWhatsappServiceError("Item fora do seu escopo de disparo.", 403);
-  }
   if (
     item.situacao !== "falha" &&
     item.situacao !== "enviado" &&
