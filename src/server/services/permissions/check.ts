@@ -12,10 +12,15 @@ export function ehAdministradora(permissoes: PermissoesCargo): boolean {
 /**
  * Atendente de cobrança: fila e palitagem restritas à carteira RE vigente.
  * Advogado e gestão não usam esse recorte (escopo por condomínio ou carteira completa).
+ *
+ * Atendente consulta condomínios/unidades (`condominios.ler`) sem ver a fila da equipe —
+ * alinhado a `resolverPerfilOperacional` (advogado = `juridico.ler` + `condominios.ler`).
  */
 export function usuarioRestritoCarteiraVigente(permissoes: PermissoesCargo): boolean {
   if (ehAdministradora(permissoes)) return false;
-  if (temPermissao(permissoes, "condominios", "ler")) return false;
+  if (temPermissao(permissoes, "juridico", "ler") && temPermissao(permissoes, "condominios", "ler")) {
+    return false;
+  }
   return temPermissao(permissoes, "atendimentos", "ler");
 }
 

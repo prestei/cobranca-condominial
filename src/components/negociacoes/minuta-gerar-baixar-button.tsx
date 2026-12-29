@@ -236,8 +236,6 @@ export function MinutaGerarBaixarButton(props: Props) {
   const { cadastros, refetchReferencias } = useCadastrosStatus();
   const { pode } = usePermissao();
   const podeGerar = pode("negociacoes", "ler") || pode("atendimentos", "ler");
-  /** Etapa de envio: minuta + Clicksign rodam sem toasts (o usuário só vê os links na tela). */
-  const clicksignEmSegundoPlano = Boolean(cabecalhoEtapaEnvio);
   const [gerando, setGerando] = useState(false);
   const [documentId, setDocumentId] = useState(minutaGoogleDocumentId?.trim() ?? "");
   const [menuAberto, setMenuAberto] = useState(false);
@@ -289,8 +287,31 @@ export function MinutaGerarBaixarButton(props: Props) {
   useEffect(() => {
     if (contagemPendenciasMinuta > 0) {
       pendenciasMinutaJaBloquearamRef.current = true;
+      return;
     }
-  }, [contagemPendenciasMinuta]);
+    if (!pendenciasMinutaConfirmadas || !cabecalhoEtapaEnvio) return;
+    const jaTemLinks =
+      Boolean(assinaturaClicksign?.linkDevedor?.trim()) &&
+      Boolean(assinaturaClicksign?.linkEscritorio?.trim());
+    if (jaTemLinks) {
+      pendenciasMinutaJaBloquearamRef.current = false;
+      return;
+    }
+    if (
+      pendenciasMinutaJaBloquearamRef.current &&
+      !enviandoClicksign &&
+      !clicksignEmAndamentoRef.current
+    ) {
+      autoClicksignDisparadoRef.current = false;
+      pendenciasMinutaJaBloquearamRef.current = false;
+    }
+  }, [
+    assinaturaClicksign,
+    cabecalhoEtapaEnvio,
+    contagemPendenciasMinuta,
+    enviandoClicksign,
+    pendenciasMinutaConfirmadas,
+  ]);
 
   useEffect(() => {
     if (!onRodapeComplementoExterno) return;
@@ -416,8 +437,6 @@ export function MinutaGerarBaixarButton(props: Props) {
     document.addEventListener("pointerdown", onPointerDown);
     return () => document.removeEventListener("pointerdown", onPointerDown);
   }, [menuAberto]);
-
-  if (!podeGerar) return null;
 
   function sinalizarAtualizacaoPendencias() {
     setAtualizarPendenciasToken((atual) => atual + 1);
@@ -641,56 +660,41 @@ export function MinutaGerarBaixarButton(props: Props) {
     }
     if (destino === "whatsapp") {
       await entregarMinutaWhatsapp(opcoes ?? opcoesMinutaDownload);
-    } else if (destino === "clicksign") {
-      return await enviarMinutaClicksign(opcoes ?? opcoesMinutaDownload, clicksignEmSegundoPlano);
+    } else {
+      await solicitarDownload(formatoEscolhido, opcoes ?? opcoesMinutaDownload);
     }
-    await solicitarDownload(formatoEscolhido, opcoes ?? opcoesMinutaDownload);
     return true;
   }
 
-  async function enviarMinutaClicksign(
-    opcoes?: {
-      primeiroVencimento?: string;
-      vencimentoBoletoHonorarios?: string;
-    },
-    silencioso = false,
-  ): Promise<boolean> {
+  function assinaturaClicksignComLinksProntos(assinatura: AssinaturaClicksignUi | null = assinaturaClicksign) {
+    return (
+      Boolean(assinatura?.linkDevedor?.trim()) && Boolean(assinatura?.linkEscritorio?.trim())
+    );
+  }
+
+  /** Envelope/links na etapa de envio, em segundo plano — não bloqueia gerar/baixar minuta. */
+  function agendarEnvelopeClicksignEtapaEnvio(opcoes?: {
+    primeiroVencimento?: string;
+    vencimentoBoletoHonorarios?: string;
+  }) {
+    if (origemUnidade || !cabecalhoEtapaEnvio || !clicksignConectada) return;
+    if (assinaturaClicksignComLinksProntos()) return;
+    void solicitarEnvioClicksign(opcoes);
+  }
+
+  async function enviarMinutaClicksign(opcoes?: {
+    primeiroVencimento?: string;
+    vencimentoBoletoHonorarios?: string;
+  }): Promise<boolean> {
     if (origemUnidade) return false;
-    if (clicksignEmAndamentoRef.current || enviandoClicksign || disabled) return false;
+    if (clicksignEmAndamentoRef.current || enviandoClicksign) return false;
     if (!clicksignConectada) return false;
     clicksignEmAndamentoRef.current = true;
     setEnviandoClicksign(true);
-    const toastId = silencioso
-      ? ""
-      : toast({
-          variant: "info",
-          title: "Termo",
-          description: "Gerando o PDF da minuta (mesmo fluxo do Baixar minuta)…",
-          loading: true,
-          duration: 0,
-        });
 
     const controller = new AbortController();
     const timeoutClicksign = window.setTimeout(() => controller.abort(), TIMEOUT_MS_POST_ASSINATURA_CLICKSIGN);
     try {
-      const jaTemLinksClicksign =
-        Boolean(assinaturaClicksign?.linkDevedor?.trim()) &&
-        Boolean(assinaturaClicksign?.linkEscritorio?.trim());
-      if (!jaTemLinksClicksign) {
-        const { aviso: avisoPdfMinuta } = await obterArquivoMinuta("pdf", opcoes);
-        if (toastId) {
-          updateToast(toastId, {
-            title: "Clicksign",
-            description: avisoPdfMinuta || "PDF pronto. Criando envelope na Clicksign…",
-          });
-        }
-      } else if (toastId) {
-        updateToast(toastId, {
-          title: "Clicksign",
-          description: "Consultando links de assinatura…",
-        });
-      }
-
       const res = await fetch(API_ASSINATURA_CLICKSIGN(propostaId), {
         method: "POST",
         credentials: "same-origin",
@@ -711,31 +715,8 @@ export function MinutaGerarBaixarButton(props: Props) {
       }
       if (!data.assinatura) throw new Error("Resposta incompleta da Clicksign.");
       setAssinaturaClicksign(data.assinatura);
-      if (toastId) dismiss(toastId);
-      if (!silencioso) {
-        toast({
-          variant: "success",
-          title: "Clicksign",
-          description: data.assinatura.reutilizado
-            ? "Links de assinatura já existentes para este termo."
-            : "Link gerado. Use WhatsApp ou Copiar para enviar ao condômino manualmente.",
-        });
-      }
       return true;
-    } catch (error) {
-      if (toastId) dismiss(toastId);
-      if (!silencioso) {
-        const abortado = error instanceof DOMException && error.name === "AbortError";
-        toast({
-          variant: "error",
-          title: "Clicksign",
-          description: abortado
-            ? "Passou de 4 minutos sem resposta. Aguarde ~1 minuto (limite da Clicksign) e atualize a página."
-            : error instanceof Error
-              ? error.message
-              : "Não foi possível enviar à Clicksign.",
-        });
-      }
+    } catch {
       return false;
     } finally {
       clearTimeout(timeoutClicksign);
@@ -744,13 +725,21 @@ export function MinutaGerarBaixarButton(props: Props) {
     }
   }
 
-  async function solicitarEnvioClicksign() {
-    if (clicksignEmAndamentoRef.current || enviandoClicksign || gerando || disabled || !clicksignConectada) {
-      return;
+  async function solicitarEnvioClicksign(opcoes?: {
+    primeiroVencimento?: string;
+    vencimentoBoletoHonorarios?: string;
+  }): Promise<boolean> {
+    if (clicksignEmAndamentoRef.current || enviandoClicksign || !clicksignConectada) {
+      return false;
     }
-    setDestinoAposComplemento("clicksign");
-    setFormatoPendente("pdf");
-    await gerarTermoComPendencias("pdf", "clicksign");
+    const opcoesEnvio = opcoes ?? opcoesMinutaDownload;
+    try {
+      const pendencias = await carregarPendenciasMinuta(opcoesEnvio);
+      if (pendencias.pendencias.length > 0) return false;
+    } catch {
+      return false;
+    }
+    return await enviarMinutaClicksign(opcoesEnvio);
   }
 
   useEffect(() => {
@@ -762,7 +751,6 @@ export function MinutaGerarBaixarButton(props: Props) {
       !podeGerar ||
       !clicksignConectada ||
       disabled ||
-      gerando ||
       enviandoClicksign ||
       sheetComplementoAberto ||
       !pendenciasMinutaConfirmadas ||
@@ -770,13 +758,12 @@ export function MinutaGerarBaixarButton(props: Props) {
     ) {
       return;
     }
-    const jaTemLinks =
-      Boolean(assinaturaClicksign?.linkDevedor?.trim()) &&
-      Boolean(assinaturaClicksign?.linkEscritorio?.trim());
-    if (jaTemLinks) return;
+    if (assinaturaClicksignComLinksProntos()) return;
 
     autoClicksignDisparadoRef.current = true;
-    void solicitarEnvioClicksign();
+    void solicitarEnvioClicksign().then((ok) => {
+      if (!ok) autoClicksignDisparadoRef.current = false;
+    });
   }, [
     assinaturaClicksign,
     cabecalhoEtapaEnvio,
@@ -784,7 +771,6 @@ export function MinutaGerarBaixarButton(props: Props) {
     contagemPendenciasMinuta,
     disabled,
     enviandoClicksign,
-    gerando,
     origemUnidade,
     pendenciasMinutaConfirmadas,
     podeGerar,
@@ -839,6 +825,7 @@ export function MinutaGerarBaixarButton(props: Props) {
 
       try {
         await solicitarDownload(formatoEscolhido, opcoesMinutaDownload);
+        agendarEnvelopeClicksignEtapaEnvio(opcoesMinutaDownload);
         cancelAnimationFrame(progressoQuadroRef.current);
         dismiss(toastId);
         setFormatoPendente(null);
@@ -912,7 +899,7 @@ export function MinutaGerarBaixarButton(props: Props) {
   }
 
   async function abrirSheetPendenciasMinuta(destino: DestinoMinutaGerada = "download") {
-    if (disabled || gerando || enviandoClicksign) return;
+    if (disabled || gerando) return;
     setDestinoAposComplemento(destino);
     setFormatoPendente("pdf");
     setExigirContatoWhatsapp(false);
@@ -1034,47 +1021,38 @@ export function MinutaGerarBaixarButton(props: Props) {
     }
 
     const formato = formatoPendente ?? "pdf";
-    const destinoClicksign = destinoAposComplemento === "clicksign";
-    if (!destinoClicksign) setGerando(true);
-    const toastId = destinoClicksign
-      ? ""
-      : toast({
-          variant: "info",
-          title: "Gerando termo",
-          description: "Preenchendo o termo no Google Docs…",
-          loading: true,
-          duration: 0,
-        });
+    setGerando(true);
+    const toastId = toast({
+      variant: "info",
+      title: "Gerando termo",
+      description: "Preenchendo o termo no Google Docs…",
+      loading: true,
+      duration: 0,
+    });
     try {
       if (destinoAposComplemento === "whatsapp") {
         await entregarMinutaWhatsapp(opcoes, contextoAtualizado?.contato ?? undefined);
-        dismiss(toastId);
-      } else if (destinoClicksign) {
-        await enviarMinutaClicksign(opcoes, clicksignEmSegundoPlano);
       } else {
         await solicitarDownload(formato, opcoes);
-        dismiss(toastId);
-        if (cabecalhoEtapaEnvio && clicksignConectada) {
-          await enviarMinutaClicksign(opcoes, clicksignEmSegundoPlano);
-        }
+        agendarEnvelopeClicksignEtapaEnvio(opcoes);
       }
+      dismiss(toastId);
     } catch (error) {
-      if (toastId) dismiss(toastId);
+      dismiss(toastId);
       toast({
         variant: "error",
         title: "Termo",
         description: error instanceof Error ? error.message : "Não foi possível gerar o termo.",
       });
     } finally {
-      if (!destinoClicksign) setGerando(false);
+      setGerando(false);
       setFormatoPendente(null);
       setDestinoAposComplemento("download");
     }
   }
 
   const temCache = Boolean(documentId);
-  const rotuloBaixar =
-    gerando && !enviandoClicksign ? "Gerando…" : temCache ? "Baixar minuta" : "Gerar minuta";
+  const rotuloBaixar = gerando ? "Gerando…" : temCache ? "Baixar minuta" : "Gerar minuta";
   const exibirAvisoPendenciasMinuta =
     !painelUnidade && pendenciasMinutaConfirmadas && contagemPendenciasMinuta > 0;
   const exibirComplementoInline =
@@ -1174,12 +1152,8 @@ export function MinutaGerarBaixarButton(props: Props) {
           type="button"
           size="sm"
           variant="outline"
-          disabled={disabled || gerando || enviandoClicksign}
-          onClick={() =>
-            void abrirSheetPendenciasMinuta(
-              cabecalhoEtapaEnvio && clicksignConectada ? "clicksign" : "download",
-            )
-          }
+          disabled={disabled || gerando}
+          onClick={() => void abrirSheetPendenciasMinuta("download")}
         >
           <Icon icon={FileWarning} size="sm" aria-hidden />
           Preencher dados do termo
@@ -1399,6 +1373,8 @@ export function MinutaGerarBaixarButton(props: Props) {
       {mensagensStatus}
     </>
   );
+
+  if (!podeGerar) return null;
 
   return (
     <div className={`flex min-w-0 flex-col gap-sm ${className ?? ""}`}>

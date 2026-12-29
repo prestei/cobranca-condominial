@@ -156,6 +156,26 @@ describe("T21 — distribuição e redistribuição", () => {
     assert.ok(vigente);
     assert.equal(vigente.atendenteId, ATENDENTE_TASSIA_ID);
   });
+
+  test("fila em /atendimentos lista só a carteira do atendente logado", async () => {
+    distribuirUnidades(ADMIN_ID, {
+      unidadeIds: [2],
+      codigoRe: "RE-10001",
+      motivo: "Carteira Tássia",
+    });
+
+    const filaRaquel = await listarFilaCobranca(ATENDENTE_RAQUEL_ID, { condominioId: 1 });
+    const filaTassia = await listarFilaCobranca(ATENDENTE_TASSIA_ID, { condominioId: 1 });
+
+    assert.ok(
+      !filaRaquel.some((item) => item.unidadeId === 2),
+      "RAQUEL não deve ver unidade atribuída ao RE da Tássia",
+    );
+    assert.ok(
+      filaTassia.some((item) => item.unidadeId === 2),
+      "Tássia deve ver a unidade na própria carteira",
+    );
+  });
 });
 
 describe("T21 — atendimento, retorno e histórico", () => {
