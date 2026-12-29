@@ -175,7 +175,8 @@ load_env() {
 install_base() {
   export DEBIAN_FRONTEND=noninteractive
   apt_get update -y
-  apt_get install -y curl git ufw openssl ca-certificates gnupg rsync build-essential
+  # Sem build-essential: dependências npm são pré-compiladas (bcryptjs etc.).
+  apt_get install -y curl git ufw openssl ca-certificates gnupg rsync
   wait_for_apt
 }
 
@@ -185,8 +186,10 @@ install_libreoffice_pdf() {
     return
   fi
   log "Instalando LibreOffice headless (conversão DOCX→PDF do termo)"
-  # writer + núcleo; evita pacote completo do desktop quando existir perfil enxuto
-  apt_get install -y libreoffice-writer libreoffice-core --no-install-recommends || apt_get install -y libreoffice-writer-nogui || apt_get install -y libreoffice
+  # nogui primeiro (menor); fallback writer+core (~100MB no mirror — costuma ser o gargalo do apt)
+  apt_get install -y libreoffice-writer-nogui --no-install-recommends \
+    || apt_get install -y libreoffice-writer libreoffice-core --no-install-recommends \
+    || apt_get install -y libreoffice
 }
 
 install_node() {
@@ -361,7 +364,11 @@ install_app_unit() {
   load_env
   install_base
   install_node
-  install_libreoffice_pdf
+  if [[ "${INSTALL_LIBREOFFICE:-1}" == "1" ]]; then
+    install_libreoffice_pdf
+  else
+    log "LibreOffice omitido (INSTALL_LIBREOFFICE=0) — instale depois para PDF da minuta"
+  fi
   install_caddy
   install_postgres
   configure_swap

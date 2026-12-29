@@ -76,13 +76,64 @@ export type ResultadoInterpretacaoRelatorioInadimplencia = {
 };
 
 const REGEX_PAGINA = /Pág:\s*(\d+)\s*\/\s*(\d+)/i;
-/** Aceita `Condomínio Nome`, `CONDOMINIO: Nome` e variações sem acento (pdftotext). */
-const REGEX_CONDOMINIO =
-  /condom[ií]nio\s*:?\s*(.+?)(?:\s+Data\s*Base\s*:.*)?$/i;
-const REGEX_ROTULO_CONDOMINIO_VAZIO = /^condom[ií]nio\s*:?\s*$/i;
+/** `CONDOMINIO: Nome` / `Condomínio: Nome` — exige `:` para não confundir com rodapé `Condomínio21`. */
+const REGEX_CONDOMINIO_COM_DOIS_PONTOS =
+  /^condom[ií]nio\s*:\s*(.+?)(?:\s+Data\s*Base\s*:.*)?$/i;
+/** Cabeçalho `Condomínio Residencial …` sem dois-pontos (ex.: Residencial do Mar). */
+const REGEX_CONDOMINIO_PREFIXO_NOME = /^condom[ií]nio\s+(?!21\b)(.+)$/i;
+const REGEX_ROTULO_CONDOMINIO_VAZIO = /^condom[ií]nio\s*:\s*$/i;
+
+function limparNomeCondominioExtraido(nome: string): string {
+  const compacta = normalizarLinhaLayout(nome).replace(/\s+Data\s*Base:.*$/i, "").trim();
+  const semPrefixo = compacta.match(REGEX_CONDOMINIO_PREFIXO_NOME);
+  if (semPrefixo?.[1]?.trim()) return semPrefixo[1].trim();
+  return compacta;
+}
 const REGEX_DATA_BASE_RELATORIO = /Data\s*Base\s*:\s*(\d{1,2}\/\d{1,2}\/\d{2,4})/i;
-const REGEX_INADIMPLENCIA_ATE = /Inadimpl[eê]ncia\s+at[eé]\s*:\s*(\d{1,2}\/\d{1,2}\/\d{2,4})/i;
+const REGEX_INADIMPLENCIA_ATE = /Inadimpl[eê]ncia\s+at[eé]\s*:?\s*(\d{1,2}\/\d{1,2}\/\d{2,4})/i;
 const REGEX_ATUALIZADOS_ATE = /valores\s+atualizados\s+at[eé]\s*:?\s*(\d{1,2}\/\d{1,2}\/\d{2,4})/i;
+
+function linhaEhRodapeSoftwareGestao(compacta: string): boolean {
+  return (
+    /condom[ií]nio\s*21\b/i.test(compacta) ||
+    /group\s+software/i.test(compacta) ||
+    /\(\s*sql\s+server\s*\)/i.test(compacta)
+  );
+}
+
+function linhaPareceNomeCondominioCabecalho(compacta: string): boolean {
+  if (compacta.length < 3 || compacta.length > 120) return false;
+  if (!/^[\p{L}]/u.test(compacta)) return false;
+  if (/\d{2}\/\d{2}\/\d{2,4}/.test(compacta)) return false;
+  if (
+    /^(Logo|UNIDADES|Pág|Mês|Corre[cç][aã]o|Juros|Multa|Obs|Data Base|Crit[eé]rio|Total|Classe|Honor)/i.test(
+      compacta,
+    ) ||
+    /^Inadimpl[eê]ncia\b/i.test(compacta) ||
+    REGEX_CONDOMINIO_COM_DOIS_PONTOS.test(compacta) ||
+    linhaEhRodapeSoftwareGestao(compacta)
+  ) {
+    return false;
+  }
+  return true;
+}
+
+function extrairNomeCondominioAntesInadimplencia(linhas: string[]): string {
+  for (let i = 0; i < linhas.length; i += 1) {
+    const compacta = normalizarLinhaLayout(linhas[i]!);
+    if (!compacta || !/^Inadimpl[eê]ncia\b/i.test(compacta)) continue;
+    for (let j = i - 1; j >= 0; j -= 1) {
+      const anterior = normalizarLinhaLayout(linhas[j]!);
+      if (!anterior) continue;
+      if (linhaPareceNomeCondominioCabecalho(anterior)) {
+        return limparNomeCondominioExtraido(anterior);
+      }
+      if (!linhaEhRodapeSoftwareGestao(anterior) && !/^(Logo|UNIDADES)/i.test(anterior)) break;
+    }
+    break;
+  }
+  return "";
+}
 
 /** Data-base do relatório: data a que se referem os valores (juros, multa, correção, honorários, proj. rec.). */
 /** Nome do condomínio no cabeçalho (inclui rótulo `CONDOMINIO:` em linha separada do nome). */
@@ -90,7 +141,7 @@ export function extrairCondominioNomeRelatorioGestao(textoBruto: string): string
   const linhas = textoBruto.split(/\r?\n/);
   for (let i = 0; i < linhas.length; i += 1) {
     const compacta = normalizarLinhaLayout(linhas[i]!);
-    if (!compacta) continue;
+    if (!compacta || linhaEhRodapeSoftwareGestao(compacta)) continue;
     if (REGEX_ROTULO_CONDOMINIO_VAZIO.test(compacta)) {
       const proxima = normalizarLinhaLayout(linhas[i + 1] ?? "");
       if (
@@ -98,23 +149,31 @@ export function extrairCondominioNomeRelatorioGestao(textoBruto: string): string
         proxima.length >= 3 &&
         !REGEX_ROTULO_CONDOMINIO_VAZIO.test(proxima) &&
         !/^crit[eé]rio\b/i.test(proxima) &&
-        !/^\d{2}\/\d{2}\/\d{4}$/.test(proxima)
+        !/^\d{2}\/\d{2}\/\d{4}$/.test(proxima) &&
+        !linhaEhRodapeSoftwareGestao(proxima)
       ) {
-        return proxima.replace(/\s+Data\s*Base:.*$/i, "").trim();
+        return limparNomeCondominioExtraido(proxima);
       }
       continue;
     }
-    const inline = compacta.match(REGEX_CONDOMINIO);
+    const inline = compacta.match(REGEX_CONDOMINIO_COM_DOIS_PONTOS);
     if (inline?.[1]?.trim()) {
-      return inline[1].replace(/\s+Data\s*Base:.*$/i, "").trim();
+      return limparNomeCondominioExtraido(inline[1]);
+    }
+    const prefixoNome = compacta.match(REGEX_CONDOMINIO_PREFIXO_NOME);
+    if (prefixoNome?.[1]?.trim() && linhaPareceNomeCondominioCabecalho(compacta)) {
+      return limparNomeCondominioExtraido(compacta);
     }
   }
+  const antesInadimplencia = extrairNomeCondominioAntesInadimplencia(linhas);
+  if (antesInadimplencia) return antesInadimplencia;
+
   const compacto = textoBruto.replace(/\s+/g, " ");
   const global = compacto.match(
-    /condom[ií]nio\s*:?\s*([^:]+?)(?=\s+(?:Crit[eé]rio|Inadimpl[eê]ncia|M[eê]s\s*:|Corre[cç][aã]o:|Juros:|Multa:|UNIDADES)\b)/i,
+    /condom[ií]nio\s*:\s*([^:]+?)(?=\s+(?:Crit[eé]rio|Inadimpl[eê]ncia|M[eê]s\s*:|Corre[cç][aã]o:|Juros:|Multa:|UNIDADES)\b)/i,
   );
-  if (global?.[1]?.trim()) {
-    return global[1].replace(/\s+Data\s*Base:.*$/i, "").trim();
+  if (global?.[1]?.trim() && !/^\s*21\b/i.test(global[1])) {
+    return limparNomeCondominioExtraido(global[1]);
   }
   return "";
 }
@@ -313,9 +372,16 @@ export function interpretarTextoRelatorioInadimplenciaGestao(textoBruto: string)
       }
       continue;
     }
-    const cond = compacta.match(REGEX_CONDOMINIO);
-    if (cond?.[1]?.trim() && !linha.includes("Corporate")) {
-      condominioNome = cond[1].replace(/\s+Data\s*Base:.*$/i, "").trim();
+    if (linhaEhRodapeSoftwareGestao(compacta)) continue;
+
+    const cond = compacta.match(REGEX_CONDOMINIO_COM_DOIS_PONTOS);
+    if (cond?.[1]?.trim()) {
+      condominioNome = limparNomeCondominioExtraido(cond[1]);
+      continue;
+    }
+    const prefixoCondominio = compacta.match(REGEX_CONDOMINIO_PREFIXO_NOME);
+    if (prefixoCondominio?.[1]?.trim() && linhaPareceNomeCondominioCabecalho(compacta)) {
+      condominioNome = limparNomeCondominioExtraido(compacta);
       continue;
     }
 

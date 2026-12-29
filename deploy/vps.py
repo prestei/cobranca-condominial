@@ -201,6 +201,42 @@ def _import_paramiko():
     return paramiko
 
 
+def _stream_ssh_channel(channel, *, deadline: float) -> None:
+    """Espelha stdout/stderr do canal SSH enquanto o comando roda (bootstrap/deploy longos)."""
+    import select
+
+    while True:
+        if channel.exit_status_ready():
+            break
+        if time.time() > deadline:
+            channel.close()
+            print("\n[vps_ssh] timeout", file=sys.stderr)
+            raise TimeoutError
+        r, _, _ = select.select([channel], [], [], 0.25)
+        if channel not in r:
+            continue
+        if channel.recv_ready():
+            chunk = channel.recv(8192)
+            if chunk:
+                sys.stdout.buffer.write(chunk)
+                sys.stdout.buffer.flush()
+        if channel.recv_stderr_ready():
+            chunk = channel.recv_stderr(8192)
+            if chunk:
+                sys.stderr.buffer.write(chunk)
+                sys.stderr.buffer.flush()
+    while channel.recv_ready():
+        chunk = channel.recv(8192)
+        if chunk:
+            sys.stdout.buffer.write(chunk)
+            sys.stdout.buffer.flush()
+    while channel.recv_stderr_ready():
+        chunk = channel.recv_stderr(8192)
+        if chunk:
+            sys.stderr.buffer.write(chunk)
+            sys.stderr.buffer.flush()
+
+
 def run_ssh_paramiko(
     command: str,
     *,
@@ -221,17 +257,13 @@ def run_ssh_paramiko(
         look_for_keys=False,
     )
     try:
-        print(command, flush=True)
         _, stdout, stderr = client.exec_command(command, timeout=timeout)
-        out = stdout.read()
-        err = stderr.read()
-        if out:
-            sys.stdout.buffer.write(out)
-            sys.stdout.buffer.flush()
-        if err:
-            sys.stderr.buffer.write(err)
-            sys.stderr.buffer.flush()
-        return stdout.channel.recv_exit_status()
+        channel = stdout.channel
+        try:
+            _stream_ssh_channel(channel, deadline=time.time() + timeout)
+        except TimeoutError:
+            return 124
+        return channel.recv_exit_status()
     finally:
         client.close()
 
@@ -352,13 +384,10 @@ def run_ssh_pty(
 
 
 def use_paramiko_transport() -> bool:
-    if sys.platform == "win32":
-        return True
-    try:
-        import termios  # noqa: F401
-    except ImportError:
-        return True
-    return False
+    """Paramiko evita vários prompts de senha do OpenSSH e ainda mostra saída em tempo real."""
+    if os.environ.get("DEPLOY_SSH_OPENSSH", "").strip().lower() in ("1", "true", "yes"):
+        return False
+    return True
 
 
 def run_ssh(
@@ -717,10 +746,11 @@ def ensure_local_tools() -> None:
             )
             if code != 0:
                 die(f"Falha ao instalar paramiko. Rode: {sys.executable} -m pip install paramiko")
-        return
-    for bin_name in ("python3", "ssh", "ssh-keyscan"):
+    for bin_name in ("python3", "ssh-keyscan"):
         if shutil.which(bin_name) is None:
             die(f"Ferramenta local ausente: {bin_name}")
+    if not use_paramiko_transport() and shutil.which("ssh") is None:
+        die("Ferramenta local ausente: ssh (ou use paramiko: não defina DEPLOY_SSH_OPENSSH=1)")
 
 
 def prepare_local_env_for_subir(
@@ -892,6 +922,11 @@ def cmd_subir(argv: list[str]) -> int:
         action="store_true",
         help="Não roda prisma db seed mesmo com banco vazio",
     )
+    parser.add_argument(
+        "--sem-libreoffice",
+        action="store_true",
+        help="Bootstrap sem LibreOffice (~5–8 min a menos; PDF da minuta só após apt install na VPS)",
+    )
     args = parser.parse_args(argv)
 
     secrets_from_file = load_deploy_env() if DEPLOY_ENV_FILE.is_file() else {}
@@ -955,32 +990,52 @@ def cmd_subir(argv: list[str]) -> int:
     deploy_extra: dict[str, str] = {}
     if not args.sem_seed:
         deploy_extra["DEPLOY_SEED_IF_EMPTY"] = "1"
+    bootstrap_extra: dict[str, str] = {
+        "DOMAIN": domain,
+        "INSTALL_LOCAL_POSTGRES": "1",
+    }
+    if args.sem_libreoffice:
+        bootstrap_extra["INSTALL_LIBREOFFICE"] = "0"
+
+    subir_started = time.monotonic()
+    step_started = subir_started
+
+    def step_done() -> None:
+        nonlocal step_started
+        elapsed = time.monotonic() - step_started
+        print(f"    (etapa: {elapsed:.0f}s)")
+        step_started = time.monotonic()
 
     print("\n==> 1/7 Pré-requisitos na VPS (git, python3)")
     ensure_vps_prereqs(**ssh_kw)
+    step_done()
 
     print("\n==> 2/7 Preparando pasta remota")
     if run_ssh(f"mkdir -p '{app_dir}'", **ssh_kw) != 0:
         die("mkdir remoto falhou")
+    step_done()
 
     print("\n==> 3/7 Atualizando código na VPS (git)")
     git_sync_on_host(app_dir, remote_url, branch, github_token, **ssh_kw)
+    step_done()
 
     sync_database_url_in_deploy_env()
     print(f"\n==> 4/7 Enviando {DEPLOY_ENV_FILE.name}")
     upload_env_to_host(app_dir, **ssh_kw)
+    step_done()
 
     print("\n==> 5/7 Bootstrap (Node, Caddy, Postgres, systemd)")
     if (
         run_remote_sh_on_host(
             app_dir,
             "bootstrap",
-            extra_env={"DOMAIN": domain, "INSTALL_LOCAL_POSTGRES": "1"},
+            extra_env=bootstrap_extra,
             **ssh_kw,
         )
         != 0
     ):
         die("bootstrap falhou")
+    step_done()
 
     print("\n==> 6/7 Build, migrate, seed (se vazio) e start")
     if (
@@ -993,6 +1048,7 @@ def cmd_subir(argv: list[str]) -> int:
         != 0
     ):
         die("deploy falhou")
+    step_done()
 
     print("\n==> 7/7 Caddy (SSL) + auto-deploy GitHub")
     run_ssh("systemctl reload caddy 2>/dev/null || systemctl restart caddy", **ssh_kw)
@@ -1004,6 +1060,11 @@ def cmd_subir(argv: list[str]) -> int:
         print("WARN: timer de auto-deploy não instalado — rode depois: remote install-timer")
 
     local_ok = wait_public_https(domain, **ssh_kw)
+    step_done()
+    print(
+        f"\n==> Tempo total do subir: {time.monotonic() - subir_started:.0f}s "
+        "(VPS nova: etapa 5 = apt lento + LibreOffice; etapa 6 = npm ci + next build)"
+    )
     print()
     print("╔══════════════════════════════════════════════════════════╗")
     print("║                    VPS no ar                             ║")

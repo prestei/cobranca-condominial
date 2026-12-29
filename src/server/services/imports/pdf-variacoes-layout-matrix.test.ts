@@ -391,6 +391,11 @@ const EXPECTATIVAS_FIXTURE_PDF: Array<{ arquivo: string; minRegistros: number; f
   { arquivo: "relatorio-inadimplencia-solar-das-palmeiras.pdf", minRegistros: 1, formatoParcial: /gestao|composicao/ },
   { arquivo: "relatorio-inadimplencia-residencial-do-mar.pdf", minRegistros: 50, formatoParcial: /gestao/ },
   { arquivo: "relatorio-inadimplencia-daniel-jorge-advocacia.pdf", minRegistros: 1 },
+  {
+    arquivo: "relatorio-inadimplencia-salvador-life-f104.pdf",
+    minRegistros: 6,
+    formatoParcial: /gestao/,
+  },
 ];
 
 for (const exp of EXPECTATIVAS_FIXTURE_PDF) {

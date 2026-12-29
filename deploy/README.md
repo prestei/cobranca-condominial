@@ -21,6 +21,45 @@ Chaves `VPS_*` e `STANDBY_*` ficam só no PC e não sobem para o `.env` da aplic
 
 No auto-deploy pelo GitHub Actions, cadastre também o secret **`MINUTA_GOOGLE_SCRIPT_TOKEN`** (mesmo valor do `.env` local / `COBRANCA_MINUTA_TOKEN` no Apps Script). A URL do web app fica em `modelo.ts` (`MINUTA_GOOGLE_SCRIPT_WEB_APP_URL_PADRAO`), além de `VPS_*` e WhatsApp.
 
+## Onde o `subir` demora (etapa 5 — conta fechada)
+
+Na **sua VPS** o apt mostrou taxa real ao baixar do `archive.ubuntu.com` — não é “travamento”, é **volume ÷ banda**:
+
+| Pacote (seu log) | Tamanho | Taxa medida | Só download |
+|------------------|---------|-------------|-------------|
+| build-essential | 66,9 MB | 346 kB/s | **~3 min 13 s** |
+| LibreOffice (writer+core…) | 99,7 MB | 326 kB/s | **~5 min 06 s** |
+| debian-keyring (pré-requisito Caddy) | 31,5 MB | 558 kB/s | **~56 s** |
+| PostgreSQL 16 | 43,7 MB | 966 kB/s | **~45 s** |
+| **Soma só mirror Ubuntu** | **~242 MB** | ~330 kB/s médio | **~12 min** |
+
+Somam-se ainda **descompactação** (LibreOffice + toolchain geram milhares de arquivos), **gatilhos do dpkg** (`man-db`, `fontconfig`, `shared-mime-info`, `needrestart` após cada `apt install`), **3× `apt update`** (base, NodeSource, Caddy) e **initdb** do Postgres — facilmente **+5–8 min** num VPS com 1–2 vCPUs.
+
+Node (38 MB) e Caddy binário vieram de CDN (**~8 MB/s**) — rápidos. O gargalo é **escolha de instalar stack pesada via apt do Ubuntu** num link lento para o mirror, não o Python/`vps.py`.
+
+**Por que instalamos isso no bootstrap?**
+
+- **LibreOffice** — conversão DOCX→PDF da minuta no servidor (`docx-para-pdf-local.ts`). ~100 MB, inevitável se quiser PDF local.
+- **debian-keyring** — exigido pelo [repositório oficial do Caddy](https://caddyserver.com/docs/install) no Ubuntu (assinatura apt).
+- **PostgreSQL** — banco na própria VPS.
+- ~~**build-essential**~~ — removido; o app não compila módulos nativos no `npm ci`.
+
+**Enxugar a etapa 5**
+
+```bash
+npm run subir -- --sem-libreoffice   # sobe o site ~5–8 min antes; depois na VPS:
+# apt-get install -y libreoffice-writer-nogui --no-install-recommends
+```
+
+Segundo `subir` na mesma máquina: bootstrap **pula** quase tudo (`Node já instalado`, `Caddy já instalado`, …) — segundos.
+
+**Espelho apt mais rápido** (mesmo datacenter do provedor) pode cortar os ~12 min de download pela metade; o script ainda não troca mirror automaticamente.
+
+| Etapa | O quê | Ordem de grandeza |
+|-------|--------|-------------------|
+| **5 – bootstrap** | ~242 MB no Ubuntu + dpkg (1ª vez) | **~15–20 min** no seu cenário |
+| **6 – deploy** | `npm ci` + `next build` (1 CPU) | **~5 min** |
+
 ## Na VPS
 
 ```bash
