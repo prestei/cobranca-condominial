@@ -320,7 +320,7 @@ function aplicarFiltros(
   const geral = usuarioVeCarteiraGeral(userId, cadastros);
   const perm = permissoesDoUsuarioId(userId, cadastros);
   if (!geral && usuarioRestritoCarteiraVigente(perm)) {
-    lista = lista.filter((item) => item.atendenteId === userId);
+    lista = lista.filter((item) => item.atendenteId === userId || item.atendenteId == null);
   }
   if (filtros?.condominioId) lista = lista.filter((item) => item.condominioId === filtros.condominioId);
   if (filtros?.situacao && filtros.situacao !== "todos") {

@@ -180,18 +180,6 @@ install_base() {
   wait_for_apt
 }
 
-install_libreoffice_pdf() {
-  if command -v soffice >/dev/null 2>&1 || command -v libreoffice >/dev/null 2>&1; then
-    log "LibreOffice (PDF minuta) já instalado"
-    return
-  fi
-  log "Instalando LibreOffice headless (conversão DOCX→PDF do termo)"
-  # nogui primeiro (menor); fallback writer+core (~100MB no mirror — costuma ser o gargalo do apt)
-  apt_get install -y libreoffice-writer-nogui --no-install-recommends \
-    || apt_get install -y libreoffice-writer libreoffice-core --no-install-recommends \
-    || apt_get install -y libreoffice
-}
-
 install_node() {
   if command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1; then
     log "Node já instalado: $(node -v) / npm $(npm -v)"
@@ -364,11 +352,6 @@ install_app_unit() {
   load_env
   install_base
   install_node
-  if [[ "${INSTALL_LIBREOFFICE:-1}" == "1" ]]; then
-    install_libreoffice_pdf
-  else
-    log "LibreOffice omitido (INSTALL_LIBREOFFICE=0) — instale depois para PDF da minuta"
-  fi
   install_caddy
   install_postgres
   configure_swap

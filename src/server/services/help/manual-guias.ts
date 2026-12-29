@@ -290,7 +290,7 @@ export const GUIAS_MANUAL: GuiaManual[] = [
       "Cada tipo (débitos, condomínios, unidades, responsáveis) tem colunas obrigatórias; linha inválida não entra.",
       "Débitos aprovados podem colocar a unidade em cobrança automaticamente, conforme regras do escritório.",
       "Fica registrado quem enviou e quem aprovou, para consulta em auditoria.",
-      "Com distribuição automática ativa, unidades novas podem ganhar negociador (RE) sem passo manual.",
+      "Após aprovar débitos novos, a unidade entra na fila sem RE até um atendente iniciar o caso ou a administradora distribuir manualmente.",
       "Excluir histórico de importação é restrito — em dúvida, converse com a administradora.",
     ],
     passos: [

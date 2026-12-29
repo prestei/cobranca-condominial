@@ -16,10 +16,6 @@ import {
   MINUTA_PADRAO_FABRICA_ID,
 } from "../src/server/services/minutas/modelo";
 import {
-  CHAVE_APP_SETTING_DISTRIBUICAO_AUTOMATICA,
-  CONFIG_DISTRIBUICAO_AUTOMATICA_PADRAO,
-} from "../src/server/services/distribution/automatic-config";
-import {
   CHAVE_APP_SETTING_CONEXAO_WHATSAPP_PADRAO,
   conexaoWhatsappPadraoFabrica,
 } from "../src/server/services/integracao-whatsapp-externa/seeds";
@@ -159,17 +155,6 @@ async function main() {
       },
     });
   }
-
-  await prisma.configuracao_app.upsert({
-    where: { chave: CHAVE_APP_SETTING_DISTRIBUICAO_AUTOMATICA },
-    create: {
-      chave: CHAVE_APP_SETTING_DISTRIBUICAO_AUTOMATICA,
-      valor: CONFIG_DISTRIBUICAO_AUTOMATICA_PADRAO,
-    },
-    update: {
-      valor: CONFIG_DISTRIBUICAO_AUTOMATICA_PADRAO,
-    },
-  });
 
   const conexaoWhatsappPadrao = conexaoWhatsappPadraoFabrica();
   await prisma.configuracao_app.upsert({

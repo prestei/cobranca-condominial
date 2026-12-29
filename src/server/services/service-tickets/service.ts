@@ -27,6 +27,7 @@ import { findUnitById, listUnitLinksByUnit } from "@/lib/db/repositories/unit-re
 import { emitirNotificacaoRetornoAgendado } from "@/lib/notificacoes/service";
 import { permissoesDoUsuarioId } from "@/lib/permissions/access";
 import { temPermissao, usuarioRestritoCarteiraVigente } from "@/lib/permissions/check";
+import { assumirCarteiraCobrancaSeSemResponsavel } from "@/lib/atendimentos/wallet";
 
 function serializarAtendimentoAuditoria(atendimento: Atendimento): string {
   return JSON.stringify({
@@ -105,7 +106,7 @@ async function assertCarteiraParaRegistrar(userId: number, unidadeId: number) {
     throw new AtendimentoServiceError("Unidade fora do seu escopo de acesso.", 403);
   }
   const vigente = await openAssignmentForUnit(unidadeId);
-  if (!vigente || vigente.atendenteId !== userId) {
+  if (vigente && vigente.atendenteId !== userId) {
     throw new AtendimentoServiceError(
       "Esta cobrança não está na sua carteira. Peça redistribuição à administradora.",
       403,
@@ -243,6 +244,7 @@ export async function criarAtendimento(
 ): Promise<Atendimento> {
   const dados = await validarEntrada(input);
   await assertUnidadeNoEscopo(userId, input.unidadeId, input.condominioId);
+  await assumirCarteiraCobrancaSeSemResponsavel(userId, input.unidadeId, meta);
   await assertCarteiraParaRegistrar(userId, input.unidadeId);
   assertNaoDuplicadoRecente(userId, input.unidadeId, dados);
 

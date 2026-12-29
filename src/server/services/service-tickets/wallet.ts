@@ -1,6 +1,8 @@
 import { agoraIso, type AtribuicaoCobranca, type PropostaNegociacao } from "@/data/catalogo";
 import { codigoReDoUsuario } from "@/lib/colaboradores/re";
 import { loadCadastrosForScope } from "@/lib/db/cadastros-scope";
+import { permissoesDoUsuarioId } from "@/lib/permissions/access";
+import { usuarioRestritoCarteiraVigente } from "@/lib/permissions/check";
 import {
   createCollectionAssignment,
   findOpenAssignmentByUnit,
@@ -9,6 +11,55 @@ import {
 } from "@/lib/db/repositories/collection-repository";
 import { writeAuditLog } from "@/lib/db/repositories/audit-repository";
 import { invalidateServiceContextCache } from "@/lib/db/service-context";
+
+/**
+ * Quando a cobrança ainda não tem RE, o atendente que inicia o caso manualmente
+ * passa a ser o responsável vigente (início de atendimento na fila).
+ */
+export async function assumirCarteiraCobrancaSeSemResponsavel(
+  userId: number,
+  unidadeId: number,
+  meta?: { ip?: string; userAgent?: string },
+): Promise<AtribuicaoCobranca | null> {
+  const cadastros = await loadCadastrosForScope();
+  const perm = permissoesDoUsuarioId(userId, cadastros);
+  if (!usuarioRestritoCarteiraVigente(perm)) return null;
+
+  const usuario = cadastros.usuarios.find((item) => item.id === userId);
+  if (!usuario || !codigoReDoUsuario(usuario)) return null;
+
+  const vigente = await findOpenAssignmentByUnit(unidadeId);
+  if (vigente) {
+    if (vigente.atendenteId === userId) return vigente;
+    return null;
+  }
+
+  const agora = agoraIso();
+  const novo: AtribuicaoCobranca = {
+    id: await nextCollectionAssignmentId(),
+    unidadeId,
+    atendenteId: userId,
+    atribuidoPorId: userId,
+    atribuidoEm: agora,
+    encerradoEm: null,
+    motivo: "Início manual de atendimento",
+    anteriorAtendenteId: null,
+  };
+  await createCollectionAssignment(novo);
+  await writeAuditLog({
+    entity: "collection_assignment",
+    recordId: String(novo.id),
+    action: "INSERT",
+    previousData: "",
+    newData: codigoReDoUsuario(usuario) ?? "",
+    changedFields: "atendente_id, motivo",
+    userId,
+    ip: meta?.ip,
+    userAgent: meta?.userAgent,
+  });
+  invalidateServiceContextCache();
+  return novo;
+}
 
 /** Encerra `collection_assignment` vigente da unidade (auditoria + invalidação de cache). */
 export async function encerrarCarteiraVigente(

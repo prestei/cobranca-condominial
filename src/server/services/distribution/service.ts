@@ -1,19 +1,15 @@
-import { agoraIso, debitoEmAberto, escopoCondominios, escopoUnidades, unidadeNaFilaCobrancaAtiva, type AtribuicaoCobranca, type Cadastros, type Unidade } from "@/data/catalogo";
-import { loadCadastrosForScope, loadFullOperationalCadastros } from "@/lib/db/cadastros-scope";
+import { agoraIso, escopoCondominios, escopoUnidades, unidadeNaFilaCobrancaAtiva, type AtribuicaoCobranca, type Cadastros, type Unidade } from "@/data/catalogo";
+import { loadFullOperationalCadastros } from "@/lib/db/cadastros-scope";
 import { getRequestCatalog, mutateRequestCatalog, runWithCatalogAsync, tryGetRequestCatalog } from "@/lib/db/request-catalog";
 import { writeAuditLog } from "@/lib/db/repositories/audit-repository";
 import {
-  listCollectionAssignments,
   nextCollectionAssignmentId,
   updateCollectionAssignment,
-  upsertCollectionAssignments,
   createCollectionAssignment,
 } from "@/lib/db/repositories/collection-repository";
-import { getAppSetting, setAppSetting } from "@/lib/db/repositories/app-setting-repository";
 import { invalidateServiceContextCache } from "@/lib/db/service-context";
 import { codigoReDoUsuario, listarAtendentesComRe, usuarioEhAtendente } from "@/lib/colaboradores/re";
 import { emitirNotificacoesCobrancaAtribuida } from "@/lib/notificacoes/service";
-import { listarFilaCobranca } from "@/lib/fila/service";
 import { temPermissao } from "@/lib/permissions/check";
 import { resolverPermissoesUsuario } from "@/lib/permissions/access";
 import { permissoesDoUsuarioId } from "@/lib/permissions/access";
@@ -40,36 +36,6 @@ export type DistribuirResultado = {
   atribuidas: number;
   ignoradasMesmoResponsavel: number;
   atribuicoes: AtribuicaoCobranca[];
-};
-
-/** Estratégias de distribuição automática da fila sem responsável. */
-export {
-  descricaoEstrategiaDistribuicaoAutomatica,
-  type DistribuicaoAutomaticaEstrategia,
-} from "@/lib/distribuicao/automatic-strategy-labels";
-import type { DistribuicaoAutomaticaEstrategia } from "@/lib/distribuicao/automatic-strategy-labels";
-import {
-  CHAVE_APP_SETTING_DISTRIBUICAO_AUTOMATICA,
-  CONFIG_DISTRIBUICAO_AUTOMATICA_PADRAO,
-  interpretarConfigDistribuicaoAutomatica,
-  type DistribuicaoAutomaticaConfig,
-} from "@/lib/distribuicao/automatic-config";
-import { registrarErroSistema } from "@/server/lib/log-sistema";
-
-export type { DistribuicaoAutomaticaConfig };
-
-type AtendenteComRe = { id: number; codigoRe: string };
-
-export type DistribuicaoAutomaticaOpcoes = {
-  estrategia?: DistribuicaoAutomaticaEstrategia;
-};
-
-export type ExecutarDistribuicaoAutomaticaResultado = DistribuirResultado & {
-  pendentesAntes: number;
-};
-
-let configDistribuicaoAutomatica: DistribuicaoAutomaticaConfig = {
-  ...CONFIG_DISTRIBUICAO_AUTOMATICA_PADRAO,
 };
 
 let cadastrosMemoria: Cadastros | null = null;
@@ -103,408 +69,6 @@ function sincronizarAtribuicoesMemoria(atribuicoesCobranca: AtribuicaoCobranca[]
   }
 }
 
-export function distribuicaoAutomaticaDisponivel(): true {
-  return true;
-}
-
-export function obterConfigDistribuicaoAutomatica(): DistribuicaoAutomaticaConfig {
-  return { ...configDistribuicaoAutomatica };
-}
-
-export async function atualizarConfigDistribuicaoAutomatica(
-  userId: number,
-  patch: Partial<DistribuicaoAutomaticaConfig>,
-): Promise<DistribuicaoAutomaticaConfig> {
-  await assertGerenciaDistribuicao(userId);
-  configDistribuicaoAutomatica = {
-    ...configDistribuicaoAutomatica,
-    ...patch,
-    estrategia: patch.estrategia ?? configDistribuicaoAutomatica.estrategia,
-    ativada: patch.ativada ?? configDistribuicaoAutomatica.ativada,
-  };
-  const snapshot: DistribuicaoAutomaticaConfig = {
-    ativada: Boolean(configDistribuicaoAutomatica.ativada),
-    estrategia: configDistribuicaoAutomatica.estrategia,
-  };
-  configDistribuicaoAutomatica = snapshot;
-  if (process.env.DATABASE_URL?.trim()) {
-    await setAppSetting(CHAVE_APP_SETTING_DISTRIBUICAO_AUTOMATICA, snapshot);
-  }
-  return obterConfigDistribuicaoAutomatica();
-}
-
-/**
- * Lê a config no Postgres e atualiza o cache do processo.
- * Sem banco, usa só o cache local (testes).
- */
-export async function carregarConfigDistribuicaoAutomatica(): Promise<DistribuicaoAutomaticaConfig> {
-  if (!process.env.DATABASE_URL?.trim()) {
-    return obterConfigDistribuicaoAutomatica();
-  }
-  try {
-    const valor = await getAppSetting<unknown>(CHAVE_APP_SETTING_DISTRIBUICAO_AUTOMATICA);
-    if (valor == null) {
-      const padrao: DistribuicaoAutomaticaConfig = { ...CONFIG_DISTRIBUICAO_AUTOMATICA_PADRAO };
-      configDistribuicaoAutomatica = padrao;
-      await setAppSetting(CHAVE_APP_SETTING_DISTRIBUICAO_AUTOMATICA, padrao);
-      return { ...padrao };
-    }
-    const parsed = interpretarConfigDistribuicaoAutomatica(valor);
-    configDistribuicaoAutomatica = parsed;
-    return { ...parsed };
-  } catch (error) {
-    registrarErroSistema("distribuicao/config", error);
-    return { ...CONFIG_DISTRIBUICAO_AUTOMATICA_PADRAO, ativada: false };
-  }
-}
-
-export async function hidratarConfigDistribuicaoDoPostgres(): Promise<void> {
-  await carregarConfigDistribuicaoAutomatica();
-}
-
-export async function contarUnidadesAguardandoAtribuicao(userId: number): Promise<number> {
-  const fila = await listarFilaCobranca(userId);
-  return fila.filter((item) => !item.codigoRe).length;
-}
-
-function listarAtendentesAtivosComRe(): AtendenteComRe[] {
-  const atendentes = listarAtendentesComRe(cadastrosAtual());
-  if (atendentes.length === 0) {
-    throw new DistribuicaoServiceError("Não há negociadores com RE cadastrado.", 400);
-  }
-  return atendentes;
-}
-
-function compararAtendentesPorRe(a: AtendenteComRe, b: AtendenteComRe) {
-  return a.codigoRe.localeCompare(b.codigoRe, "pt-BR");
-}
-
-function escolherReCargaEquilibrada(contagem: Map<number, number>): AtendenteComRe {
-  const atendentes = listarAtendentesAtivosComRe();
-  let escolhido = atendentes[0];
-  let menor = contagem.get(escolhido.id) ?? 0;
-  for (const atendente of atendentes) {
-    const total = contagem.get(atendente.id) ?? 0;
-    if (total < menor || (total === menor && compararAtendentesPorRe(atendente, escolhido) < 0)) {
-      menor = total;
-      escolhido = atendente;
-    }
-  }
-  return escolhido;
-}
-
-function escolherReRodizio(indice: number): { atendente: AtendenteComRe; proximoIndice: number } {
-  const atendentes = listarAtendentesAtivosComRe();
-  const atendente = atendentes[indice % atendentes.length];
-  return { atendente, proximoIndice: indice + 1 };
-}
-
-function contagemUnidadesPorReNoCondominio(userId: number, condominioId: number): Map<number, number> {
-  const idsEscopo = new Set(escopoUnidades(cadastrosAtual(), userId).map((item) => item.id));
-  const contagem = new Map<number, number>();
-  for (const registro of cadastrosAtual().atribuicoesCobranca) {
-    if (registro.encerradoEm) continue;
-    if (!idsEscopo.has(registro.unidadeId)) continue;
-    const unidade = cadastrosAtual().unidades.find((item) => item.id === registro.unidadeId);
-    if (!unidade || !unidadeElegivelDistribuicao(unidade)) continue;
-    if (unidade.condominioId !== condominioId) continue;
-    contagem.set(registro.atendenteId, (contagem.get(registro.atendenteId) ?? 0) + 1);
-  }
-  return contagem;
-}
-
-function escolherRePorCondominio(
-  userId: number,
-  condominioId: number,
-  contagemGlobal: Map<number, number>,
-): AtendenteComRe {
-  const atendentes = listarAtendentesAtivosComRe();
-  const noCondominio = contagemUnidadesPorReNoCondominio(userId, condominioId);
-  let melhor: AtendenteComRe | null = null;
-  let maior = 0;
-  for (const atendente of atendentes) {
-    const total = noCondominio.get(atendente.id) ?? 0;
-    if (total > maior) {
-      maior = total;
-      melhor = atendente;
-    } else if (total === maior && total > 0 && melhor && compararAtendentesPorRe(atendente, melhor) < 0) {
-      melhor = atendente;
-    }
-  }
-  if (maior > 0 && melhor) return melhor;
-  return escolherReCargaEquilibrada(contagemGlobal);
-}
-
-function valorNumericoInadimplenciaUnidade(unidadeId: number): number {
-  let total = 0;
-  for (const debito of cadastrosAtual().debitos) {
-    if (debito.unidadeId !== unidadeId || !debitoEmAberto(debito)) continue;
-    const valor = Number.parseFloat(debito.valorAtualizado || debito.valor || "0");
-    if (Number.isFinite(valor)) total += valor;
-  }
-  return total;
-}
-
-function montarVolumeInadimplenciaPorRe(userId: number): Map<number, number> {
-  const idsEscopo = new Set(escopoUnidades(cadastrosAtual(), userId).map((item) => item.id));
-  const volume = new Map<number, number>();
-  for (const registro of cadastrosAtual().atribuicoesCobranca) {
-    if (registro.encerradoEm) continue;
-    if (!idsEscopo.has(registro.unidadeId)) continue;
-    const unidade = cadastrosAtual().unidades.find((item) => item.id === registro.unidadeId);
-    if (!unidade || !unidadeElegivelDistribuicao(unidade)) continue;
-    volume.set(
-      registro.atendenteId,
-      (volume.get(registro.atendenteId) ?? 0) + valorNumericoInadimplenciaUnidade(registro.unidadeId),
-    );
-  }
-  return volume;
-}
-
-function escolherReVolumeEquilibrado(contagemVolume: Map<number, number>, unidadeId: number): AtendenteComRe {
-  const atendentes = listarAtendentesAtivosComRe();
-  const valorNova = valorNumericoInadimplenciaUnidade(unidadeId);
-  let escolhido = atendentes[0];
-  let menorProjecao = (contagemVolume.get(escolhido.id) ?? 0) + valorNova;
-  for (const atendente of atendentes) {
-    const projecao = (contagemVolume.get(atendente.id) ?? 0) + valorNova;
-    if (
-      projecao < menorProjecao ||
-      (projecao === menorProjecao && compararAtendentesPorRe(atendente, escolhido) < 0)
-    ) {
-      menorProjecao = projecao;
-      escolhido = atendente;
-    }
-  }
-  return escolhido;
-}
-
-function escolherReParaUnidadePendente(
-  userId: number,
-  item: { unidadeId: number; condominioId: number },
-  estrategia: DistribuicaoAutomaticaEstrategia,
-  contagemUnidades: Map<number, number>,
-  contagemVolume: Map<number, number>,
-  indiceRodizio: number,
-): { atendente: AtendenteComRe; proximoIndiceRodizio: number } {
-  switch (estrategia) {
-    case "rodizio": {
-      const { atendente, proximoIndice } = escolherReRodizio(indiceRodizio);
-      return { atendente, proximoIndiceRodizio: proximoIndice };
-    }
-    case "condominio":
-      return {
-        atendente: escolherRePorCondominio(userId, item.condominioId, contagemUnidades),
-        proximoIndiceRodizio: indiceRodizio,
-      };
-    case "volume":
-      return {
-        atendente: escolherReVolumeEquilibrado(contagemVolume, item.unidadeId),
-        proximoIndiceRodizio: indiceRodizio,
-      };
-    case "carga":
-    default:
-      return {
-        atendente: escolherReCargaEquilibrada(contagemUnidades),
-        proximoIndiceRodizio: indiceRodizio,
-      };
-  }
-}
-
-function listarCarteiraGlobalPorRe(): CarteiraReResumo[] {
-  const contagem = new Map<number, number>();
-  for (const registro of cadastrosAtual().atribuicoesCobranca) {
-    if (registro.encerradoEm) continue;
-    const unidade = cadastrosAtual().unidades.find((item) => item.id === registro.unidadeId);
-    if (!unidade || !unidadeElegivelDistribuicao(unidade)) continue;
-    contagem.set(registro.atendenteId, (contagem.get(registro.atendenteId) ?? 0) + 1);
-  }
-  return listarAtendentesComRe(cadastrosAtual()).map((atendente) => ({
-    atendenteId: atendente.id,
-    codigoRe: atendente.codigoRe,
-    totalUnidades: contagem.get(atendente.id) ?? 0,
-  }));
-}
-
-function montarVolumeInadimplenciaGlobalPorRe(): Map<number, number> {
-  const volume = new Map<number, number>();
-  for (const registro of cadastrosAtual().atribuicoesCobranca) {
-    if (registro.encerradoEm) continue;
-    const unidade = cadastrosAtual().unidades.find((item) => item.id === registro.unidadeId);
-    if (!unidade || !unidadeElegivelDistribuicao(unidade)) continue;
-    volume.set(
-      registro.atendenteId,
-      (volume.get(registro.atendenteId) ?? 0) + valorNumericoInadimplenciaUnidade(registro.unidadeId),
-    );
-  }
-  return volume;
-}
-
-function listarUnidadesPendentesSemRe(unidadeIds?: number[]): Array<{ unidadeId: number; condominioId: number }> {
-  const filtro = unidadeIds && unidadeIds.length > 0 ? new Set(unidadeIds) : null;
-  const pendentes: Array<{ unidadeId: number; condominioId: number }> = [];
-  for (const unidade of cadastrosAtual().unidades) {
-    if (filtro && !filtro.has(unidade.id)) continue;
-    if (!unidadeElegivelDistribuicao(unidade)) continue;
-    if (atribuicaoVigente(unidade.id)) continue;
-    pendentes.push({ unidadeId: unidade.id, condominioId: unidade.condominioId });
-  }
-  return pendentes;
-}
-
-/**
- * Núcleo da distribuição automática (estratégia configurada).
- * `escopoGlobal` ignora carteira do usuário — usado após importação de inadimplência.
- * `preferirAtendenteId`: quando o autor da importação é atendente com RE, prioriza a carteira dele.
- */
-async function executarDistribuicaoAutomaticaCore(
-  atribuidoPorId: number,
-  meta: { ip?: string; userAgent?: string } | undefined,
-  opcoes: {
-    escopoUserId?: number;
-    unidadeIds?: number[];
-    escopoGlobal?: boolean;
-    preferirAtendenteId?: number;
-    estrategia: DistribuicaoAutomaticaEstrategia;
-  },
-): Promise<ExecutarDistribuicaoAutomaticaResultado> {
-  const configVigente = await carregarConfigDistribuicaoAutomatica();
-  if (!configVigente.ativada) {
-    return { atribuidas: 0, ignoradasMesmoResponsavel: 0, atribuicoes: [], pendentesAntes: 0 };
-  }
-
-  const pendentes = opcoes.escopoGlobal
-    ? listarUnidadesPendentesSemRe(opcoes.unidadeIds)
-    : (await listarFilaCobranca(opcoes.escopoUserId ?? atribuidoPorId))
-        .filter((item) => !item.codigoRe)
-        .filter((item) => !opcoes.unidadeIds?.length || opcoes.unidadeIds.includes(item.unidadeId))
-        .map((item) => ({ unidadeId: item.unidadeId, condominioId: item.condominioId }));
-
-  if (pendentes.length === 0) {
-    return { atribuidas: 0, ignoradasMesmoResponsavel: 0, atribuicoes: [], pendentesAntes: 0 };
-  }
-
-  const carteiras = opcoes.escopoGlobal
-    ? listarCarteiraGlobalPorRe()
-    : await listarCarteiraPorRe(opcoes.escopoUserId ?? atribuidoPorId);
-  const contagemUnidades = new Map<number, number>(carteiras.map((item) => [item.atendenteId, item.totalUnidades]));
-  const contagemVolume = opcoes.escopoGlobal
-    ? montarVolumeInadimplenciaGlobalPorRe()
-    : montarVolumeInadimplenciaPorRe(opcoes.escopoUserId ?? atribuidoPorId);
-  const estrategia = opcoes.estrategia ?? configVigente.estrategia;
-  const usuarioDistribuicao = opcoes.escopoGlobal
-    ? resolverUsuarioGestaoDistribuicao()
-    : (opcoes.escopoUserId ?? atribuidoPorId);
-  const preferido =
-    opcoes.preferirAtendenteId != null
-      ? listarAtendentesComRe(cadastrosAtual()).find((item) => item.id === opcoes.preferirAtendenteId)
-      : undefined;
-
-  let atribuidas = 0;
-  let ignoradasMesmoResponsavel = 0;
-  const atribuicoes: AtribuicaoCobranca[] = [];
-  let indiceRodizio = 0;
-
-  for (const item of pendentes) {
-    const escolhido = preferido
-      ? { atendente: preferido, proximoIndiceRodizio: indiceRodizio }
-      : escolherReParaUnidadePendente(
-          usuarioDistribuicao,
-          item,
-          estrategia,
-          contagemUnidades,
-          contagemVolume,
-          indiceRodizio,
-        );
-    const { atendente, proximoIndiceRodizio } = escolhido;
-    indiceRodizio = proximoIndiceRodizio;
-
-    const resultado = await distribuirUnidades(
-      usuarioDistribuicao,
-      {
-        unidadeIds: [item.unidadeId],
-        codigoRe: atendente.codigoRe,
-        motivo: `Distribuição automática (${estrategia})`,
-      },
-      meta,
-      { atribuidoPorIdOverride: atribuidoPorId, ignorarEscopo: opcoes.escopoGlobal === true, suprimirNotificacao: true },
-    );
-    atribuidas += resultado.atribuidas;
-    ignoradasMesmoResponsavel += resultado.ignoradasMesmoResponsavel;
-    atribuicoes.push(...resultado.atribuicoes);
-    if (resultado.atribuicoes.length > 0) {
-      contagemUnidades.set(atendente.id, (contagemUnidades.get(atendente.id) ?? 0) + resultado.atribuidas);
-      if (estrategia === "volume") {
-        contagemVolume.set(
-          atendente.id,
-          (contagemVolume.get(atendente.id) ?? 0) + valorNumericoInadimplenciaUnidade(item.unidadeId),
-        );
-      }
-    }
-  }
-
-  if (atribuicoes.length > 0) {
-    await emitirNotificacoesCobrancaAtribuida(atribuicoes);
-  }
-
-  return {
-    atribuidas,
-    ignoradasMesmoResponsavel,
-    atribuicoes,
-    pendentesAntes: pendentes.length,
-  };
-}
-
-function resolverUsuarioGestaoDistribuicao(): number {
-  const cadastros = cadastrosAtual();
-  const gestor = cadastros.usuarios.find(
-    (item) => item.ativo && temPermissao(permissoesDoUsuarioId(item.id, cadastros), "usuarios", "criar"),
-  );
-  if (!gestor) {
-    throw new DistribuicaoServiceError("Não há usuário com permissão para distribuir cobranças.", 500);
-  }
-  return gestor.id;
-}
-
-export async function executarDistribuicaoAutomatica(
-  userId: number,
-  meta?: { ip?: string; userAgent?: string },
-): Promise<ExecutarDistribuicaoAutomaticaResultado> {
-  const config = await carregarConfigDistribuicaoAutomatica();
-  if (!config.ativada) {
-    throw new DistribuicaoServiceError("Ative a distribuição automática antes de distribuir.", 400);
-  }
-  return withDistribuicaoCatalog(async () => {
-    await assertGerenciaDistribuicao(userId);
-    return executarDistribuicaoAutomaticaCore(userId, meta, {
-      escopoUserId: userId,
-      estrategia: config.estrategia,
-    });
-  });
-}
-
-/**
- * Se a distribuição automática estiver ativada, atribui RE às unidades sem responsável
- * (ex.: após confirmação de novas inadimplências). Não exige permissão do autor da importação.
- */
-export async function dispararDistribuicaoAutomaticaSeAtivada(
-  autorUserId: number,
-  meta?: { ip?: string; userAgent?: string },
-  opcoes?: { unidadeIds?: number[] },
-): Promise<ExecutarDistribuicaoAutomaticaResultado | null> {
-  const config = await carregarConfigDistribuicaoAutomatica();
-  if (!config.ativada) return null;
-  return withDistribuicaoCatalog(async () => {
-    const autor = autorUserId > 0 ? autorUserId : resolverUsuarioGestaoDistribuicao();
-    const preferirAtendenteId = listarAtendentesComRe(cadastrosAtual()).some((item) => item.id === autor) ? autor : undefined;
-    return executarDistribuicaoAutomaticaCore(autor, meta, {
-      escopoGlobal: true,
-      unidadeIds: opcoes?.unidadeIds,
-      preferirAtendenteId,
-      estrategia: config.estrategia,
-    });
-  });
-}
 
 export function podeGerenciarDistribuicao(userId: number, cadastros?: Cadastros) {
   const base = cadastros ?? cadastrosMemoria ?? tryGetRequestCatalog();
@@ -513,7 +77,7 @@ export function podeGerenciarDistribuicao(userId: number, cadastros?: Cadastros)
   return temPermissao(perm, "usuarios", "criar");
 }
 
-/** Checagem de permissão fora do catálogo em memória (rotas API e persistência de config). */
+/** Checagem de permissão fora do catálogo em memória (rotas API). */
 export async function podeGerenciarDistribuicaoAsync(userId: number): Promise<boolean> {
   const perm = await resolverPermissoesUsuario(userId);
   return temPermissao(perm, "usuarios", "criar");
@@ -634,20 +198,10 @@ export async function listarHistoricoAtribuicoes(
   });
 }
 
-export type DistribuirUnidadesOpcoes = {
-  /** Autor da atribuição na auditoria (ex.: quem confirmou a importação). */
-  atribuidoPorIdOverride?: number;
-  /** Permite atribuir unidades fora do escopo do gestor (disparo sistêmico pós-importação). */
-  ignorarEscopo?: boolean;
-  /** Agrupa alertas fora desta chamada (ex.: distribuição automática em loop). */
-  suprimirNotificacao?: boolean;
-};
-
 export async function distribuirUnidades(
   userId: number,
   input: DistribuirInput,
   meta?: { ip?: string; userAgent?: string },
-  opcoes?: DistribuirUnidadesOpcoes,
 ): Promise<DistribuirResultado> {
   return withDistribuicaoCatalog(async () => {
   await assertGerenciaDistribuicao(userId);
@@ -661,21 +215,17 @@ export async function distribuirUnidades(
   const motivo = (input.motivo ?? "").trim();
   const erros: string[] = [];
   const plano: Array<{ unidadeId: number; vigente: AtribuicaoCobranca | undefined }> = [];
-  const atribuidoPorId = opcoes?.atribuidoPorIdOverride ?? userId;
-
   for (const unidadeId of ids) {
     const unidade = cadastrosAtual().unidades.find((item) => item.id === unidadeId);
     if (!unidade) {
       erros.push(`Unidade ${unidadeId} não encontrada.`);
       continue;
     }
-    if (!opcoes?.ignorarEscopo) {
-      try {
-        unidadeNoEscopo(userId, unidade);
-      } catch {
-        erros.push(`Unidade ${unidade.identificacao} fora do escopo.`);
-        continue;
-      }
+    try {
+      unidadeNoEscopo(userId, unidade);
+    } catch {
+      erros.push(`Unidade ${unidade.identificacao} fora do escopo.`);
+      continue;
     }
     if (!unidadeElegivelDistribuicao(unidade)) {
       erros.push(`Unidade ${unidade.identificacao} não está em cobrança ativa.`);
@@ -713,7 +263,7 @@ export async function distribuirUnidades(
       id: nextId,
       unidadeId: item.unidadeId,
       atendenteId: atendente.id,
-      atribuidoPorId,
+      atribuidoPorId: userId,
       atribuidoEm: agora,
       encerradoEm: null,
       motivo,
@@ -735,7 +285,7 @@ export async function distribuirUnidades(
       previousData: item.vigente ? rotuloReUsuarioId(item.vigente.atendenteId) ?? "" : "",
       newData: codigoReDoUsuario(atendente) ?? "",
       changedFields: "atendente_id, anterior_atendente_id, motivo",
-      userId: atribuidoPorId,
+      userId,
       ip: meta?.ip,
       userAgent: meta?.userAgent,
     });
@@ -748,9 +298,7 @@ export async function distribuirUnidades(
   sincronizarAtribuicoesMemoria(atualizados);
   invalidateServiceContextCache();
 
-  if (!opcoes?.suprimirNotificacao) {
-    await emitirNotificacoesCobrancaAtribuida(novosRegistros);
-  }
+  await emitirNotificacoesCobrancaAtribuida(novosRegistros);
 
   return {
     atribuidas: novosRegistros.length,

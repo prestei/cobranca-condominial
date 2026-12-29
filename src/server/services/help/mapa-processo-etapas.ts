@@ -91,7 +91,7 @@ export const ETAPAS_FLUXO_PRINCIPAL: readonly EtapaFluxoPrincipal[] = [
     titulo: "Carteira por RE",
     resumo: "Distribuição ao atendente",
     detalhe:
-      "Administradora atribui ou aciona distribuição automática. Cada mudança gera novo vínculo vigente; palitagens antigas mantêm o autor original.",
+      "Administradora redistribui RE na fila ou o atendente assume ao registrar o primeiro contato. Cada mudança gera novo vínculo vigente; palitagens antigas mantêm o autor original.",
     icone: "users",
     href: "/atendimentos",
     modulo: "atendimentos",

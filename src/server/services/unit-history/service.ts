@@ -85,7 +85,7 @@ async function assertAcessoHistorico(userId: number, unidade: Unidade, cadastros
   }
   if (!temPermissao(perm, "unidades", "ler") && !usuarioVeCarteiraGeral(userId, cadastros)) {
     const vigente = atribuicaoVigente(cadastros, unidade.id);
-    if ((!vigente || vigente.atendenteId !== userId) && !autorAcordoAceito) {
+    if (vigente && vigente.atendenteId !== userId && !autorAcordoAceito) {
       throw new HistoricoUnidadeServiceError(
         "Esta unidade não está na sua carteira. Consulte a administradora.",
         403,

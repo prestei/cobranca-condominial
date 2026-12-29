@@ -5,7 +5,6 @@ import { SkeletonAtendimentosOperacao } from "@/components/ui/skeleton";
 import { useCallback, useEffect, useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { FormEvent } from "react";
-import { DistribuicaoAutomaticaSheet } from "@/components/atendimentos/distribuicao-automatica-sheet";
 import { FilaCobrancasPanel } from "@/components/atendimentos/fila-cobrancas-panel";
 import { OperacionalAtendimentosPanel } from "@/components/atendimentos/operacional-atendimentos-panel";
 import {
@@ -16,9 +15,7 @@ import {
   statusRegistrarContato,
   validarRegistrarContato,
 } from "@/components/atendimentos/registrar-contato-sheet";
-import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { Icon } from "@/components/ui/icon";
 import { PageHeader } from "@/components/layout/page-header";
 import { useToast } from "@/components/ui/toast";
 import { WorkspaceShell } from "@/components/layout/workspace-shell";
@@ -26,7 +23,7 @@ import { canaisAtendimento, montarMotivoPendencia, type Atendimento } from "@/da
 import { useCadastros, useCadastrosStatus } from "@/context/cadastros-context";
 import { usePermissao } from "@/hooks/use-permissao";
 import { useVisaoAtendimentosOperacao } from "@/hooks/use-visao-atendimentos";
-import { ClipboardList, Network, Scale } from "lucide-react";
+import { ClipboardList, Scale } from "lucide-react";
 function AtendimentosPage() {
   const { toast } = useToast();
   const router = useRouter();
@@ -39,7 +36,6 @@ function AtendimentosPage() {
   const visaoGestao = pode("usuarios", "criar");
   const visaoAdvogado = visao === "advogado";
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [distribuicaoSheetOpen, setDistribuicaoSheetOpen] = useState(false);
   const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
   const [form, setForm] = useState(() => registrarContatoFormVazio());
   const [errors, setErrors] = useState<
@@ -205,14 +201,8 @@ function AtendimentosPage() {
             <PageHeader
               icon={ClipboardList}
               title="Atendimentos"
-              description="Fila de cobrança da carteira: retornos, distribuição por RE e visão por condomínio ou negociador."
+              description="Fila de cobrança: retornos, atribuição manual de RE e visão por condomínio ou negociador."
               className="bg-surface-card max-md:py-sm max-md:[&_h1]:leading-tight max-md:[&_p]:leading-snug"
-              actions={
-                <Button size="md" onClick={() => setDistribuicaoSheetOpen(true)}>
-                  <Icon icon={Network} size="sm" />
-                  Configurar Distribuição
-                </Button>
-              }
             />
             {conteudoFila}
           </div>
@@ -230,13 +220,6 @@ function AtendimentosPage() {
       ) : (
         corpoFila
       )}
-
-      {visaoGestao ? (
-        <DistribuicaoAutomaticaSheet
-          open={distribuicaoSheetOpen}
-          onOpenChange={setDistribuicaoSheetOpen}
-        />
-      ) : null}
 
       <RegistrarContatoSheet
         open={sheetOpen}

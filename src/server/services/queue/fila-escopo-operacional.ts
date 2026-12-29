@@ -31,6 +31,11 @@ export function unidadeNoEscopoRetornoOperacional(
   }
   if (carteiraIds.has(unidadeId)) return true;
 
+  const semResponsavelVigente = !cadastros.atribuicoesCobranca.some(
+    (item) => item.unidadeId === unidadeId && !item.encerradoEm,
+  );
+  if (semResponsavelVigente) return true;
+
   return cadastros.atendimentos.some(
     (atendimento) =>
       Number(atendimento.unidadeId) === unidadeId &&

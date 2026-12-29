@@ -529,7 +529,7 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
       description={
         visaoGeral
           ? "Não há unidades em cobrança ativa com os filtros aplicados."
-          : "Nenhuma unidade na sua carteira em cobrança ativa. Importe a inadimplência ou aguarde a distribuição automática."
+          : "Nenhuma unidade na sua carteira em cobrança ativa. Importe a inadimplência ou atribua RE manualmente na fila."
       }
     />
   );

@@ -922,11 +922,6 @@ def cmd_subir(argv: list[str]) -> int:
         action="store_true",
         help="Não roda prisma db seed mesmo com banco vazio",
     )
-    parser.add_argument(
-        "--sem-libreoffice",
-        action="store_true",
-        help="Bootstrap sem LibreOffice (~5–8 min a menos; PDF da minuta só após apt install na VPS)",
-    )
     args = parser.parse_args(argv)
 
     secrets_from_file = load_deploy_env() if DEPLOY_ENV_FILE.is_file() else {}
@@ -994,8 +989,6 @@ def cmd_subir(argv: list[str]) -> int:
         "DOMAIN": domain,
         "INSTALL_LOCAL_POSTGRES": "1",
     }
-    if args.sem_libreoffice:
-        bootstrap_extra["INSTALL_LIBREOFFICE"] = "0"
 
     subir_started = time.monotonic()
     step_started = subir_started
@@ -1024,7 +1017,7 @@ def cmd_subir(argv: list[str]) -> int:
     upload_env_to_host(app_dir, **ssh_kw)
     step_done()
 
-    print("\n==> 5/7 Bootstrap (Node, Caddy, Postgres, systemd)")
+    print("\n==> 5/7 Infra na VPS (apt: Node, Caddy, Postgres — não compila o app)")
     if (
         run_remote_sh_on_host(
             app_dir,
@@ -1037,7 +1030,7 @@ def cmd_subir(argv: list[str]) -> int:
         die("bootstrap falhou")
     step_done()
 
-    print("\n==> 6/7 Build, migrate, seed (se vazio) e start")
+    print("\n==> 6/7 App: npm ci, prisma, next build, migrate, seed e start")
     if (
         run_remote_sh_on_host(
             app_dir,
@@ -1063,7 +1056,7 @@ def cmd_subir(argv: list[str]) -> int:
     step_done()
     print(
         f"\n==> Tempo total do subir: {time.monotonic() - subir_started:.0f}s "
-        "(VPS nova: etapa 5 = apt lento + LibreOffice; etapa 6 = npm ci + next build)"
+        "(VPS nova: etapa 5 = apt; etapa 6 = único next build do app)"
     )
     print()
     print("╔══════════════════════════════════════════════════════════╗")

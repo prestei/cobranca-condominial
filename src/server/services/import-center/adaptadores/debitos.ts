@@ -31,7 +31,6 @@ import {
   provisionarCadastrosImportacaoDebitos,
   registrarProvisionamentoPendenteObservacao,
 } from "@/lib/importacoes/inadimplencia/provisionar-cadastros-debitos";
-import { dispararDistribuicaoAutomaticaSeAtivada } from "@/lib/distribuicao/service";
 import { assertEscopoGravacaoImportacaoDebitos } from "@/lib/importacoes/permissoes";
 import type {
   AdaptadorImportacao,
@@ -98,8 +97,6 @@ import {
   mesclarResumoLinhaImportacao,
   montarResumoDebitoDeDadosOriginais,
 } from "@/lib/importacao-centro/adaptadores/debitos-resumo";
-import { registrarErroSistema } from "@/server/lib/log-sistema";
-
 export { montarResumoDebitoDeDadosOriginais };
 
 export function enriquecerLinhasConferenciaDebitos(
@@ -364,7 +361,7 @@ export const adaptadorImportacaoDebitos: AdaptadorImportacao<DebitoImportRow, Co
 
   montarCadastrosGravacaoConfirmacao: montarGravacaoConfirmacaoDebitos,
 
-  async finalizarPersistencia(contexto, meta) {
+  finalizarPersistencia(contexto) {
     const idsPromover = contexto.unidadeIdsComDebitoImportado;
     if (idsPromover.size > 0) {
       contexto.leitura.cadastros.unidades = contexto.leitura.cadastros.unidades.map((item) => {
@@ -373,19 +370,6 @@ export const adaptadorImportacaoDebitos: AdaptadorImportacao<DebitoImportRow, Co
         if (!destino) return item;
         return { ...item, situacao: destino };
       });
-    }
-
-    // Início automático de atendimento: se a distribuição automática estiver ativa, atribui RE
-    // às unidades da importação que entraram/permanecem sem responsável.
-    if (!meta?.userId) return;
-    try {
-      await dispararDistribuicaoAutomaticaSeAtivada(
-        meta.userId,
-        { ip: meta.ip, userAgent: meta.userAgent },
-        { unidadeIds: [...idsPromover] },
-      );
-    } catch (error) {
-      registrarErroSistema("importacao/debitos-distribuicao", error);
     }
   },
 
