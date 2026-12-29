@@ -185,7 +185,9 @@ export function MinutaGerarBaixarButton(props: Props) {
     primeiroVencimento?: string;
     vencimentoBoletoHonorarios?: string;
   }>({});
-  const [contagemPendenciasMinuta, setContagemPendenciasMinuta] = useState<number | null>(null);
+  const [contagemPendenciasMinuta, setContagemPendenciasMinuta] = useState(0);
+  const [verificandoPendenciasMinuta, setVerificandoPendenciasMinuta] = useState(false);
+  const [pendenciasMinutaConfirmadas, setPendenciasMinutaConfirmadas] = useState(false);
   const [contatoMinutaServidor, setContatoMinutaServidor] = useState<
     NonNullable<MinutaPendenciasResposta["contexto"]["contato"]> | null
   >(null);
@@ -214,10 +216,13 @@ export function MinutaGerarBaixarButton(props: Props) {
   useEffect(() => {
     autoClicksignDisparadoRef.current = false;
     pendenciasMinutaJaBloquearamRef.current = false;
+    setContagemPendenciasMinuta(0);
+    setPendenciasMinutaConfirmadas(false);
+    setVerificandoPendenciasMinuta(false);
   }, [propostaId, unidadeId, origemUnidade]);
 
   useEffect(() => {
-    if (contagemPendenciasMinuta != null && contagemPendenciasMinuta > 0) {
+    if (contagemPendenciasMinuta > 0) {
       pendenciasMinutaJaBloquearamRef.current = true;
     }
   }, [contagemPendenciasMinuta]);
@@ -247,8 +252,7 @@ export function MinutaGerarBaixarButton(props: Props) {
   useEffect(() => {
     if (!podeGerar) return;
     let ativo = true;
-    setContagemPendenciasMinuta(null);
-    setContatoMinutaServidor(null);
+    setVerificandoPendenciasMinuta(true);
     const params = new URLSearchParams();
     const pv = opcoesMinutaDownload.primeiroVencimento?.trim();
     const vb = opcoesMinutaDownload.vencimentoBoletoHonorarios?.trim();
@@ -267,12 +271,14 @@ export function MinutaGerarBaixarButton(props: Props) {
         if (!ativo) return;
         setContagemPendenciasMinuta(data.pendencias.length);
         setContatoMinutaServidor(data.contexto.contato ?? null);
+        setPendenciasMinutaConfirmadas(true);
       })
       .catch(() => {
-        if (ativo) {
-          setContagemPendenciasMinuta(null);
-          setContatoMinutaServidor(null);
-        }
+        if (!ativo) return;
+        setPendenciasMinutaConfirmadas(true);
+      })
+      .finally(() => {
+        if (ativo) setVerificandoPendenciasMinuta(false);
       });
     return () => {
       ativo = false;
@@ -660,6 +666,7 @@ export function MinutaGerarBaixarButton(props: Props) {
       gerando ||
       enviandoClicksign ||
       sheetComplementoAberto ||
+      !pendenciasMinutaConfirmadas ||
       contagemPendenciasMinuta !== 0
     ) {
       return;
@@ -680,6 +687,7 @@ export function MinutaGerarBaixarButton(props: Props) {
     enviandoClicksign,
     gerando,
     origemUnidade,
+    pendenciasMinutaConfirmadas,
     podeGerar,
     sheetComplementoAberto,
   ]);
@@ -921,8 +929,7 @@ export function MinutaGerarBaixarButton(props: Props) {
   const temCache = Boolean(documentId);
   const rotuloBaixar =
     gerando && !enviandoClicksign ? "Gerando…" : temCache ? "Baixar minuta" : "Gerar minuta";
-  const exibirAvisoPendenciasMinuta =
-    contagemPendenciasMinuta != null && contagemPendenciasMinuta > 0;
+  const exibirAvisoPendenciasMinuta = pendenciasMinutaConfirmadas && contagemPendenciasMinuta > 0;
 
   const barraFerramentas = (
     <div className="flex min-w-0 flex-wrap items-center gap-sm">
@@ -962,10 +969,11 @@ export function MinutaGerarBaixarButton(props: Props) {
           type="button"
           size="sm"
           variant="outline"
-          disabled={disabled || gerando || contagemPendenciasMinuta === null}
+          disabled={disabled || gerando}
           aria-haspopup="menu"
           aria-expanded={menuAberto}
           aria-controls={menuAberto ? menuId : undefined}
+          aria-busy={verificandoPendenciasMinuta}
           onClick={() => setMenuAberto((atual) => !atual)}
           onKeyDown={(event) => {
             if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -978,9 +986,7 @@ export function MinutaGerarBaixarButton(props: Props) {
           }}
         >
           <Download className="size-4" aria-hidden />
-          {contagemPendenciasMinuta === null && podeGerar
-            ? "Verificando…"
-            : rotuloBaixar}
+          {rotuloBaixar}
           <ChevronDown className="size-4" aria-hidden />
         </Button>
       )}
@@ -1150,7 +1156,11 @@ export function MinutaGerarBaixarButton(props: Props) {
           Criando envelope e links na Clicksign…
         </p>
       ) : null}
-      {!clicksignConectada && cabecalhoEtapaEnvio && contagemPendenciasMinuta === 0 && !assinaturaClicksign ? (
+      {!clicksignConectada &&
+      cabecalhoEtapaEnvio &&
+      pendenciasMinutaConfirmadas &&
+      contagemPendenciasMinuta === 0 &&
+      !assinaturaClicksign ? (
         <p className="text-body-sm text-on-surface-variant" role="status">
           Configure a Clicksign em Minutas → Configurar assinatura para gerar os links automaticamente.
         </p>
@@ -1191,7 +1201,10 @@ export function MinutaGerarBaixarButton(props: Props) {
           </div>
           {linksAssinatura ||
           enviandoClicksign ||
-          (!clicksignConectada && contagemPendenciasMinuta === 0 && !assinaturaClicksign) ? (
+          (!clicksignConectada &&
+            pendenciasMinutaConfirmadas &&
+            contagemPendenciasMinuta === 0 &&
+            !assinaturaClicksign) ? (
             <div className="flex flex-col gap-sm p-md min-[640px]:p-lg">{corpoCartao}</div>
           ) : null}
         </div>
