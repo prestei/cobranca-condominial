@@ -266,7 +266,7 @@ export function NegociacoesPorAtendenteLista({
           total={pagina.total}
           pageCount={pagina.pageCount}
           onPageChange={pagina.setPage}
-          itemLabel={pagina.total === 1 ? "atendente" : "atendentes"}
+          itemLabel={pagina.total === 1 ? "negociador" : "negociadores"}
           {...paginacaoUmNegociador}
         />
       ) : null}

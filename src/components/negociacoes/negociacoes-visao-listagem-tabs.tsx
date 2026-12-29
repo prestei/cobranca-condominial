@@ -16,7 +16,7 @@ type Props = {
 };
 
 const ITENS = [
-  criarListagemRecorteVisaoTab("atendente", "Por atendente", User),
+  criarListagemRecorteVisaoTab("atendente", "Por negociador", User),
   criarListagemRecorteVisaoTab("condominio", "Por condomínio", Building2),
 ];
 
