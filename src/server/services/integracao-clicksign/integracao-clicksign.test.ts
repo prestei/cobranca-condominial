@@ -33,11 +33,11 @@ describe("integracao-clicksign", () => {
     assert.equal(normalizarAccessTokenClicksign(`Access Token: ${uuid}`), uuid);
   });
 
-  test("communicate_events apenas link: nenhum envio automático", () => {
+  test("communicate_events apenas link: sem convite; document_signed explícito", () => {
     assert.deepEqual(comunicacaoEventosSignatarioApenasLink(), {
       signature_request: "none",
       signature_reminder: "none",
-      document_signed: "none",
+      document_signed: "email",
     });
   });
 

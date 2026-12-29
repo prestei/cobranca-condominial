@@ -621,13 +621,9 @@ export function comunicacaoEventosSignatarioClicksign(dados: Pick<DadosSignatari
   };
 }
 
-/** Sem convite, lembrete nem aviso — o link é repassado manualmente pelo escritório. */
+/** Sem convite nem lembrete — o link é repassado manualmente pelo escritório. */
 export function comunicacaoEventosSignatarioApenasLink() {
-  return {
-    signature_request: "none" as const,
-    signature_reminder: "none" as const,
-    document_signed: "none" as const,
-  };
+  return comunicacaoEventosSignatarioClicksign({ email: "", phoneNumber: "" });
 }
 
 export type DadosSignatarioClicksign = {
@@ -747,7 +743,7 @@ async function adicionarSignatario(
     name: dados.nome,
     refusable: false,
     group: grupo,
-    communicate_events: comunicacaoEventosSignatarioApenasLink(),
+    communicate_events: comunicacaoEventosSignatarioClicksign(dados),
   };
   if (dados.email) attributes.email = dados.email;
   if (dados.phoneNumber) attributes.phone_number = dados.phoneNumber;

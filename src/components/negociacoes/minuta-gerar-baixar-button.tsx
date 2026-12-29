@@ -236,6 +236,8 @@ export function MinutaGerarBaixarButton(props: Props) {
   const { cadastros, refetchReferencias } = useCadastrosStatus();
   const { pode } = usePermissao();
   const podeGerar = pode("negociacoes", "ler") || pode("atendimentos", "ler");
+  /** Etapa de envio: minuta + Clicksign rodam sem toasts (o usuário só vê os links na tela). */
+  const clicksignEmSegundoPlano = Boolean(cabecalhoEtapaEnvio);
   const [gerando, setGerando] = useState(false);
   const [documentId, setDocumentId] = useState(minutaGoogleDocumentId?.trim() ?? "");
   const [menuAberto, setMenuAberto] = useState(false);
@@ -640,28 +642,33 @@ export function MinutaGerarBaixarButton(props: Props) {
     if (destino === "whatsapp") {
       await entregarMinutaWhatsapp(opcoes ?? opcoesMinutaDownload);
     } else if (destino === "clicksign") {
-      return await enviarMinutaClicksign(opcoes ?? opcoesMinutaDownload);
+      return await enviarMinutaClicksign(opcoes ?? opcoesMinutaDownload, clicksignEmSegundoPlano);
     }
     await solicitarDownload(formatoEscolhido, opcoes ?? opcoesMinutaDownload);
     return true;
   }
 
-  async function enviarMinutaClicksign(opcoes?: {
-    primeiroVencimento?: string;
-    vencimentoBoletoHonorarios?: string;
-  }): Promise<boolean> {
+  async function enviarMinutaClicksign(
+    opcoes?: {
+      primeiroVencimento?: string;
+      vencimentoBoletoHonorarios?: string;
+    },
+    silencioso = false,
+  ): Promise<boolean> {
     if (origemUnidade) return false;
     if (clicksignEmAndamentoRef.current || enviandoClicksign || disabled) return false;
     if (!clicksignConectada) return false;
     clicksignEmAndamentoRef.current = true;
     setEnviandoClicksign(true);
-    const toastId = toast({
-      variant: "info",
-      title: "Termo",
-      description: "Gerando o PDF da minuta (mesmo fluxo do Baixar minuta)…",
-      loading: true,
-      duration: 0,
-    });
+    const toastId = silencioso
+      ? ""
+      : toast({
+          variant: "info",
+          title: "Termo",
+          description: "Gerando o PDF da minuta (mesmo fluxo do Baixar minuta)…",
+          loading: true,
+          duration: 0,
+        });
 
     const controller = new AbortController();
     const timeoutClicksign = window.setTimeout(() => controller.abort(), TIMEOUT_MS_POST_ASSINATURA_CLICKSIGN);
@@ -671,11 +678,13 @@ export function MinutaGerarBaixarButton(props: Props) {
         Boolean(assinaturaClicksign?.linkEscritorio?.trim());
       if (!jaTemLinksClicksign) {
         const { aviso: avisoPdfMinuta } = await obterArquivoMinuta("pdf", opcoes);
-        updateToast(toastId, {
-          title: "Clicksign",
-          description: avisoPdfMinuta || "PDF pronto. Criando envelope na Clicksign…",
-        });
-      } else {
+        if (toastId) {
+          updateToast(toastId, {
+            title: "Clicksign",
+            description: avisoPdfMinuta || "PDF pronto. Criando envelope na Clicksign…",
+          });
+        }
+      } else if (toastId) {
         updateToast(toastId, {
           title: "Clicksign",
           description: "Consultando links de assinatura…",
@@ -702,27 +711,31 @@ export function MinutaGerarBaixarButton(props: Props) {
       }
       if (!data.assinatura) throw new Error("Resposta incompleta da Clicksign.");
       setAssinaturaClicksign(data.assinatura);
-      dismiss(toastId);
-      toast({
-        variant: "success",
-        title: "Clicksign",
-        description: data.assinatura.reutilizado
-          ? "Links de assinatura já existentes para este termo."
-          : "Link gerado. Use WhatsApp ou Copiar para enviar ao condômino manualmente.",
-      });
+      if (toastId) dismiss(toastId);
+      if (!silencioso) {
+        toast({
+          variant: "success",
+          title: "Clicksign",
+          description: data.assinatura.reutilizado
+            ? "Links de assinatura já existentes para este termo."
+            : "Link gerado. Use WhatsApp ou Copiar para enviar ao condômino manualmente.",
+        });
+      }
       return true;
     } catch (error) {
-      dismiss(toastId);
-      const abortado = error instanceof DOMException && error.name === "AbortError";
-      toast({
-        variant: "error",
-        title: "Clicksign",
-        description: abortado
-          ? "Passou de 4 minutos sem resposta. Aguarde ~1 minuto (limite da Clicksign) e atualize a página."
-          : error instanceof Error
-            ? error.message
-            : "Não foi possível enviar à Clicksign.",
-      });
+      if (toastId) dismiss(toastId);
+      if (!silencioso) {
+        const abortado = error instanceof DOMException && error.name === "AbortError";
+        toast({
+          variant: "error",
+          title: "Clicksign",
+          description: abortado
+            ? "Passou de 4 minutos sem resposta. Aguarde ~1 minuto (limite da Clicksign) e atualize a página."
+            : error instanceof Error
+              ? error.message
+              : "Não foi possível enviar à Clicksign.",
+        });
+      }
       return false;
     } finally {
       clearTimeout(timeoutClicksign);
@@ -1037,12 +1050,12 @@ export function MinutaGerarBaixarButton(props: Props) {
         await entregarMinutaWhatsapp(opcoes, contextoAtualizado?.contato ?? undefined);
         dismiss(toastId);
       } else if (destinoClicksign) {
-        await enviarMinutaClicksign(opcoes);
+        await enviarMinutaClicksign(opcoes, clicksignEmSegundoPlano);
       } else {
         await solicitarDownload(formato, opcoes);
         dismiss(toastId);
         if (cabecalhoEtapaEnvio && clicksignConectada) {
-          await enviarMinutaClicksign(opcoes);
+          await enviarMinutaClicksign(opcoes, clicksignEmSegundoPlano);
         }
       }
     } catch (error) {
