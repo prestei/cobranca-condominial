@@ -2038,9 +2038,6 @@ export default function DisparosWhatsappPage() {
                 onPageChange={irParaPaginaCondominio}
                 itemLabel={paginaCondominio.total === 1 ? "condomínio" : "condomínios"}
                 summaryMode="total"
-                navigationMode="adjacent"
-                previousLabel="Condomínio anterior"
-                nextLabel="Próximo condomínio"
               />
             ) : null}
           </div>

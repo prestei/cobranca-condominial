@@ -1673,9 +1673,6 @@ function DebitosPage() {
                 onPageChange={setPage}
                 itemLabel={condominiosListagem.length === 1 ? "condomínio" : "condomínios"}
                 summaryMode="total"
-                navigationMode="adjacent"
-                previousLabel="Condomínio anterior"
-                nextLabel="Próximo condomínio"
               />
             ) : null}
           </div>

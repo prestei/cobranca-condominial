@@ -848,10 +848,6 @@ export function FilaPorGruposLista({
       : pagina.total === 1
         ? "negociador"
         : "negociadores";
-  const rotuloAnterior =
-    modo === "condominio" ? "Condomínio anterior" : "Negociador anterior";
-  const rotuloProximo = modo === "condominio" ? "Próximo condomínio" : "Próximo negociador";
-
   if (grupos.length === 0) {
     return (
       <div className="min-w-0 w-full max-w-full overflow-hidden rounded-lg border border-border-subtle bg-surface-card shadow-card">
@@ -902,9 +898,6 @@ export function FilaPorGruposLista({
         onPageChange={irParaPaginaGrupo}
         itemLabel={rotuloGrupo}
         summaryMode="total"
-        navigationMode="adjacent"
-        previousLabel={rotuloAnterior}
-        nextLabel={rotuloProximo}
       />
     </div>
   );
