@@ -20,7 +20,7 @@ import {
   inadimplenciaUnitGroupRowClassName,
   inadimplenciaUnitSubtotalRowClassName,
 } from "@/components/ui/list-group-accordion";
-import { Pagination } from "@/components/ui/pagination";
+import { PAGE_SIZE, Pagination } from "@/components/ui/pagination";
 import {
   Table,
   TableActionsButton,
@@ -157,33 +157,6 @@ export type GrupoCondominioInadimplencia = {
   unidades: GrupoUnidadeInadimplencia[];
   totais: TotaisDebitoRelatorio;
 };
-
-/** Alvo de lançamentos por página no painel expandido (cada unidade permanece inteira na mesma página). */
-const TAMANHO_ALVO_LANCAMENTOS_PAGINA_RELATORIO = 100;
-
-function paginarUnidadesRelatorioInadimplencia(
-  unidades: GrupoUnidadeInadimplencia[],
-  tamanhoAlvoLinhas: number,
-): GrupoUnidadeInadimplencia[][] {
-  if (unidades.length === 0) return [[]];
-
-  const paginas: GrupoUnidadeInadimplencia[][] = [];
-  let pagina: GrupoUnidadeInadimplencia[] = [];
-  let linhasNaPagina = 0;
-
-  for (const unidade of unidades) {
-    const qtdLinhas = unidade.debitos.length;
-    if (pagina.length > 0 && linhasNaPagina + qtdLinhas > tamanhoAlvoLinhas) {
-      paginas.push(pagina);
-      pagina = [];
-      linhasNaPagina = 0;
-    }
-    pagina.push(unidade);
-    linhasNaPagina += qtdLinhas;
-  }
-  if (pagina.length > 0) paginas.push(pagina);
-  return paginas.length > 0 ? paginas : [[]];
-}
 
 /** Um bloco por condomínio, na ordem do nome — base da paginação (1 página = 1 condomínio). */
 export function agruparDebitosPorCondominio(
@@ -750,24 +723,13 @@ function PainelCondominio({
   const [page, setPage] = useState(1);
   const qtdUnidades = condominio.unidades.length;
 
-  const paginasUnidades = useMemo(
-    () =>
-      paginarUnidadesRelatorioInadimplencia(
-        condominio.unidades,
-        TAMANHO_ALVO_LANCAMENTOS_PAGINA_RELATORIO,
-      ),
-    [condominio.unidades],
-  );
-  const pageCount = Math.max(1, paginasUnidades.length);
+  const pageCount = Math.max(1, Math.ceil(qtdUnidades / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
-  const unidadesPagina = paginasUnidades[currentPage - 1] ?? [];
-  const offsetUnidadesPagina = useMemo(() => {
-    let offset = 0;
-    for (let indice = 0; indice < currentPage - 1; indice += 1) {
-      offset += paginasUnidades[indice]?.length ?? 0;
-    }
-    return offset;
-  }, [paginasUnidades, currentPage]);
+  const unidadesPagina = useMemo(
+    () => condominio.unidades.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE),
+    [condominio.unidades, currentPage],
+  );
+  const offsetUnidadesPagina = (currentPage - 1) * PAGE_SIZE;
 
   useEffect(() => {
     setPage(1);
@@ -860,23 +822,8 @@ function PainelCondominio({
             />
           )}
           {qtdUnidades > 0 ? (
-            <div className={`${listGroupAccordionPanelFooterClassName} pt-md`}>
-              <Pagination
-                page={currentPage}
-                total={qtdUnidades}
-                pageCount={pageCount}
-                range={
-                  unidadesPagina.length > 0
-                    ? {
-                        from: offsetUnidadesPagina + 1,
-                        to: offsetUnidadesPagina + unidadesPagina.length,
-                      }
-                    : { from: 0, to: 0 }
-                }
-                onPageChange={setPage}
-                itemLabel={qtdUnidades === 1 ? "unidade encontrada" : "unidades encontradas"}
-                summaryMode="total"
-              />
+            <div className={listGroupAccordionPanelFooterClassName}>
+              <Pagination page={currentPage} total={qtdUnidades} onPageChange={setPage} />
             </div>
           ) : null}
         </div>

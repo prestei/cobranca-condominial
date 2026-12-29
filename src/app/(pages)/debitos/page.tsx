@@ -270,8 +270,7 @@ function DebitosPage() {
     refetchDebitosCondominio,
   } = useCadastrosStatus();
   const debitos = cadastros.debitos;
-  const [painelPronto, setPainelPronto] = useState(false);
-  const paginaCarregando = authLoading || referenciasCarregando || !painelPronto;
+  const paginaCarregando = authLoading || referenciasCarregando || !sessao?.userId;
   const [search, setSearch] = useState("");
   const [periodo, setPeriodo] = useState(periodoTodos);
   const [dataBase, setDataBase] = useState(hojeIso);
@@ -358,11 +357,6 @@ function DebitosPage() {
   useEffect(() => {
     setNegociacaoPorDebito(extrairMapaNegociacao(debitos));
   }, [debitos]);
-
-  useEffect(() => {
-    const pronto = !authLoading && !referenciasCarregando && Boolean(sessao?.userId);
-    setPainelPronto(pronto);
-  }, [sessao?.userId, authLoading, referenciasCarregando]);
 
   useEffect(() => {
     if (!searchParams) return;
