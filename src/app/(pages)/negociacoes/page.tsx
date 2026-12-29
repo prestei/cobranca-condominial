@@ -13,6 +13,7 @@ import { agruparPropostasPorAtendente } from "@/components/negociacoes/negociaco
 import { agruparPropostasPorCondominio } from "@/components/negociacoes/negociacoes-por-condominio-lista";
 import { type PropostaNegociacao } from "@/data/catalogo";
 import { useCadastros, useCadastrosStatus } from "@/context/cadastros-context";
+import { useGarantirDadosOperacionais } from "@/hooks/use-garantir-dados-operacionais";
 import { usePermissao } from "@/hooks/use-permissao";
 import { calcularResumoAcordo } from "@/lib/acordos/resumo";
 import { propostaAcordoQuitado } from "@/lib/negociacoes/helpers";
@@ -30,6 +31,7 @@ function NegociacoesPageContent() {
   const cadastros = useCadastros();
   const {
     sincronizarAposNegociacao,
+    ensureModulo,
     modulosCarregados,
     moduloCarregando,
   } = useCadastrosStatus();
@@ -39,8 +41,10 @@ function NegociacoesPageContent() {
   const podeCriar = pode("negociacoes", "criar") || pode("atendimentos", "criar");
   const perfil = useMemo(() => resolverPerfilOperacional(permissoes), [permissoes]);
 
+  useGarantirDadosOperacionais("negociacoes", "usuarios", "cargos");
+
   const [propostas, setPropostas] = useState<PropostaNegociacao[]>([]);
-  const [carregando, setCarregando] = useState(true);
+  const [carregandoApi, setCarregandoApi] = useState(false);
   const [erro, setErro] = useState("");
 
   const statusParam = searchParams?.get("status")?.trim();
@@ -57,13 +61,20 @@ function NegociacoesPageContent() {
     const raw = searchParams?.get("proposta")?.trim();
     return raw ? parsePropostaNegociacaoId(raw) : null;
   })();
+  const negociacoesNoContexto =
+    modulosCarregados.has("negociacoes") && !moduloCarregando("negociacoes");
+  const carregando =
+    statusExigeRefetchApi(status)
+      ? carregandoApi
+      : !negociacoesNoContexto;
+
   const carregar = useCallback(async () => {
     if (!podeLer) {
       setPropostas([]);
-      setCarregando(false);
+      setCarregandoApi(false);
       return;
     }
-    setCarregando(true);
+    setCarregandoApi(true);
     setErro("");
     try {
       const params = new URLSearchParams();
@@ -80,9 +91,17 @@ function NegociacoesPageContent() {
       }
       setPropostas(payload.propostas ?? []);
     } finally {
-      setCarregando(false);
+      setCarregandoApi(false);
     }
   }, [podeLer, status]);
+
+  const recarregarPropostas = useCallback(() => {
+    if (statusExigeRefetchApi(status)) {
+      void carregar();
+      return;
+    }
+    void sincronizarAposNegociacao();
+  }, [carregar, sincronizarAposNegociacao, status]);
 
   const selecionarProposta = useCallback(
     (id: number | null) => {
@@ -98,29 +117,23 @@ function NegociacoesPageContent() {
   useEffect(() => {
     if (!podeLer) {
       setPropostas([]);
-      setCarregando(false);
       return;
     }
     if (statusExigeRefetchApi(status)) {
       void carregar();
       return;
     }
-    if (modulosCarregados.has("negociacoes")) {
+    if (negociacoesNoContexto) {
       setPropostas(cadastros.propostasNegociacao);
       setErro("");
-      setCarregando(false);
       return;
     }
-    if (moduloCarregando("negociacoes")) {
-      setCarregando(true);
-      return;
-    }
-    void carregar();
+    void ensureModulo("negociacoes");
   }, [
     cadastros.propostasNegociacao,
     carregar,
-    moduloCarregando,
-    modulosCarregados,
+    ensureModulo,
+    negociacoesNoContexto,
     podeLer,
     status,
   ]);
@@ -225,10 +238,7 @@ function NegociacoesPageContent() {
           propostaId={propostaSelecionadaId}
           cadastros={cadastros}
           onVoltar={() => selecionarProposta(null)}
-          onRecarregar={() => {
-            void sincronizarAposNegociacao();
-            void carregar();
-          }}
+          onRecarregar={recarregarPropostas}
         />
       ) : (
         <>
@@ -250,10 +260,7 @@ function NegociacoesPageContent() {
                 resumoPorProposta={resumoPorProposta}
                 selecionadaId={propostaSelecionadaId}
                 onSelecionar={selecionarProposta}
-                onRecarregar={() => {
-                  void sincronizarAposNegociacao();
-                  void carregar();
-                }}
+                onRecarregar={recarregarPropostas}
                 erro={erro}
                 status={status}
                 onStatusChange={setStatus}
@@ -270,10 +277,7 @@ function NegociacoesPageContent() {
       <NegociacaoNovaPropostaSheet
         open={novaOpen}
         onOpenChange={setNovaOpen}
-        onSalvo={() => {
-          void sincronizarAposNegociacao();
-          void carregar();
-        }}
+        onSalvo={recarregarPropostas}
       />
     </WorkspaceShell>
   );

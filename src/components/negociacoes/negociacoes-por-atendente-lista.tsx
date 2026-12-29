@@ -29,6 +29,21 @@ export type GrupoPropostasAtendente = {
   itens: PropostaNegociacao[];
 };
 
+function rotuloNegociadorGrupo(
+  atendenteId: number,
+  itens: PropostaNegociacao[],
+  cadastros: Cadastros,
+): string {
+  if (atendenteId === 0) return "Sem responsável";
+  const daCarteira = identificadorColaboradorPorId(atendenteId, cadastros);
+  if (daCarteira !== "—") return daCarteira;
+  for (const proposta of itens) {
+    const autor = identificadorColaboradorPorId(proposta.usuarioId, cadastros);
+    if (autor !== "—") return autor;
+  }
+  return `Negociador #${atendenteId}`;
+}
+
 function mapaAtendenteCarteiraVigente(cadastros: Cadastros): Map<number, number> {
   const mapa = new Map<number, number>();
   for (const item of cadastros.atribuicoesCobranca) {
@@ -56,10 +71,7 @@ export function agruparPropostasPorAtendente(
   return [...mapa.entries()]
     .map(([atendenteId, lista]) => ({
       atendenteId,
-      nome:
-        atendenteId === 0
-          ? "Sem responsável"
-          : identificadorColaboradorPorId(atendenteId, cadastros),
+      nome: rotuloNegociadorGrupo(atendenteId, lista, cadastros),
       itens: [...lista].sort((a, b) => {
         const condo = nomeCondominio(a.condominioId, cadastros).localeCompare(
           nomeCondominio(b.condominioId, cadastros),
