@@ -1164,6 +1164,14 @@ function aplicarSubstituicoesClausulaPagamentoPorParagrafo_(variaveis, doc) {
         /Mais\s+1\b/i.test(texto)
       ) {
         var primeiroVencAvista = valorPreenchimentoVariavel_(variaveis, "PRIMEIRO_VENCIMENTO");
+        if (!primeiroVencAvista) {
+          var vencHonAvista = valorPreenchimentoVariavel_(variaveis, "VENCIMENTO_BOLETO_HONORARIOS");
+          if (vencHonAvista) {
+            primeiroVencAvista = String(vencHonAvista)
+              .replace(/^com\s+vencimento\s+para\s+o\s+dia\s+/i, "")
+              .trim();
+          }
+        }
         if (primeiroVencAvista) {
           var exParAvista = extensoMinutaComPonto_(parcelaEx).replace(/\.$/, "");
           var fraseItemBAvista =
@@ -1171,7 +1179,7 @@ function aplicarSubstituicoesClausulaPagamentoPorParagrafo_(variaveis, doc) {
             moedaMinutaCanonico_(parcela) +
             " (" +
             exParAvista +
-            ".) para o CONDOMÍNIO CREDOR, a ser recebida por meio de boleto bancário, com vencimento para o dia " +
+            "), para o CONDOMÍNIO CREDOR, a ser recebida por meio de boleto bancário, com vencimento para o dia " +
             primeiroVencAvista +
             ".";
           var prefItemB = (texto.match(/^(\s*[bB]\)\s*)/) || [])[1] || "";
