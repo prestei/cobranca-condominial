@@ -1588,6 +1588,14 @@ function aplicarSubstituicoesNoDocumento_(variaveis, doc) {
     var pattern = "\\[" + escapeRegex_(chave) + "\\]";
     total += substituirMarcadorNoDocumento_(doc, pattern, valor);
   }
+  var comarcaForo = valorPreenchimentoVariavel_(variaveis, "COMARCA_FORO");
+  if (comarcaForo) {
+    total += substituirMarcadorNoDocumento_(
+      doc,
+      "Feira de Santana-\\s*BA",
+      escaparSubstituicaoReplaceText_(comarcaForo),
+    );
+  }
   total += aplicarSubstituicoesLiteraisExemplo_(variaveis, doc);
   total += aplicarSubstituicoesClausulaPagamentoRegex_(variaveis, doc);
   total += aplicarSubstituicoesClausulaPagamentoPorParagrafo_(variaveis, doc);
@@ -2847,6 +2855,7 @@ function templateizarModeloTermoPorId_(docId) {
     ["2 (dois)", "[QTD_PARCELAS] ([QTD_PARCELAS_EXTENSO])"],
     ["setembro/2026", "[PERIODO_DEBITOS]"],
     ["Feira de Santana-BA, 20 de dezembro de 2026", "[DATA_ATUAL]"],
+    ["Feira de Santana- BA", "[COMARCA_FORO]"],
     ["UNIDADE 132 - CONDOMÍNIO RESERVA HUMAITÁ", "[UNIDADE_TITULO]"],
     ["TAINA BARBOSA DO NASCIMENTO", "[DEVEDOR_NOME]"],
     ["Tainá Barbosa do Nascimento", "[DEVEDOR_NOME]"],

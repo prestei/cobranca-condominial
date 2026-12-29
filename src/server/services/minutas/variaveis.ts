@@ -296,6 +296,22 @@ function localidadeCondominioParaMinuta(item: Condominio): string {
   return local;
 }
 
+/** Cidade-UF na linha de data do termo (ex.: Salvador-BA). */
+export function cidadeUfLinhaDataMinuta(condominio: Condominio | undefined): string {
+  const cidade = condominio?.cidade?.trim() ?? "";
+  const uf = condominio?.estado?.trim() ?? "";
+  if (cidade && uf) return `${cidade}-${uf}`;
+  return cidade || uf;
+}
+
+/** Comarca/foro eleito (ex.: Salvador- BA) — cláusula de foro. */
+export function comarcaForoMinuta(condominio: Condominio | undefined): string {
+  const cidade = condominio?.cidade?.trim() ?? "";
+  const uf = condominio?.estado?.trim() ?? "";
+  if (cidade && uf) return `${cidade}- ${uf}`;
+  return cidade || uf;
+}
+
 /**
  * Endereço do(a) devedor(a) para «residente e domiciliado(a) na …».
  * Monta a partir do condomínio + unidade; usa cadastro do responsável só se já estiver completo.
@@ -357,6 +373,7 @@ export function cnpjCredorCondominioParaMinuta(condominio: CondominioCnpjCredorM
  */
 const CHAVES_IGNORADAS_VALIDACAO = new Set([
   "DATA_ATUAL",
+  "COMARCA_FORO",
   "ANEXO_COMPOSICAO_DEBITOS",
   /** Preenchido no cadastro de usuários; não exibir no sheet de complemento. */
   "ADVOGADO_CPF",
@@ -472,7 +489,7 @@ const MESES_NOME = [
   "dezembro",
 ] as const;
 
-function dataAcordoPorExtenso(isoDia: string): string {
+function dataAcordoPorExtenso(isoDia: string, condominio: Condominio | undefined): string {
   const parte = isoDia.trim().split("T")[0] ?? "";
   const [ano, mes, dia] = parte.split("-");
   const m = Number(mes);
@@ -480,7 +497,9 @@ function dataAcordoPorExtenso(isoDia: string): string {
   const y = Number(ano);
   if (!m || !d || !y) return isoDia;
   const nomeMes = MESES_NOME[m - 1] ?? mes;
-  return `Feira de Santana-BA, ${d} de ${nomeMes} de ${y}`;
+  const local = cidadeUfLinhaDataMinuta(condominio);
+  const prefixo = local ? `${local}, ` : "";
+  return `${prefixo}${d} de ${nomeMes} de ${y}`;
 }
 
 /**
@@ -795,7 +814,8 @@ export function montarMapaVariaveisMinuta(ctx: ContextoPreenchimentoMinuta): Rec
     PERIODO_DEBITOS: periodoDebitos(proposta, cadastros),
     PERIODO_PARCELAS_ACORDO: periodoParcelasAcordo,
     TRECHO_PARCELAS_ACORDO_INADIMPLIDAS: trechoParcelasAcordo,
-    DATA_ATUAL: dataAcordoPorExtenso(hojeIsoOperacional()),
+    DATA_ATUAL: dataAcordoPorExtenso(hojeIsoOperacional(), condominio),
+    COMARCA_FORO: comarcaForoMinuta(condominio),
   };
 }
 

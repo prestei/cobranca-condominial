@@ -468,6 +468,16 @@ export function modeloTemTextoAdvogadoAntesMarcador(xmlModelo: string): boolean 
   return false;
 }
 
+/** Substitui comarca de exemplo no modelo (texto fixo antes de templateizar no Docs). */
+export function substituirComarcaExemploLegadoMinutaNoXml(
+  xml: string,
+  comarcaForo: string | undefined,
+): string {
+  const comarca = comarcaForo?.trim() ?? "";
+  if (!comarca) return xml;
+  return xml.replace(/Feira de Santana-\s*BA/gi, comarca);
+}
+
 /** Remove prefixos de exemplo no XML para o marcador receber o texto completo do sistema. */
 export function preprocessarXmlModeloLegadoMinuta(xml: string): string {
   let t = xml;
@@ -682,6 +692,7 @@ function aplicarNormalizacoesPosPreenchimentoNasPartesWord(
       variaveis.TRECHO_PARCELAS_ACORDO_INADIMPLIDAS ?? "",
     );
     xml = limitarNegritoClausula1NoXml(xml);
+    xml = substituirComarcaExemploLegadoMinutaNoXml(xml, variaveis.COMARCA_FORO);
     if (/^word\/header\d*\.xml$/i.test(nome)) {
       xml = normalizarCabecalhoDuplaLinhaMinutaXml(xml);
     }

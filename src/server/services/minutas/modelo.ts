@@ -90,7 +90,11 @@ export const MARCADORES_MINUTA = [
     token: "[TRECHO_PARCELAS_ACORDO_INADIMPLIDAS]",
     rotulo: "Trecho opcional na cláusula 1ª (parcelas de acordo inadimplidas)",
   },
-  { token: "[DATA_ATUAL]", rotulo: "Data atual" },
+  { token: "[DATA_ATUAL]", rotulo: "Data atual (cidade do condomínio + data por extenso)" },
+  {
+    token: "[COMARCA_FORO]",
+    rotulo: "Comarca/foro eleito (cidade e UF do condomínio — cláusula de foro)",
+  },
 ] as const;
 
 /** Texto completo do advogado no item (a) — use só `[ADVOGADO_CPF]` no modelo. */

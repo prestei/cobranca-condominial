@@ -28,7 +28,8 @@ export const MARCADORES_MINUTA_UI = [
   { token: "[PERIODO_DEBITOS]", rotulo: "Período taxas condominiais (cláusula 1ª)" },
   { token: "[PERIODO_PARCELAS_ACORDO]", rotulo: "Período parcelas de acordo inadimplidas" },
   { token: "[TRECHO_PARCELAS_ACORDO_INADIMPLIDAS]", rotulo: "Trecho opcional parcelas de acordo (cláusula 1ª)" },
-  { token: "[DATA_ATUAL]", rotulo: "Data atual" },
+  { token: "[DATA_ATUAL]", rotulo: "Data atual (cidade do condomínio)" },
+  { token: "[COMARCA_FORO]", rotulo: "Comarca / foro (cidade do condomínio)" },
 ] as const;
 
 export const TIPOS_MINUTA_UI = [
