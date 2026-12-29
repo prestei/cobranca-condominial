@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
 import { Briefcase, CalendarX2, CircleCheck, Clock, Handshake, ListChecks, TriangleAlert, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -11,8 +10,10 @@ import {
   NegociacoesPorCondominioLista,
   type GrupoPropostasCondominio,
 } from "@/components/negociacoes/negociacoes-por-condominio-lista";
-import { PAGE_SIZE, Pagination } from "@/components/ui/pagination";
-import { PropostaNegociacaoCard } from "@/components/negociacoes/proposta-negociacao-card";
+import {
+  NegociacoesPorAtendenteLista,
+  type GrupoPropostasAtendente,
+} from "@/components/negociacoes/negociacoes-por-atendente-lista";
 import { NegociacoesVisaoListagemTabs } from "@/components/negociacoes/negociacoes-visao-listagem-tabs";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import {
@@ -21,10 +22,8 @@ import {
   type Cadastros,
   type PropostaNegociacao,
 } from "@/data/catalogo";
-import { useToast } from "@/components/ui/toast";
 import { usePermissao } from "@/hooks/use-permissao";
 import type { ResumoAcordo } from "@/lib/acordos/resumo";
-import { negociacaoExigeIntervencaoAdvogado } from "@/lib/negociacoes/helpers";
 import { resolverPerfilOperacional } from "@/lib/perfil-operacional";
 
 type Metricas = {
@@ -39,10 +38,6 @@ type Metricas = {
 type Props = {
   cadastros: Cadastros;
   metricas: Metricas;
-  propostasPagina: PropostaNegociacao[];
-  totalFiltradas: number;
-  page: number;
-  onPageChange: (page: number) => void;
   resumoPorProposta: Map<number, ResumoAcordo>;
   selecionadaId: number | null;
   onSelecionar: (id: number | null) => void;
@@ -50,9 +45,10 @@ type Props = {
   erro?: string;
   status: string;
   onStatusChange: (value: string) => void;
-  visao: "condominio" | "geral";
-  onVisaoChange: (value: "condominio" | "geral") => void;
+  visao: "condominio" | "atendente";
+  onVisaoChange: (value: "condominio" | "atendente") => void;
   gruposCondominio: GrupoPropostasCondominio[];
+  gruposAtendente: GrupoPropostasAtendente[];
 };
 
 function FaixaIndicador({
@@ -92,10 +88,6 @@ function FaixaIndicador({
 export function NegociacoesPainel({
   cadastros,
   metricas,
-  propostasPagina,
-  totalFiltradas,
-  page,
-  onPageChange,
   resumoPorProposta,
   selecionadaId,
   onSelecionar,
@@ -106,15 +98,12 @@ export function NegociacoesPainel({
   visao,
   onVisaoChange,
   gruposCondominio,
+  gruposAtendente,
 }: Props) {
-  const router = useRouter();
-  const { toast } = useToast();
   const { pode, permissoes } = usePermissao();
   const perfil = useMemo(() => resolverPerfilOperacional(permissoes), [permissoes]);
   const visaoAdvogado = perfil === "advogado";
   const podeEncaminharJuridico = !visaoAdvogado && pode("juridico", "criar");
-  const podeAssumirJuridicamente = visaoAdvogado && pode("juridico", "editar");
-  const [assumindoId, setAssumindoId] = useState<string | null>(null);
   const [juridicoContexto, setJuridicoContexto] = useState<{
     unidadeId: number;
     condominioId: number;
@@ -136,7 +125,6 @@ export function NegociacoesPainel({
 
   function selecionarChip(novoStatus: string) {
     onStatusChange(novoStatus);
-    onPageChange(1);
   }
 
   const emptyPropostas = (
@@ -158,41 +146,6 @@ export function NegociacoesPainel({
       }
     />
   );
-
-  async function assumirJuridicamente(proposta: PropostaNegociacao) {
-    if (assumindoId) return;
-    setAssumindoId(proposta.id);
-    try {
-      const response = await fetch(`/api/propostas/${proposta.id}/assumir-juridicamente`, {
-        method: "POST",
-        credentials: "same-origin",
-      });
-      const payload = (await response.json()) as { error?: string; encaminhamentoId?: string };
-      if (!response.ok) {
-        toast({ variant: "error", title: "Não foi possível assumir", description: payload.error });
-        return;
-      }
-      toast({
-        variant: "success",
-        title: "Assunção registrada",
-        description: "Encaminhado ao Jurídico. O acordo permanece vigente.",
-      });
-      onRecarregar();
-      router.push("/juridico");
-    } finally {
-      setAssumindoId(null);
-    }
-  }
-
-  function propsCartaoProposta(item: PropostaNegociacao) {
-    const exigeAssuncao =
-      podeAssumirJuridicamente && negociacaoExigeIntervencaoAdvogado(item, resumoPorProposta.get(item.id));
-    return {
-      onEncaminharJuridico: podeEncaminharJuridico ? () => abrirJuridico(item) : undefined,
-      onAssumirJuridicamente: exigeAssuncao ? () => void assumirJuridicamente(item) : undefined,
-      assumindoJuridicamente: assumindoId === item.id,
-    };
-  }
 
   return (
     <div className="flex flex-col gap-lg">
@@ -285,22 +238,30 @@ export function NegociacoesPainel({
       <Tabs
         value={visao}
         onValueChange={(value) => {
-          onVisaoChange(value as "condominio" | "geral");
-          onPageChange(1);
+          onVisaoChange(value as "condominio" | "atendente");
         }}
-        defaultValue="condominio"
+        defaultValue="atendente"
         className="flex flex-col gap-md"
       >
         <div className="border-b border-border-subtle">
           <NegociacoesVisaoListagemTabs
             className="min-w-0 w-full"
             value={visao}
-            onValueChange={(next) => {
-              onVisaoChange(next);
-              onPageChange(1);
-            }}
+            onValueChange={onVisaoChange}
           />
         </div>
+
+        <TabsContent value="atendente" className="flex flex-col gap-md !bg-transparent !p-0">
+          <NegociacoesPorAtendenteLista
+            grupos={gruposAtendente}
+            cadastros={cadastros}
+            resumoPorProposta={resumoPorProposta}
+            emptyState={emptyPropostas}
+            expandirTodos={status === "pendentes"}
+            onSelecionar={(id) => onSelecionar(id)}
+            onEncaminharJuridico={podeEncaminharJuridico ? abrirJuridico : undefined}
+          />
+        </TabsContent>
 
         <TabsContent value="condominio" className="flex flex-col gap-md !bg-transparent !p-0">
           <NegociacoesPorCondominioLista
@@ -312,27 +273,6 @@ export function NegociacoesPainel({
             onSelecionar={(id) => onSelecionar(id)}
             onEncaminharJuridico={podeEncaminharJuridico ? abrirJuridico : undefined}
           />
-        </TabsContent>
-
-        <TabsContent value="geral" className="flex flex-col gap-md !bg-transparent !p-0">
-          <div className="grid gap-md min-[768px]:grid-cols-2 min-[1280px]:grid-cols-3">
-            {propostasPagina.length === 0
-              ? emptyPropostas
-              : propostasPagina.map((item) => (
-                  <PropostaNegociacaoCard
-                    key={item.id}
-                    proposta={item}
-                    cadastros={cadastros}
-                    resumo={resumoPorProposta.get(item.id)}
-                    selecionada={false}
-                    onClick={() => onSelecionar(item.id)}
-                    {...propsCartaoProposta(item)}
-                  />
-                ))}
-          </div>
-          {totalFiltradas > PAGE_SIZE ? (
-            <Pagination page={page} pageSize={PAGE_SIZE} total={totalFiltradas} onPageChange={onPageChange} />
-          ) : null}
         </TabsContent>
       </Tabs>
 

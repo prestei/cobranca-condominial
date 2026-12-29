@@ -1,12 +1,12 @@
 "use client";
 
-import { Building2, List } from "lucide-react";
+import { Building2, User } from "lucide-react";
 import {
   criarListagemRecorteVisaoTab,
   ListagemRecorteTabs,
 } from "@/components/ui/listagem-recorte-tabs";
 
-export type NegociacoesVisaoListagemId = "condominio" | "geral";
+export type NegociacoesVisaoListagemId = "condominio" | "atendente";
 
 type Props = {
   value: NegociacoesVisaoListagemId;
@@ -16,8 +16,8 @@ type Props = {
 };
 
 const ITENS = [
+  criarListagemRecorteVisaoTab("atendente", "Por atendente", User),
   criarListagemRecorteVisaoTab("condominio", "Por condomínio", Building2),
-  criarListagemRecorteVisaoTab("geral", "Geral", List),
 ];
 
 export function NegociacoesVisaoListagemTabs({
@@ -31,7 +31,7 @@ export function NegociacoesVisaoListagemTabs({
       items={ITENS}
       value={value}
       onValueChange={(next) => onValueChange(next as NegociacoesVisaoListagemId)}
-      defaultValue="condominio"
+      defaultValue="atendente"
       ariaLabel="Visão da listagem de negociações"
       className={className}
       variant={variant}

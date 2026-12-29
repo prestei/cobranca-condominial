@@ -191,34 +191,6 @@ function FilaCobrancasOperacaoPanel({
     aplicarQueryInicial();
   }, [aplicarQueryInicial]);
 
-  /** Após iniciar atendimento, atribuição/situação podem chegar na API logo depois da 1ª carga — reconsulta a fila. */
-  useEffect(() => {
-    const unidadeQuery = searchParams?.get("unidade");
-    if (!unidadeQuery?.trim() || carregando) return;
-    const idDestaque = destaqueUnidadeId ?? Number(unidadeQuery);
-    if (!Number.isFinite(idDestaque) || idDestaque <= 0) return;
-    if (itens.some((item) => item.unidadeId === idDestaque)) {
-      unidadeDeepLinkRecargasRef.current = 0;
-      return;
-    }
-    if (unidadeDeepLinkRecargasRef.current >= 3) return;
-    const atrasoMs = unidadeDeepLinkRecargasRef.current === 0 ? 300 : 1_200;
-    unidadeDeepLinkRecargasRef.current += 1;
-    const timer = window.setTimeout(() => {
-      void buscarPaginaFila(1, { coalescer: false, silencioso: true }).then((resultado) => {
-        if (!resultado) return;
-        ultimaCargaFilaEmRef.current = Date.now();
-        setItens(resultado.itens ?? []);
-        setTotal(resultado.total ?? 0);
-        setResumo(resultado.resumo ?? { emCobranca: 0, semResponsavel: 0, retornosHoje: 0 });
-        setPaginaCarregada(
-          Math.max(1, Math.ceil((resultado.itens?.length ?? 0) / FILA_PAGE_SIZE_PADRAO)),
-        );
-      });
-    }, atrasoMs);
-    return () => window.clearTimeout(timer);
-  }, [buscarPaginaFila, carregando, destaqueUnidadeId, itens, searchParams]);
-
   useEffect(() => {
     if (!destaqueUnidadeId || carregando) return;
     const idDestaque = destaqueUnidadeId;
@@ -282,6 +254,34 @@ function FilaCobrancasOperacaoPanel({
     },
     [condominioFilaId, filaFetchCoalesced, searchParams, sortDirection, sortKey],
   );
+
+  /** Após iniciar atendimento, atribuição/situação podem chegar na API logo depois da 1ª carga — reconsulta a fila. */
+  useEffect(() => {
+    const unidadeQuery = searchParams?.get("unidade");
+    if (!unidadeQuery?.trim() || carregando) return;
+    const idDestaque = destaqueUnidadeId ?? Number(unidadeQuery);
+    if (!Number.isFinite(idDestaque) || idDestaque <= 0) return;
+    if (itens.some((item) => item.unidadeId === idDestaque)) {
+      unidadeDeepLinkRecargasRef.current = 0;
+      return;
+    }
+    if (unidadeDeepLinkRecargasRef.current >= 3) return;
+    const atrasoMs = unidadeDeepLinkRecargasRef.current === 0 ? 300 : 1_200;
+    unidadeDeepLinkRecargasRef.current += 1;
+    const timer = window.setTimeout(() => {
+      void buscarPaginaFila(1, { coalescer: false, silencioso: true }).then((resultado) => {
+        if (!resultado) return;
+        ultimaCargaFilaEmRef.current = Date.now();
+        setItens(resultado.itens ?? []);
+        setTotal(resultado.total ?? 0);
+        setResumo(resultado.resumo ?? { emCobranca: 0, semResponsavel: 0, retornosHoje: 0 });
+        setPaginaCarregada(
+          Math.max(1, Math.ceil((resultado.itens?.length ?? 0) / FILA_PAGE_SIZE_PADRAO)),
+        );
+      });
+    }, atrasoMs);
+    return () => window.clearTimeout(timer);
+  }, [buscarPaginaFila, carregando, destaqueUnidadeId, itens, searchParams]);
 
   const recarregar = useCallback(
     async (opcoes?: { silencioso?: boolean; forcarRede?: boolean }) => {

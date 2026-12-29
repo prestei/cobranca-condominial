@@ -3,13 +3,13 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { EmptyState } from "@/components/ui/empty-state";
-import { PAGE_SIZE } from "@/components/ui/pagination";
 import { PageContent, PageHeader } from "@/components/layout/page-header";
 import { SkeletonListPage } from "@/components/ui/skeleton";
 import { WorkspaceShell } from "@/components/layout/workspace-shell";
 import { NegociacaoNovaPropostaSheet } from "@/components/negociacoes/negociacao-nova-proposta-sheet";
 import { NegociacoesPainel } from "@/components/negociacoes/negociacoes-painel";
 import { PropostaNegociacaoExclusiva } from "@/components/negociacoes/proposta-negociacao-exclusiva";
+import { agruparPropostasPorAtendente } from "@/components/negociacoes/negociacoes-por-atendente-lista";
 import { agruparPropostasPorCondominio } from "@/components/negociacoes/negociacoes-por-condominio-lista";
 import { type PropostaNegociacao } from "@/data/catalogo";
 import { useCadastros, useCadastrosStatus } from "@/context/cadastros-context";
@@ -49,11 +49,9 @@ function NegociacoesPageContent() {
       ? "pendentes"
       : statusParam;
   const [status, setStatus] = useState(statusInicial);
-  const [page, setPage] = useState(1);
-
   const [novaOpen, setNovaOpen] = useState(false);
 
-  const [visao, setVisao] = useState<"condominio" | "geral">("condominio");
+  const [visao, setVisao] = useState<"condominio" | "atendente">("atendente");
 
   const propostaSelecionadaId = (() => {
     const raw = searchParams?.get("proposta")?.trim();
@@ -168,6 +166,11 @@ function NegociacoesPageContent() {
     [cadastros, propostasVisiveis],
   );
 
+  const gruposAtendente = useMemo(
+    () => agruparPropostasPorAtendente(propostasVisiveis, cadastros),
+    [cadastros, propostasVisiveis],
+  );
+
   const metricas = useMemo(() => {
     const ativas = filtradasEscopo.filter((item) => !acordoQuitado(item));
     const emAnalise = ativas.filter((item) => item.status === "Em análise").length;
@@ -192,11 +195,6 @@ function NegociacoesPageContent() {
       etapasPendentes,
     };
   }, [acordoQuitado, filtradasEscopo, resumoPorProposta]);
-
-  const propostasPagina = useMemo(() => {
-    const inicio = (page - 1) * PAGE_SIZE;
-    return propostasVisiveis.slice(inicio, inicio + PAGE_SIZE);
-  }, [propostasVisiveis, page]);
 
   if (permissoesCarregando) {
     return (
@@ -249,10 +247,6 @@ function NegociacoesPageContent() {
               <NegociacoesPainel
                 cadastros={cadastros}
                 metricas={metricas}
-                propostasPagina={propostasPagina}
-                totalFiltradas={propostasVisiveis.length}
-                page={page}
-                onPageChange={setPage}
                 resumoPorProposta={resumoPorProposta}
                 selecionadaId={propostaSelecionadaId}
                 onSelecionar={selecionarProposta}
@@ -262,13 +256,11 @@ function NegociacoesPageContent() {
                 }}
                 erro={erro}
                 status={status}
-                onStatusChange={(value) => {
-                  setStatus(value);
-                  setPage(1);
-                }}
+                onStatusChange={setStatus}
                 visao={visao}
                 onVisaoChange={setVisao}
                 gruposCondominio={gruposCondominio}
+                gruposAtendente={gruposAtendente}
               />
             )}
           </PageContent>
