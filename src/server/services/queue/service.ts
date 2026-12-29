@@ -319,17 +319,32 @@ function unidadesBase(cadastros: Cadastros, userId: number) {
   );
 }
 
+type OpcoesAplicarFiltrosFila = {
+  /** Painel operacional `/atendimentos` (GET /api/fila sem listagemAgrupada): só RE vigente do atendente. */
+  filaOperacionalAtendente?: boolean;
+};
+
+function opcoesFiltroFilaApi(listagemAgrupada?: boolean): OpcoesAplicarFiltrosFila | undefined {
+  if (listagemAgrupada === true) return undefined;
+  return { filaOperacionalAtendente: true };
+}
+
 function aplicarFiltros(
   cadastros: Cadastros,
   itens: FilaCobrancaItem[],
   filtros: FilaCobrancaFiltros | undefined,
   userId: number,
+  opcoes?: OpcoesAplicarFiltrosFila,
 ) {
   let lista = itens;
   const geral = usuarioVeCarteiraGeral(userId, cadastros);
   const perm = permissoesDoUsuarioId(userId, cadastros);
   if (!geral && usuarioRestritoCarteiraVigente(perm)) {
-    lista = lista.filter((item) => item.atendenteId === userId || item.atendenteId == null);
+    if (opcoes?.filaOperacionalAtendente) {
+      lista = lista.filter((item) => item.atendenteId === userId);
+    } else {
+      lista = lista.filter((item) => item.atendenteId === userId || item.atendenteId == null);
+    }
   }
   if (filtros?.condominioId) lista = lista.filter((item) => item.condominioId === filtros.condominioId);
   if (filtros?.situacao && filtros.situacao !== "todos") {
@@ -446,10 +461,11 @@ export async function listarFilaCobrancaPaginada(
   pageSize: number,
   opcoes?: { listagemAgrupada?: boolean },
 ) {
+  const opcoesFiltro = opcoesFiltroFilaApi(opcoes?.listagemAgrupada);
   const { cadastros, base } = await montarFilaCobrancaBase(userId, filtros);
   const listaFiltrada = ordenarFila(
     cadastros,
-    aplicarFiltros(cadastros, base, filtros, userId),
+    aplicarFiltros(cadastros, base, filtros, userId, opcoesFiltro),
     filtros,
   );
   const safePage = Math.max(1, page);
@@ -480,13 +496,16 @@ export async function listarFilaCobrancaPaginadaComResumo(
   const { cadastros, base } = await montarFilaCobrancaBase(userId, filtros, perf);
   mark("montarBaseMs", t);
 
+  const opcoesFiltro = opcoesFiltroFilaApi(opcoes?.listagemAgrupada);
+
   t = performance.now();
-  const listaCarteira = aplicarFiltros(cadastros, base, undefined, userId);
+  const listaCarteira = aplicarFiltros(cadastros, base, undefined, userId, opcoesFiltro);
   mark("resumoMs", t);
 
   t = performance.now();
-  const filtrada =
-    filtrosAlteramLista(filtros) ? aplicarFiltros(cadastros, base, filtros, userId) : listaCarteira;
+  const filtrada = filtrosAlteramLista(filtros)
+    ? aplicarFiltros(cadastros, base, filtros, userId, opcoesFiltro)
+    : listaCarteira;
   const resumo = resumoFilaFromItens(
     filtros?.condominioId ? filtrada : listaCarteira,
   );
