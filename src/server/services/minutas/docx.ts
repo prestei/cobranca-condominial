@@ -334,6 +334,49 @@ export function limitarNegritoClausula1NoXml(xml: string): string {
   });
 }
 
+function processarInteriorParagrafoTrechoParcelasAcordo(interior: string, trecho: string): string {
+  const marcador = trecho.trim();
+  if (!marcador) return interior;
+
+  const runRe = /<w:r\b([^>]*)>([\s\S]*?)<\/w:r>/g;
+  const runs = [...interior.matchAll(runRe)];
+  if (!runs.length) return interior;
+
+  const textoParagrafo = runs.map((r) => textoDeInteriorRun(r[2])).join("");
+  if (!/CLÁUSULA\s*1ª/i.test(textoParagrafo)) return interior;
+  if (/parcelas de acordo inadimplidas/i.test(textoParagrafo)) return interior;
+
+  const novoTexto = textoParagrafo.replace(
+    /(referente às taxas condominiais dos meses de[^,]+)(,\s*acrescidas)/i,
+    `$1${marcador}$2`,
+  );
+  if (novoTexto === textoParagrafo) return interior;
+
+  const rPr = extrairRPrDeInteriorRun(runs[0]![2]);
+  const attrs = runs[0]![1] ?? "";
+  const segmentos = segmentosNegritoClausula1(novoTexto);
+  const novosRuns = segmentos
+    .filter((s) => s.texto.length > 0)
+    .map((s) => montarRunTextoNegritoExato(attrs, rPr, s.texto, s.negrito))
+    .join("");
+  const primeiro = runs[0]!;
+  const ultimo = runs[runs.length - 1]!;
+  const reconstruido = `${interior.slice(0, primeiro.index)}${novosRuns}${interior.slice(ultimo.index! + ultimo[0].length)}`;
+  return removerNegritoDePPrNoInterior(reconstruido);
+}
+
+/** Modelos sem [TRECHO_PARCELAS_ACORDO_INADIMPLIDAS]: injeta o trecho antes de «, acrescidas». */
+export function completarClausula1ParcelasAcordoInadimplidasNoXml(xml: string, trecho: string): string {
+  if (!trecho.trim()) return xml;
+  return xml.replace(/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g, (paragrafo) => {
+    const abre = paragrafo.match(/^<w:p\b[^>]*>/)?.[0] ?? "<w:p>";
+    const interior = paragrafo.slice(abre.length, paragrafo.length - "</w:p>".length);
+    const processado = processarInteriorParagrafoTrechoParcelasAcordo(interior, trecho);
+    if (processado === interior) return paragrafo;
+    return `${abre}${processado}</w:p>`;
+  });
+}
+
 export function canonizarVariaveisMoedaParaDocx(variaveis: Record<string, string>): Record<string, string> {
   const dados = { ...variaveis };
   for (const chave of CHAVES_MOEDA_MARCADOR_MINUTA) {
@@ -632,6 +675,10 @@ function aplicarNormalizacoesPosPreenchimentoNasPartesWord(
     if (dataVenc) xml = normalizarVencimentoHonorariosNoXml(xml, dataVenc);
     xml = normalizarTermosNeutrosMinutaNoXml(xml);
     xml = negritarValoresReaisNoXml(xml);
+    xml = completarClausula1ParcelasAcordoInadimplidasNoXml(
+      xml,
+      variaveis.TRECHO_PARCELAS_ACORDO_INADIMPLIDAS ?? "",
+    );
     xml = limitarNegritoClausula1NoXml(xml);
     if (/^word\/header\d*\.xml$/i.test(nome)) {
       xml = normalizarCabecalhoDuplaLinhaMinutaXml(xml);

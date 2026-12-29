@@ -1,5 +1,6 @@
 import {
   formatarData,
+  grupoDebito,
   type Cadastros,
   type Condominio,
   type Debito,
@@ -140,7 +141,7 @@ function grupoMilhar(n: number): string {
   if (n < 1000) return centenasPorExtenso(n);
   const mil = Math.floor(n / 1000);
   const resto = n % 1000;
-  const milTxt = mil === 1 ? "mil" : `${centenasPorExtenso(mil)} mil`;
+  const milTxt = mil === 1 ? "hum mil" : `${centenasPorExtenso(mil)} mil`;
   if (resto === 0) return milTxt;
   const conector = resto < 100 ? " e " : " ";
   return `${milTxt}${conector}${centenasPorExtenso(resto)}`;
@@ -359,6 +360,9 @@ const CHAVES_IGNORADAS_VALIDACAO = new Set([
   "ANEXO_COMPOSICAO_DEBITOS",
   /** Preenchido no cadastro de usuários; não exibir no sheet de complemento. */
   "ADVOGADO_CPF",
+  /** Vazio quando não há parcela de acordo inadimplida entre os débitos vinculados. */
+  "TRECHO_PARCELAS_ACORDO_INADIMPLIDAS",
+  "PERIODO_PARCELAS_ACORDO",
 ]);
 
 /** Campos que o sheet de complemento permite ajustar antes do download. */
@@ -521,24 +525,98 @@ function competenciaLegivel(competencia: string): string {
   return `${nomeMes}/${ano}`;
 }
 
-function periodoDebitos(proposta: PropostaNegociacao, cadastros: Cadastros): string {
+function debitosVinculadosProposta(proposta: PropostaNegociacao, cadastros: Cadastros): Debito[] {
   const ids = new Set(proposta.debitoIds ?? []);
-  const debitos = cadastros.debitos.filter((item) => ids.has(item.id));
+  return cadastros.debitos.filter((item) => ids.has(item.id));
+}
+
+/** Parcela de acordo inadimplida (linha «Acordo» na composição), sem juros/multas/honorários do mesmo grupo. */
+export function debitoEhParcelaAcordoInadimplida(debito: Debito): boolean {
+  const desc = (debito.descricao ?? "").trim().toLocaleLowerCase("pt-BR");
+  if (!desc) return false;
+  if (/\b(juros|multas?|atualiz|honorár|honorar|correção|correcao|taxa de cobrança)\b/.test(desc)) {
+    return false;
+  }
+  return grupoDebito(debito.descricao ?? "") === "Acordo" && /\bacordo\b/.test(desc);
+}
+
+function competenciasUnicasOrdenadas(debitos: Debito[]): string[] {
+  const conjunto = new Set<string>();
+  for (const debito of debitos) {
+    const comp = competenciaDebito(debito).trim();
+    if (comp) conjunto.add(comp);
+  }
+  return [...conjunto].sort((a, b) => {
+    const [ma, ya] = a.split("/").map(Number);
+    const [mb, yb] = b.split("/").map(Number);
+    if (!ya || !yb || !ma || !mb) return a.localeCompare(b, "pt-BR");
+    if (ya !== yb) return ya - yb;
+    return ma - mb;
+  });
+}
+
+function indiceMesCompetencia(competencia: string): number | null {
+  const match = /^(\d{2})\/(\d{4})$/.exec(competencia.trim());
+  if (!match) return null;
+  const mes = Number(match[1]);
+  const ano = Number(match[2]);
+  if (mes < 1 || mes > 12 || !ano) return null;
+  return ano * 12 + mes;
+}
+
+function competenciasSaoMesesContiguos(competencias: string[]): boolean {
+  if (competencias.length <= 1) return true;
+  const indices = competencias.map(indiceMesCompetencia);
+  if (indices.some((item) => item == null)) return false;
+  for (let i = 1; i < indices.length; i++) {
+    if (indices[i]! - indices[i - 1]! !== 1) return false;
+  }
+  return true;
+}
+
+/** Meses/competências na cláusula: contíguos com «a»; demais casos com «e» (ex.: janeiro/2026 e dezembro/2026). */
+export function formatarPeriodoCompetencias(competencias: string[]): string {
+  const unicas = competencias
+    .map((item) => item.trim())
+    .filter((item) => item.length > 0);
+  if (unicas.length === 0) return "—";
+  const ordenadas = [...new Set(unicas)].sort((a, b) => {
+    const ia = indiceMesCompetencia(a);
+    const ib = indiceMesCompetencia(b);
+    if (ia != null && ib != null) return ia - ib;
+    return a.localeCompare(b, "pt-BR");
+  });
+  if (ordenadas.length === 1) return competenciaLegivel(ordenadas[0]!);
+  if (competenciasSaoMesesContiguos(ordenadas)) {
+    return `${competenciaLegivel(ordenadas[0]!)} a ${competenciaLegivel(ordenadas[ordenadas.length - 1]!)}`;
+  }
+  return ordenadas.map((item) => competenciaLegivel(item)).join(" e ");
+}
+
+function periodoCompetenciasDebitos(debitos: Debito[]): string {
+  return formatarPeriodoCompetencias(competenciasUnicasOrdenadas(debitos));
+}
+
+/** Taxas condominiais (exclui parcelas de acordo inadimplidas). */
+function periodoDebitos(proposta: PropostaNegociacao, cadastros: Cadastros): string {
+  const debitos = debitosVinculadosProposta(proposta, cadastros).filter(
+    (item) => !debitoEhParcelaAcordoInadimplida(item),
+  );
   if (debitos.length === 0) return "—";
-  const competencias = debitos
-    .map(competenciaDebito)
-    .filter((item) => item.trim().length > 0)
-    .sort((a, b) => {
-      const [ma, ya] = a.split("/").map(Number);
-      const [mb, yb] = b.split("/").map(Number);
-      if (!ya || !yb || !ma || !mb) return a.localeCompare(b);
-      if (ya !== yb) return ya - yb;
-      return ma - mb;
-    });
-  if (competencias.length === 0) return "—";
-  const primeiro = competenciaLegivel(competencias[0]!);
-  const ultimo = competenciaLegivel(competencias[competencias.length - 1]!);
-  return primeiro === ultimo ? primeiro : `${primeiro} a ${ultimo}`;
+  return periodoCompetenciasDebitos(debitos);
+}
+
+function periodoParcelasAcordoInadimplidas(proposta: PropostaNegociacao, cadastros: Cadastros): string {
+  const debitos = debitosVinculadosProposta(proposta, cadastros).filter((item) =>
+    debitoEhParcelaAcordoInadimplida(item),
+  );
+  if (debitos.length === 0) return "";
+  return periodoCompetenciasDebitos(debitos);
+}
+
+export function trechoParcelasAcordoInadimplidasClausula(periodoParcelasAcordo: string): string {
+  if (valorVariavelMinutaConsideradoVazio(periodoParcelasAcordo)) return "";
+  return `, e às parcelas de acordo inadimplidas dos meses de ${periodoParcelasAcordo.trim()}`;
 }
 
 function rotuloUnidadeMinuta(identificacao: string): string {
@@ -635,6 +713,9 @@ export function montarMapaVariaveisMinuta(ctx: ContextoPreenchimentoMinuta): Rec
     ? cadastros.responsaveis.find((item) => item.id === contato.responsavelId)
     : undefined;
 
+  const periodoParcelasAcordo = periodoParcelasAcordoInadimplidas(proposta, cadastros);
+  const trechoParcelasAcordo = trechoParcelasAcordoInadimplidasClausula(periodoParcelasAcordo);
+
   const valorNegociado = proposta.valorProposto || "0";
   const valorOriginal = proposta.valorDividaOriginal || proposta.valorDividaAtualizada || valorNegociado;
   const entrada = proposta.valorEntrada?.trim() ? proposta.valorEntrada : "0.00";
@@ -712,6 +793,8 @@ export function montarMapaVariaveisMinuta(ctx: ContextoPreenchimentoMinuta): Rec
       : "—",
     COMPOSICAO_DEBITOS: composicaoDebitos(proposta, cadastros),
     PERIODO_DEBITOS: periodoDebitos(proposta, cadastros),
+    PERIODO_PARCELAS_ACORDO: periodoParcelasAcordo,
+    TRECHO_PARCELAS_ACORDO_INADIMPLIDAS: trechoParcelasAcordo,
     DATA_ATUAL: dataAcordoPorExtenso(hojeIsoOperacional()),
   };
 }

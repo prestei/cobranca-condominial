@@ -80,7 +80,15 @@ export const MARCADORES_MINUTA = [
   },
   {
     token: "[PERIODO_DEBITOS]",
-    rotulo: "Período dos débitos (ex.: junho/2026 a setembro/2026)",
+    rotulo: "Período das taxas condominiais (ex.: janeiro/2026 e dezembro/2026 ou junho/2026 a setembro/2026)",
+  },
+  {
+    token: "[PERIODO_PARCELAS_ACORDO]",
+    rotulo: "Período das parcelas de acordo inadimplidas (ex.: janeiro/2026)",
+  },
+  {
+    token: "[TRECHO_PARCELAS_ACORDO_INADIMPLIDAS]",
+    rotulo: "Trecho opcional na cláusula 1ª (parcelas de acordo inadimplidas)",
   },
   { token: "[DATA_ATUAL]", rotulo: "Data atual" },
 ] as const;

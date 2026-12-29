@@ -25,7 +25,9 @@ export const MARCADORES_MINUTA_UI = [
     token: "[ANEXO_COMPOSICAO_DEBITOS]",
     rotulo: "Anexo I – tabela de composição (montada na geração)",
   },
-  { token: "[PERIODO_DEBITOS]", rotulo: "Período débitos (junho/2026 a setembro/2026)" },
+  { token: "[PERIODO_DEBITOS]", rotulo: "Período taxas condominiais (cláusula 1ª)" },
+  { token: "[PERIODO_PARCELAS_ACORDO]", rotulo: "Período parcelas de acordo inadimplidas" },
+  { token: "[TRECHO_PARCELAS_ACORDO_INADIMPLIDAS]", rotulo: "Trecho opcional parcelas de acordo (cláusula 1ª)" },
   { token: "[DATA_ATUAL]", rotulo: "Data atual" },
 ] as const;
 
