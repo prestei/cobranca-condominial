@@ -525,7 +525,7 @@ export const statusImportacao = [
   "Processando",
   "Erro",
 ] as const;
-export const acoesAuditoria = ["INSERT", "UPDATE", "DELETE"] as const;
+export const acoesAuditoria = ["INSERT", "UPDATE", "DELETE", "GENERATE"] as const;
 
 /** Sem PostgreSQL: lista vazia (colaboradores vêm de `prisma/seed.ts`). */
 const usuariosIniciais: Usuario[] = [];

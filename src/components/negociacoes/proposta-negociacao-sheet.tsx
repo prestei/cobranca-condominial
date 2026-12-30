@@ -81,7 +81,8 @@ export function PropostaNegociacaoSheet({
 }: Props) {
   useGarantirDadosOperacionais("debitos", "negociacoes");
   const cadastros = useCadastros();
-  const { mesclarPropostaNegociacaoLocal, sincronizarAposNegociacao } = useCadastrosStatus();
+  const { mesclarPropostaNegociacaoLocal, refetchDebitosCondominio, sincronizarAposNegociacao } =
+    useCadastrosStatus();
   const formId = useId();
   const { toast } = useToast();
   const { pode } = usePermissao();
@@ -140,6 +141,15 @@ export function PropostaNegociacaoSheet({
     }
     void carregar();
   }, [carregar, unidadeId]);
+
+  useEffect(() => {
+    if (unidadeId === null || condominioId === null) return;
+    const temDebitosAbertosNaUnidade = cadastros.debitos.some(
+      (item) => item.unidadeId === unidadeId && debitoEmAberto(item),
+    );
+    if (temDebitosAbertosNaUnidade) return;
+    void refetchDebitosCondominio(condominioId);
+  }, [cadastros.debitos, condominioId, refetchDebitosCondominio, unidadeId]);
 
   const chaveDebitosIniciais = debitoIdsIniciais?.slice().sort((a, b) => a - b).join(",") ?? "";
   const aplicouDebitosIniciaisRef = useRef("");

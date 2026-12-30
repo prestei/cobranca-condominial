@@ -572,7 +572,7 @@ export default function AuditoriaPage() {
                     <DetalheCampo label="Dados que mudaram" value={listaCamposAlterados(detalhe)} />
                   </div>
                 </SheetPanel>
-                {detalhe.acao !== "INSERT" ? (
+                {detalhe.acao !== "INSERT" && detalhe.acao !== "GENERATE" ? (
                   <SheetPanel>
                     <DetalheCampo label="Como estava antes" value={textoAmigavelDados(detalhe.dadosAnteriores)} />
                   </SheetPanel>
@@ -580,7 +580,13 @@ export default function AuditoriaPage() {
                 {detalhe.acao !== "DELETE" ? (
                   <SheetPanel>
                     <DetalheCampo
-                      label={detalhe.acao === "INSERT" ? "O que foi cadastrado" : "Como ficou depois"}
+                      label={
+                        detalhe.acao === "INSERT"
+                          ? "O que foi cadastrado"
+                          : detalhe.acao === "GENERATE"
+                            ? "Detalhes da geração"
+                            : "Como ficou depois"
+                      }
                       value={textoAmigavelDados(detalhe.dadosNovos)}
                     />
                   </SheetPanel>

@@ -4,6 +4,7 @@ import {
   baixarArquivoMinutaJaGerada,
   gerarArquivoMinutaProposta,
   MinutaServiceError,
+  requestMeta,
   type MinutaDownloadFormato,
 } from "@/lib/minutas/service";
 import { registrarErroSistema } from "@/server/lib/log-sistema";
@@ -34,9 +35,11 @@ export async function GET(request: Request, context: RouteContext) {
   );
   const documentId = searchParams.get("documentId")?.trim() || undefined;
 
+  const meta = requestMeta(request);
+
   try {
     if (somenteArquivo) {
-      const arquivo = await baixarArquivoMinutaJaGerada(session.userId, id, { formato, documentId });
+      const arquivo = await baixarArquivoMinutaJaGerada(session.userId, id, { formato, documentId }, meta);
       return new Response(arquivo.bytes, {
         status: 200,
         headers: {
@@ -47,12 +50,17 @@ export async function GET(request: Request, context: RouteContext) {
       });
     }
 
-    const arquivo = await gerarArquivoMinutaProposta(session.userId, id, {
-      primeiroVencimento,
-      vencimentoBoletoHonorarios,
-      formato,
-      regenerar,
-    });
+    const arquivo = await gerarArquivoMinutaProposta(
+      session.userId,
+      id,
+      {
+        primeiroVencimento,
+        vencimentoBoletoHonorarios,
+        formato,
+        regenerar,
+      },
+      meta,
+    );
     return new Response(arquivo.bytes, {
       status: 200,
       headers: {

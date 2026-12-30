@@ -2,6 +2,7 @@ import { isErrorResponse, requireSession } from "@/lib/api/require-auth";
 import {
   gerarArquivoMinutaUnidade,
   MinutaServiceError,
+  requestMeta,
   type MinutaDownloadFormato,
 } from "@/lib/minutas/service";
 import { registrarErroSistema } from "@/server/lib/log-sistema";
@@ -34,12 +35,17 @@ export async function GET(request: Request, context: RouteContext) {
   const formato: MinutaDownloadFormato = formatoParam === "pdf" ? "pdf" : "docx";
 
   try {
-    const arquivo = await gerarArquivoMinutaUnidade(session.userId, id, {
-      primeiroVencimento,
-      vencimentoBoletoHonorarios,
-      formato,
-      regenerar: true,
-    });
+    const arquivo = await gerarArquivoMinutaUnidade(
+      session.userId,
+      id,
+      {
+        primeiroVencimento,
+        vencimentoBoletoHonorarios,
+        formato,
+        regenerar: true,
+      },
+      requestMeta(request),
+    );
     return new Response(arquivo.bytes, {
       status: 200,
       headers: {

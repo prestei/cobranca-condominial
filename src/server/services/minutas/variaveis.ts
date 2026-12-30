@@ -13,7 +13,6 @@ import { montarResumoCamposProposta } from "@/lib/negociacoes/helpers";
 import { distribuirValorEmParcelas, valorLiquidoParaParcelamento } from "@/lib/negociacoes/parcelamento";
 import { ADVOGADO_IDENTIFICACAO_MINUTA, MARCADORES_MINUTA } from "@/lib/minutas/modelo";
 import { contatoResponsavelDaUnidade } from "@/shared/lib/contato-responsavel";
-import { rotuloIdentificacaoUnidade } from "@/shared/lib/fila-helpers";
 
 
 /** Qualquer sequência de $ vira um só (R$$112,59 → R$112,59). */
@@ -219,9 +218,17 @@ export function numeroEnderecoParaMinuta(numero: string | undefined): string {
   return t;
 }
 
+/** Garante «Condomínio …» sem repetir quando o cadastro já traz o prefixo. */
+export function nomeCondominioComPrefixoMinuta(nome: string | undefined): string {
+  const t = nome?.trim() ?? "";
+  if (!t) return "";
+  if (/^condom[ií]nio\b/i.test(t)) return t;
+  return `Condomínio ${t}`;
+}
+
 /** Nome do condomínio credor no corpo do termo (maiúsculas, como no modelo). */
 export function nomeCredorCondominioParaMinuta(nome: string | undefined): string {
-  const t = nome?.trim() ?? "";
+  const t = nomeCondominioComPrefixoMinuta(nome);
   if (!t) return "";
   return t.toLocaleUpperCase("pt-BR");
 }
@@ -256,9 +263,8 @@ function textoTitleCasePt(texto: string): string {
 }
 
 function rotuloCondominioEnderecoDevedor(nomeCondominio: string | undefined): string {
-  const t = nomeCondominio?.trim() ?? "";
-  if (!t) return "";
-  const base = /^condom[ií]nio\b/i.test(t) ? t : `Condomínio ${t}`;
+  const base = nomeCondominioComPrefixoMinuta(nomeCondominio);
+  if (!base) return "";
   return textoTitleCasePt(base);
 }
 
@@ -645,7 +651,48 @@ function rotuloUnidadeMinuta(identificacao: string): string {
   return `UNIDADE ${t}`;
 }
 
-/** Ex.: UNIDADE 305 - LUCIANA DE LIMA ALMEIDA (cabeçalho / Anexo I; só identificação, sem bloco). */
+/** Ex.: UNIDADE 305 — cabeçalho do termo (sem bloco/torre). */
+export function tituloUnidadeMinuta(unidadeIdentificacao: string | undefined): string {
+  return rotuloUnidadeMinuta(unidadeIdentificacao ?? "");
+}
+
+/** Ex.: UNIDADE 305 - CONDOMÍNIO RESERVA HUMAITÁ (faixa do topo e título do Anexo I). */
+export function tituloCabecalhoUnidadeCondominioMinuta(
+  unidadeIdentificacao: string | undefined,
+  nomeCredor: string | undefined,
+): string {
+  const u = tituloUnidadeMinuta(unidadeIdentificacao);
+  const n = nomeCredorCondominioParaMinuta(nomeCredor);
+  if (u && n) return `${u} - ${n}`;
+  return u || n;
+}
+
+/** Ex.: UNIDADE 305 - CONDOMÍNIO … (somente se o anexo precisar do credor). */
+export function tituloAnexoUnidadeCredorMinuta(
+  unidadeIdentificacao: string | undefined,
+  nomeCredor: string | undefined,
+): string {
+  return tituloCabecalhoUnidadeCondominioMinuta(unidadeIdentificacao, nomeCredor);
+}
+
+function identificacaoUnidadeAnexoMinuta(identificacao: string | undefined): string {
+  const t = identificacao?.trim() ?? "";
+  if (!t || t === "—") return "";
+  return t.replace(/^unidade\s+/i, "").trim() || t;
+}
+
+/** Faixa cinza do Anexo I: 0502 - NOME DO CONDÔMINO(A) (sem prefixo «UNIDADE»). */
+export function tituloAnexoUnidadeDevedorMinuta(
+  unidadeIdentificacao: string | undefined,
+  nomeDevedor: string | undefined,
+): string {
+  const u = identificacaoUnidadeAnexoMinuta(unidadeIdentificacao);
+  const n = nomeDevedorParaMinuta(nomeDevedor ?? "");
+  if (u && n) return `${u} - ${n}`;
+  return u || n;
+}
+
+/** Ex.: UNIDADE 305 - LUCIANA DE LIMA ALMEIDA (Anexo I / qualificação). */
 export function tituloUnidadeResponsavel(
   unidadeIdentificacao: string | undefined,
   nomeResponsavel: string | undefined,
@@ -661,15 +708,10 @@ export function tituloUnidadeCredor(unidadeIdentificacao: string | undefined, no
   return tituloUnidadeResponsavel(unidadeIdentificacao, nomeCredor);
 }
 
-function identificacaoUnidadeParaMinuta(unidade: { identificacao: string; bloco: string } | undefined): string {
-  if (!unidade) return "";
-  const rotulo = rotuloIdentificacaoUnidade(unidade.identificacao, unidade.bloco, { separador: " - " }).trim();
-  if (!rotulo || rotulo === "—") return "";
-  return rotulo;
-}
-
-/** Identificação cadastral da unidade, sem bloco — faixa «UNIDADE … - NOME» no topo e no Anexo I. */
-function identificacaoUnidadeTituloMinuta(unidade: { identificacao: string; bloco: string } | undefined): string {
+/** Identificação da unidade no termo — só o número/código da unidade, sem bloco ou torre. */
+function identificacaoUnidadeSemBlocoParaMinuta(
+  unidade: { identificacao: string; bloco: string } | undefined,
+): string {
   if (!unidade) return "";
   const id = unidade.identificacao.trim();
   if (!id || id === "—") return "";
@@ -773,7 +815,8 @@ export function montarMapaVariaveisMinuta(ctx: ContextoPreenchimentoMinuta): Rec
   }
 
   const nomeCredor = nomeCredorCondominioParaMinuta(condominio?.nome);
-  const identificacaoUnidade = identificacaoUnidadeParaMinuta(unidade);
+  const identificacaoUnidadeSemBloco = identificacaoUnidadeSemBlocoParaMinuta(unidade);
+  const rotuloUnidade = rotuloUnidadeMinuta(identificacaoUnidadeSemBloco);
   const nomeDevedorBruto =
     contato.nome.trim() ||
     responsavel?.nome?.trim() ||
@@ -789,10 +832,10 @@ export function montarMapaVariaveisMinuta(ctx: ContextoPreenchimentoMinuta): Rec
       condominio,
       unidade,
       responsavel?.endereco,
-      identificacaoUnidade,
+      identificacaoUnidadeSemBloco,
     ),
-    UNIDADE: identificacaoUnidade,
-    UNIDADE_TITULO: tituloUnidadeResponsavel(identificacaoUnidadeTituloMinuta(unidade), nomeDevedorBruto),
+    UNIDADE: rotuloUnidade,
+    UNIDADE_TITULO: tituloCabecalhoUnidadeCondominioMinuta(identificacaoUnidadeSemBloco, condominio?.nome),
     VALOR_DIVIDA_ORIGINAL: formatarMoedaMinuta(valorOriginal),
     VALOR_NEGOCIADO: formatarMoedaMinuta(valorNegociado),
     VALOR_NEGOCIADO_EXTENSO: valorMonetarioPorExtenso(valorNegociado),

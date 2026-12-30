@@ -32,6 +32,7 @@ import {
 import {
   montarTituloBaseArquivoMinuta,
   montarMapaVariaveisMinuta,
+  tituloAnexoUnidadeDevedorMinuta,
   filtrarPendenciasParcelamentoSemCronograma,
   cnpjCredorCondominioParaMinuta,
   identificadorExternoParaCnpjCredorMinuta,
@@ -802,6 +803,11 @@ async function montarPayloadVariaveisMinuta(
     vencimentoBoletoHonorarios: datasMinuta.vencimentoBoletoHonorarios,
     parcelasCronograma,
   });
+  const unidadeAnexo = cadastros.unidades.find((item) => item.id === proposta.unidadeId);
+  const tituloAnexo = tituloAnexoUnidadeDevedorMinuta(
+    unidadeAnexo?.identificacao,
+    variaveis.DEVEDOR_NOME,
+  );
   const vinculosDebito =
     proposta.id > 0 ? await listProposalDebtLinksByProposal(proposta.id) : [];
   const debitoIdsAnexo = resolverDebitoIdsVinculadosProposta(
@@ -811,7 +817,7 @@ async function montarPayloadVariaveisMinuta(
   const anexoComposicaoDebitos = montarAnexoComposicaoDebitos(
     proposta,
     cadastros,
-    variaveis.UNIDADE_TITULO?.trim() || "—",
+    tituloAnexo.trim() || "—",
     hojeIsoOperacional(),
     debitoIdsAnexo,
   );
@@ -1304,10 +1310,49 @@ function erroGeracaoMinutaLocal(error: unknown): MinutaServiceError {
   return new MinutaServiceError("Não foi possível gerar o termo.", 502);
 }
 
+export function requestMeta(request: Request) {
+  return {
+    ip: request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "",
+    userAgent: request.headers.get("user-agent") ?? "",
+  };
+}
+
+async function auditarGeracaoMinuta(
+  userId: number,
+  input: {
+    origem: "proposta" | "unidade";
+    registroId: string;
+    formato: MinutaDownloadFormato;
+    nomeArquivo: string;
+    propostaId?: number;
+    unidadeId?: number;
+  },
+  meta?: { ip?: string; userAgent?: string },
+): Promise<void> {
+  await writeAuditLog({
+    entity: "agreement_minuta",
+    recordId: input.registroId,
+    action: "GENERATE",
+    previousData: "",
+    newData: JSON.stringify({
+      origem: input.origem,
+      ...(input.propostaId != null ? { proposta_id: input.propostaId } : {}),
+      ...(input.unidadeId != null ? { unidade_id: input.unidadeId } : {}),
+      formato: input.formato,
+      nome_arquivo: input.nomeArquivo,
+    }),
+    changedFields: "formato, nome_arquivo",
+    userId,
+    ip: meta?.ip,
+    userAgent: meta?.userAgent,
+  });
+}
+
 async function gerarArquivoMinutaPropostaInterno(
   userId: number,
   propostaId: number,
   options?: MinutaVariaveisOpcoes & { formato?: MinutaDownloadFormato },
+  meta?: { ip?: string; userAgent?: string },
 ): Promise<MinutaGeracaoArquivo> {
   const formato: MinutaDownloadFormato = options?.formato === "pdf" ? "pdf" : "docx";
   await validarGeracaoMinutaProposta(userId, propostaId);
@@ -1349,6 +1394,18 @@ async function gerarArquivoMinutaPropostaInterno(
     if (formato === "pdf") {
       await gravarPdfTempClicksign(propostaId, arquivo.bytes, arquivo.nomeArquivo).catch(() => undefined);
     }
+    await auditarGeracaoMinuta(
+      userId,
+      {
+        origem: "proposta",
+        registroId: String(propostaId),
+        formato,
+        nomeArquivo: arquivo.nomeArquivo,
+        propostaId,
+        unidadeId: proposta.unidadeId,
+      },
+      meta,
+    );
     return {
       ...arquivo,
       avisoScriptDesatualizado: avisoSemParcelas,
@@ -1363,8 +1420,9 @@ export async function gerarArquivoMinutaProposta(
   userId: number,
   propostaId: number,
   options?: MinutaVariaveisOpcoes & { formato?: MinutaDownloadFormato; regenerar?: boolean },
+  meta?: { ip?: string; userAgent?: string },
 ): Promise<MinutaGeracaoArquivo> {
-  return gerarArquivoMinutaPropostaInterno(userId, propostaId, options);
+  return gerarArquivoMinutaPropostaInterno(userId, propostaId, options, meta);
 }
 
 /** Alias para compatibilidade: sempre gera o arquivo localmente (sem cópia preenchida no Drive). */
@@ -1372,8 +1430,9 @@ export async function baixarArquivoMinutaJaGerada(
   userId: number,
   propostaId: number,
   options: { formato?: MinutaDownloadFormato; documentId?: string },
+  meta?: { ip?: string; userAgent?: string },
 ): Promise<MinutaGeracaoArquivo> {
-  return gerarArquivoMinutaPropostaInterno(userId, propostaId, { formato: options.formato });
+  return gerarArquivoMinutaPropostaInterno(userId, propostaId, { formato: options.formato }, meta);
 }
 
 async function postMinutaGoogleScriptListagem(
@@ -1693,6 +1752,7 @@ export async function gerarArquivoMinutaUnidade(
   userId: number,
   unidadeId: number,
   options?: MinutaVariaveisOpcoes & { formato?: MinutaDownloadFormato; regenerar?: boolean },
+  meta?: { ip?: string; userAgent?: string },
 ): Promise<MinutaGeracaoArquivo> {
   const formato: MinutaDownloadFormato = options?.formato === "pdf" ? "pdf" : "docx";
   const payload = await carregarVariaveisParaUnidade(userId, unidadeId, options);
@@ -1715,7 +1775,7 @@ export async function gerarArquivoMinutaUnidade(
       : undefined;
 
   try {
-    return await comRetryMinuta(() =>
+    const arquivo = await comRetryMinuta(() =>
       gerarMinutaArquivoLocal({
         googleDocumentId: payload.googleDocumentId,
         variaveis: payload.variaveis,
@@ -1725,6 +1785,18 @@ export async function gerarArquivoMinutaUnidade(
         exportarPdf,
       }),
     );
+    await auditarGeracaoMinuta(
+      userId,
+      {
+        origem: "unidade",
+        registroId: String(unidadeId),
+        formato,
+        nomeArquivo: arquivo.nomeArquivo,
+        unidadeId,
+      },
+      meta,
+    );
+    return arquivo;
   } catch (error) {
     throw erroGeracaoMinutaLocal(error);
   }

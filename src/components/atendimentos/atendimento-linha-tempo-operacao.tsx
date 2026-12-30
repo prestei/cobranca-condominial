@@ -1,16 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Check } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
-import { PropostaEdicaoSheet } from "@/components/negociacoes/proposta-edicao-sheet";
 import { HistoricoLinhaTempo } from "@/components/unidades/historico-linha-tempo";
-import { useToast } from "@/components/ui/toast";
 import { useCadastros } from "@/context/cadastros-context";
 import { usePermissao } from "@/hooks/use-permissao";
-import { podeDecidirStatusProposta } from "@/lib/negociacoes/helpers";
-import type { PropostaNegociacaoDetalhe } from "@/lib/negociacoes/detalhe";
+import { propostaAtivaPainelNegociacao } from "@/shared/lib/proposta-helpers";
 import type { EventoHistoricoUnidade, HistoricoUnidadeReferencia } from "@/shared/types/historico-unidade";
 
 type Props = {
@@ -50,19 +48,16 @@ function propostaIdEmAnalise(evento: EventoHistoricoUnidade): string | null {
   return id || null;
 }
 
-export function AtendimentoLinhaTempoOperacao({ unidadeId, refreshNonce = 0, acaoTopo, onSalvo }: Props) {
+export function AtendimentoLinhaTempoOperacao({ unidadeId, refreshNonce = 0, acaoTopo }: Props) {
+  const router = useRouter();
   const cadastros = useCadastros();
-  const { toast } = useToast();
-  const { permissoes } = usePermissao();
-  const podeConfirmar = podeDecidirStatusProposta(permissoes, "Aceita");
+  const { pode } = usePermissao();
+  const podeIrNegociacao = pode("negociacoes", "ler") || pode("atendimentos", "ler");
   const [referencia, setReferencia] = useState<HistoricoUnidadeReferencia | null>(null);
   const [eventos, setEventos] = useState<EventoHistoricoUnidade[]>([]);
   const [carregando, setCarregando] = useState(() => unidadeId !== null);
   const [unidadeCarregada, setUnidadeCarregada] = useState<number | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  const [confirmandoId, setConfirmandoId] = useState<string | null>(null);
-  const [sheetAberto, setSheetAberto] = useState(false);
-  const [detalheConfirmacao, setDetalheConfirmacao] = useState<PropostaNegociacaoDetalhe | null>(null);
   const areaRef = useRef<HTMLDivElement>(null);
   const pedidoRef = useRef(0);
 
@@ -125,41 +120,21 @@ export function AtendimentoLinhaTempoOperacao({ unidadeId, refreshNonce = 0, aca
     el.scrollTop = el.scrollHeight;
   }, [eventos, unidadeId, carregando]);
 
-  useEffect(() => {
-    setSheetAberto(false);
-    setDetalheConfirmacao(null);
-    setConfirmandoId(null);
-  }, [unidadeId]);
+  const propostaIdNegociacaoAberta = useMemo(() => {
+    if (unidadeId === null) return null;
+    const daLinha = eventos.map((evento) => propostaIdEmAnalise(evento)).find((id) => id);
+    if (daLinha) return daLinha;
+    const doCadastro = cadastros.propostasNegociacao
+      .filter((item) => item.unidadeId === unidadeId && propostaAtivaPainelNegociacao(item))
+      .sort((a, b) => b.criadoEm.localeCompare(a.criadoEm))[0];
+    return doCadastro ? String(doCadastro.id) : null;
+  }, [cadastros.propostasNegociacao, eventos, unidadeId]);
 
-  async function abrirConfirmacao(propostaId: string) {
-    if (confirmandoId) return;
-    setConfirmandoId(propostaId);
-    try {
-      const response = await fetch(`/api/propostas/${propostaId}`, { credentials: "same-origin" });
-      const payload = (await response.json()) as {
-        error?: string;
-        detalhe?: PropostaNegociacaoDetalhe;
-      };
-      if (!response.ok || !payload.detalhe) {
-        toast({
-          variant: "error",
-          title: "Não foi possível abrir a confirmação",
-          description: payload.error,
-        });
-        return;
-      }
-      setDetalheConfirmacao(payload.detalhe);
-      setSheetAberto(true);
-    } finally {
-      setConfirmandoId(null);
-    }
+  function irParaNegociacao(propostaId: string) {
+    router.push(`/negociacoes?proposta=${encodeURIComponent(propostaId)}`);
   }
 
   const mostrarSkeleton = unidadeId !== null && (carregando || unidadeCarregada !== unidadeId);
-  const propostaConfirmavel = podeConfirmar
-    ? eventos.find((evento) => propostaIdEmAnalise(evento))
-    : undefined;
-  const propostaIdConfirmavel = propostaConfirmavel ? propostaIdEmAnalise(propostaConfirmavel) : null;
 
   if (unidadeId === null) {
     return (
@@ -172,47 +147,30 @@ export function AtendimentoLinhaTempoOperacao({ unidadeId, refreshNonce = 0, aca
   const referenciaLinha = referencia ?? referenciaVazia(unidadeId);
 
   return (
-    <>
-      <div
-        ref={areaRef}
-        className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-md py-md"
-        aria-label="Linha do tempo da cobrança"
-      >
-        {acaoTopo}
-        {propostaIdConfirmavel ? (
-          <div className="mb-sm flex justify-end">
-            <Button
-              type="button"
-              size="sm"
-              disabled={confirmandoId === propostaIdConfirmavel}
-              onClick={() => void abrirConfirmacao(propostaIdConfirmavel)}
-            >
-              <Icon icon={Check} size="sm" aria-hidden />
-              {confirmandoId === propostaIdConfirmavel ? "Abrindo…" : "Confirmar acordo"}
-            </Button>
-          </div>
-        ) : null}
-        <HistoricoLinhaTempo
-          referencia={referenciaLinha}
-          eventos={eventos}
-          loading={mostrarSkeleton}
-          erro={erro}
-        />
-      </div>
-      <PropostaEdicaoSheet
-        open={sheetAberto}
-        onOpenChange={(open) => {
-          setSheetAberto(open);
-          if (!open) setDetalheConfirmacao(null);
-        }}
-        detalhe={detalheConfirmacao}
-        cadastros={cadastros}
-        intent="confirm"
-        onSalvo={() => {
-          void carregar();
-          onSalvo?.();
-        }}
+    <div
+      ref={areaRef}
+      className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-md py-md"
+      aria-label="Linha do tempo da cobrança"
+    >
+      {acaoTopo}
+      {podeIrNegociacao && propostaIdNegociacaoAberta ? (
+        <div className="mb-sm flex justify-end">
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => irParaNegociacao(propostaIdNegociacaoAberta)}
+          >
+            <Icon icon={ArrowRight} size="sm" aria-hidden />
+            Ir para negociação
+          </Button>
+        </div>
+      ) : null}
+      <HistoricoLinhaTempo
+        referencia={referenciaLinha}
+        eventos={eventos}
+        loading={mostrarSkeleton}
+        erro={erro}
       />
-    </>
+    </div>
   );
 }

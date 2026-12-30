@@ -6,7 +6,7 @@ export const MARCADORES_MINUTA_UI = [
   { token: "[DEVEDOR_DOCUMENTO]", rotulo: "CPF/CNPJ devedor" },
   { token: "[DEVEDOR_ENDERECO]", rotulo: "Endereço devedor" },
   { token: "[UNIDADE]", rotulo: "Unidade" },
-  { token: "[UNIDADE_TITULO]", rotulo: "Unidade e responsável (cabeçalho / Anexo I)" },
+  { token: "[UNIDADE_TITULO]", rotulo: "Unidade e condomínio (ex.: UNIDADE 132 - CONDOMÍNIO …)" },
   { token: "[VALOR_DIVIDA_ORIGINAL]", rotulo: "Dívida original" },
   { token: "[VALOR_NEGOCIADO]", rotulo: "Valor negociado" },
   { token: "[VALOR_NEGOCIADO_EXTENSO]", rotulo: "Valor por extenso" },

@@ -148,6 +148,28 @@ function mesclarCadastros(base: Cadastros, parcial: Partial<Cadastros>): Cadastr
   return { ...base, ...parcial };
 }
 
+const CHAVES_REFERENCIA_OPERACIONAL: (keyof Cadastros)[] = [
+  "condominios",
+  "unidades",
+  "responsaveis",
+  "vinculos",
+  "atribuicoesCobranca",
+  "usuarios",
+  "cargos",
+];
+
+/** Atualiza só o escopo compartilhado; não zera débitos, atendimentos nem negociações já em cache. */
+function mesclarReferenciasOperacionais(base: Cadastros, parcial: Partial<Cadastros>): Cadastros {
+  const next = { ...base };
+  for (const chave of CHAVES_REFERENCIA_OPERACIONAL) {
+    const valor = parcial[chave];
+    if (valor !== undefined) {
+      Object.assign(next, { [chave]: valor });
+    }
+  }
+  return next;
+}
+
 export function CadastrosProvider({ children }: { children: ReactNode }) {
   const { user, permissoes, loading: sessaoCarregando } = useAuth();
   const [cadastros, setCadastros] = useState<Cadastros>(cadastrosVazios);
@@ -171,6 +193,7 @@ export function CadastrosProvider({ children }: { children: ReactNode }) {
   const enfileirarDebitosCondominiosRef = useRef<(ids: number[], prioridadeId?: number) => void>(
     () => undefined,
   );
+  const refetchDebitosCondominioRef = useRef<(condominioId: number) => Promise<void>>(async () => {});
   const [dadosAtendimentoCondominiosCarregados, setDadosAtendimentoCondominiosCarregados] =
     useState<Set<number>>(() => new Set());
   const dadosAtendimentoCondominiosRef = useRef<Set<number>>(new Set());
@@ -221,7 +244,7 @@ export function CadastrosProvider({ children }: { children: ReactNode }) {
               }
             : null,
         );
-        setCadastros((atual) => mesclarCadastros(atual, parcial));
+        setCadastros((atual) => mesclarReferenciasOperacionais(atual, parcial));
       } catch {
         setError("Não foi possível carregar os dados de referência.");
       } finally {
@@ -354,13 +377,16 @@ export function CadastrosProvider({ children }: { children: ReactNode }) {
     processandoFilaDebitosRef.current = true;
     try {
       while (filaDebitosCondominioRef.current.length > 0) {
-        if (modulosCarregadosRef.current.has("debitos")) {
+        const condominioId = filaDebitosCondominioRef.current[0];
+        const forcarFila =
+          condominioId != null && forcarDebitosCondominioRef.current.has(condominioId);
+        if (modulosCarregadosRef.current.has("debitos") && !forcarFila) {
           const restantes = filaDebitosCondominioRef.current;
           filaDebitosCondominioRef.current = [];
           for (const id of restantes) concluirRefetchDebitosCondominio(id);
           break;
         }
-        const condominioId = filaDebitosCondominioRef.current.shift();
+        filaDebitosCondominioRef.current.shift();
         if (condominioId == null) break;
         const forcar = forcarDebitosCondominioRef.current.delete(condominioId);
         await carregarDebitosCondominio(condominioId, forcar);
@@ -375,7 +401,17 @@ export function CadastrosProvider({ children }: { children: ReactNode }) {
 
   const enfileirarDebitosCondominios = useCallback(
     (ids: number[], prioridadeId?: number) => {
-      if (!user?.userId || modulosCarregadosRef.current.has("debitos")) return;
+      if (!user?.userId) return;
+      if (modulosCarregadosRef.current.has("debitos")) {
+        const precisaRecarregarPrioridade =
+          prioridadeId != null &&
+          prioridadeId > 0 &&
+          !cadastrosRef.current.debitos.some((item) => item.condominioId === prioridadeId);
+        if (precisaRecarregarPrioridade) {
+          void refetchDebitosCondominioRef.current(prioridadeId);
+        }
+        return;
+      }
       const validos = [...new Set(ids.filter((id) => Number.isFinite(id) && id > 0))];
       const fila = filaDebitosCondominioRef.current.filter(
         (id) => !validos.includes(id) && id !== prioridadeId,
@@ -416,6 +452,7 @@ export function CadastrosProvider({ children }: { children: ReactNode }) {
     },
     [processarFilaDebitosCondominio, user?.userId],
   );
+  refetchDebitosCondominioRef.current = refetchDebitosCondominio;
 
   const debitosCondominioCarregado = useCallback(
     (condominioId: number) =>

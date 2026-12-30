@@ -52,7 +52,7 @@ export const MARCADORES_MINUTA = [
   { token: "[UNIDADE]", rotulo: "Identificação da unidade" },
   {
     token: "[UNIDADE_TITULO]",
-    rotulo: "Unidade e responsável (ex.: UNIDADE 132 - NOME DO DEVEDOR)",
+    rotulo: "Unidade e condomínio no cabeçalho (ex.: UNIDADE 132 - CONDOMÍNIO …)",
   },
   { token: "[VALOR_DIVIDA_ORIGINAL]", rotulo: "Valor original da dívida" },
   { token: "[VALOR_NEGOCIADO]", rotulo: "Valor negociado" },

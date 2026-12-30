@@ -1355,15 +1355,6 @@ export function MinutaGerarBaixarButton(props: Props) {
           Criando envelope e links na Clicksign…
         </p>
       ) : null}
-      {!clicksignConectada &&
-      cabecalhoEtapaEnvio &&
-      pendenciasMinutaConfirmadas &&
-      contagemPendenciasMinuta === 0 &&
-      !assinaturaClicksign ? (
-        <p className="text-body-sm text-on-surface-variant" role="status">
-          Configure a Clicksign em Minutas → Configurar assinatura para gerar os links automaticamente.
-        </p>
-      ) : null}
     </>
   );
 
@@ -1400,12 +1391,7 @@ export function MinutaGerarBaixarButton(props: Props) {
               {barraFerramentas}
             </div>
           </div>
-          {linksAssinatura ||
-          enviandoClicksign ||
-          (!clicksignConectada &&
-            pendenciasMinutaConfirmadas &&
-            contagemPendenciasMinuta === 0 &&
-            !assinaturaClicksign) ? (
+          {linksAssinatura || enviandoClicksign ? (
             <div className="flex flex-col gap-sm p-md min-[640px]:p-lg">{corpoCartao}</div>
           ) : null}
         </div>

@@ -18,6 +18,7 @@ export const rotuloTipoRegistro: Record<string, string> = {
   legal_document: "Documento jurídico",
   audit_log: "Histórico",
   agreement_minuta_template: "Modelo de minuta",
+  agreement_minuta: "Termo de acordo",
   whatsapp_disparo_config: "Disparo WhatsApp",
   whatsapp_disparo_lote: "Disparo WhatsApp",
   whatsapp_disparo_item: "Disparo WhatsApp",
@@ -42,17 +43,23 @@ const rotuloCampo: Record<string, string> = {
   situacao: "situação da unidade",
   identificacao: "identificação",
   credencial_acesso: "credencial de acesso",
+  formato: "formato",
+  nome_arquivo: "arquivo",
+  proposta_id: "proposta",
+  unidade_id: "unidade",
+  origem: "origem",
 };
 
 export function rotuloAcao(acao: string) {
   if (acao === "INSERT") return "Cadastro novo";
   if (acao === "UPDATE") return "Alteração";
   if (acao === "DELETE") return "Exclusão";
+  if (acao === "GENERATE") return "Geração de termo";
   return acao;
 }
 
 export function badgeAcaoVariant(acao: string): "primary" | "secondary" | "error" {
-  if (acao === "INSERT") return "primary";
+  if (acao === "INSERT" || acao === "GENERATE") return "primary";
   if (acao === "DELETE") return "error";
   return "secondary";
 }
@@ -64,6 +71,7 @@ function humanizarCampo(campo: string) {
 
 export function resumoLinha(item: Auditoria) {
   const onde = rotuloTipoRegistro[item.entidade] ?? "Cadastro";
+  if (item.acao === "GENERATE") return `Termo gerado (${onde})`;
   if (item.acao === "INSERT") return `Inclusão em ${onde}`;
   if (item.acao === "DELETE") return `Remoção em ${onde}`;
   const campos = item.camposAlterados
