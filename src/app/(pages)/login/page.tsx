@@ -14,6 +14,8 @@ import type { PermissoesCargo } from "@/lib/permissions/modulos";
 const LOGIN_BRAND_LOGO_SRC = "/logo-painel.png";
 const LOGIN_BG_SRC = "/bg-split.jpg";
 const LOGIN_BG_OBJECT_CLASS = "object-cover object-center";
+const LOGIN_VIEWPORT_CLASS =
+  "fixed inset-0 h-dvh max-h-dvh w-full overflow-hidden overscroll-none";
 
 const LOGIN_FEATURES = [
   { icon: Home, label: "Controle de unidades" },
@@ -138,7 +140,7 @@ function LoginForm() {
   }
 
   return (
-    <div className="relative h-screen max-h-screen overflow-hidden">
+    <div className={LOGIN_VIEWPORT_CLASS}>
       <img
         src={LOGIN_BG_SRC}
         alt=""
@@ -147,10 +149,10 @@ function LoginForm() {
         decoding="async"
       />
 
-      <div className="relative z-10 grid h-full min-h-0 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="relative z-10 flex h-full min-h-0 flex-col lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:grid-rows-[minmax(0,1fr)]">
         <LoginMarketingPanel />
 
-        <main className="flex h-full min-h-0 items-center justify-center px-md py-md lg:justify-start lg:pl-[clamp(0.5rem,2.5vw,1.75rem)] lg:pr-sm lg:py-lg xl:pl-[clamp(0.75rem,3vw,2.25rem)]">
+        <main className="flex min-h-0 flex-1 items-center justify-center px-md py-md lg:h-full lg:flex-none lg:justify-start lg:pl-[clamp(0.5rem,2.5vw,1.75rem)] lg:pr-sm lg:py-lg xl:pl-[clamp(0.75rem,3vw,2.25rem)]">
           <div className="w-full max-w-[29.5rem] rounded-xl border border-white/10 bg-[#121e2c] p-lg shadow-[0_24px_64px_rgb(9_30_49/55%)] lg:p-10">
             <div className="mb-lg flex flex-col items-center gap-md border-b border-brass/25 pb-md text-center">
               <img

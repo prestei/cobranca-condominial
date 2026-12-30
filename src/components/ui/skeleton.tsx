@@ -711,12 +711,15 @@ export function SkeletonProfileCard({
 /** Tela de login (Suspense / pré-mount). */
 export function SkeletonLogin({ label = "Carregando" }: { label?: string }) {
   return (
-    <SkeletonStatus label={label} className="relative h-screen max-h-screen overflow-hidden">
+    <SkeletonStatus
+      label={label}
+      className="fixed inset-0 h-dvh max-h-dvh w-full overflow-hidden overscroll-none"
+    >
       <div
         className="pointer-events-none absolute inset-0 bg-[url(/bg-split.jpg)] bg-cover bg-center"
         aria-hidden
       />
-      <div className="relative z-10 grid h-full min-h-0 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="relative z-10 flex h-full min-h-0 flex-col lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:grid-rows-[minmax(0,1fr)]">
         <div className="hidden h-full items-center justify-start py-lg lg:flex lg:pl-[clamp(2rem,4.5vw,4rem)] lg:pr-[clamp(1rem,6vw,4.5rem)]">
           <div className="flex w-full max-w-[27rem] flex-col gap-lg xl:max-w-[28rem] xl:gap-xl">
             <Skeleton className="h-[3.75rem] w-56 rounded-md xl:h-[4.25rem] xl:w-60" />
@@ -736,7 +739,7 @@ export function SkeletonLogin({ label = "Carregando" }: { label?: string }) {
             <Skeleton className="h-3 w-72 max-w-full" />
           </div>
         </div>
-        <div className="flex h-full min-h-0 items-center justify-center px-md py-md lg:justify-start lg:pl-[clamp(0.5rem,2.5vw,1.75rem)] lg:pr-sm lg:py-lg xl:pl-[clamp(0.75rem,3vw,2.25rem)]">
+        <div className="flex min-h-0 flex-1 items-center justify-center px-md py-md lg:h-full lg:flex-none lg:justify-start lg:pl-[clamp(0.5rem,2.5vw,1.75rem)] lg:pr-sm lg:py-lg xl:pl-[clamp(0.75rem,3vw,2.25rem)]">
           <div className="w-full max-w-[29.5rem] rounded-xl border border-white/10 bg-[#121e2c] p-lg lg:p-10">
             <div className="mb-lg flex flex-col items-center gap-md border-b border-brass/25 pb-md">
               <Skeleton className="h-[4.5rem] w-52 rounded-md lg:h-20 lg:w-56" />
