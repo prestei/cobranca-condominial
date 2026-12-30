@@ -80,6 +80,8 @@ export function openRouterConfigured(): boolean {
 type ChatCompletionOpcoes = {
   maxTokens?: number;
   temperature?: number;
+  /** Substitui `OPENROUTER_MODEL` nesta chamada. */
+  model?: string;
 };
 
 export async function chatCompletion(messages: ChatMessage[], opcoes?: ChatCompletionOpcoes): Promise<string> {
@@ -88,7 +90,9 @@ export async function chatCompletion(messages: ChatMessage[], opcoes?: ChatCompl
     throw new Error("OPENROUTER_NOT_CONFIGURED");
   }
 
-  const model = resolveAssistenteModel(process.env.OPENROUTER_MODEL);
+  const model = opcoes?.model
+    ? resolveAssistenteModel(opcoes.model)
+    : resolveAssistenteModel(process.env.OPENROUTER_MODEL);
 
   const headers: Record<string, string> = {
     Authorization: `Bearer ${apiKey}`,

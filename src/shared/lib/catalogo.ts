@@ -642,7 +642,12 @@ export function primeiroNome(nome: string) {
 }
 
 export function tituloInicio(nomeCompleto: string, agora = new Date()) {
-  return `${saudacaoDoDia(agora)}, ${primeiroNome(nomeCompleto)}`;
+  const bruto = nomeCompleto.trim();
+  const primeiro =
+    bruto && bruto !== "—" ? primeiroNome(bruto) : "";
+  const nome = primeiro && primeiro !== "—" ? primeiro : "";
+  const saudacao = saudacaoDoDia(agora);
+  return nome ? `${saudacao}, ${nome}` : saudacao;
 }
 
 function idUsuarioEscopo(usuarioId?: number) {

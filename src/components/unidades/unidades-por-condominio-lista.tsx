@@ -1,7 +1,17 @@
 "use client";
 
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
-import { Building2, ChevronDown, DoorOpen } from "lucide-react";
+import {
+  Building2,
+  CalendarDays,
+  ChevronDown,
+  DoorOpen,
+  HandCoins,
+  Layers,
+  Tag,
+  User,
+  UserRound,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Icon } from "@/components/ui/icon";
 import {
@@ -33,9 +43,16 @@ import {
   TableHead,
   TableHeader,
   TableMobileCard,
+  TableMobileCardBody,
+  TableMobileCardFooter,
   TableMobileCardHeader,
   TableMobileEmpty,
+  TableMobileFooterDivider,
+  TableMobileFooterItem,
   TableMobileList,
+  TableMobileMetricGrid,
+  TableMobileMetricTile,
+  TableMobileSpotlight,
   TableMobileTitle,
   TableRow,
   type TableSortDirection,
@@ -91,6 +108,9 @@ type TabelaProps = {
   renderDebito: (item: Unidade) => ReactNode;
   renderFaseOperacional: (item: Unidade) => ReactNode;
   renderNegociador: (item: Unidade) => ReactNode;
+  renderResponsavelMobile?: (item: Unidade) => ReactNode;
+  renderDiasAtrasoMobile?: (item: Unidade) => ReactNode;
+  renderNegociadorMobile?: (item: Unidade) => ReactNode;
   acoes: (item: Unidade) => UnidadeLinhaAcao[];
   embutida?: boolean;
   pageOffset?: number;
@@ -249,6 +269,9 @@ function TabelaMobile({
   renderDebito,
   renderFaseOperacional,
   renderNegociador,
+  renderResponsavelMobile,
+  renderDiasAtrasoMobile,
+  renderNegociadorMobile,
   acoes,
   pageOffset = 0,
   totalItens = 0,
@@ -259,60 +282,65 @@ function TabelaMobile({
 
   return (
     <TableMobileList aria-label="Unidades do condomínio">
-      {itens.map((item, index) => (
-        <TableMobileCard key={item.id}>
-          <TableMobileCardHeader>
-            <span className={listGroupAccordionLeadIconClassName} aria-hidden="true">
-              <Icon icon={DoorOpen} size="sm" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-start justify-between gap-x-sm gap-y-xs">
-                <TableMobileTitle className="min-w-0 flex-1 text-body-md font-semibold leading-snug">
-                  {item.identificacao}
-                </TableMobileTitle>
-                {totalItens > 0 ? (
-                  <span className="shrink-0 rounded-full border border-border-subtle bg-surface-subtle px-2 py-0.5 text-body-sm tabular-nums text-on-surface-variant">
-                    {index + 1 + pageOffset} de {totalItens}
-                  </span>
-                ) : null}
+      {itens.map((item, index) => {
+        const responsavel = renderResponsavelMobile ?? renderResponsavel;
+        const atraso = renderDiasAtrasoMobile ?? renderDiasAtraso;
+        const negociador = renderNegociadorMobile ?? renderNegociador;
+        const cadastroOk = badgeStatus[item.status] === "success";
+
+        return (
+          <TableMobileCard key={item.id} className="pb-sm">
+            <TableMobileCardHeader>
+              <span className={listGroupAccordionLeadIconClassName} aria-hidden="true">
+                <Icon icon={DoorOpen} size="sm" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-start justify-between gap-x-sm gap-y-xs">
+                  <TableMobileTitle className="min-w-0 flex-1 text-body-md font-semibold leading-snug">
+                    {item.identificacao}
+                  </TableMobileTitle>
+                  {totalItens > 0 ? (
+                    <span className="shrink-0 rounded-full border border-border-subtle bg-surface-subtle px-2 py-0.5 text-body-sm tabular-nums text-on-surface-variant">
+                      {index + 1 + pageOffset} de {totalItens}
+                    </span>
+                  ) : null}
+                </div>
               </div>
-            </div>
-            <TableActionsButton label={`Ações da unidade ${item.identificacao}`} actions={acoes(item)} />
-          </TableMobileCardHeader>
-          <div className="mt-sm flex flex-col gap-sm border-t border-border-subtle/30 pt-sm">
-            <div className="min-w-0">
-              <p className="text-label-sm uppercase text-on-surface-variant">Responsável</p>
-              {renderResponsavel(item)}
-            </div>
-            <div className="min-w-0 border-t border-border-subtle/30 pt-sm">
-              <p className="text-label-sm uppercase text-on-surface-variant">Dias em atraso</p>
-              <div className="mt-xs">{renderDiasAtraso(item)}</div>
-            </div>
-            <div className="min-w-0 border-t border-border-subtle/30 pt-sm">
-              <p className="text-label-sm uppercase text-on-surface-variant">Situações</p>
-              <div className="mt-xs">{renderSituacao(item)}</div>
-            </div>
-            <div className="min-w-0 border-t border-border-subtle/30 pt-sm">
-              <p className="text-label-sm uppercase text-on-surface-variant">Débito</p>
-              <div className="mt-xs">{renderDebito(item)}</div>
-            </div>
-            <div className="min-w-0 border-t border-border-subtle/30 pt-sm">
-              <p className="text-label-sm uppercase text-on-surface-variant">Operação</p>
-              <div className="mt-xs">{renderFaseOperacional(item)}</div>
-            </div>
-            <div className="min-w-0 border-t border-border-subtle/30 pt-sm">
-              <p className="text-label-sm uppercase text-on-surface-variant">Negociador</p>
-              <div className="mt-xs">{renderNegociador(item)}</div>
-            </div>
-            <div className="flex items-start justify-between gap-md border-t border-border-subtle/30 pt-sm">
-              <div className="min-w-0">
-                <p className="text-label-sm uppercase text-on-surface-variant">Cadastro</p>
-                <Badge variant={badgeStatus[item.status] ?? "secondary"}>{item.status}</Badge>
-              </div>
-            </div>
-          </div>
-        </TableMobileCard>
-      ))}
+              <TableActionsButton label={`Ações da unidade ${item.identificacao}`} actions={acoes(item)} />
+            </TableMobileCardHeader>
+            <TableMobileCardBody className="flex flex-col gap-sm">
+              <TableMobileSpotlight icon={User} label="Responsável">
+                {responsavel(item)}
+              </TableMobileSpotlight>
+              <TableMobileMetricGrid>
+                <TableMobileMetricTile icon={CalendarDays} label="Atraso">
+                  {atraso(item)}
+                </TableMobileMetricTile>
+                <TableMobileMetricTile icon={Layers} label="Situação">
+                  <div className="font-normal [&_.font-semibold]:font-semibold">{renderSituacao(item)}</div>
+                </TableMobileMetricTile>
+                <TableMobileMetricTile icon={HandCoins} label="Débito">
+                  <span className="tabular-nums">{renderDebito(item)}</span>
+                </TableMobileMetricTile>
+                <TableMobileMetricTile icon={Tag} label="Operação">
+                  <div className="font-normal">{renderFaseOperacional(item)}</div>
+                </TableMobileMetricTile>
+              </TableMobileMetricGrid>
+              <TableMobileCardFooter>
+                <TableMobileFooterItem icon={UserRound} label="Negociador">
+                  {negociador(item)}
+                </TableMobileFooterItem>
+                <TableMobileFooterDivider />
+                <TableMobileFooterItem label="Cadastro" statusDot={cadastroOk ? "success" : "error"}>
+                  <Badge variant={badgeStatus[item.status] ?? "secondary"} className="w-fit font-medium">
+                    {item.status}
+                  </Badge>
+                </TableMobileFooterItem>
+              </TableMobileCardFooter>
+            </TableMobileCardBody>
+          </TableMobileCard>
+        );
+      })}
     </TableMobileList>
   );
 }
@@ -330,6 +358,9 @@ function PainelCondominio({
   renderDebito,
   renderFaseOperacional,
   renderNegociador,
+  renderResponsavelMobile,
+  renderDiasAtrasoMobile,
+  renderNegociadorMobile,
   acoes,
   descricaoPrazoCondominio,
   directionFor,
@@ -347,6 +378,9 @@ function PainelCondominio({
   renderDebito: (item: Unidade) => ReactNode;
   renderFaseOperacional: (item: Unidade) => ReactNode;
   renderNegociador: (item: Unidade) => ReactNode;
+  renderResponsavelMobile?: (item: Unidade) => ReactNode;
+  renderDiasAtrasoMobile?: (item: Unidade) => ReactNode;
+  renderNegociadorMobile?: (item: Unidade) => ReactNode;
   acoes: (item: Unidade) => UnidadeLinhaAcao[];
   descricaoPrazoCondominio?: (condominioId: number) => string | undefined;
   directionFor?: (key: UnidadeListagemSortKey) => TableSortDirection;
@@ -465,6 +499,9 @@ function PainelCondominio({
               renderDebito={renderDebito}
               renderFaseOperacional={renderFaseOperacional}
               renderNegociador={renderNegociador}
+              renderResponsavelMobile={renderResponsavelMobile}
+              renderDiasAtrasoMobile={renderDiasAtrasoMobile}
+              renderNegociadorMobile={renderNegociadorMobile}
               acoes={acoes}
               pageOffset={(currentPage - 1) * PAGE_SIZE}
               totalItens={total}
@@ -492,6 +529,9 @@ type ListaProps = {
   renderDebito: (item: Unidade) => ReactNode;
   renderFaseOperacional: (item: Unidade) => ReactNode;
   renderNegociador: (item: Unidade) => ReactNode;
+  renderResponsavelMobile?: (item: Unidade) => ReactNode;
+  renderDiasAtrasoMobile?: (item: Unidade) => ReactNode;
+  renderNegociadorMobile?: (item: Unidade) => ReactNode;
   acoes: (item: Unidade) => UnidadeLinhaAcao[];
   descricaoPrazoCondominio?: (condominioId: number) => string | undefined;
   directionFor?: (key: UnidadeListagemSortKey) => TableSortDirection;
@@ -509,6 +549,9 @@ export function UnidadesPorCondominioLista({
   renderDebito,
   renderFaseOperacional,
   renderNegociador,
+  renderResponsavelMobile,
+  renderDiasAtrasoMobile,
+  renderNegociadorMobile,
   acoes,
   descricaoPrazoCondominio,
   directionFor,
@@ -561,6 +604,9 @@ export function UnidadesPorCondominioLista({
           renderDebito={renderDebito}
           renderFaseOperacional={renderFaseOperacional}
           renderNegociador={renderNegociador}
+          renderResponsavelMobile={renderResponsavelMobile}
+          renderDiasAtrasoMobile={renderDiasAtrasoMobile}
+          renderNegociadorMobile={renderNegociadorMobile}
           acoes={acoes}
           descricaoPrazoCondominio={descricaoPrazoCondominio}
           directionFor={directionFor}

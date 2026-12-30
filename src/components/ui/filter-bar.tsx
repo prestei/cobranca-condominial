@@ -29,6 +29,8 @@ export type FilterSelectField = {
   onChange: (value: string) => void;
   options: FilterOption[];
   type?: "select";
+  /** Duas colunas no mobile (`defaultMobile="grid"`). */
+  mobileColSpan?: 2;
 };
 
 export type FilterDateField = {
@@ -513,7 +515,7 @@ export function FilterBar({
         <div className="grid grid-cols-2 gap-sm">
           {fields.map((field) => {
             const fieldIcon = inadimplenciaMobileFieldIcons[field.id] ?? Building2;
-            const spanFull = field.type === "period";
+            const spanFull = field.type === "period" || ("mobileColSpan" in field && field.mobileColSpan === 2);
             return (
               <div
                 key={field.id}

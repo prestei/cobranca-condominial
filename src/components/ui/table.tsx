@@ -998,3 +998,131 @@ export function TableMobileEmpty({ children, className }: TableMobileEmptyProps)
     </div>
   );
 }
+
+type TableMobileCardBodyProps = HTMLAttributes<HTMLDivElement> & {
+  children: ReactNode;
+};
+
+/** Corpo do card mobile — separado do cabeçalho por divisória suave. */
+export function TableMobileCardBody({ children, className, ...props }: TableMobileCardBodyProps) {
+  return (
+    <div className={`mt-sm border-t border-border-subtle/30 pt-sm ${className ?? ""}`} {...props}>
+      {children}
+    </div>
+  );
+}
+
+type TableMobileSpotlightProps = {
+  icon: LucideIcon;
+  label: string;
+  children: ReactNode;
+  className?: string;
+};
+
+/** Destaque principal (ex.: responsável) com ícone e rótulo. */
+export function TableMobileSpotlight({ icon, label, children, className }: TableMobileSpotlightProps) {
+  return (
+    <div className={`flex items-start gap-sm ${className ?? ""}`}>
+      <Icon icon={icon} size="sm" className="mt-0.5 shrink-0 text-on-surface-variant" aria-hidden />
+      <div className="min-w-0 flex-1">
+        <p className="text-label-sm text-on-surface-variant">{label}</p>
+        <div className="mt-0.5 min-w-0 text-body-md font-semibold leading-snug text-on-surface">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+type TableMobileMetricGridProps = HTMLAttributes<HTMLDivElement> & {
+  children: ReactNode;
+};
+
+/** Grade 2×2 de métricas compactas no card mobile. */
+export function TableMobileMetricGrid({ children, className, ...props }: TableMobileMetricGridProps) {
+  return (
+    <div className={`grid grid-cols-2 gap-xs ${className ?? ""}`} {...props}>
+      {children}
+    </div>
+  );
+}
+
+type TableMobileMetricTileProps = {
+  icon: LucideIcon;
+  label: string;
+  children: ReactNode;
+  valueClassName?: string;
+  className?: string;
+};
+
+/** Célula da grade de métricas (fundo suave, ícone + rótulo + valor). */
+export function TableMobileMetricTile({
+  icon,
+  label,
+  children,
+  valueClassName,
+  className,
+}: TableMobileMetricTileProps) {
+  return (
+    <div
+      className={`flex min-w-0 flex-col gap-0.5 rounded-md border border-border-subtle/40 bg-surface-subtle/70 px-sm py-xs ${className ?? ""}`}
+    >
+      <div className="flex min-w-0 items-center gap-1.5">
+        <Icon icon={icon} size="sm" className="shrink-0 text-on-surface-variant" aria-hidden />
+        <span className="truncate text-label-sm text-on-surface-variant">{label}</span>
+      </div>
+      <div className={`min-w-0 text-body-sm font-semibold leading-snug text-on-surface ${valueClassName ?? ""}`}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+type TableMobileCardFooterProps = HTMLAttributes<HTMLDivElement> & {
+  children: ReactNode;
+};
+
+export function TableMobileCardFooter({ children, className, ...props }: TableMobileCardFooterProps) {
+  return (
+    <div
+      className={`mt-sm flex items-stretch gap-sm border-t border-border-subtle/30 pt-sm ${className ?? ""}`}
+      {...props}
+    >
+      {children}
+    </div>
+  );
+}
+
+export function TableMobileFooterDivider() {
+  return <div className="w-px shrink-0 self-stretch bg-border-subtle/60" aria-hidden="true" />;
+}
+
+type TableMobileFooterItemProps = {
+  icon?: LucideIcon;
+  label: string;
+  statusDot?: "success" | "error" | "warning";
+  children: ReactNode;
+  className?: string;
+};
+
+export function TableMobileFooterItem({ icon, label, statusDot, children, className }: TableMobileFooterItemProps) {
+  return (
+    <div className={`flex min-w-0 flex-1 flex-col gap-0.5 ${className ?? ""}`}>
+      <div className="flex items-center gap-1.5">
+        {icon ? <Icon icon={icon} size="sm" className="shrink-0 text-on-surface-variant" aria-hidden /> : null}
+        <span className="text-label-sm text-on-surface-variant">{label}</span>
+        {statusDot ? (
+          <span
+            className={`size-1.5 shrink-0 rounded-full ${
+              statusDot === "success"
+                ? "bg-success"
+                : statusDot === "error"
+                  ? "bg-error"
+                  : "bg-warning"
+            }`}
+            aria-hidden
+          />
+        ) : null}
+      </div>
+      <div className="min-w-0 text-body-sm font-semibold leading-snug text-on-surface">{children}</div>
+    </div>
+  );
+}

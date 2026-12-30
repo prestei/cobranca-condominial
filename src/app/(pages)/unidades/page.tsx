@@ -765,6 +765,39 @@ function UnidadesPage() {
     );
   }
 
+  function celulaResponsavelMobile(item: Unidade) {
+    const contato = contatoResponsavel(item.id);
+    if (!contato) {
+      return <span className="font-normal text-on-surface-variant">—</span>;
+    }
+    return <span className="block truncate">{contato.nome}</span>;
+  }
+
+  function celulaDiasAtrasoMobile(item: Unidade) {
+    if (!emDebitoOperacional(item)) {
+      return <span className="font-normal text-on-surface-variant">—</span>;
+    }
+    const dias = diasAtrasoMax.get(item.id) ?? 0;
+    if (dias <= 0) {
+      return <span className="font-normal text-on-surface-variant">—</span>;
+    }
+    return <span className="tabular-nums text-error">{dias} dias</span>;
+  }
+
+  function celulaNegociadorMobile(item: Unidade) {
+    const { codigoRe, nomeAtendente } = contextoUnidade(item);
+    const nome = nomeAtendente?.trim();
+    if (nome) return <span className="block truncate font-normal">{nome}</span>;
+    if (codigoRe) {
+      return (
+        <span className="block truncate font-normal" title={nomeAtendente ?? undefined}>
+          {codigoRe}
+        </span>
+      );
+    }
+    return <span className="font-normal text-on-surface-variant">—</span>;
+  }
+
   function textoDiasAtrasoExport(item: Unidade) {
     if (!emDebitoOperacional(item)) return "";
     const dias = diasAtrasoMax.get(item.id) ?? 0;
@@ -1186,12 +1219,14 @@ function UnidadesPage() {
             searchPlaceholder="Buscar unidade..."
             onApply={handleApply}
             onClear={handleClear}
+            defaultMobile="grid"
             fields={[
               {
                 id: "condominio",
                 label: "Condomínio",
                 value: condominio,
                 onChange: setCondominio,
+                mobileColSpan: 2,
                 options: [
                   { value: "todos", label: "Todos os condomínios" },
                   ...condominiosVisiveis.map((item) => ({ value: String(item.id), label: item.nome })),
@@ -1268,11 +1303,14 @@ function UnidadesPage() {
                 variante="mobile"
                 badgeStatus={badgeStatus}
                 renderResponsavel={celulaResponsavel}
+                renderResponsavelMobile={celulaResponsavelMobile}
                 renderDiasAtraso={celulaDiasAtraso}
+                renderDiasAtrasoMobile={celulaDiasAtrasoMobile}
                 renderSituacao={celulaSituacao}
                 renderDebito={celulaDebito}
                 renderFaseOperacional={celulaFaseOperacional}
                 renderNegociador={celulaNegociador}
+                renderNegociadorMobile={celulaNegociadorMobile}
                 acoes={acoes}
                 descricaoPrazoCondominio={descricaoPrazoCondominio}
                 directionFor={directionFor}
