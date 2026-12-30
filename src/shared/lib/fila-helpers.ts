@@ -1,8 +1,10 @@
 import {
   debitoAbertoNaData,
   debitoEmAberto,
+  debitoEmAbertoOperacional,
   hojeIso,
   situacaoRetorno,
+  unidadeComDebitoOperacional,
   unidadeNaFilaCobrancaAtiva,
   type Atendimento,
   type Cadastros,
@@ -16,14 +18,31 @@ import {
   unidadeTemPropostaEmFluxoAtendimento,
 } from "@/shared/lib/negociacao-fila-reflexo";
 
+function unidadeTemDebitoOperacionalAberto(
+  cadastros: Pick<Cadastros, "debitos">,
+  unidadeId: number,
+): boolean {
+  for (const item of cadastros.debitos) {
+    if (item.unidadeId !== unidadeId) continue;
+    if (!debitoEmAberto(item)) continue;
+    if (debitoEmAbertoOperacional(item)) return true;
+  }
+  return false;
+}
+
 /** Critério de inclusão na fila operacional de `/atendimentos` (cobrança ativa, fora de acordo confirmado / Aceita). */
 export function unidadeElegivelFilaAtendimento(
   unidade: Pick<Unidade, "id" | "status" | "situacao">,
   cadastros: Pick<Cadastros, "propostasNegociacao" | "debitos">,
 ): boolean {
   if (unidade.status === "Inativa") return false;
-  if (!unidadeNaFilaCobrancaAtiva(unidade)) return false;
-  return !unidadeEmNegociacaoOperacionalFromUnidade(cadastros as Cadastros, unidade as Unidade);
+  if (unidadeEmNegociacaoOperacionalFromUnidade(cadastros as Cadastros, unidade as Unidade)) return false;
+  if (unidadeNaFilaCobrancaAtiva(unidade)) return true;
+  /** Mesma base do filtro «Inadimplente» em Unidades (débito vencido em aberto, não quitada). */
+  return unidadeComDebitoOperacional(
+    unidade,
+    unidadeTemDebitoOperacionalAberto(cadastros, unidade.id),
+  );
 }
 
 /** Situação operacional exibida na coluna Situação da fila de atendimentos (distinta de `unit.situacao`). */

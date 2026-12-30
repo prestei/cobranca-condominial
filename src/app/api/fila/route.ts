@@ -23,6 +23,8 @@ function parseFiltros(searchParams: URLSearchParams): FilaCobrancaFiltros {
   const filtros: FilaCobrancaFiltros = {};
   const condominioId = Number(searchParams.get("condominioId"));
   if (Number.isFinite(condominioId) && condominioId > 0) filtros.condominioId = condominioId;
+  const unidadeDestaque = Number(searchParams.get("unidadeDestaque") ?? searchParams.get("unidade"));
+  if (Number.isFinite(unidadeDestaque) && unidadeDestaque > 0) filtros.unidadeDestaque = unidadeDestaque;
   const situacao = searchParams.get("situacao");
   if (situacao && situacao !== "todos") filtros.situacao = situacao;
   const atendente = searchParams.get("atendente");

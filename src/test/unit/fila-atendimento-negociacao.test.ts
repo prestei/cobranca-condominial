@@ -88,6 +88,24 @@ describe("fila de atendimento com proposta em análise", () => {
     assert.equal(situacaoOperacionalFila(base, item, false), "Em negociação");
   });
 
+  test("inadimplente com «Sem cobrança» cadastral (pós-importação) entra na fila", () => {
+    const item = unidade({ situacao: "Sem cobrança" });
+    const base = {
+      propostasNegociacao: [],
+      debitos: [
+        {
+          id: 1,
+          unidadeId: 1,
+          status: "Vencido",
+          dataVencimento: "2025-08-01",
+          dataPagamento: "",
+          situacaoOperacional: "Em aberto",
+        },
+      ],
+    } as Cadastros;
+    assert.equal(unidadeElegivelFilaAtendimento(item, base), true);
+  });
+
   test("acordo aceito tira a unidade da fila de atendimentos", () => {
     const item = unidade();
     const base = cadastros([
@@ -98,6 +116,30 @@ describe("fila de atendimento com proposta em análise", () => {
       }),
     ]);
     assert.equal(unidadeEmNegociacaoOperacionalFromUnidade(base, item), true);
+    assert.equal(unidadeElegivelFilaAtendimento(item, base), false);
+  });
+
+  test("inadimplente na carteira com proposta aceita não volta para a fila", () => {
+    const item = unidade({ situacao: "Em cobrança" });
+    const base = {
+      propostasNegociacao: [
+        proposta({
+          status: "Aceita",
+          acordoConfirmadoEm: "2026-12-30T11:36:00",
+          acordoConfirmadoPorId: 2,
+        }),
+      ],
+      debitos: [
+        {
+          id: 1,
+          unidadeId: 1,
+          status: "Vencido",
+          dataVencimento: "2025-08-01",
+          dataPagamento: "",
+          situacaoOperacional: "Em negociação",
+        },
+      ],
+    } as Cadastros;
     assert.equal(unidadeElegivelFilaAtendimento(item, base), false);
   });
 });

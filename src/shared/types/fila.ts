@@ -40,6 +40,8 @@ export type FilaRecorteOperacao = "todos" | "com_proposta";
 
 export type FilaCobrancaFiltros = {
   condominioId?: number;
+  /** Garante a unidade na 1ª página após «Iniciar atendimento» (deep link). */
+  unidadeDestaque?: number;
   situacao?: string;
   atendenteId?: number;
   codigoRe?: string;

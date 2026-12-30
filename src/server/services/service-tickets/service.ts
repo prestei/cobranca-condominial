@@ -25,11 +25,12 @@ import {
 import { openAssignmentForUnit, requireUnitInScope } from "@/lib/db/service-context";
 import { findUnitById, listUnitLinksByUnit } from "@/lib/db/repositories/unit-repository";
 import { emitirNotificacaoRetornoAgendado } from "@/lib/notificacoes/service";
-import { permissoesDoUsuarioId } from "@/lib/permissions/access";
+import { permissoesDoUsuarioId, resolverPermissoesUsuario } from "@/lib/permissions/access";
 import { temPermissao, usuarioRestritoCarteiraVigente } from "@/lib/permissions/check";
 import { assumirCarteiraCobrancaSeSemResponsavel } from "@/lib/atendimentos/wallet";
 import { assertCarteiraParaRegistrarNaUnidade } from "@/lib/negociacoes/escopo-atendente-autor";
 import { promoverUnidadeParaCobrancaSeHaDebitoEmAbertoNaUnidade } from "@/lib/debitos/promover-unidade-cobranca";
+import { unidadeNoEscopoRetornoOperacional } from "@/lib/fila/fila-helpers";
 import { unidadeElegivelFilaAtendimento } from "@/shared/lib/fila-helpers";
 
 function serializarAtendimentoAuditoria(atendimento: Atendimento): string {
@@ -241,13 +242,40 @@ export type IniciarAtendimentoInput = {
   condominioId: number;
 };
 
+async function assertUnidadeParaIniciarAtendimento(
+  userId: number,
+  unidadeId: number,
+  condominioId: number,
+) {
+  const cadastros = await getCadastrosEscopo();
+  const unidade = cadastros.unidades.find((item) => item.id === unidadeId);
+  if (!unidade) {
+    throw new AtendimentoServiceError("Unidade não encontrada.", 404);
+  }
+  if (unidade.condominioId !== condominioId) {
+    throw new AtendimentoServiceError("A unidade não pertence ao condomínio selecionado.", 400);
+  }
+  if (unidadeNoEscopoRetornoOperacional(cadastros, userId, unidadeId)) return;
+
+  const vigente = cadastros.atribuicoesCobranca.find(
+    (item) => item.unidadeId === unidadeId && !item.encerradoEm,
+  );
+  if (vigente && vigente.atendenteId !== userId) {
+    throw new AtendimentoServiceError(
+      "Esta unidade já está na carteira de outro negociador. Peça redistribuição à administradora.",
+      403,
+    );
+  }
+  throw new AtendimentoServiceError("Unidade fora do seu escopo de acesso.", 403);
+}
+
 /** Assume a carteira (sem RE) e valida escopo antes de abrir a unidade em `/atendimentos`. */
 export async function iniciarAtendimentoOperacional(
   userId: number,
   input: IniciarAtendimentoInput,
   meta?: { ip?: string; userAgent?: string },
 ): Promise<{ unidadeId: number; atribuicaoCriada: boolean }> {
-  await assertUnidadeNoEscopo(userId, input.unidadeId, input.condominioId);
+  await assertUnidadeParaIniciarAtendimento(userId, input.unidadeId, input.condominioId);
   await promoverUnidadeParaCobrancaSeHaDebitoEmAbertoNaUnidade(input.unidadeId, {
     userId,
     ip: meta?.ip,
@@ -267,6 +295,18 @@ export async function iniciarAtendimentoOperacional(
   const atribuicaoAnterior = await openAssignmentForUnit(input.unidadeId);
   const novaAtribuicao = await assumirCarteiraCobrancaSeSemResponsavel(userId, input.unidadeId, meta);
   await assertCarteiraParaRegistrar(userId, input.unidadeId);
+  const perm = await resolverPermissoesUsuario(userId);
+  if (usuarioRestritoCarteiraVigente(perm)) {
+    const vigente = await openAssignmentForUnit(input.unidadeId);
+    if (!vigente || vigente.atendenteId !== userId) {
+      throw new AtendimentoServiceError(
+        vigente
+          ? "Esta unidade já está na carteira de outro negociador. Peça redistribuição à administradora."
+          : "Não foi possível registrar você como responsável por esta unidade. Tente novamente.",
+        403,
+      );
+    }
+  }
   return {
     unidadeId: input.unidadeId,
     atribuicaoCriada: Boolean(novaAtribuicao && !atribuicaoAnterior),

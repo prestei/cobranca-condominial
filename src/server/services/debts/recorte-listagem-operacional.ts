@@ -14,7 +14,9 @@ import {
 } from "@/data/catalogo";
 import { codigoReDoUsuario } from "@/lib/colaboradores/re";
 import { formatarProximoRetorno } from "@/shared/lib/fila-helpers";
+import type { CadastrosOperacionalIndexes } from "@/shared/lib/cadastros-operacional-indexes";
 import type { DebitoNegociacaoFinanceira } from "@/lib/debitos/negotiation-financial-sync";
+import { buildCadastrosOperacionalIndexes } from "@/shared/lib/cadastros-operacional-indexes";
 
 export type ContextoCobrancaUnidade = {
   codigoRe: string | null;
@@ -27,12 +29,22 @@ function atribuicaoVigente(cadastros: Cadastros, unidadeId: number): AtribuicaoC
   return cadastros.atribuicoesCobranca.find((item) => item.unidadeId === unidadeId && !item.encerradoEm);
 }
 
-export function contextoCobrancaUnidade(cadastros: Cadastros, unidadeId: number): ContextoCobrancaUnidade {
-  const vigente = atribuicaoVigente(cadastros, unidadeId);
-  const atendente = vigente ? cadastros.usuarios.find((item) => item.id === vigente.atendenteId) : undefined;
-  const lista = cadastros.atendimentos
-    .filter((item) => Number(item.unidadeId) === unidadeId)
-    .sort((a, b) => b.dataHora.localeCompare(a.dataHora));
+export function contextoCobrancaUnidade(
+  cadastros: Cadastros,
+  unidadeId: number,
+  indexes?: CadastrosOperacionalIndexes,
+): ContextoCobrancaUnidade {
+  const vigente =
+    indexes?.atribuicaoVigentePorUnidade.get(unidadeId) ?? atribuicaoVigente(cadastros, unidadeId);
+  const atendente = vigente
+    ? (indexes?.usuarioPorId.get(vigente.atendenteId) ??
+      cadastros.usuarios.find((item) => item.id === vigente.atendenteId))
+    : undefined;
+  const lista =
+    indexes?.atendimentosPorUnidade.get(unidadeId) ??
+    cadastros.atendimentos
+      .filter((item) => Number(item.unidadeId) === unidadeId)
+      .sort((a, b) => b.dataHora.localeCompare(a.dataHora));
   const ultimo = lista[0]?.dataHora ?? null;
   const pendentesRetorno = lista.filter(retornoPendente).sort((a, b) => {
     const da = a.dataProximaAcao || "";
@@ -46,6 +58,18 @@ export function contextoCobrancaUnidade(cadastros: Cadastros, unidadeId: number)
     ultimoAtendimento: ultimo,
     proximoRetorno: proximo?.dataProximaAcao ?? null,
   };
+}
+
+export function buildContextoCobrancaUnidadePorIds(
+  cadastros: Cadastros,
+  unidadeIds: Iterable<number>,
+  indexes = buildCadastrosOperacionalIndexes(cadastros),
+): Map<number, ContextoCobrancaUnidade> {
+  const map = new Map<number, ContextoCobrancaUnidade>();
+  for (const unidadeId of unidadeIds) {
+    map.set(unidadeId, contextoCobrancaUnidade(cadastros, unidadeId, indexes));
+  }
+  return map;
 }
 
 export function rotuloResponsavelUnidade(cadastros: Cadastros, unidadeId: number): string {

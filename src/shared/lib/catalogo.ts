@@ -762,6 +762,31 @@ export function advogadoPermitidoEncaminhamentoCondominio(
   return opcoes.includes(alvo);
 }
 
+function unidadeSemResponsavelCobrancaVigente(cadastros: Cadastros, unidadeId: number): boolean {
+  return !cadastros.atribuicoesCobranca.some(
+    (item) => item.unidadeId === unidadeId && !item.encerradoEm,
+  );
+}
+
+/**
+ * Condomínios do atendente: carteira vigente + condomínios com unidade na fila **sem** negociador
+ * (cenário pós-importação — «Iniciar atendimento» assume a carteira).
+ */
+function idsCondominioEscopoAtendenteCobranca(cadastros: Cadastros, atendenteId: number): Set<number> {
+  const ids = new Set(
+    unidadesCarteiraVigenteAtendente(cadastros, atendenteId).map((item) => item.condominioId),
+  );
+  for (const unidade of cadastros.unidades) {
+    if (unidade.status === "Inativa") continue;
+    if (!unidadeSemResponsavelCobrancaVigente(cadastros, unidade.id)) continue;
+    const condominio = cadastros.condominios.find((item) => item.id === unidade.condominioId);
+    if (!condominio || condominio.status !== "Ativo") continue;
+    if (!unidadeNaFilaCobrancaAtiva(unidade)) continue;
+    ids.add(unidade.condominioId);
+  }
+  return ids;
+}
+
 /** Unidades com atribuição de cobrança vigente para o atendente (carteira RE). */
 export function unidadesCarteiraVigenteAtendente(cadastros: Cadastros, atendenteId: number): Unidade[] {
   const ids = new Set(
@@ -811,9 +836,7 @@ export function escopoCondominios(cadastros: Cadastros, usuarioId?: number): Con
     return cadastros.condominios;
   }
   if (temPermissao(perm, "atendimentos", "ler") && !temPermissao(perm, "juridico", "ler")) {
-    const idsCondominio = new Set(
-      unidadesCarteiraVigenteAtendente(cadastros, id).map((item) => item.condominioId),
-    );
+    const idsCondominio = idsCondominioEscopoAtendenteCobranca(cadastros, id);
     return cadastros.condominios.filter((item) => idsCondominio.has(item.id) && item.status === "Ativo");
   }
   if (temPermissao(perm, "condominios", "ler")) {
@@ -823,9 +846,7 @@ export function escopoCondominios(cadastros: Cadastros, usuarioId?: number): Con
     );
   }
   if (temPermissao(perm, "atendimentos", "ler")) {
-    const idsCondominio = new Set(
-      unidadesCarteiraVigenteAtendente(cadastros, id).map((item) => item.condominioId),
-    );
+    const idsCondominio = idsCondominioEscopoAtendenteCobranca(cadastros, id);
     return cadastros.condominios.filter((item) => idsCondominio.has(item.id) && item.status === "Ativo");
   }
   return [];

@@ -124,6 +124,7 @@ import { useCadastros, useCadastrosStatus } from "@/context/cadastros-context";
 import {
   iniciarAtendimentoUnidadeApi,
   rotaAtendimentosParaUnidade,
+  unidadePodeIniciarAtendimento,
 } from "@/shared/lib/iniciar-atendimento-unidade";
 import { usePermissao } from "@/hooks/use-permissao";
 import { calcularIndicadoresInadimplencia } from "@/lib/debitos/indicadores";
@@ -953,7 +954,12 @@ function DebitosPage() {
 
   function acoes(item: Debito): TableAction[] {
     const lista: TableAction[] = [];
-    if (pode("atendimentos", "criar")) {
+    const unidade = cadastros.unidades.find((u) => u.id === item.unidadeId);
+    if (
+      pode("atendimentos", "criar") &&
+      unidade &&
+      unidadePodeIniciarAtendimento(unidade, cadastros)
+    ) {
       lista.push({
         label: "Iniciar atendimento",
         icon: Play,

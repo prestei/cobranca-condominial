@@ -111,10 +111,10 @@ function FilaCobrancasOperacaoPanel({
       ? cadastros.unidades.find((item) => item.id === unidadeNaUrl)?.condominioId
       : undefined;
   const condoPrioritario =
-    Number.isFinite(condoNaUrl) && condoNaUrl > 0
-      ? condoNaUrl
-      : condoDaUnidadeUrl != null && condoDaUnidadeUrl > 0
-        ? condoDaUnidadeUrl
+    condoDaUnidadeUrl != null && condoDaUnidadeUrl > 0
+      ? condoDaUnidadeUrl
+      : Number.isFinite(condoNaUrl) && condoNaUrl > 0
+        ? condoNaUrl
         : null;
 
     if (condominiosFila.length === 0 && condoPrioritario == null) return;
@@ -227,7 +227,9 @@ function FilaCobrancasOperacaoPanel({
         params.set("order", sortDirection);
       }
 
-      if (searchParams?.get("unidade")) {
+      const unidadeQuery = searchParams?.get("unidade")?.trim();
+      if (unidadeQuery) {
+        params.set("unidadeDestaque", unidadeQuery);
         params.set("_fresh", String(Date.now()));
       }
       const paramsKey = params.toString();
@@ -365,8 +367,9 @@ function FilaCobrancasOperacaoPanel({
   useEffect(() => {
     if (!user?.userId || condominioFilaId == null) return;
     const vindoDeIniciar = Boolean(searchParams?.get("unidade")?.trim());
+    if (vindoDeIniciar) void refetch();
     void recarregar({ forcarRede: vindoDeIniciar });
-  }, [condominioFilaId, recarregar, searchParams, user?.userId]);
+  }, [condominioFilaId, recarregar, refetch, searchParams, user?.userId]);
 
   useEffect(() => {
     if (!user?.userId || recarregarFilaToken == null || recarregarFilaToken < 1) return;

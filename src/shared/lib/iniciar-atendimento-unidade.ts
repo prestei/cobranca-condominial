@@ -5,12 +5,22 @@ import {
 } from "@/data/catalogo";
 import { unidadeElegivelFilaAtendimento } from "@/shared/lib/fila-helpers";
 
-/** Exibir «Iniciar atendimento»: na fila ativa ou com débito operacional em aberto (API promove para Em cobrança). */
+function unidadeTemNegociadorVigente(
+  unidadeId: number,
+  cadastros: Pick<Cadastros, "atribuicoesCobranca">,
+): boolean {
+  return cadastros.atribuicoesCobranca.some(
+    (item) => item.unidadeId === unidadeId && !item.encerradoEm,
+  );
+}
+
+/** Exibir «Iniciar atendimento»: sem negociador na carteira e elegível (fila ou débito em aberto). */
 export function unidadePodeIniciarAtendimento(
   unidade: Pick<Unidade, "id" | "status" | "situacao">,
-  cadastros: Pick<Cadastros, "propostasNegociacao" | "debitos">,
+  cadastros: Pick<Cadastros, "propostasNegociacao" | "debitos" | "atribuicoesCobranca">,
 ): boolean {
   if (unidade.status === "Inativa") return false;
+  if (unidadeTemNegociadorVigente(unidade.id, cadastros)) return false;
   if (unidadeElegivelFilaAtendimento(unidade, cadastros)) return true;
   return cadastros.debitos.some(
     (debito) => debito.unidadeId === unidade.id && debitoEmAbertoOperacional(debito),

@@ -195,6 +195,8 @@ export function AtendimentoOperacaoView({
   const exibirSeletorCondominio = condominiosFila.length > 0 && onCondominioFilaChange;
   const aguardandoCondominio = condominiosFila.length > 0 && condominioFilaId == null;
   const filaVazia = !carregando && !aguardandoCondominio && itens.length === 0 && totalFila === 0;
+  const exibirCarregandoLista =
+    itens.length === 0 && (carregando || (Boolean(destaqueUnidadeId) && totalFila === 0));
   const skeletonTelaCheia =
     aguardandoCondominio || (carregando && itens.length === 0 && condominioFilaId == null);
 
@@ -247,7 +249,7 @@ export function AtendimentoOperacaoView({
               role="list"
               aria-label={copy.listaAria}
             >
-              {carregando && itens.length === 0 ? (
+              {exibirCarregandoLista ? (
                 <div className={classeAreaVaziaOperacao}>
                   <p className="text-center text-body-sm text-on-surface-variant">{copy.carregandoFila}</p>
                 </div>
@@ -267,7 +269,7 @@ export function AtendimentoOperacaoView({
                   />
                 </div>
               ) : null}
-              {!filaVazia && !(carregando && itens.length === 0) ? (
+              {!filaVazia && !exibirCarregandoLista ? (
                 <>
                   {itensFiltrados.map((item) => {
                 const ativo = selecionadaId === item.unidadeId;

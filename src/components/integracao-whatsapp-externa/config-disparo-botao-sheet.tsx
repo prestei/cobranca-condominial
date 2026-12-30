@@ -268,7 +268,7 @@ function AbaCondominiosDisparo({
       {condominiosListagem.length === 0 ? (
         <p className="text-body-sm text-on-surface-variant">Nenhum condomínio ativo no cadastro.</p>
       ) : (
-        <SheetPanel className="flex max-h-[min(28rem,55vh)] flex-col gap-md overflow-y-auto">
+        <SheetPanel className="flex flex-col gap-md">
           {condominiosListagem.map((condominio) => {
             const inputId = `disparo-cond-${condominio.id}`;
             const selectId = `disparo-cond-conexao-${condominio.id}`;

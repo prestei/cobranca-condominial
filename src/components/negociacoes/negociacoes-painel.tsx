@@ -102,6 +102,8 @@ export function NegociacoesPainel({
 }: Props) {
   const { pode, permissoes } = usePermissao();
   const perfil = useMemo(() => resolverPerfilOperacional(permissoes), [permissoes]);
+  const visaoGeral = pode("usuarios", "criar");
+  const visaoAtiva = visaoGeral ? visao : "condominio";
   const visaoAdvogado = perfil === "advogado";
   const podeEncaminharJuridico = !visaoAdvogado && pode("juridico", "criar");
   const [juridicoContexto, setJuridicoContexto] = useState<{
@@ -236,18 +238,20 @@ export function NegociacoesPainel({
       {erro ? <p className="text-body-sm text-error">{erro}</p> : null}
 
       <Tabs
-        value={visao}
+        value={visaoAtiva}
         onValueChange={(value) => {
+          if (!visaoGeral) return;
           onVisaoChange(value as "condominio" | "atendente");
         }}
-        defaultValue="atendente"
+        defaultValue={visaoGeral ? "atendente" : "condominio"}
         className="flex flex-col gap-md"
       >
         <div className="border-b border-border-subtle">
           <NegociacoesVisaoListagemTabs
             className="min-w-0 w-full"
-            value={visao}
+            value={visaoAtiva}
             onValueChange={onVisaoChange}
+            mostrarPorAtendente={visaoGeral}
           />
         </div>
 

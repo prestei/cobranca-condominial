@@ -1,5 +1,5 @@
 import { agoraIso, type AtribuicaoCobranca, type PropostaNegociacao } from "@/data/catalogo";
-import { codigoReDoUsuario } from "@/lib/colaboradores/re";
+import { codigoReDoUsuario, identificadorColaboradorPorId } from "@/lib/colaboradores/re";
 import { loadCadastrosForScope } from "@/lib/db/cadastros-scope";
 import { permissoesDoUsuarioId } from "@/lib/permissions/access";
 import { usuarioRestritoCarteiraVigente } from "@/lib/permissions/check";
@@ -26,7 +26,7 @@ export async function assumirCarteiraCobrancaSeSemResponsavel(
   if (!usuarioRestritoCarteiraVigente(perm)) return null;
 
   const usuario = cadastros.usuarios.find((item) => item.id === userId);
-  if (!usuario || !codigoReDoUsuario(usuario)) return null;
+  if (!usuario) return null;
 
   const vigente = await findOpenAssignmentByUnit(unidadeId);
   if (vigente) {
@@ -51,7 +51,7 @@ export async function assumirCarteiraCobrancaSeSemResponsavel(
     recordId: String(novo.id),
     action: "INSERT",
     previousData: "",
-    newData: codigoReDoUsuario(usuario) ?? "",
+    newData: identificadorColaboradorPorId(userId, cadastros),
     changedFields: "atendente_id, motivo",
     userId,
     ip: meta?.ip,

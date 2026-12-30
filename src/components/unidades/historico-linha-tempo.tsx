@@ -280,13 +280,16 @@ function CorpoEventoHistorico({ evento }: { evento: EventoHistoricoUnidade }) {
   if (!temCorpo) return null;
 
   return (
-    <div className="flex flex-col gap-xs border-t border-border-subtle/30 pt-xs">
+    <div className="flex flex-col gap-1 border-t border-border-subtle/30 pt-1">
       {evento.meio ? <BadgeCanal meio={evento.meio} /> : null}
       {linhas.length > 0 ? (
-        <dl className="grid grid-cols-1 gap-x-sm gap-y-0.5 text-body-sm min-[320px]:grid-cols-[minmax(5.25rem,6.75rem)_1fr] min-[320px]:items-baseline">
+        <dl className="flex flex-wrap gap-x-3 gap-y-1 text-body-sm sm:gap-x-4">
           {linhas.map((linha) => (
-            <div key={`${linha.rotulo}-${linha.valor}`} className="contents">
-              <dt className="text-label-sm text-on-surface-variant">{linha.rotulo}</dt>
+            <div
+              key={`${linha.rotulo}-${linha.valor}`}
+              className="flex min-w-0 max-w-full basis-full items-baseline gap-1 sm:basis-[calc(50%-0.5rem)]"
+            >
+              <dt className="shrink-0 text-label-sm text-on-surface-variant">{linha.rotulo}</dt>
               <dd className="min-w-0 break-words text-on-surface" title={linha.valor}>
                 {textoExibicaoHistorico(linha.valor)}
               </dd>
@@ -311,26 +314,30 @@ function EventoHistoricoCard({ evento }: { evento: EventoHistoricoUnidade }) {
   const titulo = textoExibicaoHistorico(evento.titulo);
 
   return (
-    <article className="flex flex-col gap-xs rounded-md border border-border-subtle bg-surface-card px-sm py-xs shadow-sm min-[768px]:px-md min-[768px]:py-sm">
-      <div className="flex flex-wrap items-start justify-between gap-x-sm gap-y-0.5">
-        <div className="flex min-w-0 flex-wrap items-center gap-xs">
-          <Badge variant={variantTipo[evento.tipo]}>{rotuloTipo[evento.tipo]}</Badge>
-          {titulo ? <span className="text-label-md leading-snug text-on-surface">{titulo}</span> : null}
+    <article className="flex flex-col gap-1 rounded-md border border-border-subtle bg-surface-card px-2.5 py-2 shadow-sm sm:px-3">
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
+          <Badge variant={variantTipo[evento.tipo]} className="shrink-0 text-label-sm">
+            {rotuloTipo[evento.tipo]}
+          </Badge>
+          {titulo ? (
+            <span className="min-w-0 text-label-sm leading-snug text-on-surface sm:text-label-md">{titulo}</span>
+          ) : null}
           {status ? (
-            <Badge variant="secondary" className="font-normal">
+            <Badge variant="secondary" className="shrink-0 font-normal text-label-sm">
               {textoExibicaoHistorico(status)}
             </Badge>
           ) : null}
         </div>
         <time
-          className="flex shrink-0 items-center gap-0.5 text-body-sm tabular-nums text-on-surface-variant"
+          className="flex shrink-0 items-center gap-0.5 text-label-sm tabular-nums text-on-surface-variant"
           dateTime={evento.dataHora}
         >
           <Calendar className="size-3 shrink-0 opacity-70" strokeWidth={2} aria-hidden />
-          {formatarData(evento.dataHora)}
+          <span className="whitespace-nowrap">{formatarData(evento.dataHora)}</span>
         </time>
       </div>
-      <p className="text-body-sm text-on-surface-variant">{metaOrigem}</p>
+      <p className="text-label-sm leading-snug text-on-surface-variant">{metaOrigem}</p>
       <CorpoEventoHistorico evento={evento} />
     </article>
   );
@@ -412,20 +419,20 @@ export function HistoricoLinhaTempo({ referencia, eventos, loading, erro, secao 
         </p>
       ) : (
         <ol
-          className="relative flex flex-col gap-sm"
+          className="relative flex flex-col gap-2 sm:gap-2.5"
           aria-label={secao === "atendimento" ? "Linha do tempo de atendimento" : "Linha do tempo de débito"}
         >
           <span
-            className="pointer-events-none absolute inset-y-0 left-4 w-px bg-border-strong"
+            className="pointer-events-none absolute inset-y-0 left-3.5 w-px bg-border-strong"
             aria-hidden
           />
           {eventosFiltrados.map((evento) => (
-            <li key={evento.id} className="relative pl-11">
+            <li key={evento.id} className="relative pl-9 sm:pl-10">
               <span
-                className={`absolute left-4 top-4 flex size-8 -translate-x-1/2 items-center justify-center rounded-full border-2 border-surface-card ${estiloMarcador[evento.tipo]}`}
+                className={`absolute left-3.5 top-3 flex size-7 -translate-x-1/2 items-center justify-center rounded-full border-2 border-surface-card sm:top-3.5 ${estiloMarcador[evento.tipo]}`}
                 aria-hidden
               >
-                <Icon icon={iconeMarcador[evento.tipo]} size="sm" className="shrink-0" aria-hidden />
+                <Icon icon={iconeMarcador[evento.tipo]} size="sm" className="size-3.5 shrink-0" aria-hidden />
               </span>
               <EventoHistoricoCard evento={evento} />
             </li>

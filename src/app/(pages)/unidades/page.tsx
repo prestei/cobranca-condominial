@@ -102,7 +102,18 @@ import {
   type Unidade,
   type Vinculo,
 } from "@/data/catalogo";
+import { UnidadeFaseOperacionalBadge } from "@/components/unidades/unidade-fase-operacional-badge";
 import { UnidadeSituacaoListagemBadge } from "@/components/unidades/unidade-situacao-listagem-badge";
+import {
+  buildContextoCobrancaUnidadePorIds,
+  contextoCobrancaUnidade,
+  type ContextoCobrancaUnidade,
+} from "@/lib/debitos/recorte-listagem-operacional";
+import { buildCadastrosOperacionalIndexes } from "@/shared/lib/cadastros-operacional-indexes";
+import {
+  faseOperacionalUnidadeListagem,
+  type FaseOperacionalUnidadeListagem,
+} from "@/shared/lib/fase-operacional-unidade-listagem";
 import { rotuloSituacaoListagemUnidade } from "@/lib/unidades/situacao-listagem";
 import { delinquencyTrackingDaysCaptionForCondominiumId } from "@/lib/inadimplencia/delinquency-tracking";
 import { useCadastros, useCadastrosStatus } from "@/context/cadastros-context";
@@ -120,12 +131,12 @@ type SortKey =
   | "identificacao"
   | "condominio"
   | "responsavel"
-  | "email"
   | "tipo"
   | "status"
   | "diasAtraso"
   | "situacao"
-  | "debito";
+  | "debito"
+  | "negociador";
 type EditarUnidadeAba = "unidade" | "responsaveis";
 const etapasCadastroUnidade = ["Unidade", "Responsável"] as const;
 
@@ -294,24 +305,60 @@ function UnidadesPage() {
     router.replace(`/unidades?condominio=${condominioQuery}`);
   }, [cadastros.unidades, catalogLoading, router, searchParams, user?.userId]);
 
-  const debitosAbertos = new Map<number, number>();
-  const debitosOperacionaisAbertos = new Set<number>();
-  const unidadesComDebitoPrescrito = new Set<number>();
-  const diasAtrasoMax = new Map<number, number>();
-  for (const item of cadastros.debitos) {
-    if (!debitoEmAberto(item)) continue;
-    debitosAbertos.set(
-      item.unidadeId,
-      (debitosAbertos.get(item.unidadeId) ?? 0) + persistedDebtBalanceAmount(item),
+  const { debitosAbertos, debitosOperacionaisAbertos, unidadesComDebitoPrescrito, diasAtrasoMax } =
+    useMemo(() => {
+      const abertos = new Map<number, number>();
+      const operacionais = new Set<number>();
+      const prescritos = new Set<number>();
+      const diasMax = new Map<number, number>();
+      for (const item of cadastros.debitos) {
+        if (!debitoEmAberto(item)) continue;
+        abertos.set(item.unidadeId, (abertos.get(item.unidadeId) ?? 0) + persistedDebtBalanceAmount(item));
+        if (debitoEmAbertoOperacional(item)) {
+          operacionais.add(item.unidadeId);
+        } else if (debitoPrescrito(item)) {
+          prescritos.add(item.unidadeId);
+        }
+        const dias = diasDeAtraso(item.dataVencimento);
+        diasMax.set(item.unidadeId, Math.max(diasMax.get(item.unidadeId) ?? 0, dias));
+      }
+      return {
+        debitosAbertos: abertos,
+        debitosOperacionaisAbertos: operacionais,
+        unidadesComDebitoPrescrito: prescritos,
+        diasAtrasoMax: diasMax,
+      };
+    }, [cadastros.debitos]);
+
+  const indexesOperacional = useMemo(
+    () => buildCadastrosOperacionalIndexes(cadastros),
+    [
+      cadastros.atribuicoesCobranca,
+      cadastros.atendimentos,
+      cadastros.propostasNegociacao,
+      cadastros.usuarios,
+      cadastros.debitos,
+    ],
+  );
+
+  const { contextoCobrancaPorUnidade, faseOperacionalPorUnidade } = useMemo(() => {
+    const contexto = buildContextoCobrancaUnidadePorIds(
+      cadastros,
+      unidades.map((item) => item.id),
+      indexesOperacional,
     );
-    if (debitoEmAbertoOperacional(item)) {
-      debitosOperacionaisAbertos.add(item.unidadeId);
-    } else if (debitoPrescrito(item)) {
-      unidadesComDebitoPrescrito.add(item.unidadeId);
+    const fase = new Map<number, FaseOperacionalUnidadeListagem | null>();
+    for (const unidade of unidades) {
+      fase.set(
+        unidade.id,
+        faseOperacionalUnidadeListagem(cadastros, unidade, {
+          temDebitoOperacionalAberto: debitosOperacionaisAbertos.has(unidade.id),
+          indexes: indexesOperacional,
+        }),
+      );
     }
-    const dias = diasDeAtraso(item.dataVencimento);
-    diasAtrasoMax.set(item.unidadeId, Math.max(diasAtrasoMax.get(item.unidadeId) ?? 0, dias));
-  }
+    return { contextoCobrancaPorUnidade: contexto, faseOperacionalPorUnidade: fase };
+  }, [cadastros, unidades, indexesOperacional, debitosOperacionaisAbertos]);
 
   const query = appliedSearch.trim().toLocaleLowerCase("pt-BR");
   function emDebitoOperacional(item: Unidade) {
@@ -325,11 +372,14 @@ function UnidadesPage() {
     return responsavel?.nome.trim() ?? "";
   }
 
-  function textoOrdenacaoEmail(item: Unidade) {
-    const vinculosDaUnidade = cadastros.vinculos.filter((vinculo) => vinculo.unidadeId === item.id);
-    const vinculo = vinculosDaUnidade.find((entrada) => entrada.principal) ?? vinculosDaUnidade[0];
-    const responsavel = vinculo && cadastros.responsaveis.find((entrada) => entrada.id === vinculo.responsavelId);
-    return responsavel?.email.trim() ?? "";
+  function contextoUnidade(item: Unidade): ContextoCobrancaUnidade {
+    return (
+      contextoCobrancaPorUnidade.get(item.id) ?? contextoCobrancaUnidade(cadastros, item.id, indexesOperacional)
+    );
+  }
+
+  function textoOrdenacaoNegociador(item: Unidade) {
+    return contextoUnidade(item).codigoRe ?? "";
   }
 
   function compararUnidadesListagem(a: Unidade, b: Unidade) {
@@ -349,9 +399,9 @@ function UnidadesPage() {
         ? nomeCondominio(a.condominioId, cadastros)
         : sortKey === "responsavel"
           ? textoOrdenacaoResponsavel(a)
-          : sortKey === "email"
-            ? textoOrdenacaoEmail(a)
-            : sortKey === "tipo"
+          : sortKey === "negociador"
+              ? textoOrdenacaoNegociador(a)
+              : sortKey === "tipo"
               ? a.tipo
               : sortKey === "status"
                 ? a.status
@@ -367,9 +417,9 @@ function UnidadesPage() {
         ? nomeCondominio(b.condominioId, cadastros)
         : sortKey === "responsavel"
           ? textoOrdenacaoResponsavel(b)
-          : sortKey === "email"
-            ? textoOrdenacaoEmail(b)
-            : sortKey === "tipo"
+          : sortKey === "negociador"
+              ? textoOrdenacaoNegociador(b)
+              : sortKey === "tipo"
               ? b.tipo
               : sortKey === "status"
                 ? b.status
@@ -663,17 +713,6 @@ function UnidadesPage() {
     );
   }
 
-  function celulaEmail(item: Unidade) {
-    const contato = contatoResponsavel(item.id);
-    const email = contato?.email?.trim() ?? "";
-    if (!email) return <span className="text-on-surface-variant">—</span>;
-    return (
-      <span className="block truncate text-left text-on-surface" title={email}>
-        {email}
-      </span>
-    );
-  }
-
   function celulaSituacao(item: Unidade) {
     return (
       <UnidadeSituacaoListagemBadge
@@ -690,6 +729,25 @@ function UnidadesPage() {
       return <span className="text-on-surface-variant">—</span>;
     }
     return <span className="tabular-nums">{formatarMoeda(String(valor))}</span>;
+  }
+
+  function celulaFaseOperacional(item: Unidade) {
+    return <UnidadeFaseOperacionalBadge fase={faseOperacionalPorUnidade.get(item.id) ?? null} />;
+  }
+
+  function celulaNegociador(item: Unidade) {
+    const { codigoRe, nomeAtendente } = contextoUnidade(item);
+    if (!codigoRe && !nomeAtendente) {
+      return <span className="text-on-surface-variant">—</span>;
+    }
+    if (codigoRe) {
+      return (
+        <span className="text-on-surface" title={nomeAtendente ?? undefined}>
+          {codigoRe}
+        </span>
+      );
+    }
+    return <span className="text-on-surface-variant">{nomeAtendente}</span>;
   }
 
   function celulaDiasAtraso(item: Unidade) {
@@ -718,11 +776,12 @@ function UnidadesPage() {
     "Condomínio",
     "Responsável",
     "Telefone",
-    "E-mail",
     "Cadastro",
     "Dias em atraso",
     "Situações",
     "Débito",
+    "Operação",
+    "Negociador (RE)",
   ] as const;
 
   function textoSituacaoExport(item: Unidade) {
@@ -747,11 +806,12 @@ function UnidadesPage() {
         nomeCondominio(item.condominioId, cadastros),
         contato?.nome ?? "",
         contato?.telefone ?? "",
-        contato?.email ?? "",
         item.status,
         textoDiasAtrasoExport(item),
         textoSituacaoExport(item),
         valorDebitoExport(item),
+        faseOperacionalPorUnidade.get(item.id)?.rotulo ?? "",
+        contextoUnidade(item).codigoRe ?? "",
       ];
     });
   }
@@ -1190,10 +1250,11 @@ function UnidadesPage() {
                 variante="desktop"
                 badgeStatus={badgeStatus}
                 renderResponsavel={celulaResponsavel}
-                renderEmail={celulaEmail}
                 renderDiasAtraso={celulaDiasAtraso}
                 renderSituacao={celulaSituacao}
                 renderDebito={celulaDebito}
+                renderFaseOperacional={celulaFaseOperacional}
+                renderNegociador={celulaNegociador}
                 acoes={acoes}
                 descricaoPrazoCondominio={descricaoPrazoCondominio}
                 directionFor={directionFor}
@@ -1207,10 +1268,11 @@ function UnidadesPage() {
                 variante="mobile"
                 badgeStatus={badgeStatus}
                 renderResponsavel={celulaResponsavel}
-                renderEmail={celulaEmail}
                 renderDiasAtraso={celulaDiasAtraso}
                 renderSituacao={celulaSituacao}
                 renderDebito={celulaDebito}
+                renderFaseOperacional={celulaFaseOperacional}
+                renderNegociador={celulaNegociador}
                 acoes={acoes}
                 descricaoPrazoCondominio={descricaoPrazoCondominio}
                 directionFor={directionFor}

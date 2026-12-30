@@ -45,11 +45,11 @@ import { nomeCondominio, type Cadastros, type Unidade } from "@/data/catalogo";
 export type UnidadeListagemSortKey =
   | "identificacao"
   | "responsavel"
-  | "email"
   | "status"
   | "diasAtraso"
   | "situacao"
-  | "debito";
+  | "debito"
+  | "negociador";
 
 export type GrupoUnidadesCondominio = {
   condominioId: number;
@@ -86,10 +86,11 @@ type TabelaProps = {
   emptyState: ReactNode;
   badgeStatus: Record<string, "success" | "error">;
   renderResponsavel: (item: Unidade) => ReactNode;
-  renderEmail: (item: Unidade) => ReactNode;
   renderDiasAtraso: (item: Unidade) => ReactNode;
   renderSituacao: (item: Unidade) => ReactNode;
   renderDebito: (item: Unidade) => ReactNode;
+  renderFaseOperacional: (item: Unidade) => ReactNode;
+  renderNegociador: (item: Unidade) => ReactNode;
   acoes: (item: Unidade) => UnidadeLinhaAcao[];
   embutida?: boolean;
   pageOffset?: number;
@@ -103,10 +104,11 @@ function TabelaDesktop({
   emptyState,
   badgeStatus,
   renderResponsavel,
-  renderEmail,
   renderDiasAtraso,
   renderSituacao,
   renderDebito,
+  renderFaseOperacional,
+  renderNegociador,
   acoes,
   embutida = false,
   directionFor,
@@ -122,13 +124,14 @@ function TabelaDesktop({
     >
       <colgroup>
         <col className="w-[12%]" />
-        <col className="w-[18%]" />
-        <col className="w-[16%]" />
+        <col className="w-[20%]" />
         <col className="w-[9%]" />
         <col className="w-[11%]" />
         <col className="w-[15%]" />
-        <col className="w-[10%]" />
         <col className="w-[9%]" />
+        <col className="w-[12%]" />
+        <col className="w-[9%]" />
+        <col className="w-[7%]" />
       </colgroup>
       <TableHeader className={embutida ? listGroupEmbeddedTableHeaderClassName : undefined}>
         <TableRow className="border-border-subtle/50 hover:bg-transparent">
@@ -145,13 +148,6 @@ function TabelaDesktop({
             onSort={() => onSort?.("responsavel")}
           >
             Responsável
-          </TableHead>
-          <TableHead
-            sortable={ordenavel}
-            sortDirection={directionFor?.("email") ?? "none"}
-            onSort={() => onSort?.("email")}
-          >
-            E-mail
           </TableHead>
           <TableHead
             sortable={ordenavel}
@@ -182,12 +178,20 @@ function TabelaDesktop({
           >
             Débito
           </TableHead>
+          <TableHead>Operação</TableHead>
+          <TableHead
+            sortable={ordenavel}
+            sortDirection={directionFor?.("negociador") ?? "none"}
+            onSort={() => onSort?.("negociador")}
+          >
+            Negociador
+          </TableHead>
           <TableHead actions />
         </TableRow>
       </TableHeader>
       <TableBody>
         {itens.length === 0 ? (
-          <TableEmpty colSpan={8}>{emptyState}</TableEmpty>
+          <TableEmpty colSpan={9}>{emptyState}</TableEmpty>
         ) : (
           itens.map((item) => (
             <TableRow key={item.id} className={inadimplenciaDebitoRowClassName}>
@@ -205,9 +209,6 @@ function TabelaDesktop({
               <TableCell className="max-w-0 align-middle">
                 {renderResponsavel(item)}
               </TableCell>
-              <TableCell className="max-w-0 align-middle">
-                {renderEmail(item)}
-              </TableCell>
               <TableCell className="align-middle">
                 <Badge variant={badgeStatus[item.status] ?? "secondary"}>{item.status}</Badge>
               </TableCell>
@@ -219,6 +220,12 @@ function TabelaDesktop({
               </TableCell>
               <TableCell className="max-w-0 align-middle">
                 {renderDebito(item)}
+              </TableCell>
+              <TableCell className="max-w-0 align-middle">
+                {renderFaseOperacional(item)}
+              </TableCell>
+              <TableCell className="max-w-0 align-middle whitespace-nowrap tabular-nums">
+                {renderNegociador(item)}
               </TableCell>
               <TableActionsCell
                 label={`Ações da unidade ${item.identificacao}`}
@@ -237,10 +244,11 @@ function TabelaMobile({
   emptyState,
   badgeStatus,
   renderResponsavel,
-  renderEmail,
   renderDiasAtraso,
   renderSituacao,
   renderDebito,
+  renderFaseOperacional,
+  renderNegociador,
   acoes,
   pageOffset = 0,
   totalItens = 0,
@@ -277,10 +285,6 @@ function TabelaMobile({
               {renderResponsavel(item)}
             </div>
             <div className="min-w-0 border-t border-border-subtle/30 pt-sm">
-              <p className="text-label-sm uppercase text-on-surface-variant">E-mail</p>
-              <div className="mt-xs">{renderEmail(item)}</div>
-            </div>
-            <div className="min-w-0 border-t border-border-subtle/30 pt-sm">
               <p className="text-label-sm uppercase text-on-surface-variant">Dias em atraso</p>
               <div className="mt-xs">{renderDiasAtraso(item)}</div>
             </div>
@@ -288,12 +292,21 @@ function TabelaMobile({
               <p className="text-label-sm uppercase text-on-surface-variant">Situações</p>
               <div className="mt-xs">{renderSituacao(item)}</div>
             </div>
+            <div className="min-w-0 border-t border-border-subtle/30 pt-sm">
+              <p className="text-label-sm uppercase text-on-surface-variant">Débito</p>
+              <div className="mt-xs">{renderDebito(item)}</div>
+            </div>
+            <div className="min-w-0 border-t border-border-subtle/30 pt-sm">
+              <p className="text-label-sm uppercase text-on-surface-variant">Operação</p>
+              <div className="mt-xs">{renderFaseOperacional(item)}</div>
+            </div>
+            <div className="min-w-0 border-t border-border-subtle/30 pt-sm">
+              <p className="text-label-sm uppercase text-on-surface-variant">Negociador</p>
+              <div className="mt-xs">{renderNegociador(item)}</div>
+            </div>
             <div className="flex items-start justify-between gap-md border-t border-border-subtle/30 pt-sm">
               <div className="min-w-0">
-                <p className="text-label-sm uppercase text-on-surface-variant">Débito</p>
-                <div className="mt-xs">{renderDebito(item)}</div>
-              </div>
-              <div className="flex shrink-0 flex-col items-end gap-xs">
+                <p className="text-label-sm uppercase text-on-surface-variant">Cadastro</p>
                 <Badge variant={badgeStatus[item.status] ?? "secondary"}>{item.status}</Badge>
               </div>
             </div>
@@ -312,10 +325,11 @@ function PainelCondominio({
   emptyState,
   badgeStatus,
   renderResponsavel,
-  renderEmail,
   renderDiasAtraso,
   renderSituacao,
   renderDebito,
+  renderFaseOperacional,
+  renderNegociador,
   acoes,
   descricaoPrazoCondominio,
   directionFor,
@@ -328,10 +342,11 @@ function PainelCondominio({
   emptyState: ReactNode;
   badgeStatus: Record<string, "success" | "error">;
   renderResponsavel: (item: Unidade) => ReactNode;
-  renderEmail: (item: Unidade) => ReactNode;
   renderDiasAtraso: (item: Unidade) => ReactNode;
   renderSituacao: (item: Unidade) => ReactNode;
   renderDebito: (item: Unidade) => ReactNode;
+  renderFaseOperacional: (item: Unidade) => ReactNode;
+  renderNegociador: (item: Unidade) => ReactNode;
   acoes: (item: Unidade) => UnidadeLinhaAcao[];
   descricaoPrazoCondominio?: (condominioId: number) => string | undefined;
   directionFor?: (key: UnidadeListagemSortKey) => TableSortDirection;
@@ -428,10 +443,11 @@ function PainelCondominio({
                 emptyState={null}
                 badgeStatus={badgeStatus}
                 renderResponsavel={renderResponsavel}
-                renderEmail={renderEmail}
                 renderDiasAtraso={renderDiasAtraso}
                 renderSituacao={renderSituacao}
                 renderDebito={renderDebito}
+                renderFaseOperacional={renderFaseOperacional}
+                renderNegociador={renderNegociador}
                 acoes={acoes}
                 embutida
                 directionFor={directionFor}
@@ -444,10 +460,11 @@ function PainelCondominio({
               emptyState={null}
               badgeStatus={badgeStatus}
               renderResponsavel={renderResponsavel}
-              renderEmail={renderEmail}
               renderDiasAtraso={renderDiasAtraso}
               renderSituacao={renderSituacao}
               renderDebito={renderDebito}
+              renderFaseOperacional={renderFaseOperacional}
+              renderNegociador={renderNegociador}
               acoes={acoes}
               pageOffset={(currentPage - 1) * PAGE_SIZE}
               totalItens={total}
@@ -470,10 +487,11 @@ type ListaProps = {
   variante: "desktop" | "mobile";
   badgeStatus: Record<string, "success" | "error">;
   renderResponsavel: (item: Unidade) => ReactNode;
-  renderEmail: (item: Unidade) => ReactNode;
   renderDiasAtraso: (item: Unidade) => ReactNode;
   renderSituacao: (item: Unidade) => ReactNode;
   renderDebito: (item: Unidade) => ReactNode;
+  renderFaseOperacional: (item: Unidade) => ReactNode;
+  renderNegociador: (item: Unidade) => ReactNode;
   acoes: (item: Unidade) => UnidadeLinhaAcao[];
   descricaoPrazoCondominio?: (condominioId: number) => string | undefined;
   directionFor?: (key: UnidadeListagemSortKey) => TableSortDirection;
@@ -486,10 +504,11 @@ export function UnidadesPorCondominioLista({
   variante,
   badgeStatus,
   renderResponsavel,
-  renderEmail,
   renderDiasAtraso,
   renderSituacao,
   renderDebito,
+  renderFaseOperacional,
+  renderNegociador,
   acoes,
   descricaoPrazoCondominio,
   directionFor,
@@ -537,10 +556,11 @@ export function UnidadesPorCondominioLista({
           emptyState={emptyState}
           badgeStatus={badgeStatus}
           renderResponsavel={renderResponsavel}
-          renderEmail={renderEmail}
           renderDiasAtraso={renderDiasAtraso}
           renderSituacao={renderSituacao}
           renderDebito={renderDebito}
+          renderFaseOperacional={renderFaseOperacional}
+          renderNegociador={renderNegociador}
           acoes={acoes}
           descricaoPrazoCondominio={descricaoPrazoCondominio}
           directionFor={directionFor}

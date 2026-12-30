@@ -187,7 +187,9 @@ export function AcordoEtapasBlock({ proposta, resumoAcordo, podeRegistrar, onCha
       <ol className="flex flex-col gap-sm">
         {progresso.steps.map((step, index) => {
           const atual = progresso.pendingStep === step.key;
-          const cartaoEnvioDocumentos = step.key === "documents_sent" && proposta.status === "Aceita";
+          const etapaEnvioDocumentos = step.key === "documents_sent" && proposta.status === "Aceita";
+          /** Card com cabeçalho próprio só enquanto a etapa 2 está em aberto; concluída, volta ao mesmo layout numerado das demais. */
+          const ocultarCabecalhoLista = etapaEnvioDocumentos && !step.completed;
           const autor = step.completedById
             ? identificadorColaboradorPorId(step.completedById, cadastros)
             : "";
@@ -195,10 +197,10 @@ export function AcordoEtapasBlock({ proposta, resumoAcordo, podeRegistrar, onCha
             <li
               key={step.key}
               className={[
-                cartaoEnvioDocumentos ? "block px-0 py-sm" : "flex gap-sm rounded-md px-sm py-sm",
+                ocultarCabecalhoLista ? "block px-0 py-sm" : "flex gap-sm rounded-md px-sm py-sm",
               ].join(" ")}
             >
-              {!cartaoEnvioDocumentos ? (
+              {!ocultarCabecalhoLista ? (
                 <span
                   className={[
                     "mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full",
@@ -214,7 +216,7 @@ export function AcordoEtapasBlock({ proposta, resumoAcordo, podeRegistrar, onCha
                 </span>
               ) : null}
               <div className="min-w-0 flex-1">
-                {!cartaoEnvioDocumentos ? (
+                {!ocultarCabecalhoLista ? (
                   <>
                     <div className="flex min-w-0 flex-wrap items-center gap-sm">
                       <p className="text-body-sm font-medium text-on-surface">
@@ -242,8 +244,8 @@ export function AcordoEtapasBlock({ proposta, resumoAcordo, podeRegistrar, onCha
                     Confirme o acordo nesta proposta para avançar.
                   </p>
                 ) : null}
-                {cartaoEnvioDocumentos ? (
-                  <div className={cartaoEnvioDocumentos && !atual ? "mt-sm" : ""}>
+                {etapaEnvioDocumentos ? (
+                  <div className={ocultarCabecalhoLista ? "" : "mt-sm"}>
                     {avisoMinutaSemParcelas ? (
                       <Alert variant="warning" title="Cronograma sem parcelas" className="mb-sm">
                         {MENSAGEM_AVISO_MINUTA_SEM_PARCELAS}
@@ -256,7 +258,7 @@ export function AcordoEtapasBlock({ proposta, resumoAcordo, podeRegistrar, onCha
                       minutaGoogleDocumentId={proposta.minutaGoogleDocumentId}
                       disabled={salvando != null}
                       cabecalhoEtapaEnvio={
-                        atual
+                        ocultarCabecalhoLista
                           ? { indice: index + 1, titulo: step.label, descricao: step.description }
                           : undefined
                       }

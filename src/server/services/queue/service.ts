@@ -69,62 +69,15 @@ import {
   FILA_PAGE_SIZE_MAX_AGRUPADA,
   FILA_PAGE_SIZE_MAX_PAGINADA,
 } from "@/shared/types/fila";
+import {
+  buildCadastrosOperacionalIndexes,
+  type CadastrosOperacionalIndexes,
+} from "@/shared/lib/cadastros-operacional-indexes";
 
-type FilaCadastrosIndexes = {
-  debitosPorUnidade: Map<number, Debito[]>;
-  atendimentosPorUnidade: Map<number, Atendimento[]>;
-  propostasPorUnidade: Map<number, Cadastros["propostasNegociacao"]>;
-  atribuicaoVigentePorUnidade: Map<number, AtribuicaoCobranca>;
-  usuarioPorId: Map<number, Cadastros["usuarios"][number]>;
-};
+type FilaCadastrosIndexes = CadastrosOperacionalIndexes;
 
 function buildFilaCadastrosIndexes(cadastros: Cadastros): FilaCadastrosIndexes {
-  const debitosPorUnidade = new Map<number, Debito[]>();
-  for (const debito of cadastros.debitos) {
-    const lista = debitosPorUnidade.get(debito.unidadeId) ?? [];
-    lista.push(debito);
-    debitosPorUnidade.set(debito.unidadeId, lista);
-  }
-  const atendimentosPorUnidade = new Map<number, Atendimento[]>();
-  for (const item of cadastros.atendimentos) {
-    const unidadeId = Number(item.unidadeId);
-    if (!Number.isFinite(unidadeId)) continue;
-    const lista = atendimentosPorUnidade.get(unidadeId) ?? [];
-    lista.push(item);
-    atendimentosPorUnidade.set(unidadeId, lista);
-  }
-  for (const lista of atendimentosPorUnidade.values()) {
-    lista.sort((a, b) => b.dataHora.localeCompare(a.dataHora));
-  }
-
-  const propostasPorUnidade = new Map<number, Cadastros["propostasNegociacao"]>();
-  for (const proposta of cadastros.propostasNegociacao) {
-    const lista = propostasPorUnidade.get(proposta.unidadeId) ?? [];
-    lista.push(proposta);
-    propostasPorUnidade.set(proposta.unidadeId, lista);
-  }
-  for (const lista of propostasPorUnidade.values()) {
-    lista.sort((a, b) => b.criadoEm.localeCompare(a.criadoEm) || b.id - a.id);
-  }
-
-  const atribuicaoVigentePorUnidade = new Map<number, AtribuicaoCobranca>();
-  for (const item of cadastros.atribuicoesCobranca) {
-    if (item.encerradoEm) continue;
-    atribuicaoVigentePorUnidade.set(item.unidadeId, item);
-  }
-
-  const usuarioPorId = new Map<number, Cadastros["usuarios"][number]>();
-  for (const usuario of cadastros.usuarios) {
-    usuarioPorId.set(usuario.id, usuario);
-  }
-
-  return {
-    debitosPorUnidade,
-    atendimentosPorUnidade,
-    propostasPorUnidade,
-    atribuicaoVigentePorUnidade,
-    usuarioPorId,
-  };
+  return buildCadastrosOperacionalIndexes(cadastros);
 }
 
 function filtrosAlteramLista(filtros: FilaCobrancaFiltros | undefined): boolean {
@@ -313,9 +266,9 @@ async function montarFilaCobrancaBase(
 }
 
 function unidadesBase(cadastros: Cadastros, userId: number) {
-  const ids = new Set(escopoCondominios(cadastros, userId).map((item) => item.id));
+  const idsCondominio = new Set(escopoCondominios(cadastros, userId).map((item) => item.id));
   return unidadesDosCondominiosNoEscopo(cadastros, userId).filter(
-    (item) => ids.has(item.condominioId) && unidadeElegivelFila(cadastros, item),
+    (item) => idsCondominio.has(item.condominioId) && unidadeElegivelFila(cadastros, item),
   );
 }
 
@@ -387,6 +340,38 @@ function aplicarFiltros(
     });
   }
   return lista;
+}
+
+/** Deep link pós «Iniciar atendimento»: inclui a unidade na lista se estiver na carteira vigente do atendente. */
+function injetarUnidadeDestaqueSeNecessario(
+  cadastros: Cadastros,
+  lista: FilaCobrancaItem[],
+  userId: number,
+  filtros: FilaCobrancaFiltros | undefined,
+  opcoes?: OpcoesAplicarFiltrosFila,
+): FilaCobrancaItem[] {
+  const unidadeId = filtros?.unidadeDestaque;
+  if (!unidadeId || lista.some((item) => item.unidadeId === unidadeId)) return lista;
+
+  const unidade = cadastros.unidades.find((item) => item.id === unidadeId);
+  if (!unidade) return lista;
+  if (filtros?.condominioId && unidade.condominioId !== filtros.condominioId) return lista;
+  if (!unidadeElegivelFila(cadastros, unidade)) return lista;
+
+  const indexes = buildFilaCadastrosIndexes(cadastros);
+  const item = montarItem(cadastros, unidade, indexes);
+
+  const geral = usuarioVeCarteiraGeral(userId, cadastros);
+  const perm = permissoesDoUsuarioId(userId, cadastros);
+  if (!geral && usuarioRestritoCarteiraVigente(perm)) {
+    if (opcoes?.filaOperacionalAtendente) {
+      if (item.atendenteId !== userId) return lista;
+    } else if (item.atendenteId !== userId && item.atendenteId != null) {
+      return lista;
+    }
+  }
+
+  return [item, ...lista];
 }
 
 function nomeCondominioItem(cadastros: Cadastros, item: FilaCobrancaItem) {
@@ -509,7 +494,14 @@ export async function listarFilaCobrancaPaginadaComResumo(
   const resumo = resumoFilaFromItens(
     filtros?.condominioId ? filtrada : listaCarteira,
   );
-  const listaFiltrada = ordenarFila(cadastros, filtrada, filtros);
+  let listaFiltrada = ordenarFila(cadastros, filtrada, filtros);
+  listaFiltrada = injetarUnidadeDestaqueSeNecessario(
+    cadastros,
+    listaFiltrada,
+    userId,
+    filtros,
+    opcoesFiltro,
+  );
   mark("filtrarOrdenarMs", t);
 
   const safePage = Math.max(1, page);
