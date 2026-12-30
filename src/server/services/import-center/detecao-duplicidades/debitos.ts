@@ -76,22 +76,42 @@ export function detectarDuplicidadeDebito(
   row: DebitoImportRow,
   debitos: Debito[],
 ): ResultadoDetecaoDuplicidade & { manualProtegido?: boolean } {
-  const existente = debitos.find((item) => debitoJaNaBaseIdentico(item, row));
-  if (!existente) return semCorrespondencia();
+  const identico = debitos.find((item) => debitoJaNaBaseIdentico(item, row));
+  if (identico) {
+    const eq = camposEquivalentes(identico, row);
+    return {
+      correspondencia: "exata",
+      registroExistenteId: identico.id,
+      chaveComparacao: chaveNaturalDebito(row),
+      criteriosCoincidentes:
+        eq.coincidentes.length > 0
+          ? eq.coincidentes
+          : ["unidade", "categoria", "competencia", "vencimento", "valorPrincipal", "valorAtualizado", "status"],
+      acoesPermitidas: ["ignorar_existente"],
+      acaoPadrao: "ignorar_existente",
+      mensagem:
+        "Já salvo na base (mesma unidade, categoria, competência, vencimento, valores e status idênticos).",
+    };
+  }
 
-  const eq = camposEquivalentes(existente, row);
+  const natural = chaveNaturalDebito(row);
+  const noEscopo = debitos.filter((item) => noMesmoEscopoUnidade(item, row));
+  const porNatural = noEscopo.find((item) => chaveNaturalDebito(item) === natural);
+  if (!porNatural) return semCorrespondencia();
+
+  const eq = camposEquivalentes(porNatural, row);
   return {
-    correspondencia: "exata",
-    registroExistenteId: existente.id,
-    chaveComparacao: chaveNaturalDebito(row),
-    criteriosCoincidentes:
-      eq.coincidentes.length > 0
-        ? eq.coincidentes
-        : ["unidade", "categoria", "competencia", "vencimento", "valorPrincipal", "valorAtualizado", "status"],
-    acoesPermitidas: ["ignorar_existente"],
-    acaoPadrao: "ignorar_existente",
+    correspondencia: "possivel",
+    registroExistenteId: porNatural.id,
+    chaveComparacao: natural,
+    criteriosCoincidentes: eq.coincidentes,
+    criteriosDivergentes: eq.divergentes,
+    acoesPermitidas: ["atualizar_existente", "importar_novo", "ignorar_existente", "revisao_manual"],
+    acaoPadrao: "atualizar_existente",
     mensagem:
-      "Já salvo na base (mesma unidade, categoria, competência, vencimento, valores e status idênticos).",
+      eq.divergentes.length > 0
+        ? `Débito já cadastrado (ID ${porNatural.id}); valores ou status do arquivo divergem — será atualizado na reimportação.`
+        : `Débito correspondente na base (ID ${porNatural.id}).`,
   };
 }
 

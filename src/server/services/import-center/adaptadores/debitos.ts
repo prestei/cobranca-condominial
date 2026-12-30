@@ -14,7 +14,13 @@ import {
   type ContextoLeituraImportacao,
 } from "@/lib/importacao-centro/contexto-leitura-importacao";
 import { situacaoDestinoAposDebitoEmAberto } from "@/lib/debitos/promover-unidade-cobranca";
-import { debitoJaNaBaseIdentico } from "@/lib/importacao-centro/detecao-duplicidades";
+import {
+  detectarDuplicidadeDebito,
+  encontrarDebitoCorrespondente,
+} from "@/lib/importacao-centro/detecao-duplicidades";
+import { situacaoAPartirDaDetecao } from "@/lib/importacao-centro/detecao-duplicidades/mapear-linha";
+import { idsDebitosEmNegociacaoAtiva } from "@/lib/debitos/operational-situation";
+import { totalComposicaoDebitoGravada } from "@/data/catalogo";
 import type { InconsistenciaValidacao } from "@/lib/importacao-centro/motor-validacao/types";
 import {
   FORMATO_IMPORTACAO_DEBITOS_V1,
@@ -157,15 +163,95 @@ function classificarDebitoContraBase(
     ...montarResumoLinhaDebitoImportacao(row),
     unidade: identificacaoUnidadeResumoDebito(row.unidadeId, leitura),
   };
-  if (debitos.some((item) => debitoJaNaBaseIdentico(item, row))) {
+  const detecao = detectarDuplicidadeDebito(row, debitos);
+  const correspondenteId = detecao.registroExistenteId;
+  const existente =
+    correspondenteId !== undefined ? debitos.find((item) => item.id === correspondenteId) : undefined;
+
+  if (existente?.fonteValores === "manual") {
     return {
-      situacao: "duplicado",
-      mensagem:
-        "Já salvo na base (mesma unidade, categoria, competência, vencimento, valores e status idênticos).",
+      ...situacaoAPartirDaDetecao(detecao, { manualProtegido: true }),
       resumo,
     };
   }
-  return { situacao: "novo", resumo };
+
+  const emNegociacao = idsDebitosEmNegociacaoAtiva(leitura.cadastros.propostasNegociacao ?? []);
+  if (correspondenteId !== undefined && emNegociacao.has(correspondenteId)) {
+    return {
+      situacao: "manual_protegido",
+      mensagem: "Débito com acordo formalizado (Aceita) — valores não são sobrescritos pela importação.",
+      resumo,
+      conflito: detecao.correspondencia !== "nenhuma" ? { correspondencia: detecao.correspondencia, registroExistenteId: correspondenteId, acoesPermitidas: detecao.acoesPermitidas, acaoPadrao: detecao.acaoPadrao, criteriosCoincidentes: detecao.criteriosCoincidentes, criteriosDivergentes: detecao.criteriosDivergentes } : undefined,
+    };
+  }
+
+  const mapeado = situacaoAPartirDaDetecao(detecao);
+  return { ...mapeado, resumo };
+}
+
+function debitoAPartirDaLinhaImportacao(
+  row: DebitoImportRow,
+  origem: string,
+  base?: Debito,
+): Debito {
+  const honorarios = row.honorarios?.trim() ?? "";
+  const rascunhoComposicao: Pick<
+    Debito,
+    "valorOriginal" | "valor" | "juros" | "multa" | "correcao" | "honorarios"
+  > = {
+    valorOriginal: row.valorOriginal,
+    valor: row.valor,
+    multa: row.multa,
+    juros: row.juros,
+    correcao: row.correcao,
+    honorarios,
+  };
+  const totalComposicao = totalComposicaoDebitoGravada(rascunhoComposicao);
+  const valorAtualizadoInformado = (row.valorAtualizado ?? "").trim().replace(",", ".");
+  const valorAtualizadoNumero = Number(valorAtualizadoInformado);
+  const valorAtualizado =
+    totalComposicao > 0
+      ? Math.max(
+          totalComposicao,
+          Number.isFinite(valorAtualizadoNumero) ? valorAtualizadoNumero : 0,
+        ).toFixed(2)
+      : row.valorAtualizado;
+  const campos: Omit<Debito, "id"> = {
+    condominioId: row.condominioId,
+    unidadeId: row.unidadeId,
+    referencia: row.referencia,
+    descricao: row.descricao,
+    dataVencimento: row.dataVencimento,
+    valor: row.valor,
+    valorOriginal: row.valorOriginal,
+    multa: row.multa,
+    juros: row.juros,
+    correcao: row.correcao,
+    valorAtualizado,
+    status: row.status,
+    dataPagamento: row.dataPagamento,
+    valorPago: row.valorPago,
+    identificadorExterno: row.identificadorExterno.trim(),
+    honorarios,
+    responsavel: row.metaOrigem?.responsavel?.trim() ?? base?.responsavel ?? "",
+    origem,
+    fonteValores: "origem",
+    atualizadoEm: agoraIso(),
+    situacaoInadimplencia: base?.situacaoInadimplencia ?? SITUACAO_INADIMPLENCIA_ATIVA,
+    usuarioPrescricaoId: base?.usuarioPrescricaoId ?? null,
+    prescritoEm: base?.prescritoEm ?? "",
+    justificativaPrescricao: base?.justificativaPrescricao ?? "",
+    situacaoOperacional: base?.situacaoOperacional ?? "Em aberto",
+    situacaoOperacionalAlteradaEm: base?.situacaoOperacionalAlteradaEm ?? agoraIso(),
+    usuarioSituacaoOperacionalId: base?.usuarioSituacaoOperacionalId ?? null,
+  };
+  if (base) {
+    return { ...base, ...campos, id: base.id };
+  }
+  return {
+    id: 0,
+    ...campos,
+  };
 }
 
 function aplicarRow(
@@ -174,29 +260,38 @@ function aplicarRow(
   row: DebitoImportRow,
   origem: string,
   leitura: ContextoLeituraImportacao,
-): { debitos: Debito[]; acao: "novo" | "atualizacao" | "ignorado" } {
-  if (debitosJaSalvos.some((item) => debitoJaNaBaseIdentico(item, row))) {
+  situacaoLinha: "novo" | "atualizacao",
+): { debitos: Debito[]; acao: "novo" | "atualizacao" | "ignorado"; debitoId?: number } {
+  const detecao = detectarDuplicidadeDebito(row, debitosJaSalvos);
+  if (detecao.correspondencia === "exata") {
+    return { debitos: debitosMutaveis, acao: "ignorado" };
+  }
+
+  if (situacaoLinha === "atualizacao") {
+    const { debito: alvo } = encontrarDebitoCorrespondente(debitosJaSalvos, row);
+    const existente =
+      alvo ??
+      (detecao.registroExistenteId !== undefined
+        ? debitosJaSalvos.find((item) => item.id === detecao.registroExistenteId)
+        : undefined);
+    if (existente) {
+      const atualizado = debitoAPartirDaLinhaImportacao(row, origem, existente);
+      const lista = debitosMutaveis.some((item) => item.id === existente.id)
+        ? debitosMutaveis.map((item) => (item.id === existente.id ? atualizado : item))
+        : [...debitosMutaveis, atualizado];
+      return { debitos: lista, acao: "atualizacao", debitoId: existente.id };
+    }
+    return { debitos: debitosMutaveis, acao: "ignorado" };
+  }
+
+  const { debito: duplicataNatural } = encontrarDebitoCorrespondente(debitosJaSalvos, row);
+  if (duplicataNatural) {
     return { debitos: debitosMutaveis, acao: "ignorado" };
   }
 
   const nextId = alocarIdDebito(leitura);
-  const novo: Debito = {
-    id: nextId,
-    ...row,
-    identificadorExterno: row.identificadorExterno.trim(),
-    honorarios: row.honorarios?.trim() ?? "",
-    origem,
-    fonteValores: "origem",
-    atualizadoEm: agoraIso(),
-    situacaoInadimplencia: SITUACAO_INADIMPLENCIA_ATIVA,
-    usuarioPrescricaoId: null,
-    prescritoEm: "",
-    justificativaPrescricao: "",
-    situacaoOperacional: "Em aberto",
-    situacaoOperacionalAlteradaEm: agoraIso(),
-    usuarioSituacaoOperacionalId: null,
-  };
-  return { debitos: [...debitosMutaveis, novo], acao: "novo" };
+  const novo = { ...debitoAPartirDaLinhaImportacao(row, origem), id: nextId };
+  return { debitos: [...debitosMutaveis, novo], acao: "novo", debitoId: nextId };
 }
 
 function escopoPersistenciaImportacaoDebitos(
@@ -347,12 +442,17 @@ export const adaptadorImportacaoDebitos: AdaptadorImportacao<DebitoImportRow, Co
       payload,
       meta.origem,
       contexto.leitura,
+      situacao,
     );
     contexto.debitosMutaveis = resultado.debitos;
-    if (resultado.acao === "novo") {
+    if (resultado.acao === "novo" || resultado.acao === "atualizacao") {
       contexto.unidadeIdsComDebitoImportado.add(payload.unidadeId);
-      const idCriado = resultado.debitos.reduce((max, item) => Math.max(max, item.id), 0);
-      if (idCriado > 0) contexto.debitoIdsNovos.add(idCriado);
+    }
+    if (resultado.acao === "novo" && resultado.debitoId) {
+      contexto.debitoIdsNovos.add(resultado.debitoId);
+    }
+    if (resultado.acao === "atualizacao" && resultado.debitoId) {
+      contexto.debitoIdsAtualizados.add(resultado.debitoId);
     }
     return resultado.acao;
   },

@@ -70,3 +70,12 @@ test("mesma unidade com competência distinta não é já na base", () => {
   assert.equal(detecao.correspondencia, "nenhuma");
   assert.equal(debitoJaNaBaseIdentico(debitos[0]!, linhaImport({ unidadeId: 1, referencia: "07/2026" })), false);
 });
+
+test("mesma chave natural com encargos atualizados marca possível atualização", () => {
+  const debitos = [debitoCadastro({ id: 1, unidadeId: 1, valorAtualizado: "18,00" })];
+  const detecao = detectarDuplicidadeDebito(linhaImport({ unidadeId: 1, valorAtualizado: "20,00" }), debitos);
+  assert.equal(detecao.correspondencia, "possivel");
+  assert.equal(detecao.registroExistenteId, 1);
+  assert.equal(detecao.acaoPadrao, "atualizar_existente");
+  assert.ok(detecao.criteriosDivergentes?.includes("valorAtualizado"));
+});

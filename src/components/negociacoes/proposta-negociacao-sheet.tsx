@@ -51,6 +51,7 @@ import {
   mensagemBloqueioNovaProposta,
   propostaBloqueandoNovaNaUnidade,
 } from "@/shared/lib/proposta-helpers";
+import { debitosAbertosParaProposta } from "@/shared/lib/fila-helpers";
 
 function mascaraMoedaParaApi(valor: string): string {
   const limpo = valor.trim().replace(/\s/g, "").replace(/\./g, "").replace(",", ".");
@@ -98,17 +99,10 @@ export function PropostaNegociacaoSheet({
   const [observacoes, setObservacoes] = useState("");
   const [debitoIds, setDebitoIds] = useState<number[]>([]);
   const [quantidadeParcelas, setQuantidadeParcelas] = useState("");
-  const debitosUnidade = useMemo(() => {
+  const debitosSelecionaveis = useMemo(() => {
     if (unidadeId === null) return [];
-    return cadastros.debitos
-      .filter((item) => item.unidadeId === unidadeId)
-      .sort((a, b) => b.dataVencimento.localeCompare(a.dataVencimento));
-  }, [cadastros.debitos, unidadeId, propostas.length]);
-
-  const debitosSelecionaveis = useMemo(
-    () => debitosUnidade.filter(debitoEmAberto),
-    [debitosUnidade],
-  );
+    return debitosAbertosParaProposta(cadastros, unidadeId);
+  }, [cadastros, unidadeId, propostas.length]);
 
   const edicaoInlineDebitos = useEdicaoInlineDebitos(debitosSelecionaveis);
 

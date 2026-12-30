@@ -929,10 +929,33 @@ export function debitoEmAbertoOperacional(
   return debitoEmAberto(item) && !debitoPrescrito(item);
 }
 
-type DebtBalanceFields = Pick<Debito, "valorAtualizado" | "valor" | "valorOriginal">;
+type DebtBalanceFields = Pick<
+  Debito,
+  "valorAtualizado" | "valor" | "valorOriginal" | "juros" | "multa" | "correcao" | "honorarios"
+>;
 
-/** Saldo para totais e colunas: `valorAtualizado`, depois `valor`, depois `valorOriginal` (só campos gravados). */
-export function persistedDebtBalance(item: DebtBalanceFields): string {
+function numeroMonetarioDebito(valor: string | undefined): number {
+  const raw = (valor ?? "").trim();
+  if (!raw) return 0;
+  const n = Number(raw.replace(",", "."));
+  return Number.isFinite(n) ? n : 0;
+}
+
+/** Mesma regra do Anexo I / relatório em aberto (soma dos componentes gravados). */
+export function totalComposicaoDebitoGravada(
+  item: Pick<Debito, "valorOriginal" | "valor" | "juros" | "multa" | "correcao" | "honorarios">,
+): number {
+  const valor = numeroMonetarioDebito(item.valorOriginal) || numeroMonetarioDebito(item.valor);
+  return (
+    valor +
+    numeroMonetarioDebito(item.juros) +
+    numeroMonetarioDebito(item.multa) +
+    numeroMonetarioDebito(item.correcao) +
+    numeroMonetarioDebito(item.honorarios)
+  );
+}
+
+function saldoCanonicoSemComposicao(item: Pick<Debito, "valorAtualizado" | "valor" | "valorOriginal">): string {
   for (const campo of [item.valorAtualizado, item.valor, item.valorOriginal]) {
     const raw = (campo ?? "").trim();
     if (!raw) continue;
@@ -940,6 +963,23 @@ export function persistedDebtBalance(item: DebtBalanceFields): string {
     if (Number.isFinite(n)) return raw.replace(",", ".");
   }
   return "";
+}
+
+/**
+ * Saldo para totais, proposta e fila.
+ * Usa `valorAtualizado` quando reflete o total; se houver juros/multa/correção/honorários gravados
+ * e o saldo canônico for menor que a composição, prevalece a soma dos componentes (como na tabela Em aberto).
+ */
+export function persistedDebtBalance(item: DebtBalanceFields): string {
+  const composicao = totalComposicaoDebitoGravada(item);
+  const canon = saldoCanonicoSemComposicao(item);
+  if (composicao > 0) {
+    const canonNum = canon ? Number(canon) : 0;
+    if (!canon || composicao > canonNum + 0.009) {
+      return composicao.toFixed(2);
+    }
+  }
+  return canon;
 }
 
 export function persistedDebtBalanceAmount(item: DebtBalanceFields): number {

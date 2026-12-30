@@ -36,6 +36,14 @@ export function situacaoAPartirDaDetecao(
     };
   }
 
+  if (detecao.correspondencia === "possivel" && detecao.acaoPadrao === "atualizar_existente") {
+    return {
+      situacao: "atualizacao",
+      mensagem: detecao.mensagem ?? "Registro correspondente será atualizado com os valores do arquivo.",
+      conflito: conflitoAPartirDaDetecao(detecao),
+    };
+  }
+
   return {
     situacao: "revisao" satisfies SituacaoLinhaImportacao,
     mensagem: detecao.mensagem ?? "Correspondência exige revisão antes da gravação.",
