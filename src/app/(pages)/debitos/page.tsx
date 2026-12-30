@@ -1540,7 +1540,11 @@ function DebitosPage() {
         </FiltrosSection>
 
         <section className="flex flex-col gap-md">
-          <InadimplenciaRecorteSituacaoTabs className="min-w-0 w-full" />
+          <InadimplenciaRecorteSituacaoTabs
+            value={recorteSituacao}
+            onValueChange={setRecorteSituacao}
+            className="min-w-0 w-full"
+          />
 
           {recorteSituacao === "historico" && !unidadeHistoricoPainel ? (
             <p className="rounded-lg border border-border-subtle bg-surface-subtle px-md py-sm text-body-sm text-on-surface-variant">
