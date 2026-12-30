@@ -992,11 +992,22 @@ export function situacaoCobrancaUnidade(item: { situacao?: string }) {
 }
 
 export function debitoAbertoNaData(
-  item: { status: string; dataVencimento: string; dataPagamento: string },
+  item: { status: string; dataVencimento: string; dataPagamento: string; descricao?: string },
   dataBase: string,
 ) {
   if (item.status === "Cancelado") return false;
-  if (!item.dataVencimento || item.dataVencimento > dataBase) return false;
+  const vencimentoFuturoNaDataBase = Boolean(item.dataVencimento && item.dataVencimento > dataBase);
+  if (!item.dataVencimento || vencimentoFuturoNaDataBase) {
+    if (
+      vencimentoFuturoNaDataBase &&
+      item.descricao?.trim() &&
+      debitoEhParcelaAcordoInadimplida({ descricao: item.descricao }) &&
+      item.status !== "Pago"
+    ) {
+      return true;
+    }
+    return false;
+  }
   if (item.status === "Pago" && item.dataPagamento && item.dataPagamento <= dataBase) return false;
   return true;
 }

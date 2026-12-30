@@ -41,6 +41,12 @@ function iniciadoEmDoEnvio(userId: number, processoId?: string): string | undefi
   return new Date(processo.criadoEm).toISOString();
 }
 
+function previewSemRegistrosNovosAposConferencia(preview: PreviewImportacaoCentral): boolean {
+  const gravados =
+    preview.resumoAprovacao?.seraoGravados ?? preview.contadores.novos + preview.contadores.atualizacoes;
+  return gravados <= 0;
+}
+
 function resultadoIdempotente(
   preview: PreviewImportacaoCentral,
   importacao: NonNullable<ResultadoConfirmacaoCentral["importacao"]>,
@@ -121,7 +127,7 @@ export async function executarConfirmacaoImportacaoTransacional<TPayload, TConte
     };
 
     const existenteAntes = adapter.buscarImportacaoIdempotente(hashArquivo, leitura);
-    if (existenteAntes) {
+    if (existenteAntes && previewSemRegistrosNovosAposConferencia(preview)) {
       anexarAcaoConfirmacao(existenteAntes, userId, true, meta, leitura);
       adapter.registrarAuditoriaConfirmacao(
         existenteAntes,
@@ -135,7 +141,7 @@ export async function executarConfirmacaoImportacaoTransacional<TPayload, TConte
     }
 
     const existenteNaTransacao = adapter.buscarImportacaoIdempotente(hashArquivo, leitura);
-    if (existenteNaTransacao) {
+    if (existenteNaTransacao && previewSemRegistrosNovosAposConferencia(preview)) {
       return resultadoIdempotente(preview, existenteNaTransacao);
     }
 

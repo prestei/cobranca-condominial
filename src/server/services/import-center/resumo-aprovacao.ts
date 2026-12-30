@@ -167,7 +167,9 @@ export function montarResumoAprovacaoImportacao(params: {
   }
 
   const mensagemImpacto = params.preview.arquivoJaImportado
-    ? "Este arquivo já foi importado. Uma nova confirmação não duplicará registros já gravados."
+    ? seraoGravados > 0
+      ? `Este arquivo já foi importado antes, mas há ${seraoGravados} registro(s) que ainda não estão na base e serão gravados agora.`
+      : "Este arquivo já foi importado. Uma nova confirmação não duplicará registros já gravados."
     : seraoGravados === 0 && seraoIgnorados > 0 && exclusoesPorProblema === 0
       ? "Todos os registros deste arquivo já constam na base (mesma unidade e mesmos dados). Nada novo será gravado."
       : importacaoParcial
