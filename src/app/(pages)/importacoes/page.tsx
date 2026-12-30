@@ -4,11 +4,10 @@ import { SkeletonListPage } from "@/components/ui/skeleton";
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type FormEvent, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertTriangle, CheckCircle2, Contact, Eye, FileUp, Plus, Receipt, Trash2 } from "lucide-react";
+import { AlertTriangle, Calendar, CheckCircle2, Contact, Eye, FileUp, Layers, Plus, Receipt, Tag, Trash2, User } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { CardMetric } from "@/components/ui/card-metric";
-import { KpiMobileCard } from "@/components/ui/kpi-mobile-card";
+import { PageMetric, PageMetrics } from "@/components/ui/page-metrics";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FilterBar } from "@/components/ui/filter-bar";
@@ -41,14 +40,12 @@ import {
   TableEmpty,
   TableHead,
   TableHeader,
-  TableMobileCard,
-  TableMobileCardHeader,
   TableMobileEmpty,
   TableMobileList,
-  TableMobileTitle,
   TableRow,
   type TableSortDirection,
 } from "@/components/ui/table";
+import { TableMobileCompactCard } from "@/components/ui/table-mobile-compact-card";
 import { useToast } from "@/components/ui/toast";
 import { WorkspaceShell } from "@/components/layout/workspace-shell";
 import { useAuth } from "@/context/auth-context";
@@ -920,52 +917,44 @@ function ImportacoesPage() {
     ) : (
       <TableMobileList aria-label="Importações">
         {pageRows.map((item, index) => (
-          <TableMobileCard key={item.id}>
-            <TableMobileCardHeader>
-              <span
-                className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-surface-subtle text-on-surface-variant"
-                aria-hidden="true"
-              >
-                <Icon icon={FileUp} size="sm" />
-              </span>
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-start justify-between gap-x-sm gap-y-xs">
-                  <TableMobileTitle className="min-w-0 flex-1 text-body-md font-semibold leading-snug">
-                    {item.arquivo || rotuloTipo[item.tipo] || "Importação"}
-                  </TableMobileTitle>
-                  <span className="shrink-0 rounded-full border border-border-subtle bg-surface-subtle px-2 py-0.5 text-body-sm tabular-nums text-on-surface-variant">
-                    {index + 1 + (currentPage - 1) * PAGE_SIZE} de {visible.length}
-                  </span>
-                </div>
-                <p className="mt-xs truncate text-body-sm text-on-surface-variant">{item.origem || "—"}</p>
-              </div>
-              <TableActionsButton label={`Ações da importação ${item.arquivo || item.id}`} actions={acoes(item)} />
-            </TableMobileCardHeader>
-            <div className="mt-sm flex flex-col gap-sm border-t border-border-subtle/30 pt-sm">
-              <div className="flex items-start justify-between gap-md">
-                <div className="min-w-0">
-                  <p className="text-label-sm uppercase text-on-surface-variant">Tipo</p>
-                  <p className="text-body-md font-semibold text-on-surface">{rotuloTipo[item.tipo] ?? item.tipo}</p>
-                  <p className="text-body-sm text-on-surface-variant">
+          <TableMobileCompactCard
+            key={item.id}
+            leadIcon={FileUp}
+            title={item.arquivo || rotuloTipo[item.tipo] || "Importação"}
+            subtitle={item.origem || "—"}
+            position={{ index: index + 1 + (currentPage - 1) * PAGE_SIZE, total: visible.length }}
+            trailing={<TableActionsButton label={`Ações da importação ${item.arquivo || item.id}`} actions={acoes(item)} />}
+            spotlight={{
+              icon: Layers,
+              label: "Tipo",
+              children: (
+                <>
+                  <span className="font-semibold">{rotuloTipo[item.tipo] ?? item.tipo}</span>
+                  <span className="mt-0.5 block text-body-sm font-normal text-on-surface-variant">
                     {primeiroNome(nomeUsuario(item.usuarioId, cadastros))}
-                  </p>
-                </div>
-                <Badge variant={variantStatusBadge(item.status)} className="shrink-0">
-                  {rotuloStatusBadge(item.status)}
-                </Badge>
-              </div>
-              <div className="grid grid-cols-2 gap-sm text-body-sm">
-                <div className="min-w-0">
-                  <p className="text-label-sm uppercase text-on-surface-variant">Data</p>
-                  <p className="text-body-md text-on-surface">{formatarData(item.dataImportacao)}</p>
-                </div>
-                <div className="min-w-0 text-end">
-                  <p className="text-label-sm uppercase text-on-surface-variant">Erros</p>
-                  <p className="text-body-md tabular-nums text-on-surface">{item.quantidadeErros || "—"}</p>
-                </div>
-              </div>
-            </div>
-          </TableMobileCard>
+                  </span>
+                </>
+              ),
+            }}
+            metrics={[
+              {
+                icon: Tag,
+                label: "Status",
+                children: (
+                  <Badge variant={variantStatusBadge(item.status)} className="w-fit font-normal">
+                    {rotuloStatusBadge(item.status)}
+                  </Badge>
+                ),
+              },
+              { icon: Calendar, label: "Data", children: formatarData(item.dataImportacao) },
+              {
+                icon: AlertTriangle,
+                label: "Erros",
+                children: <span className="tabular-nums">{item.quantidadeErros || "—"}</span>,
+              },
+              { icon: User, label: "Origem", children: <span className="truncate">{item.origem || "—"}</span> },
+            ]}
+          />
         ))}
       </TableMobileList>
     );
@@ -1000,42 +989,29 @@ function ImportacoesPage() {
         ) : (
         <>
         <section aria-label="Resumo de importações">
-          <div className="grid grid-cols-1 gap-sm min-[480px]:grid-cols-3 min-[768px]:hidden">
-            <KpiMobileCard
-              rotulo="Importações"
-              valor={metricValor(visible.length)}
-              icon={FileUp}
-              destaque
-            />
-            <KpiMobileCard rotulo="Concluídas" valor={metricValor(concluidas)} icon={CheckCircle2} />
-            <KpiMobileCard rotulo="Com erro" valor={metricValor(comErro)} icon={AlertTriangle} />
-          </div>
-          <div className="hidden grid-cols-1 gap-md min-[768px]:grid min-[768px]:grid-cols-3">
-            <CardMetric
+          <PageMetrics aria-label="Resumo de importações" desktopCols={3}>
+            <PageMetric
               accent="primary"
               rotulo="Importações"
               valor={metricValor(visible.length)}
               detalhe="Com os filtros aplicados"
-              iconClassName="bg-primary-fixed/50 text-primary-container"
-              icon={<Icon icon={FileUp} size="md" className="text-primary-container" />}
+              icon={FileUp}
             />
-            <CardMetric
+            <PageMetric
               accent="tertiary"
               rotulo="Concluídas"
               valor={metricValor(concluidas)}
               detalhe="Finalizadas com sucesso"
-              iconClassName="bg-tertiary-fixed/40 text-tertiary-container"
-              icon={<Icon icon={CheckCircle2} size="md" className="text-tertiary-container" />}
+              icon={CheckCircle2}
             />
-            <CardMetric
+            <PageMetric
               accent="critical"
               rotulo="Com erro"
               valor={metricValor(comErro)}
               detalhe="Falharam no processamento"
-              iconClassName="bg-error-container text-status-critical"
-              icon={<Icon icon={AlertTriangle} size="md" className="text-status-critical" />}
+              icon={AlertTriangle}
             />
-          </div>
+          </PageMetrics>
         </section>
 
         <FiltrosSection>

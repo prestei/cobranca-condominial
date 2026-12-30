@@ -1,7 +1,19 @@
 "use client";
 
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
-import { BarChart3, Building2, ChevronDown, DoorOpen, MapPin, Sigma } from "lucide-react";
+import {
+  BarChart3,
+  Building2,
+  CalendarDays,
+  ChevronDown,
+  DoorOpen,
+  HandCoins,
+  MapPin,
+  Receipt,
+  Sigma,
+  Tag,
+  User,
+} from "lucide-react";
 import { Icon } from "@/components/ui/icon";
 import {
   listGroupAccordionPanelFooterClassName,
@@ -30,15 +42,15 @@ import {
   TableFooter,
   TableHead,
   TableHeader,
-  TableMobileCard,
-  TableMobileCardHeader,
   TableMobileEmpty,
-  TableMobileField,
   TableMobileList,
-  TableMobileTitle,
+  TableMobileMetricGrid,
+  TableMobileMetricTile,
   TableRow,
+  tableMobileListGutterClassName,
   type TableAction,
 } from "@/components/ui/table";
+import { TableMobileCompactCard } from "@/components/ui/table-mobile-compact-card";
 import {
   formatarMoeda,
   nomeCondominio,
@@ -558,113 +570,125 @@ export function InadimplenciaRelatorioMobile({
         const acoesUnidade = acoesMenuRelatorioUnidade(grupoOriginal, acoes);
 
         return (
-          <div key={grupo.unidadeId} className="mt-lg flex flex-col gap-sm first:mt-0">
+          <div key={grupo.unidadeId} className="flex flex-col gap-sm">
             {mostrarCondo ? (
-              <p className="flex items-center gap-sm px-xs text-label-lg font-semibold text-on-surface">
+              <p className="flex items-center gap-sm text-label-lg font-semibold text-on-surface">
                 <Icon icon={Building2} size="sm" className="text-on-surface-variant" />
                 {nomeCondominio(grupo.condominioId)}
               </p>
             ) : null}
-            <TableMobileCard>
-              <TableMobileCardHeader className="-mx-md mb-sm bg-gold-subtle/55 px-md py-sm">
-                <span className={inadimplenciaRelatorioUnitIconClassName} aria-hidden="true">
-                  <Icon icon={DoorOpen} size="sm" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-start justify-between gap-x-sm gap-y-xs">
-                    <TableMobileTitle className="min-w-0 flex-1 text-body-md font-semibold leading-snug">
-                      Unidade {grupo.identificacao}
-                    </TableMobileTitle>
-                    <div className="flex shrink-0 items-center gap-xs">
-                      {totalGrupos > 0 ? (
-                        <span className="rounded-full border border-border-subtle bg-surface-subtle px-2 py-0.5 text-body-sm tabular-nums text-on-surface-variant">
-                          {index + 1 + pageOffset} de {totalGrupos}
-                        </span>
-                      ) : null}
-                      {acoesUnidade.length > 0 ? (
-                        <TableActionsButton
-                          label={`Ações da unidade ${grupo.identificacao}`}
-                          actions={acoesUnidade}
-                        />
-                      ) : null}
-                    </div>
-                  </div>
-                  <p className="mt-xs truncate text-body-sm text-on-surface-variant">{grupo.responsavel}</p>
-                </div>
-              </TableMobileCardHeader>
-              <div className="mt-sm flex flex-col gap-sm border-t border-border-subtle/30 pt-sm">
+            <TableMobileCompactCard
+              leadIcon={DoorOpen}
+              title={`Unidade ${grupo.identificacao}`}
+              position={totalGrupos > 0 ? { index: index + 1 + pageOffset, total: totalGrupos } : undefined}
+              trailing={
+                acoesUnidade.length > 0 ? (
+                  <TableActionsButton
+                    label={`Ações da unidade ${grupo.identificacao}`}
+                    actions={acoesUnidade}
+                  />
+                ) : (
+                  <span className="size-8 shrink-0" aria-hidden="true" />
+                )
+              }
+              spotlight={{ icon: User, label: "Responsável", children: grupo.responsavel }}
+            >
+              <div className="mt-sm flex flex-col gap-md border-t border-border-subtle/30 pt-sm">
                 {grupo.debitos.map((item, indiceDebito) => {
                   const itemOriginal = grupoOriginal.debitos[indiceDebito] ?? item;
                   const partes = componentesComposicaoDebito(item);
                   const codigo = codigoComposicaoDebito(item);
                   return (
-                  <div key={item.id} className="flex flex-col gap-xs border-b border-border-subtle/30 pb-sm last:border-b-0 last:pb-0">
-                    <div className="flex min-w-0 items-start justify-between gap-sm">
-                      <div className="min-w-0">
-                        <p className="text-body-md font-medium text-on-surface">
-                          {item.descricao?.trim() || "—"}
-                        </p>
-                        <p className="text-body-sm text-on-surface-variant">
-                          Venc. {vencimentoComposicaoDebito(item)} · Comp. {competenciaComposicaoDebito(item)}
-                          {codigo ? ` · Cód. ${codigo}` : ""}
-                        </p>
+                    <div
+                      key={item.id}
+                      className="flex flex-col gap-sm border-b border-border-subtle/30 pb-md last:border-b-0 last:pb-0"
+                    >
+                      <div className="flex min-w-0 items-start justify-between gap-sm">
+                        <div className="min-w-0">
+                          <p className="text-body-md font-medium text-on-surface">
+                            {item.descricao?.trim() || "—"}
+                          </p>
+                          <p className="text-body-sm text-on-surface-variant">
+                            Venc. {vencimentoComposicaoDebito(item)} · Comp. {competenciaComposicaoDebito(item)}
+                            {codigo ? ` · Cód. ${codigo}` : ""}
+                          </p>
+                        </div>
+                        {excluirDebito ? (
+                          <BotaoExcluirDebitoRelatorio
+                            debito={itemOriginal}
+                            onExcluir={excluirDebito.onExcluir}
+                          />
+                        ) : null}
                       </div>
-                      {excluirDebito ? (
-                        <BotaoExcluirDebitoRelatorio
-                          debito={itemOriginal}
-                          onExcluir={excluirDebito.onExcluir}
-                        />
-                      ) : null}
+                      <TableMobileMetricGrid>
+                        <TableMobileMetricTile icon={Receipt} label="Valor">
+                          <CampoMoedaMobileEditavel
+                            compacto
+                            rotulo="Valor"
+                            debito={itemOriginal}
+                            parte="valor"
+                            valorNumerico={partes.valor}
+                          />
+                        </TableMobileMetricTile>
+                        <TableMobileMetricTile icon={Tag} label="Juros">
+                          <CampoMoedaMobileEditavel
+                            compacto
+                            rotulo="Juros"
+                            debito={itemOriginal}
+                            parte="juros"
+                            valorNumerico={partes.juros}
+                          />
+                        </TableMobileMetricTile>
+                        <TableMobileMetricTile icon={Tag} label="Multa">
+                          <CampoMoedaMobileEditavel
+                            compacto
+                            rotulo="Multa"
+                            debito={itemOriginal}
+                            parte="multa"
+                            valorNumerico={partes.multa}
+                          />
+                        </TableMobileMetricTile>
+                        <TableMobileMetricTile icon={CalendarDays} label="Atualiz.">
+                          <CampoMoedaMobileEditavel
+                            compacto
+                            rotulo="Atualiz."
+                            debito={itemOriginal}
+                            parte="atualiz"
+                            valorNumerico={partes.atualiz}
+                          />
+                        </TableMobileMetricTile>
+                        <TableMobileMetricTile icon={HandCoins} label="Honor.">
+                          <CampoMoedaMobileEditavel
+                            compacto
+                            rotulo="Honor."
+                            debito={itemOriginal}
+                            parte="honor"
+                            valorNumerico={partes.honor}
+                          />
+                        </TableMobileMetricTile>
+                        <TableMobileMetricTile icon={HandCoins} label="Total" valueClassName="font-semibold">
+                          <span className="tabular-nums">{formatarMoeda(String(partes.total))}</span>
+                        </TableMobileMetricTile>
+                      </TableMobileMetricGrid>
                     </div>
-                    <div className="grid grid-cols-2 gap-xs text-body-sm">
-                      <CampoMoedaMobileEditavel
-                        rotulo="Valor"
-                        debito={itemOriginal}
-                        parte="valor"
-                        valorNumerico={partes.valor}
-                      />
-                      <CampoMoedaMobileEditavel
-                        rotulo="Juros"
-                        debito={itemOriginal}
-                        parte="juros"
-                        valorNumerico={partes.juros}
-                      />
-                      <CampoMoedaMobileEditavel
-                        rotulo="Multa"
-                        debito={itemOriginal}
-                        parte="multa"
-                        valorNumerico={partes.multa}
-                      />
-                      <CampoMoedaMobileEditavel
-                        rotulo="Atualiz."
-                        debito={itemOriginal}
-                        parte="atualiz"
-                        valorNumerico={partes.atualiz}
-                      />
-                      <CampoMoedaMobileEditavel
-                        rotulo="Honor."
-                        debito={itemOriginal}
-                        parte="honor"
-                        valorNumerico={partes.honor}
-                      />
-                      <span className="font-medium text-on-surface">Total</span>
-                      <span className="font-semibold tabular-nums">{formatarMoeda(String(partes.total))}</span>
-                    </div>
-                  </div>
                   );
                 })}
-                <div className="-mx-md rounded-b-lg bg-surface-container-low px-md py-sm">
-                  <TableMobileField label="Total da unidade" stacked>
-                    <span className="font-semibold tabular-nums">{moedaTotais(grupo.totais.total)}</span>
-                    <span className="block text-body-sm text-on-surface-variant">
-                      Valor {moedaTotais(grupo.totais.valor)} · Juros {moedaTotais(grupo.totais.juros)} · Multa{" "}
-                      {moedaTotais(grupo.totais.multa)} · Atualiz. {moedaTotais(grupo.totais.correcao)} · Honor.{" "}
-                      {moedaTotais(grupo.totais.honorarios)}
-                    </span>
-                  </TableMobileField>
+                <div className="rounded-lg border border-border-subtle/40 bg-surface-subtle/70 px-sm py-xs">
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <Icon icon={Sigma} size="sm" className="shrink-0 text-on-surface-variant" aria-hidden />
+                    <span className="truncate text-label-sm text-on-surface-variant">Total da unidade</span>
+                  </div>
+                  <p className="text-body-sm font-semibold tabular-nums text-on-surface">
+                    {moedaTotais(grupo.totais.total)}
+                  </p>
+                  <p className="text-body-sm text-on-surface-variant">
+                    Valor {moedaTotais(grupo.totais.valor)} · Juros {moedaTotais(grupo.totais.juros)} · Multa{" "}
+                    {moedaTotais(grupo.totais.multa)} · Atualiz. {moedaTotais(grupo.totais.correcao)} · Honor.{" "}
+                    {moedaTotais(grupo.totais.honorarios)}
+                  </p>
                 </div>
               </div>
-            </TableMobileCard>
+            </TableMobileCompactCard>
           </div>
         );
       })}
@@ -875,7 +899,10 @@ export function InadimplenciaPorCondominioLista({
 
   return (
     <EdicaoInlineRelatorioProvider config={edicaoInline}>
-      <div className="flex flex-col gap-lg" aria-label="Inadimplência por condomínio">
+      <div
+        className={`flex flex-col gap-lg ${tableMobileListGutterClassName}`}
+        aria-label="Inadimplência por condomínio"
+      >
         {condominios.map((condominio) => (
           <PainelCondominio
             key={condominio.condominioId}

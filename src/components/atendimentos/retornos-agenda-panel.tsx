@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarClock, Check, ClipboardList } from "lucide-react";
+import { CalendarClock, Check, ClipboardList, DoorOpen, MessageSquare, User } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,17 +22,13 @@ import {
   TableEmpty,
   TableHead,
   TableHeader,
-  TableMobileCard,
-  TableMobileCardHeader,
   TableMobileEmpty,
-  TableMobileField,
-  TableMobileFields,
   TableMobileList,
-  TableMobileTitle,
   TableRow,
   TableExport,
   type TableExportFormat,
 } from "@/components/ui/table";
+import { TableMobileCompactCard } from "@/components/ui/table-mobile-compact-card";
 import { useToast } from "@/components/ui/toast";
 import { escopoCondominios, formatarData, type Atendimento } from "@/data/catalogo";
 import { useAuth } from "@/context/auth-context";
@@ -474,30 +470,54 @@ export function RetornosAgendaPanel() {
             mobile={
               <TableMobileList aria-label="Agenda de retornos">
                 {itens.map((item) => (
-                  <TableMobileCard key={item.atendimentoId}>
-                    <TableMobileCardHeader>
-                      <TableMobileTitle>
-                        {item.condominioNome} · {item.unidadeLabel}
-                      </TableMobileTitle>
-                      <Badge variant={badgeSituacao[item.situacaoAgenda] ?? "secondary"}>
-                        {rotuloSituacao[item.situacaoAgenda]}
-                      </Badge>
-                    </TableMobileCardHeader>
-                    <TableMobileFields>
-                      <TableMobileField label="Previsto">{formatarData(item.dataPrevista)}</TableMobileField>
-                      <TableMobileField label="RE">{item.codigoRe ?? "—"}</TableMobileField>
-                      <TableMobileField label="Atendimento origem">
-                        {formatarData(item.dataHoraAtendimento)} · {item.atendimentoAutorNome}
-                      </TableMobileField>
-                      <TableMobileField label="Ação">{item.proximaAcao || "—"}</TableMobileField>
-                      {item.retornoConcluidoEm ? (
-                        <TableMobileField label="Realizado em">
-                          {formatarData(item.retornoConcluidoEm)} · {item.retornoConcluidoPorNome}
-                        </TableMobileField>
-                      ) : null}
-                    </TableMobileFields>
+                  <TableMobileCompactCard
+                    key={item.atendimentoId}
+                    leadIcon={DoorOpen}
+                    title={item.unidadeLabel}
+                    subtitle={item.condominioNome}
+                    metrics={[
+                      { icon: CalendarClock, label: "Previsto", children: formatarData(item.dataPrevista) },
+                      {
+                        icon: ClipboardList,
+                        label: "Agenda",
+                        children: (
+                          <Badge variant={badgeSituacao[item.situacaoAgenda] ?? "secondary"} className="w-fit font-normal">
+                            {rotuloSituacao[item.situacaoAgenda]}
+                          </Badge>
+                        ),
+                      },
+                      { icon: User, label: "RE", children: item.codigoRe ?? "—" },
+                      {
+                        icon: MessageSquare,
+                        label: "Ação",
+                        children: <span className="line-clamp-2">{item.proximaAcao || "—"}</span>,
+                      },
+                    ]}
+                    footer={[
+                      {
+                        icon: User,
+                        label: "Origem",
+                        children: (
+                          <span className="line-clamp-2">
+                            {formatarData(item.dataHoraAtendimento)} · {item.atendimentoAutorNome}
+                          </span>
+                        ),
+                      },
+                      item.retornoConcluidoEm
+                        ? {
+                            label: "Realizado",
+                            statusDot: "success" as const,
+                            children: (
+                              <span className="line-clamp-2">
+                                {formatarData(item.retornoConcluidoEm)} · {item.retornoConcluidoPorNome}
+                              </span>
+                            ),
+                          }
+                        : undefined,
+                    ]}
+                  >
                     <div className="mt-sm flex flex-col gap-xs">{renderAcoes(item)}</div>
-                  </TableMobileCard>
+                  </TableMobileCompactCard>
                 ))}
                 {itens.length === 0 ? <TableMobileEmpty>Nenhum item nesta página.</TableMobileEmpty> : null}
               </TableMobileList>

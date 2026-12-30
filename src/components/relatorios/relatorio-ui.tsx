@@ -4,26 +4,12 @@ import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, BarChart3, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { CardMetric, type CardMetricAccent } from "@/components/ui/card-metric";
+import { type CardMetricAccent } from "@/components/ui/card-metric";
 import { FiltrosSection } from "@/components/ui/filtros-section";
-import { Icon } from "@/components/ui/icon";
-import { KpiMobileCard } from "@/components/ui/kpi-mobile-card";
+import { PageMetric, PageMetrics } from "@/components/ui/page-metrics";
 import { Grade, Leitura } from "@/components/dashboard/dashboard-shared";
 
 export { Grade, Leitura };
-
-const desktopMetricasColsClass: Record<2 | 3 | 4 | 5, string> = {
-  2: "min-[768px]:grid-cols-2",
-  3: "min-[768px]:grid-cols-3",
-  4: "min-[768px]:grid-cols-4",
-  5: "min-[768px]:grid-cols-2 min-[1024px]:grid-cols-5",
-};
-
-const mobileMetricasColsClass: Record<1 | 2 | 3, string> = {
-  1: "",
-  2: "min-[480px]:grid-cols-2",
-  3: "min-[480px]:grid-cols-3",
-};
 
 export type RelatorioMetricaItem = {
   valor: string;
@@ -36,38 +22,27 @@ export type RelatorioMetricaItem = {
   selecionado?: boolean;
 };
 
-/** Indicadores com KpiMobileCard (&lt;768px) e CardMetric no desktop — mesmo padrão de Atendimentos e Inadimplência. */
+/** Indicadores com carrossel no mobile (`PageMetrics`) — mesmo padrão do dashboard. */
 export function RelatorioMetricas({
   itens,
   desktopCols = 4,
-  mobileCols = 2,
+  mobileCols: _mobileCols = 2,
   className = "",
 }: {
   itens: RelatorioMetricaItem[];
   desktopCols?: 2 | 3 | 4 | 5;
+  /** @deprecated O mobile usa carrossel; colunas em grade não se aplicam mais. */
   mobileCols?: 1 | 2 | 3;
   className?: string;
 }) {
+  const cols: 2 | 3 | 4 = desktopCols === 5 ? 4 : desktopCols;
   return (
     <section aria-label="Indicadores do relatório" className={className}>
-      <div className={`grid grid-cols-1 gap-sm ${mobileMetricasColsClass[mobileCols]} min-[768px]:hidden`}>
-        {itens.map((item) => (
-          <KpiMobileCard
-            key={item.rotulo}
-            rotulo={item.rotulo.charAt(0).toUpperCase() + item.rotulo.slice(1)}
-            valor={item.valor}
-            detalhe={item.detalhe}
-            icon={item.icon ?? BarChart3}
-            destaque={item.destaque || item.selecionado}
-            onClick={item.onClick}
-          />
-        ))}
-      </div>
-      <div className={`hidden grid-cols-1 gap-md min-[768px]:grid ${desktopMetricasColsClass[desktopCols]}`}>
+      <PageMetrics aria-label="Indicadores do relatório" desktopCols={cols}>
         {itens.map((item) => (
           <RelatorioMetrica key={item.rotulo} {...item} />
         ))}
-      </div>
+      </PageMetrics>
     </section>
   );
 }
@@ -118,16 +93,17 @@ export function RelatorioMetrica({
           : "text-primary-container";
 
   return (
-    <CardMetric
+    <PageMetric
       accent={accentFinal}
       rotulo={tituloMetrica}
       valor={valor}
       detalhe={onClick ? `${detalhe} Toque para ver registros.` : detalhe}
       iconClassName={iconClass}
+      iconToneClassName={iconTone}
+      icon={Icone}
       className={selecionado ? "border-primary-container ring-1 ring-primary-container/25" : undefined}
       onClick={onClick}
       ariaLabel={onClick ? `Ver registros: ${tituloMetrica}` : undefined}
-      icon={<Icon icon={Icone} size="md" className={iconTone} />}
     />
   );
 }

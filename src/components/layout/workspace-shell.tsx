@@ -32,6 +32,7 @@ import {
   AppShellNavSection,
   AppShellSidebar,
 } from "@/components/layout/app-shell";
+import { AppShellMobileNavClose, AppShellMobileTabBar } from "@/components/layout/app-shell-mobile-tab-bar";
 import { SkeletonAppShellBrand, SkeletonSidebarNav } from "@/components/ui/skeleton";
 import { useAuth } from "@/context/auth-context";
 import { retornoPendente, usuarioSessaoApp } from "@/data/catalogo";
@@ -257,9 +258,19 @@ function WorkspaceShellInner({ children }: { children: ReactNode }) {
       viewportLocked={layoutViewportFilaAtendimentos}
       onLogout={logout}
       headerCarregando={sessaoCarregando}
+      mobileTabBar={
+        !sessaoCarregando && sessao?.userId ? (
+          <AppShellMobileTabBar
+            retornoNaUrl={retornoNaUrl}
+            podeAcessar={(modulo, href) => podeVerModuloNoMenu(permissoes, modulo, href)}
+            retornosPendentes={retornos}
+          />
+        ) : undefined
+      }
       sidebar={
         <AppShellSidebar>
           {sessaoCarregando ? <SkeletonAppShellBrand /> : <AppShellBrand />}
+          <AppShellMobileNavClose />
           <AppShellNav>
             {sessaoCarregando ? (
               <SkeletonSidebarNav />

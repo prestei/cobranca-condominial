@@ -6,7 +6,7 @@ import {
   CelulaInadimplenciaExpansivel,
 } from "@/components/atendimentos/celula-inadimplencia-expansivel";
 import { FilaInadimplenciaDebitosExpandido } from "@/components/atendimentos/fila-inadimplencia-debitos-expandido";
-import { Building2, CalendarClock, ChevronDown, ListOrdered, User } from "lucide-react";
+import { Building2, CalendarClock, ChevronDown, HandCoins, Layers, ListOrdered, Tag, User } from "lucide-react";
 import { AtalhosContatoAtendente } from "@/components/atendimentos/atalhos-contato-atendente";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -38,13 +38,12 @@ import {
   TableEmpty,
   TableHead,
   TableHeader,
-  TableMobileCard,
-  TableMobileCardHeader,
   TableMobileEmpty,
   TableMobileList,
-  TableMobileTitle,
   TableRow,
+  tableMobileListGutterClassName,
 } from "@/components/ui/table";
+import { TableMobileCompactCard } from "@/components/ui/table-mobile-compact-card";
 import { formatarData, nomeCondominio, type Cadastros } from "@/data/catalogo";
 import type { CanalAtalhoContato } from "@/lib/contato-responsavel";
 import { FilaNegociacaoIndicador } from "@/components/atendimentos/fila-negociacao-indicador";
@@ -464,8 +463,25 @@ function TabelaMobile({
         const acoesExtras = acoes.filter(
           (acao) => !["Histórico", "Registrar contato", "Proposta"].includes(acao.label),
         );
+        const colunaContexto =
+          modo === "condominio" && visaoGeral
+            ? { icon: User, label: "RE", children: item.codigoRe ?? "Sem responsável" }
+            : {
+                icon: modo === "atendente" ? Building2 : CalendarClock,
+                label: modo === "atendente" ? "Condomínio" : "Último",
+                children: (
+                  <span className="truncate">
+                    {modo === "atendente"
+                      ? nomeCondominio(item.condominioId, cadastros)
+                      : item.ultimoAtendimento
+                        ? formatarDataHoraUltimoAtendimentoFila(item.ultimoAtendimento) || "—"
+                        : "—"}
+                  </span>
+                ),
+              };
+
         return (
-          <TableMobileCard
+          <TableMobileCompactCard
             key={item.unidadeId}
             id={`fila-unidade-${item.unidadeId}`}
             className={
@@ -473,8 +489,7 @@ function TabelaMobile({
                 ? "border-brass/25 bg-gradient-to-b from-gold-subtle/70 to-surface-card"
                 : undefined
             }
-          >
-            <TableMobileCardHeader>
+            lead={
               <span className="flex size-10 shrink-0 items-center justify-center">
                 <BotaoExpandirDebitosFila
                   expandido={expandido}
@@ -482,68 +497,49 @@ function TabelaMobile({
                   onToggle={() => alternarExpansao(item.unidadeId)}
                 />
               </span>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-start justify-between gap-x-sm gap-y-xs">
-                  <TableMobileTitle className="min-w-0 flex-1 text-body-md font-semibold leading-snug">
-                    {tituloCobrancaMobile(item, modo, cadastros)}
-                  </TableMobileTitle>
-                  {totalItens > 0 ? (
-                    <span className="shrink-0 rounded-full border border-border-subtle bg-surface-subtle px-2 py-0.5 text-body-sm tabular-nums text-on-surface-variant">
-                      {index + 1 + pageOffset} de {totalItens}
-                    </span>
-                  ) : null}
-                </div>
-              </div>
-              {acoesExtras.length > 0 ? (
+            }
+            title={tituloCobrancaMobile(item, modo, cadastros)}
+            position={totalItens > 0 ? { index: index + 1 + pageOffset, total: totalItens } : undefined}
+            trailing={
+              acoesExtras.length > 0 ? (
                 <TableActionsButton label={`Mais ações — ${rotuloUnidade(item)}`} actions={acoesExtras} />
               ) : (
-                <span aria-hidden="true" />
-              )}
-            </TableMobileCardHeader>
-            <div className="mt-sm flex flex-col gap-sm border-t border-border-subtle/30 pt-sm">
-              <div className="flex items-start justify-between gap-md">
-                <div className="min-w-0">
-                  <p className="text-label-sm uppercase text-on-surface-variant">Inadimplência</p>
-                  <CelulaInadimplenciaExpansivel item={item} alinhamento="start" />
-                </div>
-                <div className="flex shrink-0 flex-col items-end gap-0.5">
-                  <Badge variant={variantBadgeSituacaoFila(item.situacao)} className="shrink-0">
+                <span className="size-8 shrink-0" aria-hidden="true" />
+              )
+            }
+            spotlight={{
+              icon: HandCoins,
+              label: "Inadimplência",
+              children: <CelulaInadimplenciaExpansivel item={item} alinhamento="start" />,
+            }}
+            metrics={[
+              {
+                icon: Layers,
+                label: "Situação",
+                children: (
+                  <Badge variant={variantBadgeSituacaoFila(item.situacao)} className="w-fit font-normal">
                     {rotuloSituacaoFila(item.situacao)}
                   </Badge>
+                ),
+              },
+              {
+                icon: Tag,
+                label: "Negociação",
+                children: (
                   <FilaNegociacaoIndicador
                     negociacao={item.negociacao}
-                    className="max-w-[10rem] truncate text-end text-[11px]"
+                    className="max-w-full truncate text-[11px] font-normal"
                   />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-sm text-body-sm">
-                {modo === "condominio" && visaoGeral ? (
-                  <div className="min-w-0">
-                    <p className="text-label-sm uppercase text-on-surface-variant">RE</p>
-                    <p className="text-body-md text-on-surface">{item.codigoRe ?? "Sem responsável"}</p>
-                  </div>
-                ) : (
-                  <div className="min-w-0">
-                    <p className="text-label-sm uppercase text-on-surface-variant">
-                      {modo === "atendente" ? "Condomínio" : "Último"}
-                    </p>
-                    <p className="truncate text-body-md text-on-surface">
-                      {modo === "atendente"
-                        ? nomeCondominio(item.condominioId, cadastros)
-                        : item.ultimoAtendimento
-                          ? formatarDataHoraUltimoAtendimentoFila(item.ultimoAtendimento) || "—"
-                          : "—"}
-                    </p>
-                  </div>
-                )}
-                <div className="min-w-0 text-end">
-                  <p className="text-label-sm uppercase text-on-surface-variant">Retorno</p>
-                  <div className="flex justify-end text-body-md">
-                    <CelulaProximoRetorno data={item.proximoRetorno} />
-                  </div>
-                </div>
-              </div>
-            </div>
+                ),
+              },
+              colunaContexto,
+              {
+                icon: CalendarClock,
+                label: "Retorno",
+                children: <CelulaProximoRetorno data={item.proximoRetorno} />,
+              },
+            ]}
+          >
             {expandido ? (
               <FilaInadimplenciaDebitosExpandido
                 cadastros={cadastros}
@@ -604,7 +600,7 @@ function TabelaMobile({
                 </div>
               </div>
             ) : null}
-          </TableMobileCard>
+          </TableMobileCompactCard>
         );
       })}
     </TableMobileList>
@@ -868,7 +864,7 @@ export function FilaPorGruposLista({
   return (
     <div
       ref={listaRef}
-      className="flex min-w-0 w-full max-w-full flex-col gap-lg"
+      className={`flex min-w-0 w-full max-w-full flex-col gap-lg ${tableMobileListGutterClassName}`}
       aria-label={modo === "condominio" ? "Fila por condomínio" : "Fila por negociador"}
     >
       {visiveis.map((grupo) => (

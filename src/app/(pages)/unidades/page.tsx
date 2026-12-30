@@ -32,8 +32,7 @@ import { digitosTelefone, formatarTelefone } from "@/lib/telefone";
 import { mascararEmail, mascararTelefone, podeVerDadosPessoaisResponsavel } from "@/lib/privacidade/dados-pessoais";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { CardMetric } from "@/components/ui/card-metric";
-import { KpiMobileCard } from "@/components/ui/kpi-mobile-card";
+import { PageMetric, PageMetrics } from "@/components/ui/page-metrics";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FilterBar } from "@/components/ui/filter-bar";
@@ -1169,47 +1168,17 @@ function UnidadesPage() {
         ) : (
         <>
         <section aria-label="Resumo de unidades">
-          <div className="grid grid-cols-1 gap-sm min-[480px]:grid-cols-2 min-[768px]:hidden">
-            <KpiMobileCard
+          <PageMetrics aria-label="Resumo de unidades">
+            <PageMetric
+              accent="primary"
               rotulo="Total de unidades"
               valor={metricValor(visible.length)}
               icon={DoorOpen}
-              destaque
             />
-            <KpiMobileCard rotulo="Ativas" valor={metricValor(ativas)} icon={CheckCircle2} />
-            <KpiMobileCard rotulo="Inadimplentes" valor={metricValor(devendo)} icon={Receipt} />
-            <KpiMobileCard rotulo="Em cobrança" valor={metricValor(emCobranca)} icon={Scale} />
-          </div>
-          <div className="hidden grid-cols-1 gap-md min-[768px]:grid min-[768px]:grid-cols-2 min-[1024px]:grid-cols-4">
-            <CardMetric
-              accent="primary"
-              iconClassName="bg-primary-fixed/50 text-primary-container"
-              icon={<Icon icon={DoorOpen} size="md" className="text-primary-container" />}
-              rotulo="Total de unidades"
-              valor={metricValor(visible.length)}
-            />
-            <CardMetric
-              accent="brass"
-              iconClassName="bg-gold-subtle text-brass"
-              icon={<Icon icon={CheckCircle2} size="md" className="text-brass" />}
-              rotulo="Ativas"
-              valor={metricValor(ativas)}
-            />
-            <CardMetric
-              accent="critical"
-              iconClassName="bg-error-container text-status-critical"
-              icon={<Icon icon={Receipt} size="md" className="text-status-critical" />}
-              rotulo="Inadimplentes"
-              valor={metricValor(devendo)}
-            />
-            <CardMetric
-              accent="tertiary"
-              iconClassName="bg-tertiary-fixed/40 text-tertiary-container"
-              icon={<Icon icon={Scale} size="md" className="text-tertiary-container" />}
-              rotulo="Em cobrança"
-              valor={metricValor(emCobranca)}
-            />
-          </div>
+            <PageMetric accent="brass" rotulo="Ativas" valor={metricValor(ativas)} icon={CheckCircle2} />
+            <PageMetric accent="critical" rotulo="Inadimplentes" valor={metricValor(devendo)} icon={Receipt} />
+            <PageMetric accent="tertiary" rotulo="Em cobrança" valor={metricValor(emCobranca)} icon={Scale} />
+          </PageMetrics>
         </section>
 
         <FiltrosSection>

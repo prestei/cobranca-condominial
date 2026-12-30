@@ -23,9 +23,11 @@ Importar primitivos de `@/components/ui/...` e layout de `@/components/layout/..
 | `Tabs`, `TabsList`, `TabsTrigger`, `TabsContent` | `ui/tabs.tsx` | Navegação por abas (client component). |
 | `CardMetric` | `ui/card-metric.tsx` | Cartão de métrica compacto (`p-md`, ícone `size-9` em caixa `rounded-lg`). Ordem fixa: **valor** (`text-metric` / 22px bold) → **rótulo** (`text-body-md` / 14px) → **detalhe** (`text-body-sm` / 12px, opcional). Variante `resumo` (home administrativa): ícone circular à esquerda, valor, rótulo e tendência alinhados à esquerda. Sem faixa lateral. Sempre `w-full`. Grid típico **4 colunas** no desktop; o resumo da home usa **3**. |
 | `CardMetricRow` | `ui/card-metric-row.tsx` | Linha de `CardMetric`: carrossel com snap no mobile (avanço automático a cada 5s e pontos de posição); grid no desktop com colunas de **largura igual** (`desktopCols`, padrão **4**). Respeita `prefers-reduced-motion` (sem autoplay). |
-| `KpiMobileCard` | `ui/kpi-mobile-card.tsx` | Mesmo padrão visual do `CardMetric` para listagens mobile (&lt;768px). |
+| `PageMetrics` / `PageMetric` | `ui/page-metrics.tsx` | KPIs de listagem: carrossel com snap e pontos no mobile; grid no desktop (usa `CardMetricRow` + `CardMetric`). |
+| `KpiMobileCard` | `ui/kpi-mobile-card.tsx` | **Depreciado** — use `PageMetric` dentro de `PageMetrics`. |
 | `GraficoBarras`, `GraficoColunas`, `GraficoEmpilhado`, `GraficoRosca`, `GraficoLinha`, `GraficoLinhasMultiplas`, `GraficoMisto`, `Sparkline` | `ui/charts.tsx` | Gráficos de relatório e da home. Crescem ao entrar na tela e de novo quando `chave` muda. Sem dados, recebem o vazio da página. `GraficoMisto` combina barras (eixo esquerdo) e linha com pontos (eixo direito). `GraficoLinhasMultiplas` e `Sparkline` alimentam o painel de inadimplência por situação. |
 | `Table`, `TableHeader`, `TableBody`, `TableRow`, `TableHead`, `TableCell`, `TableEmpty`, … | `ui/table.tsx` | Listagens tabulares com scroll horizontal no container. |
+| `TableMobileCompactCard` | `ui/table-mobile-compact-card.tsx` | Card compacto mobile (cabeçalho, destaque, grade 2×2, rodapé). |
 | `Pagination` | `ui/pagination.tsx` | Paginação de listagem. Padrão: 20 registros por página. |
 | `EmptyState` | `ui/empty-state.tsx` | Sem dados: título, descrição, ícone e ação opcionais. |
 | `Skeleton`, `SkeletonListPage`, `SkeletonTable`, `SkeletonMetrics`, `SkeletonDashboard`, `SkeletonSidebarNav`, `SkeletonAppHeader`, … | `ui/skeleton.tsx` | Loading padrão: blocos com pulse (`motion-safe:animate-pulse`). Não usar spinner/`Loader2` nem texto “Carregando…” em tela cheia. Shell usa `SkeletonAppShellBrand` + `SkeletonSidebarNav` + `SkeletonAppHeader` (`headerCarregando`) durante a sessão. |
@@ -209,31 +211,31 @@ Use `ResponsiveTable` com a tabela desktop e a variante mobile em cards. Breakpo
   mobile={
     <TableMobileList aria-label="Lista">
       <TableMobileToolbar>{/* selecionar todos */}</TableMobileToolbar>
-      <TableMobileCard>
-        <TableMobileCardHeader>
-          <Checkbox />
-          <TableMobileTitle>Nome</TableMobileTitle>
-          <TableActionsButton
-            label={`Ações de ${row.name}`}
-            actions={[
-              { label: "Editar", icon: Pencil, onSelect: () => openEdit(row) },
-              { label: "Excluir", icon: Trash2, destructive: true, onSelect: () => askDelete(row) },
-            ]}
-          />
-        </TableMobileCardHeader>
-        <TableMobileFields>
-          <TableMobileField label="Unidades">84</TableMobileField>
-          <TableMobileField label="Descrição" stacked>Texto longo ou badges abaixo do rótulo</TableMobileField>
-        </TableMobileFields>
-      </TableMobileCard>
+      <TableMobileCompactCard
+        leadIcon={Building2}
+        title="0502"
+        position={{ index: 1, total: 10 }}
+        trailing={<TableActionsButton label="Ações" actions={[...]} />}
+        spotlight={{ icon: User, label: "Responsável", children: "Nome do responsável" }}
+        metrics={[
+          { icon: CalendarDays, label: "Atraso", children: "115 dias" },
+          { icon: Layers, label: "Situação", children: <Badge>Inadimplente</Badge> },
+        ]}
+        footer={[
+          { icon: UserRound, label: "Negociador", children: "—" },
+          { label: "Cadastro", statusDot: "success", children: <Badge>Ativa</Badge> },
+        ]}
+      />
     </TableMobileList>
   }
 />
 ```
 
+**`TableMobileCompactCard`** (`ui/table-mobile-compact-card.tsx`): padrão compacto — cabeçalho (ícone, título, «n de total», ações), destaque opcional (`spotlight`), grade **2×2** (`metrics`, até 4 itens), rodapé em duas colunas (`footer`). Blocos de baixo nível (`TableMobileSpotlight`, `TableMobileMetricGrid`, …) continuam em `table.tsx` para casos customizados.
+
 Estado vazio mobile: `TableMobileEmpty` com `EmptyState`. Prop `viewport="mobile"` em `ResponsiveTable` força cards no preview do design site.
 
-`TableMobileField`: rótulo em `text-label-sm uppercase text-on-surface-variant`; valor em `text-body-md text-on-surface`. Com `stacked`, rótulo acima do valor (`gap-sm`) — use para texto longo ou badges.
+`TableMobileField` / `TableMobileFields`: legado para layouts fora do padrão compacto; prefira `TableMobileCompactCard`.
 
 ## Paginação
 
@@ -271,7 +273,7 @@ O texto mostra o intervalo visível (`1–20 de 35`). As setas, sem rótulo, fic
 | `Skeleton` | Bloco base (largura/altura via `className`). |
 | `SkeletonListPage` | Listagem: filtros + métricas + tabela. |
 | `SkeletonTable` | Só a tabela / cards mobile. |
-| `SkeletonMetrics` | Linha de `CardMetric`. |
+| `SkeletonMetrics` | Linha de `CardMetric` — carrossel no mobile (como `PageMetrics`) e grid no desktop. |
 | `SkeletonDashboard` | Home administrativa (cabeçalho, roscas, equipe); `layout="compact"` para grade genérica. |
 | `SkeletonCardList` | Lista em cards (notificações). |
 | `SkeletonPropostaNegociacaoDetalhe` | Tela exclusiva ou corpo incorporado da proposta (alerta, fichas, resumo, parcelas, etapas, histórico). |

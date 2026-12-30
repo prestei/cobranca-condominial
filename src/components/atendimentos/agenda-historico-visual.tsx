@@ -252,7 +252,7 @@ function CelulaDiaAgenda({
       id={dia.eHoje ? "agenda-hoje" : undefined}
       type="button"
       onClick={() => onAbrirDia(dia)}
-      className={`relative flex cursor-pointer flex-col items-stretch border-b border-border-subtle bg-surface-card p-md text-left transition-colors focus-visible:z-[1] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brass ${alturaMinima} ${
+      className={`relative flex aspect-square min-h-0 cursor-pointer flex-col items-stretch border-b border-border-subtle bg-surface-card p-xs text-left transition-colors focus-visible:z-[1] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brass sm:aspect-auto sm:p-md ${alturaMinima} ${
         ehUltimaColuna ? "border-r-0" : "border-r"
       } ${aberto ? "z-[1] bg-surface-subtle/50" : ""} ${
         !temEvento ? "hover:bg-surface-subtle/80" : "hover:bg-surface-subtle/40"
@@ -264,7 +264,7 @@ function CelulaDiaAgenda({
           : `${dia.rotuloLongo}. Toque para ver o dia ou agendar.`
       }
     >
-      <div className="mb-sm flex h-7 shrink-0 items-center justify-end">
+      <div className="mb-0 flex h-7 shrink-0 items-center justify-end sm:mb-sm">
         <span
           className={`inline-flex min-w-7 items-center justify-center text-label-lg font-semibold tabular-nums ${
             dia.eHoje ? "rounded-full bg-brass px-xs text-on-primary" : "text-on-surface"
@@ -273,7 +273,7 @@ function CelulaDiaAgenda({
           {dia.diaNumero}
         </span>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-xs">
+      <div className="hidden min-h-0 flex-1 flex-col gap-xs sm:flex">
         {destaque ? <CartaoEventoCelula item={destaque} /> : null}
         {restantes > 0 ? (
           <span className="mt-auto inline-flex w-fit max-w-full truncate rounded-full border border-border-subtle bg-surface-subtle px-sm py-0.5 text-body-sm font-medium text-on-surface-variant">
@@ -303,13 +303,13 @@ function AgendaGradeMes({
       <div className="overflow-hidden rounded-xl border border-border-subtle bg-surface-card">
         <CabecalhoDiasSemana />
         <div
-          className="grid grid-cols-7"
-          style={{ gridTemplateRows: `repeat(${linhas}, minmax(6.25rem, auto))` }}
+          className="grid grid-cols-7 sm:[grid-template-rows:repeat(var(--agenda-linhas),minmax(6.25rem,auto))]"
+          style={{ ["--agenda-linhas" as string]: linhas }}
         >
           {Array.from({ length: offset }, (_, i) => (
             <span
               key={`pad-${i}`}
-              className="border-b border-r border-border-subtle bg-surface-subtle/30"
+              className="aspect-square border-b border-r border-border-subtle bg-surface-subtle/30 sm:aspect-auto sm:min-h-[6.25rem]"
               aria-hidden
             />
           ))}
@@ -321,7 +321,7 @@ function AgendaGradeMes({
                 dia={dia}
                 diaAberto={diaAberto}
                 ehUltimaColuna={coluna === 6}
-                alturaMinima="min-h-[7rem]"
+                alturaMinima="sm:min-h-[7rem]"
                 onAbrirDia={onAbrirDia}
               />
             );
@@ -332,7 +332,7 @@ function AgendaGradeMes({
             return (
               <span
                 key={`trail-${i}`}
-                className={`min-h-[6.25rem] border-b border-border-subtle bg-surface-subtle/30 ${
+                className={`aspect-square border-b border-border-subtle bg-surface-subtle/30 sm:aspect-auto sm:min-h-[6.25rem] ${
                   ehUltimaColuna ? "border-r-0" : "border-r"
                 }`}
                 aria-hidden
@@ -358,14 +358,14 @@ function AgendaGradeSemana({
     <div className="px-md py-md sm:px-lg sm:pb-lg">
       <div className="overflow-hidden rounded-xl border border-border-subtle bg-surface-card">
         <CabecalhoDiasSemana />
-        <div className="grid grid-cols-7" style={{ gridTemplateRows: "minmax(9rem, auto)" }}>
+        <div className="grid grid-cols-7 sm:[grid-template-rows:minmax(9rem,auto)]">
           {semana.map((dia, col) => {
             const ehUltimaColuna = col === 6;
             if (!dia) {
               return (
                 <span
                   key={`semana-vazia-${col}`}
-                  className={`min-h-[9rem] border-b border-border-subtle bg-surface-subtle/40 ${
+                  className={`aspect-square border-b border-border-subtle bg-surface-subtle/40 sm:aspect-auto sm:min-h-[9rem] ${
                     ehUltimaColuna ? "border-r-0" : "border-r"
                   }`}
                   aria-hidden
@@ -378,7 +378,7 @@ function AgendaGradeSemana({
                 dia={dia}
                 diaAberto={diaAberto}
                 ehUltimaColuna={ehUltimaColuna}
-                alturaMinima="min-h-[9rem]"
+                alturaMinima="sm:min-h-[9rem]"
                 onAbrirDia={onAbrirDia}
               />
             );

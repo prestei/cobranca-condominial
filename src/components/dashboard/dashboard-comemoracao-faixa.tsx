@@ -68,7 +68,7 @@ export function DashboardComemoracaoFaixa() {
         color: COMEMORACAO_CARTAO.titulo,
       }}
     >
-      <div className="flex min-w-0 flex-1 flex-col px-md py-md">
+      <div className="flex min-w-0 flex-1 flex-col items-center px-md py-md text-center md:items-start md:text-left">
         <h2 className="font-[family-name:var(--font-playfair-display)] text-headline-xl font-bold italic leading-tight text-[#12213A]">
           {tituloDestaque}
         </h2>
@@ -78,12 +78,12 @@ export function DashboardComemoracaoFaixa() {
           </p>
         ) : (
           <p
-            className="mt-xs h-5 max-w-md animate-pulse rounded-md bg-[#14233b]/10"
+            className="mt-xs mx-auto h-5 w-full max-w-md animate-pulse rounded-md bg-[#14233b]/10 md:mx-0"
             aria-hidden
           />
         )}
         {etiqueta ? (
-          <div className="mt-xs">
+          <div className="mt-xs flex justify-center md:justify-start">
             <span
               className="inline-block rounded-full px-md py-xs text-label-md font-semibold"
               style={{

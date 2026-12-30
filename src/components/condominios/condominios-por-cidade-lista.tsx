@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState, type ReactNode } from "react";
-import { Building2, ChevronDown, MapPin } from "lucide-react";
+import { Building2, ChevronDown, DoorOpen, MapPin, Scale } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Icon } from "@/components/ui/icon";
 import {
@@ -27,13 +27,12 @@ import {
   TableEmpty,
   TableHead,
   TableHeader,
-  TableMobileCard,
-  TableMobileCardHeader,
   TableMobileEmpty,
   TableMobileList,
-  TableMobileTitle,
   TableRow,
+  tableMobileListGutterClassName,
 } from "@/components/ui/table";
+import { TableMobileCompactCard } from "@/components/ui/table-mobile-compact-card";
 import type { Condominio } from "@/data/catalogo";
 
 const SEM_CIDADE = "Sem cidade cadastrada";
@@ -149,33 +148,34 @@ function TabelaMobile({ itens, contarUnidades, rotuloAdvogados, acoes }: TabelaP
   return (
     <TableMobileList aria-label="Condomínios da cidade">
       {itens.map((item) => (
-        <TableMobileCard key={item.id}>
-          <TableMobileCardHeader>
-            <span className={listGroupAccordionLeadIconClassName} aria-hidden="true">
-              <Icon icon={Building2} size="sm" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <TableMobileTitle className="min-w-0 text-body-md font-semibold leading-snug">{item.nome}</TableMobileTitle>
-            </div>
-            <TableActionsButton label={`Ações de ${item.nome}`} actions={acoes(item)} />
-          </TableMobileCardHeader>
-          <div className="mt-sm flex flex-col gap-sm border-t border-border-subtle/30 pt-sm">
-            <div className="flex items-start justify-between gap-md">
-              <div className="min-w-0">
-                <p className="text-label-sm uppercase text-on-surface-variant">Unidades</p>
-                <p className="text-body-md font-semibold tabular-nums text-on-surface">{contarUnidades(item.id)}</p>
-                <p className="text-body-sm text-on-surface-variant">{item.administradora.trim() || "—"}</p>
-              </div>
-              <Badge variant={item.status === "Ativo" ? "success" : "secondary"} className="shrink-0">
-                {item.status}
-              </Badge>
-            </div>
-            <div className="min-w-0 border-t border-border-subtle/30 pt-sm">
-              <p className="text-label-sm uppercase text-on-surface-variant">Advogados</p>
-              <p className="text-body-md text-on-surface">{rotuloAdvogados(item)}</p>
-            </div>
-          </div>
-        </TableMobileCard>
+        <TableMobileCompactCard
+          key={item.id}
+          leadIcon={Building2}
+          title={item.nome}
+          trailing={<TableActionsButton label={`Ações de ${item.nome}`} actions={acoes(item)} />}
+          metrics={[
+            {
+              icon: DoorOpen,
+              label: "Unidades",
+              children: <span className="tabular-nums">{contarUnidades(item.id)}</span>,
+            },
+            {
+              icon: Building2,
+              label: "Situação",
+              children: (
+                <Badge variant={item.status === "Ativo" ? "success" : "secondary"} className="w-fit font-normal">
+                  {item.status}
+                </Badge>
+              ),
+            },
+            {
+              icon: MapPin,
+              label: "Administradora",
+              children: <span className="truncate">{item.administradora.trim() || "—"}</span>,
+            },
+            { icon: Scale, label: "Advogados", children: rotuloAdvogados(item) },
+          ]}
+        />
       ))}
     </TableMobileList>
   );
@@ -340,7 +340,7 @@ export function CondominiosPorCidadeLista({
   }
 
   return (
-    <div className="flex flex-col gap-lg" aria-label="Condomínios por cidade">
+    <div className={`flex flex-col gap-lg ${tableMobileListGutterClassName}`} aria-label="Condomínios por cidade">
       {grupos.map((grupo) => (
         <PainelCidade
           key={grupo.cidade}

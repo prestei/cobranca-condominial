@@ -63,7 +63,11 @@ function classesGatilho(
       ? "transition-[color,background-color,border-color,box-shadow,transform] duration-200 ease-out"
       : "transition-[color,background-color,border-color,box-shadow] duration-200 ease-out";
   const hoverToolbar = variant === "toolbar" ? "" : item.inactiveHoverClassName;
-  return `group min-h-12 min-w-0 gap-sm border-0 border-b-2 px-md py-sm text-label-lg font-medium shadow-none ${transicao} focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brass [&>span:first-child_svg]:!text-current ${
+  const espacamentoCard =
+    variant === "card"
+      ? "flex-col gap-0.5 px-xs py-sm text-label-sm sm:flex-row sm:gap-sm sm:px-md sm:text-label-lg"
+      : "gap-sm px-md py-sm text-label-lg";
+  return `group min-h-12 min-w-0 border-0 border-b-2 font-medium shadow-none ${espacamentoCard} ${transicao} focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brass [&>span:first-child_svg]:!text-current ${
     selecionado
       ? `${item.activeBorderClassName.replace(/\bborder-/g, "!border-")} !border-b-2 !text-on-surface [&_svg]:!text-current ${fundoAtivo}`
       : `border-transparent !border-b-2 ${
@@ -91,6 +95,7 @@ export function ListagemRecorteTabs({
       <TabsTrigger
         key={item.id}
         value={item.id}
+        title={variant === "card" ? item.label : undefined}
         className={`inline-flex items-center justify-center ${classesGatilho(item, selecionado, variant)} ${
           variant === "toolbar" ? "flex-none sm:min-w-[9.5rem]" : "min-w-0 flex-1"
         }`}
@@ -107,7 +112,15 @@ export function ListagemRecorteTabs({
         >
           <Icon icon={item.icon} size="sm" />
         </span>
-        <span className="whitespace-nowrap">{item.label}</span>
+        <span
+          className={
+            variant === "card"
+              ? "min-w-0 text-center leading-tight whitespace-normal line-clamp-2 sm:whitespace-nowrap"
+              : "whitespace-nowrap"
+          }
+        >
+          {item.label}
+        </span>
       </TabsTrigger>
     );
   });
@@ -128,10 +141,10 @@ export function ListagemRecorteTabs({
         </TabsList>
       ) : (
         <div
-          className="overflow-x-auto overflow-y-hidden rounded-xl border border-border-subtle bg-surface-card shadow-card"
+          className="min-w-0 overflow-hidden rounded-xl border border-border-subtle bg-surface-card shadow-card"
           role="presentation"
         >
-          <TabsList aria-label={ariaLabel} className="flex w-full min-w-max flex-nowrap gap-0 border-b-0 p-0">
+          <TabsList aria-label={ariaLabel} className="flex w-full min-w-0 flex-nowrap gap-0 border-b-0 p-0">
             {gatilhos}
           </TabsList>
         </div>

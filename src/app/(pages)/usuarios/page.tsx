@@ -61,16 +61,14 @@ import {
   TableEmpty,
   TableHead,
   TableHeader,
-  TableMobileCard,
-  TableMobileCardHeader,
   TableMobileEmpty,
   TableMobileList,
-  TableMobileTitle,
   TableRow,
   TableDataBar,
   type TableExportFormat,
   type TableSortDirection,
 } from "@/components/ui/table";
+import { TableMobileCompactCard } from "@/components/ui/table-mobile-compact-card";
 import { exportarCsv, exportarExcel, exportarPdf } from "@/lib/exportar";
 import { useToast } from "@/components/ui/toast";
 import { WorkspaceShell } from "@/components/layout/workspace-shell";
@@ -681,42 +679,41 @@ export default function UsuariosPage() {
     ) : (
       <TableMobileList aria-label="Colaboradores">
         {pageRows.map((item, index) => (
-          <TableMobileCard key={item.id}>
-            <TableMobileCardHeader>
+          <TableMobileCompactCard
+            key={item.id}
+            lead={
               <span
                 className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary-fixed/45 text-label-md font-semibold text-primary-container"
                 aria-hidden="true"
               >
                 {iniciaisNome(item.nome)}
               </span>
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-start justify-between gap-x-sm gap-y-xs">
-                  <TableMobileTitle className="min-w-0 flex-1 text-body-md font-semibold leading-snug">
-                    {item.nome}
-                  </TableMobileTitle>
-                  <span className="shrink-0 rounded-full border border-border-subtle bg-surface-subtle px-2 py-0.5 text-body-sm tabular-nums text-on-surface-variant">
-                    {index + 1 + (currentPage - 1) * PAGE_SIZE} de {visible.length}
-                  </span>
-                </div>
-                <p className="mt-xs truncate text-body-sm text-on-surface-variant">{rotuloReListagem(item)}</p>
-              </div>
-              <TableActionsButton label={`Ações de ${item.nome}`} actions={acoes(item)} />
-            </TableMobileCardHeader>
-            <div className="mt-sm flex flex-col items-start gap-sm border-t border-border-subtle/30 pt-sm text-left">
-              <div className="flex w-full flex-col items-start gap-xs text-body-sm">
-                <p className="text-label-sm uppercase text-on-surface-variant">Cargo</p>
-                <p className="text-body-md text-on-surface">{nomeCargo(item.cargoId, cadastros)}</p>
-                <SituacaoColaboradorBadge ativo={item.ativo !== false} />
-              </div>
-              <div className="flex w-full flex-col items-start gap-xs">
-                <p className="text-label-sm uppercase text-on-surface-variant">Contato</p>
-                <p className="flex max-w-full items-center justify-start gap-xs text-body-md text-on-surface">
-                  <Icon icon={Mail} size="sm" className="shrink-0 text-on-surface-variant" aria-hidden />
-                  <span className="truncate">{item.email.trim() || "—"}</span>
-                </p>
-              </div>
-            </div>
-          </TableMobileCard>
+            }
+            title={item.nome}
+            subtitle={rotuloReListagem(item)}
+            position={{ index: index + 1 + (currentPage - 1) * PAGE_SIZE, total: visible.length }}
+            trailing={<TableActionsButton label={`Ações de ${item.nome}`} actions={acoes(item)} />}
+            metrics={[
+              { icon: Briefcase, label: "Cargo", children: nomeCargo(item.cargoId, cadastros) },
+              {
+                icon: UserRound,
+                label: "Situação",
+                children: <SituacaoColaboradorBadge ativo={item.ativo !== false} />,
+              },
+              {
+                icon: Mail,
+                label: "E-mail",
+                children: <span className="truncate">{item.email.trim() || "—"}</span>,
+              },
+              {
+                icon: Phone,
+                label: "Telefone",
+                children: (
+                  <span className="truncate">{item.telefone.trim() ? formatarTelefone(item.telefone) : "—"}</span>
+                ),
+              },
+            ]}
+          />
         ))}
       </TableMobileList>
     );

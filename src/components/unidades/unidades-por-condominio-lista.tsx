@@ -22,7 +22,6 @@ import {
   listGroupAccordionCondominiumIconClassName,
   listGroupAccordionDesktopHeaderGridClassName,
   listGroupAccordionDesktopToggleSubgridClassName,
-  listGroupAccordionLeadIconClassName,
   listGroupAccordionPanelClassName,
   listGroupAccordionPanelFooterClassName,
   listGroupAccordionToggleClassName,
@@ -42,21 +41,13 @@ import {
   TableEmpty,
   TableHead,
   TableHeader,
-  TableMobileCard,
-  TableMobileCardBody,
-  TableMobileCardFooter,
-  TableMobileCardHeader,
   TableMobileEmpty,
-  TableMobileFooterDivider,
-  TableMobileFooterItem,
   TableMobileList,
-  TableMobileMetricGrid,
-  TableMobileMetricTile,
-  TableMobileSpotlight,
-  TableMobileTitle,
   TableRow,
+  tableMobileListGutterClassName,
   type TableSortDirection,
 } from "@/components/ui/table";
+import { TableMobileCompactCard } from "@/components/ui/table-mobile-compact-card";
 import { nomeCondominio, type Cadastros, type Unidade } from "@/data/catalogo";
 
 export type UnidadeListagemSortKey =
@@ -289,56 +280,40 @@ function TabelaMobile({
         const cadastroOk = badgeStatus[item.status] === "success";
 
         return (
-          <TableMobileCard key={item.id} className="pb-sm">
-            <TableMobileCardHeader>
-              <span className={listGroupAccordionLeadIconClassName} aria-hidden="true">
-                <Icon icon={DoorOpen} size="sm" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-start justify-between gap-x-sm gap-y-xs">
-                  <TableMobileTitle className="min-w-0 flex-1 text-body-md font-semibold leading-snug">
-                    {item.identificacao}
-                  </TableMobileTitle>
-                  {totalItens > 0 ? (
-                    <span className="shrink-0 rounded-full border border-border-subtle bg-surface-subtle px-2 py-0.5 text-body-sm tabular-nums text-on-surface-variant">
-                      {index + 1 + pageOffset} de {totalItens}
-                    </span>
-                  ) : null}
-                </div>
-              </div>
-              <TableActionsButton label={`Ações da unidade ${item.identificacao}`} actions={acoes(item)} />
-            </TableMobileCardHeader>
-            <TableMobileCardBody className="flex flex-col gap-sm">
-              <TableMobileSpotlight icon={User} label="Responsável">
-                {responsavel(item)}
-              </TableMobileSpotlight>
-              <TableMobileMetricGrid>
-                <TableMobileMetricTile icon={CalendarDays} label="Atraso">
-                  {atraso(item)}
-                </TableMobileMetricTile>
-                <TableMobileMetricTile icon={Layers} label="Situação">
-                  <div className="font-normal [&_.font-semibold]:font-semibold">{renderSituacao(item)}</div>
-                </TableMobileMetricTile>
-                <TableMobileMetricTile icon={HandCoins} label="Débito">
-                  <span className="tabular-nums">{renderDebito(item)}</span>
-                </TableMobileMetricTile>
-                <TableMobileMetricTile icon={Tag} label="Operação">
-                  <div className="font-normal">{renderFaseOperacional(item)}</div>
-                </TableMobileMetricTile>
-              </TableMobileMetricGrid>
-              <TableMobileCardFooter>
-                <TableMobileFooterItem icon={UserRound} label="Negociador">
-                  {negociador(item)}
-                </TableMobileFooterItem>
-                <TableMobileFooterDivider />
-                <TableMobileFooterItem label="Cadastro" statusDot={cadastroOk ? "success" : "error"}>
+          <TableMobileCompactCard
+            key={item.id}
+            leadIcon={DoorOpen}
+            title={item.identificacao}
+            position={totalItens > 0 ? { index: index + 1 + pageOffset, total: totalItens } : undefined}
+            trailing={<TableActionsButton label={`Ações da unidade ${item.identificacao}`} actions={acoes(item)} />}
+            spotlight={{ icon: User, label: "Responsável", children: responsavel(item) }}
+            metrics={[
+              { icon: CalendarDays, label: "Atraso", children: atraso(item) },
+              {
+                icon: Layers,
+                label: "Situação",
+                children: <div className="font-normal [&_.font-semibold]:font-semibold">{renderSituacao(item)}</div>,
+              },
+              {
+                icon: HandCoins,
+                label: "Débito",
+                children: <span className="tabular-nums">{renderDebito(item)}</span>,
+              },
+              { icon: Tag, label: "Operação", children: <div className="font-normal">{renderFaseOperacional(item)}</div> },
+            ]}
+            footer={[
+              { icon: UserRound, label: "Negociador", children: negociador(item) },
+              {
+                label: "Cadastro",
+                statusDot: cadastroOk ? "success" : "error",
+                children: (
                   <Badge variant={badgeStatus[item.status] ?? "secondary"} className="w-fit font-medium">
                     {item.status}
                   </Badge>
-                </TableMobileFooterItem>
-              </TableMobileCardFooter>
-            </TableMobileCardBody>
-          </TableMobileCard>
+                ),
+              },
+            ]}
+          />
         );
       })}
     </TableMobileList>
@@ -588,7 +563,7 @@ export function UnidadesPorCondominioLista({
   }
 
   return (
-    <div className="flex flex-col gap-lg" aria-label="Unidades por condomínio">
+    <div className={`flex flex-col gap-lg ${tableMobileListGutterClassName}`} aria-label="Unidades por condomínio">
       {visiveis.map((grupo) => (
         <PainelCondominio
           key={grupo.condominioId}

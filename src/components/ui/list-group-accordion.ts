@@ -25,12 +25,12 @@ export const listGroupAccordionDesktopToggleSubgridClassName =
 /** Desktop: seta alinhada à coluna de ação (mesma posição do menu ⋯). */
 export const listGroupAccordionChevronDesktopClassName = "justify-self-end";
 
-/** Corpo expandido do acordeão — desktop: tabela colada ao cabeçalho; mobile: recuo `px-md`. */
+/** Corpo expandido — mobile: `px-md` (16px) simétrico; desktop: tabela colada ao cabeçalho. */
 export const listGroupAccordionPanelClassName =
   "flex min-w-0 w-full flex-col gap-md border-t border-border-subtle px-md pb-md pt-md md:gap-0 md:px-0 md:pt-0";
 
-/** Rodapé do painel (paginação) com o mesmo recuo do cabeçalho. */
-export const listGroupAccordionPanelFooterClassName = "w-full px-md pt-md";
+/** Rodapé do painel (paginação) com o mesmo recuo do corpo no mobile. */
+export const listGroupAccordionPanelFooterClassName = "w-full px-md pt-md md:px-0";
 
 /** Tabela embutida no acordeão (sem borda/sombra/fundo próprio). */
 export const listGroupEmbeddedTableContainerClassName =
@@ -83,7 +83,7 @@ export const inadimplenciaRelatorioUnitIconClassName =
 
 /** Corpo do painel expandido — tabela colada ao cabeçalho (sem recuo superior). */
 export const inadimplenciaRelatorioPanelBodyClassName =
-  "flex min-w-0 w-full flex-col gap-0 border-t border-border-subtle px-md pb-md pt-0 md:px-0";
+  "flex min-w-0 w-full flex-col gap-0 border-t border-border-subtle px-0 pb-md pt-0 md:px-0";
 
 /** Ícone do condomínio no acordeão — círculo primário (relatório de inadimplência). */
 export const listGroupAccordionCondominiumIconClassName =

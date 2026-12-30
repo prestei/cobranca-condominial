@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
-import { Building2, ChevronDown, DoorOpen, Scale, User } from "lucide-react";
+import { Building2, ChevronDown, Clock, DoorOpen, FileText, FolderOpen, Scale, User } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Icon } from "@/components/ui/icon";
 import {
@@ -35,14 +35,13 @@ import {
   TableEmpty,
   TableHead,
   TableHeader,
-  TableMobileCard,
-  TableMobileCardHeader,
   TableMobileEmpty,
   TableMobileList,
-  TableMobileTitle,
+  tableMobileListGutterClassName,
   TableRow,
   type TableAction,
 } from "@/components/ui/table";
+import { TableMobileCompactCard } from "@/components/ui/table-mobile-compact-card";
 import { formatarData, nomeCondominio, nomeUnidade, type Cadastros } from "@/data/catalogo";
 import type { EncaminhamentoJuridicoDetalhe } from "@/shared/types/juridico";
 
@@ -329,52 +328,49 @@ function TabelaMobile({
     index: number,
     tituloLinha: string,
   ) {
+    const spotlightLabel = modo === "advogado" ? "Condomínio" : "Advogado";
+    const spotlightValue =
+      modo === "advogado" ? nomeCondominio(item.condominioId, cadastros) : item.advogadoResponsavel;
+
     return (
-      <TableMobileCard key={item.id}>
-        <TableMobileCardHeader>
-          <span className={listGroupAccordionLeadIconClassName} aria-hidden="true">
-            <Icon icon={Scale} size="sm" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-start justify-between gap-x-sm gap-y-xs">
-              <TableMobileTitle className="min-w-0 flex-1 text-body-md font-semibold leading-snug">
-                {tituloLinha}
-              </TableMobileTitle>
-              {totalItens > 0 ? (
-                <span className="shrink-0 rounded-full border border-border-subtle bg-surface-subtle px-2 py-0.5 text-body-sm tabular-nums text-on-surface-variant">
-                  {index + 1 + pageOffset} de {totalItens}
-                </span>
-              ) : null}
-            </div>
-            <p className="mt-xs text-body-sm text-on-surface-variant">
-              Encaminhado em {formatarData(item.encaminhadoEm)}
-            </p>
-          </div>
+      <TableMobileCompactCard
+        key={item.id}
+        leadIcon={Scale}
+        title={tituloLinha}
+        subtitle={`Encaminhado em ${formatarData(item.encaminhadoEm)}`}
+        position={totalItens > 0 ? { index: index + 1 + pageOffset, total: totalItens } : undefined}
+        trailing={
           <TableActionsButton
             label={`Ações do encaminhamento — ${rotuloEncaminhamento(item, cadastros)}`}
             actions={acoesLinha(item)}
           />
-        </TableMobileCardHeader>
-        <div className="mt-sm flex flex-col gap-sm border-t border-border-subtle/30 pt-sm">
-          <div className="flex items-start justify-between gap-md">
-            <div className="min-w-0">
-              <p className="text-label-sm uppercase text-on-surface-variant">
-                {modo === "advogado" ? "Condomínio" : "Advogado"}
-              </p>
-              <p className="text-body-md font-semibold text-on-surface">
-                {modo === "advogado" ? nomeCondominio(item.condominioId, cadastros) : item.advogadoResponsavel}
-              </p>
-            </div>
-            <Badge variant={badgeStatus[item.status] ?? "secondary"} className="shrink-0">
-              {item.status}
-            </Badge>
-          </div>
-          <div className="min-w-0">
-            <p className="text-label-sm uppercase text-on-surface-variant">Documentos</p>
-            <p className="text-body-md tabular-nums text-on-surface">{item.documentos?.length ?? 0}</p>
-          </div>
-        </div>
-      </TableMobileCard>
+        }
+        spotlight={{ icon: User, label: spotlightLabel, children: spotlightValue }}
+        metrics={[
+          {
+            icon: FileText,
+            label: "Situação",
+            children: (
+              <Badge variant={badgeStatus[item.status] ?? "secondary"} className="w-fit font-normal">
+                {item.status}
+              </Badge>
+            ),
+          },
+          {
+            icon: FolderOpen,
+            label: "Documentos",
+            children: <span className="tabular-nums">{item.documentos?.length ?? 0}</span>,
+          },
+          {
+            icon: Building2,
+            label: "Condomínio",
+            children: (
+              <span className="line-clamp-2">{nomeCondominio(item.condominioId, cadastros)}</span>
+            ),
+          },
+          { icon: Clock, label: "Data", children: formatarData(item.encaminhadoEm) },
+        ]}
+      />
     );
   }
 
@@ -623,7 +619,7 @@ export function JuridicoPorGruposLista({
 
   return (
     <div
-      className="flex flex-col gap-lg"
+      className={`flex flex-col gap-lg ${tableMobileListGutterClassName}`}
       aria-label={modo === "advogado" ? "Jurídico por advogado" : "Jurídico por condomínio"}
     >
       {visiveis.map((grupo) => (

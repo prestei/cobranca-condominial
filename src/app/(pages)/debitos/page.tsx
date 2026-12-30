@@ -41,8 +41,7 @@ import { InadimplenciaRecorteSituacaoTabs } from "@/components/debitos/inadimple
 import { HistoricoUnidadeSheet } from "@/components/unidades/historico-unidade-sheet";
 import { UnidadeMinutaSheet, type UnidadeMinutaAlvo } from "@/components/unidades/unidade-minuta-sheet";
 import { Button } from "@/components/ui/button";
-import { CardMetric } from "@/components/ui/card-metric";
-import { KpiMobileCard } from "@/components/ui/kpi-mobile-card";
+import { PageMetric, PageMetrics } from "@/components/ui/page-metrics";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   Dialog,
@@ -317,6 +316,7 @@ function DebitosPage() {
   const [appliedCodigoRe, setAppliedCodigoRe] = useState("todos");
   const [historicoUnidadeId, setHistoricoUnidadeId] = useState<number | null>(null);
   const [minutaAlvo, setMinutaAlvo] = useState<UnidadeMinutaAlvo | null>(null);
+  const [iniciandoAtendimentoUnidadeId, setIniciandoAtendimentoUnidadeId] = useState<number | null>(null);
   const podeGerarMinuta = pode("negociacoes", "ler") || pode("atendimentos", "ler");
 
   const condominiosVisiveis = escopoCondominios(cadastros, sessao?.userId);
@@ -931,16 +931,22 @@ function DebitosPage() {
   }
 
   async function iniciarAtendimento(item: Debito) {
-    const resultado = await iniciarAtendimentoUnidadeApi({
-      unidadeId: item.unidadeId,
-      condominioId: item.condominioId,
-    });
-    if (!resultado.ok) {
-      toast({ variant: "error", title: resultado.error });
-      return;
+    if (iniciandoAtendimentoUnidadeId === item.unidadeId) return;
+    setIniciandoAtendimentoUnidadeId(item.unidadeId);
+    try {
+      const resultado = await iniciarAtendimentoUnidadeApi({
+        unidadeId: item.unidadeId,
+        condominioId: item.condominioId,
+      });
+      if (!resultado.ok) {
+        toast({ variant: "error", title: resultado.error });
+        return;
+      }
+      await refetchReferencias();
+      router.push(rotaAtendimentosParaUnidade(item.unidadeId, item.condominioId));
+    } finally {
+      setIniciandoAtendimentoUnidadeId(null);
     }
-    await refetchReferencias();
-    router.push(rotaAtendimentosParaUnidade(item.unidadeId, item.condominioId));
   }
 
   function abrirMinutaDaUnidade(item: Debito) {
@@ -960,11 +966,12 @@ function DebitosPage() {
       unidade &&
       unidadePodeIniciarAtendimento(unidade, cadastros)
     ) {
+      const iniciando = iniciandoAtendimentoUnidadeId === item.unidadeId;
       lista.push({
-        label: "Iniciar atendimento",
+        label: iniciando ? "Iniciando…" : "Iniciar atendimento",
         icon: Play,
         escopo: "unidade",
-        onSelect: () => iniciarAtendimento(item),
+        onSelect: () => void iniciarAtendimento(item),
       });
     }
     if (podeGerarMinuta) {
@@ -1431,42 +1438,12 @@ function DebitosPage() {
         ) : (
         <>
         <section aria-label="Indicadores de inadimplência">
-          <div className="grid grid-cols-1 gap-sm min-[480px]:grid-cols-2 min-[768px]:hidden">
-            <KpiMobileCard rotulo="Valor original" valor={moeda(totalOriginal)} icon={Receipt} destaque />
-            <KpiMobileCard rotulo="Valor atualizado" valor={moeda(totalAtualizado)} icon={Wallet} />
-            <KpiMobileCard rotulo={rotuloDentroPrazo} valor={moeda(ateLimite)} icon={Clock} />
-            <KpiMobileCard rotulo={rotuloAcimaPrazo} valor={moeda(acimaLimite)} icon={Scale} />
-          </div>
-          <div className="hidden grid-cols-1 gap-md min-[768px]:grid min-[768px]:grid-cols-2 min-[1024px]:grid-cols-4">
-            <CardMetric
-              accent="brass"
-              iconClassName="bg-gold-subtle text-brass"
-              icon={<Icon icon={Receipt} size="md" className="text-brass" />}
-              rotulo="Valor original"
-              valor={moeda(totalOriginal)}
-            />
-            <CardMetric
-              accent="primary"
-              iconClassName="bg-primary-fixed/50 text-primary-container"
-              icon={<Icon icon={Wallet} size="md" className="text-primary-container" />}
-              rotulo="Valor atualizado"
-              valor={moeda(totalAtualizado)}
-            />
-            <CardMetric
-              accent="tertiary"
-              iconClassName="bg-tertiary-fixed/40 text-tertiary-container"
-              icon={<Icon icon={Clock} size="md" className="text-tertiary-container" />}
-              rotulo={rotuloDentroPrazo}
-              valor={moeda(ateLimite)}
-            />
-            <CardMetric
-              accent="critical"
-              iconClassName="bg-error-container text-status-critical"
-              icon={<Icon icon={Scale} size="md" className="text-status-critical" />}
-              rotulo={rotuloAcimaPrazo}
-              valor={moeda(acimaLimite)}
-            />
-          </div>
+          <PageMetrics aria-label="Indicadores de inadimplência">
+            <PageMetric accent="brass" rotulo="Valor original" valor={moeda(totalOriginal)} icon={Receipt} />
+            <PageMetric accent="primary" rotulo="Valor atualizado" valor={moeda(totalAtualizado)} icon={Wallet} />
+            <PageMetric accent="tertiary" rotulo={rotuloDentroPrazo} valor={moeda(ateLimite)} icon={Clock} />
+            <PageMetric accent="critical" rotulo={rotuloAcimaPrazo} valor={moeda(acimaLimite)} icon={Scale} />
+          </PageMetrics>
         </section>
 
         <FiltrosSection>

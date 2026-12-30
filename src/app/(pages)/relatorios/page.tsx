@@ -43,16 +43,13 @@ import {
   TableExport,
   TableHead,
   TableHeader,
-  TableMobileCard,
-  TableMobileCardHeader,
   TableMobileEmpty,
-  TableMobileField,
   TableMobileList,
-  TableMobileTitle,
   TableRow,
   type TableExportFormat,
   type TableSortDirection,
 } from "@/components/ui/table";
+import { TableMobileCompactCard } from "@/components/ui/table-mobile-compact-card";
 import { useToast } from "@/components/ui/toast";
 import {
   Grade,
@@ -335,20 +332,33 @@ function TabelaTexto({
       <TableMobileEmpty>{vazio}</TableMobileEmpty>
     ) : (
       <TableMobileList aria-label={rotulo}>
-        {recorte.map((linha, indice) => (
-          <TableMobileCard key={`${linha.join("-")}-${indice}`}>
-            <TableMobileCardHeader>
-              <TableMobileTitle className="min-w-0 flex-1 text-body-md font-semibold leading-snug">{linha[0] ?? "—"}</TableMobileTitle>
-            </TableMobileCardHeader>
-            <div className="mt-sm flex flex-col gap-sm border-t border-border-subtle/30 pt-sm">
-              {colunas.slice(1).map((coluna, colunaIndice) => (
-                <TableMobileField key={coluna} label={coluna} stacked>
-                  <span className="tabular-nums">{linha[colunaIndice + 1] ?? "—"}</span>
-                </TableMobileField>
-              ))}
-            </div>
-          </TableMobileCard>
-        ))}
+        {recorte.map((linha, indice) => {
+          const restantes = colunas.slice(1);
+          const spotlightCol = restantes[0];
+          const metricCols = restantes.slice(1, 5);
+          return (
+            <TableMobileCompactCard
+              key={`${linha.join("-")}-${indice}`}
+              leadIcon={BarChart3}
+              title={linha[0] ?? "—"}
+              position={{ index: indice + 1 + (pagina - 1) * PAGE_SIZE, total: linhasOrdenadas.length }}
+              spotlight={
+                spotlightCol
+                  ? {
+                      icon: FileText,
+                      label: spotlightCol,
+                      children: <span className="tabular-nums">{linha[1] ?? "—"}</span>,
+                    }
+                  : undefined
+              }
+              metrics={metricCols.map((coluna, colunaIndice) => ({
+                icon: BarChart3,
+                label: coluna,
+                children: <span className="tabular-nums">{linha[colunaIndice + 2] ?? "—"}</span>,
+              }))}
+            />
+          );
+        })}
       </TableMobileList>
     );
 

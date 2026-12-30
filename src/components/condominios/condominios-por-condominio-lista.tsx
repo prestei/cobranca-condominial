@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
-import { Briefcase, Building2, ChevronDown, DoorOpen, MapPin } from "lucide-react";
+import { Briefcase, Building2, ChevronDown, DoorOpen, Layers, MapPin, Scale, User } from "lucide-react";
 import { Icon } from "@/components/ui/icon";
 import { PAGE_SIZE, Pagination, paginacaoUmCondominio } from "@/components/ui/pagination";
 import { useDebitosIncrementais } from "@/hooks/use-debitos-incrementais";
@@ -15,14 +15,13 @@ import {
   TableEmpty,
   TableHead,
   TableHeader,
-  TableMobileCard,
-  TableMobileCardHeader,
   TableMobileEmpty,
   TableMobileList,
-  TableMobileTitle,
   TableRow,
+  tableMobileListGutterClassName,
   type TableAction,
 } from "@/components/ui/table";
+import { TableMobileCompactCard } from "@/components/ui/table-mobile-compact-card";
 import {
   listGroupAccordionPanelClassName,
   listGroupAccordionPanelFooterClassName,
@@ -204,48 +203,32 @@ function TabelaMobile({
   return (
     <TableMobileList aria-label={`Unidades de ${grupo.nome}`}>
       {itens.map((item, index) => (
-        <TableMobileCard key={item.id}>
-          <TableMobileCardHeader>
-            <span
-              className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-surface-subtle text-on-surface-variant"
-              aria-hidden="true"
-            >
-              <Icon icon={DoorOpen} size="sm" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-start justify-between gap-x-sm gap-y-xs">
-                <TableMobileTitle className="min-w-0 flex-1 text-body-md font-semibold leading-snug">
-                  {item.identificacao}
-                </TableMobileTitle>
-                {totalItens > 0 ? (
-                  <span className="shrink-0 rounded-full border border-border-subtle bg-surface-subtle px-2 py-0.5 text-body-sm tabular-nums text-on-surface-variant">
-                    {index + 1 + pageOffset} de {totalItens}
-                  </span>
-                ) : null}
-              </div>
-            </div>
-            <TableActionsButton label={`Ações da unidade ${item.identificacao}`} actions={acoes(item, condominio)} />
-          </TableMobileCardHeader>
-          <div className="mt-sm flex flex-col gap-sm border-t border-border-subtle/30 pt-sm">
-            <div className="min-w-0">
-              <p className="text-label-sm uppercase text-on-surface-variant">Responsável</p>
-              {renderResponsavel(item)}
-            </div>
-            <div className="min-w-0">
-              <p className="text-label-sm uppercase text-on-surface-variant">Advogado responsável</p>
-              {renderAdvogados(condominio)}
-            </div>
-            <div className="flex flex-col gap-xs border-t border-border-subtle/30 pt-sm">
-              <div className="min-w-0 text-body-sm text-on-surface-variant">
-                {[condominio.cidade.trim(), condominio.administradora.trim()].filter(Boolean).join(" · ") || "—"}
-              </div>
-              <div>
-                <p className="text-label-sm uppercase text-on-surface-variant">Situações</p>
-                <div className="mt-xs">{renderSituacao(item)}</div>
-              </div>
-            </div>
-          </div>
-        </TableMobileCard>
+        <TableMobileCompactCard
+          key={item.id}
+          leadIcon={DoorOpen}
+          title={item.identificacao}
+          position={totalItens > 0 ? { index: index + 1 + pageOffset, total: totalItens } : undefined}
+          trailing={<TableActionsButton label={`Ações da unidade ${item.identificacao}`} actions={acoes(item, condominio)} />}
+          spotlight={{ icon: User, label: "Responsável", children: renderResponsavel(item) }}
+          metrics={[
+            { icon: Scale, label: "Advogado", children: renderAdvogados(condominio) },
+            {
+              icon: Layers,
+              label: "Situações",
+              children: <div className="font-normal">{renderSituacao(item)}</div>,
+            },
+            {
+              icon: MapPin,
+              label: "Local",
+              children: (
+                <span className="line-clamp-2">
+                  {[condominio.cidade.trim(), condominio.administradora.trim()].filter(Boolean).join(" · ") || "—"}
+                </span>
+              ),
+            },
+            { icon: Briefcase, label: "Condomínio", children: condominio.nome },
+          ]}
+        />
       ))}
     </TableMobileList>
   );
@@ -467,7 +450,7 @@ export function CondominiosPorCondominioLista({
   }
 
   return (
-    <div className="flex flex-col gap-lg" aria-label="Condomínios por condomínio">
+    <div className={`flex flex-col gap-lg ${tableMobileListGutterClassName}`} aria-label="Condomínios por condomínio">
       {visiveis.map((grupo) => (
         <PainelCondominio
           key={grupo.condominioId}

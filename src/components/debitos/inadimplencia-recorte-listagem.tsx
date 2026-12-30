@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, CalendarClock, History } from "lucide-react";
+import { Building2, CalendarClock, DoorOpen, HandCoins, History, Layers, Tag, User } from "lucide-react";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,15 +16,17 @@ import {
   TableEmpty,
   TableHead,
   TableHeader,
-  TableMobileCard,
-  TableMobileCardHeader,
   TableMobileEmpty,
-  TableMobileField,
   TableMobileList,
-  TableMobileTitle,
   TableRow,
+  tableMobileListGutterClassName,
   type TableAction,
 } from "@/components/ui/table";
+import {
+  TableMobileCompactCard,
+  type TableMobileCompactCardProps,
+  type TableMobileCompactMetric,
+} from "@/components/ui/table-mobile-compact-card";
 import {
   formatarData,
   formatarMoeda,
@@ -381,99 +383,157 @@ export function InadimplenciaRecorteListagem({
           const n = neg(item);
           const ctx = contextoCobrancaUnidade(cadastros, item.unidadeId);
           const proposta = propostaNegociacaoDoDebito(cadastros, n);
-          return (
-            <TableMobileCard key={item.id}>
-              <TableMobileCardHeader>
-                <div className="min-w-0 flex-1">
-                  <TableMobileTitle className="text-body-md font-semibold">
-                    {nomeUnidade(item.unidadeId, cadastros)}
-                  </TableMobileTitle>
-                  <p className="mt-xs truncate text-body-sm text-on-surface-variant">
-                    {nomeCondominio(item.condominioId, cadastros)}
-                    {recorte === "historico" ? ` · ${item.referencia}` : ""}
-                  </p>
-                  <span className="mt-xs inline-block rounded-full border border-border-subtle bg-surface-subtle px-2 py-0.5 text-body-sm tabular-nums text-on-surface-variant">
-                    {index + 1 + (currentPage - 1) * pageSize} de {total}
+
+          let spotlight: TableMobileCompactCardProps["spotlight"];
+          let metrics: TableMobileCompactMetric[] | undefined;
+          let extra: ReactNode = null;
+
+          if (recorte === "em_aberto") {
+            spotlight = {
+              icon: HandCoins,
+              label: "Saldo pendente",
+              children: (
+                <>
+                  <span className="font-semibold tabular-nums">
+                    {formatarMoeda(String(saldoPendenteDebito(item, n, dataBase)))}
                   </span>
-                </div>
-                <TableActionsButton
-                  label={`Ações do débito ${item.referencia}`}
-                  actions={acoes(item)}
-                />
-              </TableMobileCardHeader>
-              <div className="mt-sm flex flex-col gap-sm border-t border-border-subtle/30 pt-sm text-body-sm">
-                {recorte === "em_aberto" ? (
+                  <span className="mt-0.5 block text-body-sm font-normal text-on-surface-variant">
+                    Original {formatarMoeda(item.valorOriginal)}
+                  </span>
+                </>
+              ),
+            };
+            metrics = [
+              { icon: CalendarClock, label: "Atraso", children: celulaDiasAtraso(item, dataBase, cadastros) },
+              { icon: User, label: "Responsável (RE)", children: rotuloResponsavelUnidade(cadastros, item.unidadeId) },
+              {
+                icon: Building2,
+                label: "Último atend.",
+                children: ctx.ultimoAtendimento ? formatarData(ctx.ultimoAtendimento) : "—",
+              },
+              { icon: CalendarClock, label: "Retorno", children: <CelulaProximoRetorno data={ctx.proximoRetorno} /> },
+            ];
+          } else if (recorte === "em_negociacao") {
+            spotlight = {
+              icon: Tag,
+              label: "Saldo em negociação",
+              children: (
+                <span className="tabular-nums">{n?.saldoRestante ? formatarMoeda(n.saldoRestante) : "—"}</span>
+              ),
+            };
+            metrics = [
+              {
+                icon: HandCoins,
+                label: "Negociado",
+                children: <span className="tabular-nums">{n?.valorNegociado ? formatarMoeda(n.valorNegociado) : "—"}</span>,
+              },
+              {
+                icon: HandCoins,
+                label: "Pago",
+                children: (
+                  <span className="tabular-nums">{n?.valorPagoConfirmado ? formatarMoeda(n.valorPagoConfirmado) : "—"}</span>
+                ),
+              },
+              {
+                icon: Layers,
+                label: "Parcelas",
+                children:
+                  proposta?.quantidadeParcelas != null
+                    ? `${proposta.quantidadeParcelas} parcela(s)`
+                    : (n?.situacao ?? "Em negociação"),
+              },
+              {
+                icon: Tag,
+                label: "Status",
+                children: proposta?.status ?? n?.situacao ?? "Em negociação",
+              },
+            ];
+          } else if (recorte === "quitadas") {
+            spotlight = {
+              icon: HandCoins,
+              label: "Quitação",
+              children: (
+                <>
+                  <span className="font-semibold tabular-nums">
+                    {formatarMoeda(item.valorPago || item.valorAtualizado)}
+                  </span>
+                  <span className="mt-0.5 block text-body-sm font-normal text-on-surface-variant">
+                    {item.dataPagamento ? formatarData(item.dataPagamento) : "—"}
+                    {n?.propostaId ? " · Acordo" : ""}
+                  </span>
+                </>
+              ),
+            };
+          } else if (recorte === "prescritas") {
+            spotlight = {
+              icon: CalendarClock,
+              label: "Prescrição",
+              children: (
+                <>
+                  <span>{item.prescritoEm ? formatarData(item.prescritoEm) : "—"}</span>
+                  <span className="mt-0.5 block line-clamp-3 text-body-sm font-normal text-on-surface-variant">
+                    {item.justificativaPrescricao || "—"}
+                  </span>
+                </>
+              ),
+            };
+          } else if (recorte === "historico") {
+            metrics = [
+              {
+                icon: Tag,
+                label: "Referência",
+                children: (
+                  <span>
+                    {item.referencia} · {formatarData(item.dataVencimento)}
+                  </span>
+                ),
+              },
+              {
+                icon: Layers,
+                label: "Situações",
+                children: (
                   <>
-                    <TableMobileField label="Saldo pendente" stacked>
-                      <span className="font-semibold tabular-nums">
-                        {formatarMoeda(String(saldoPendenteDebito(item, n, dataBase)))}
-                      </span>
-                      <span className="text-on-surface-variant">Original {formatarMoeda(item.valorOriginal)}</span>
-                    </TableMobileField>
-                    <TableMobileField label="Atraso" stacked>
-                      {celulaDiasAtraso(item, dataBase, cadastros)}
-                    </TableMobileField>
-                    <TableMobileField label="Responsável (RE)" stacked>
-                      {rotuloResponsavelUnidade(cadastros, item.unidadeId)}
-                    </TableMobileField>
-                    <TableMobileField label="Atendimentos" stacked>
-                      <span>Último {ctx.ultimoAtendimento ? formatarData(ctx.ultimoAtendimento) : "—"}</span>
-                      <CelulaProximoRetorno data={ctx.proximoRetorno} />
-                    </TableMobileField>
-                  </>
-                ) : null}
-                {recorte === "em_negociacao" ? (
-                  <>
-                    <TableMobileField label="Negociação" stacked>
-                      <span className="tabular-nums">Saldo {n?.saldoRestante ? formatarMoeda(n.saldoRestante) : "—"}</span>
-                      <span className="text-on-surface-variant">
-                        Negociado {n?.valorNegociado ? formatarMoeda(n.valorNegociado) : "—"} · Pago{" "}
-                        {n?.valorPagoConfirmado ? formatarMoeda(n.valorPagoConfirmado) : "—"}
-                      </span>
-                      <span className="text-on-surface-variant">
-                        {proposta?.quantidadeParcelas != null
-                          ? `${proposta.quantidadeParcelas} parcela(s) · ${proposta.status}`
-                          : n?.situacao ?? "Em negociação"}
-                      </span>
-                    </TableMobileField>
-                  </>
-                ) : null}
-                {recorte === "quitadas" ? (
-                  <TableMobileField label="Quitação" stacked>
-                    <span className="font-semibold tabular-nums">
-                      {formatarMoeda(item.valorPago || item.valorAtualizado)}
+                    <Badge variant="secondary" className="w-fit font-normal">
+                      {item.status}
+                    </Badge>
+                    <span className="mt-0.5 block text-body-sm font-normal text-on-surface-variant">
+                      {item.situacaoOperacional || "—"}
                     </span>
-                    <span className="text-on-surface-variant">
-                      {item.dataPagamento ? formatarData(item.dataPagamento) : "—"}
-                      {n?.propostaId ? ` · Acordo` : ""}
-                    </span>
-                  </TableMobileField>
-                ) : null}
-                {recorte === "prescritas" ? (
-                  <TableMobileField label="Prescrição" stacked>
-                    <span>{item.prescritoEm ? formatarData(item.prescritoEm) : "—"}</span>
-                    <span className="line-clamp-3 text-on-surface-variant">{item.justificativaPrescricao || "—"}</span>
-                  </TableMobileField>
-                ) : null}
-                {recorte === "historico" ? (
-                  <>
-                    <TableMobileField label="Referência" stacked>
-                      {item.referencia} · {formatarData(item.dataVencimento)}
-                    </TableMobileField>
-                    <TableMobileField label="Situações" stacked>
-                      <Badge variant="secondary">{item.status}</Badge>
-                      <span className="text-on-surface-variant">{item.situacaoOperacional || "—"}</span>
-                    </TableMobileField>
-                    {onAbrirHistoricoUnidade ? (
-                      <Button type="button" variant="outline" size="sm" onClick={() => onAbrirHistoricoUnidade(item.unidadeId)}>
-                        <Icon icon={History} size="sm" />
-                        Histórico da unidade
-                      </Button>
-                    ) : null}
                   </>
-                ) : null}
-              </div>
-            </TableMobileCard>
+                ),
+              },
+            ];
+            if (onAbrirHistoricoUnidade) {
+              extra = (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="mt-sm min-h-10 w-full"
+                  onClick={() => onAbrirHistoricoUnidade(item.unidadeId)}
+                >
+                  <Icon icon={History} size="sm" />
+                  Histórico da unidade
+                </Button>
+              );
+            }
+          }
+
+          return (
+            <TableMobileCompactCard
+              key={item.id}
+              leadIcon={DoorOpen}
+              title={nomeUnidade(item.unidadeId, cadastros)}
+              subtitle={`${nomeCondominio(item.condominioId, cadastros)}${recorte === "historico" ? ` · ${item.referencia}` : ""}`}
+              position={{ index: index + 1 + (currentPage - 1) * pageSize, total }}
+              trailing={
+                <TableActionsButton label={`Ações do débito ${item.referencia}`} actions={acoes(item)} />
+              }
+              spotlight={spotlight}
+              metrics={metrics}
+            >
+              {extra}
+            </TableMobileCompactCard>
           );
         })}
       </TableMobileList>
@@ -482,7 +542,7 @@ export function InadimplenciaRecorteListagem({
   return (
     <div className="flex flex-col gap-md">
       <div className="hidden min-[768px]:block">{desktop}</div>
-      <div className="min-[768px]:hidden">{mobile}</div>
+      <div className={`min-[768px]:hidden ${embutida ? "" : tableMobileListGutterClassName}`}>{mobile}</div>
     </div>
   );
 }

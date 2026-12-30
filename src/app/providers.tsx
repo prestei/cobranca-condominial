@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { AssistenteFlutuante } from "@/components/ajuda/assistente-flutuante";
+import { AssistenteAjudaProvider } from "@/components/ajuda/assistente-flutuante";
 import { PwaBootstrap } from "@/components/layout/pwa-bootstrap";
 import { ToastProvider } from "@/components/ui/toast";
 import { AgendarAtendimentoProvider } from "@/context/agendar-atendimento-context";
@@ -18,9 +18,10 @@ export function Providers({ children }: { children: ReactNode }) {
         <ToastProvider>
           <ContaProfileProvider>
             <AgendarAtendimentoProvider>
-              <PwaBootstrap />
-              {children}
-              <AssistenteFlutuante />
+              <AssistenteAjudaProvider>
+                <PwaBootstrap />
+                {children}
+              </AssistenteAjudaProvider>
             </AgendarAtendimentoProvider>
           </ContaProfileProvider>
         </ToastProvider>

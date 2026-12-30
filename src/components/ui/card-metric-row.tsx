@@ -31,8 +31,11 @@ export function CardMetricRow({
   const [carouselAtivo, setCarouselAtivo] = useState(false);
 
   const scrollToIndex = useCallback((index: number, behavior: ScrollBehavior = "smooth") => {
+    const root = scrollRef.current;
     const slide = slideRefs.current[index];
-    slide?.scrollIntoView({ behavior, inline: "start", block: "nearest" });
+    if (!root || !slide) return;
+    const padLeft = Number.parseFloat(window.getComputedStyle(root).scrollPaddingLeft) || 0;
+    root.scrollTo({ left: Math.max(0, slide.offsetLeft - padLeft), behavior });
     setActiveIndex(index);
   }, []);
 
@@ -82,13 +85,13 @@ export function CardMetricRow({
   }, [activeIndex, carouselAtivo, items.length, scrollToIndex]);
 
   return (
-    <section aria-label={ariaLabel} className={className}>
+    <section aria-label={ariaLabel} className={["min-w-0 w-full max-w-full", className].filter(Boolean).join(" ")}>
       <div
         ref={scrollRef}
         className={[
-          "-mx-md flex gap-md overflow-x-auto overscroll-x-contain px-md pb-px snap-x snap-mandatory",
+          "flex w-full min-w-0 max-w-full gap-md overflow-x-auto overscroll-x-contain scroll-px-md px-0 pb-px snap-x snap-mandatory",
           "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
-          "min-[768px]:mx-0 min-[768px]:grid min-[768px]:items-stretch min-[768px]:gap-md min-[768px]:overflow-visible min-[768px]:px-0 min-[768px]:pb-0",
+          "min-[768px]:mx-0 min-[768px]:grid min-[768px]:items-stretch min-[768px]:gap-md min-[768px]:overflow-visible min-[768px]:scroll-p-0 min-[768px]:px-0 min-[768px]:pb-0",
           desktopGridClass[desktopCols],
         ].join(" ")}
       >

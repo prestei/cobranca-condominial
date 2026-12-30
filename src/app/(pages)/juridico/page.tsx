@@ -3,12 +3,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { resolverPerfilOperacional } from "@/lib/perfil-operacional";
 import { ehAdministradora } from "@/lib/permissions/check";
-import { Clock, FileText, Pencil, Scale, Trash2 } from "lucide-react";
+import { Building2, Clock, FileText, FolderOpen, Pencil, Scale, Trash2, User } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { CardMetric } from "@/components/ui/card-metric";
-import { KpiMobileCard } from "@/components/ui/kpi-mobile-card";
+import { PageMetric, PageMetrics } from "@/components/ui/page-metrics";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FilterBar } from "@/components/ui/filter-bar";
 import { FiltrosSection } from "@/components/ui/filtros-section";
@@ -26,14 +25,12 @@ import {
   TableEmpty,
   TableHead,
   TableHeader,
-  TableMobileCard,
-  TableMobileCardHeader,
   TableMobileEmpty,
   TableMobileList,
-  TableMobileTitle,
   TableRow,
   type TableSortDirection,
 } from "@/components/ui/table";
+import { TableMobileCompactCard } from "@/components/ui/table-mobile-compact-card";
 import { useToast } from "@/components/ui/toast";
 import { JuridicoVisaoListagemTabs } from "@/components/juridico/juridico-visao-listagem-tabs";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
@@ -455,54 +452,42 @@ export default function JuridicoPage() {
     ) : (
       <TableMobileList aria-label="Encaminhamentos jurídicos">
         {pageRows.map((item, index) => (
-          <TableMobileCard key={item.id}>
-            <TableMobileCardHeader>
-              <span
-                className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-surface-subtle text-on-surface-variant"
-                aria-hidden="true"
-              >
-                <Icon icon={Scale} size="sm" />
-              </span>
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-start justify-between gap-x-sm gap-y-xs">
-                  <TableMobileTitle className="min-w-0 flex-1 text-body-md font-semibold leading-snug">
-                    {tituloEncaminhamentoMobile(item, cadastros)}
-                  </TableMobileTitle>
-                  <span className="shrink-0 rounded-full border border-border-subtle bg-surface-subtle px-2 py-0.5 text-body-sm tabular-nums text-on-surface-variant">
-                    {index + 1 + (currentPage - 1) * PAGE_SIZE} de {visible.length}
-                  </span>
-                </div>
-                <p className="mt-xs text-body-sm text-on-surface-variant">
-                  Encaminhado em {formatarData(item.encaminhadoEm)}
-                </p>
-              </div>
+          <TableMobileCompactCard
+            key={item.id}
+            leadIcon={Scale}
+            title={tituloEncaminhamentoMobile(item, cadastros)}
+            subtitle={`Encaminhado em ${formatarData(item.encaminhadoEm)}`}
+            position={{ index: index + 1 + (currentPage - 1) * PAGE_SIZE, total: visible.length }}
+            trailing={
               <TableActionsButton
                 label={`Ações do encaminhamento — ${tituloEncaminhamentoMobile(item, cadastros)}`}
                 actions={acoesEncaminhamento(item)}
               />
-            </TableMobileCardHeader>
-            <div className="mt-sm flex flex-col gap-sm border-t border-border-subtle/30 pt-sm">
-              <div className="flex items-start justify-between gap-md">
-                <div className="min-w-0">
-                  <p className="text-label-sm uppercase text-on-surface-variant">Advogado</p>
-                  <p className="text-body-md font-semibold text-on-surface">{item.advogadoResponsavel}</p>
-                </div>
-                <Badge variant={badgeStatus[item.status] ?? "secondary"} className="shrink-0">
-                  {item.status}
-                </Badge>
-              </div>
-              <div className="grid grid-cols-2 gap-sm text-body-sm">
-                <div className="min-w-0">
-                  <p className="text-label-sm uppercase text-on-surface-variant">Documentos</p>
-                  <p className="text-body-md tabular-nums text-on-surface">{item.documentos?.length ?? 0}</p>
-                </div>
-                <div className="min-w-0 text-end">
-                  <p className="text-label-sm uppercase text-on-surface-variant">Condomínio</p>
-                  <p className="truncate text-body-md text-on-surface">{nomeCondominio(item.condominioId, cadastros)}</p>
-                </div>
-              </div>
-            </div>
-          </TableMobileCard>
+            }
+            spotlight={{ icon: User, label: "Advogado", children: item.advogadoResponsavel }}
+            metrics={[
+              {
+                icon: FileText,
+                label: "Situação",
+                children: (
+                  <Badge variant={badgeStatus[item.status] ?? "secondary"} className="w-fit font-normal">
+                    {item.status}
+                  </Badge>
+                ),
+              },
+              {
+                icon: FolderOpen,
+                label: "Documentos",
+                children: <span className="tabular-nums">{item.documentos?.length ?? 0}</span>,
+              },
+              {
+                icon: Building2,
+                label: "Condomínio",
+                children: <span className="line-clamp-2">{nomeCondominio(item.condominioId, cadastros)}</span>,
+              },
+              { icon: Clock, label: "Data", children: formatarData(item.encaminhadoEm) },
+            ]}
+          />
         ))}
       </TableMobileList>
     );
@@ -600,50 +585,29 @@ export default function JuridicoPage() {
         ) : (
           <>
         <section aria-label="Resumo jurídico">
-          <div className="grid grid-cols-1 gap-sm min-[480px]:grid-cols-3 min-[768px]:hidden">
-            <KpiMobileCard
-              rotulo="Encaminhamentos"
-              valor={metricValor(visible.length)}
-              icon={Scale}
-              destaque
-            />
-            <KpiMobileCard
-              rotulo="Em análise"
-              valor={metricValor(emAnalise)}
-              icon={Clock}
-            />
-            <KpiMobileCard
-              rotulo="Com documentos"
-              valor={metricValor(comDocumentos)}
-              icon={FileText}
-            />
-          </div>
-          <div className="hidden grid-cols-1 gap-md min-[768px]:grid min-[768px]:grid-cols-3">
-            <CardMetric
+          <PageMetrics aria-label="Resumo jurídico" desktopCols={3}>
+            <PageMetric
               accent="primary"
               rotulo="Encaminhamentos"
               valor={metricValor(visible.length)}
               detalhe="Com os filtros aplicados"
-              iconClassName="bg-primary-fixed/50 text-primary-container"
-              icon={<Icon icon={Scale} size="md" className="text-primary-container" />}
+              icon={Scale}
             />
-            <CardMetric
+            <PageMetric
               accent="tertiary"
               rotulo="Em análise"
               valor={metricValor(emAnalise)}
               detalhe="Aguardando análise"
-              iconClassName="bg-tertiary-fixed/40 text-tertiary-container"
-              icon={<Icon icon={Clock} size="md" className="text-tertiary-container" />}
+              icon={Clock}
             />
-            <CardMetric
+            <PageMetric
               accent="brass"
               rotulo="Com documentos"
               valor={metricValor(comDocumentos)}
               detalhe="Com arquivo anexado"
-              iconClassName="bg-gold-subtle text-brass"
-              icon={<Icon icon={FileText} size="md" className="text-brass" />}
+              icon={FileText}
             />
-          </div>
+          </PageMetrics>
         </section>
 
         <FiltrosSection>

@@ -1,11 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useId, useState } from "react";
-import { Eye, Pencil, ScrollText, UserPlus } from "lucide-react";
+import { Eye, FileText, Pencil, ScrollText, Tag, User, UserPlus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { CardMetric } from "@/components/ui/card-metric";
-import { KpiMobileCard } from "@/components/ui/kpi-mobile-card";
+import { PageMetric, PageMetrics } from "@/components/ui/page-metrics";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FilterBar } from "@/components/ui/filter-bar";
 import { FiltrosSection } from "@/components/ui/filtros-section";
@@ -35,15 +34,13 @@ import {
   TableEmpty,
   TableHead,
   TableHeader,
-  TableMobileCard,
-  TableMobileCardHeader,
   TableMobileEmpty,
   TableMobileList,
-  TableMobileTitle,
   TableRow,
   type TableExportFormat,
   type TableSortDirection,
 } from "@/components/ui/table";
+import { TableMobileCompactCard } from "@/components/ui/table-mobile-compact-card";
 import { useToast } from "@/components/ui/toast";
 import { WorkspaceShell } from "@/components/layout/workspace-shell";
 import { exportarCsv, exportarExcel, exportarPdf } from "@/lib/exportar";
@@ -383,50 +380,37 @@ export default function AuditoriaPage() {
     ) : (
       <TableMobileList aria-label="Histórico de alterações">
         {pageRows.map((item, index) => (
-          <TableMobileCard key={item.id}>
-            <TableMobileCardHeader>
-              <span
-                className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-surface-subtle text-on-surface-variant"
-                aria-hidden="true"
-              >
-                <Icon icon={ScrollText} size="sm" />
-              </span>
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-start justify-between gap-x-sm gap-y-xs">
-                  <TableMobileTitle className="min-w-0 flex-1 text-body-md font-semibold leading-snug">
-                    {rotuloTipoRegistro[item.entidade] ?? "Outro cadastro"}
-                  </TableMobileTitle>
-                  <span className="shrink-0 rounded-full border border-border-subtle bg-surface-subtle px-2 py-0.5 text-body-sm tabular-nums text-on-surface-variant">
-                    {index + 1 + (currentPage - 1) * PAGE_SIZE} de {visible.length}
-                  </span>
-                </div>
-                <p className="mt-xs text-body-sm tabular-nums text-on-surface-variant">{formatarData(item.dataHora)}</p>
-              </div>
-              <span className="size-8 shrink-0" aria-hidden="true" />
-            </TableMobileCardHeader>
-            <div className="mt-sm flex flex-col gap-sm border-t border-border-subtle/30 pt-sm">
-              <div className="flex items-start justify-between gap-md">
-                <div className="min-w-0 flex-1">
-                  <p className="text-label-sm uppercase text-on-surface-variant">Resumo</p>
-                  <p className="text-body-md font-medium text-on-surface">{resumoLinha(item)}</p>
-                  <p className="mt-xs text-body-sm text-on-surface-variant">{rotuloAutorAuditoria(item.usuarioId, cadastros)}</p>
-                </div>
-                <Badge variant={badgeAcaoVariant(item.acao)} className="shrink-0">
-                  {rotuloAcao(item.acao)}
-                </Badge>
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="min-h-10 w-full"
-                onClick={() => abrirDetalhe(item.id)}
-              >
-                <Icon icon={Eye} size="sm" aria-hidden />
-                Ver o que mudou
-              </Button>
-            </div>
-          </TableMobileCard>
+          <TableMobileCompactCard
+            key={item.id}
+            leadIcon={ScrollText}
+            title={rotuloTipoRegistro[item.entidade] ?? "Outro cadastro"}
+            subtitle={formatarData(item.dataHora)}
+            position={{ index: index + 1 + (currentPage - 1) * PAGE_SIZE, total: visible.length }}
+            spotlight={{ icon: FileText, label: "Resumo", children: resumoLinha(item) }}
+            metrics={[
+              {
+                icon: Tag,
+                label: "Ação",
+                children: (
+                  <Badge variant={badgeAcaoVariant(item.acao)} className="w-fit font-normal">
+                    {rotuloAcao(item.acao)}
+                  </Badge>
+                ),
+              },
+              { icon: User, label: "Autor", children: rotuloAutorAuditoria(item.usuarioId, cadastros) },
+            ]}
+          >
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="mt-sm min-h-10 w-full"
+              onClick={() => abrirDetalhe(item.id)}
+            >
+              <Icon icon={Eye} size="sm" aria-hidden />
+              Ver o que mudou
+            </Button>
+          </TableMobileCompactCard>
         ))}
       </TableMobileList>
     );
@@ -450,46 +434,29 @@ export default function AuditoriaPage() {
         ) : (
           <>
         <section aria-label="Resumo do histórico">
-          <div className="grid grid-cols-1 gap-sm min-[480px]:grid-cols-3 min-[768px]:hidden">
-            <KpiMobileCard
-              rotulo="Registros na lista"
-              valor={metricValor(visible.length)}
-              icon={ScrollText}
-              destaque
-            />
-            <KpiMobileCard rotulo="Alterações" valor={metricValor(alteracoes)} icon={Pencil} />
-            <KpiMobileCard
-              rotulo="Cadastros e remoções"
-              valor={metricValor(inclusoes + remocoes)}
-              icon={UserPlus}
-            />
-          </div>
-          <div className="hidden grid-cols-1 gap-md min-[768px]:grid min-[768px]:grid-cols-3">
-            <CardMetric
+          <PageMetrics aria-label="Resumo do histórico" desktopCols={3}>
+            <PageMetric
               accent="primary"
               rotulo="Registros na lista"
               valor={metricValor(visible.length)}
               detalhe="Com os filtros aplicados"
-              iconClassName="bg-primary-fixed/50 text-primary-container"
-              icon={<Icon icon={ScrollText} size="md" className="text-primary-container" />}
+              icon={ScrollText}
             />
-            <CardMetric
+            <PageMetric
               accent="tertiary"
               rotulo="Alterações"
               valor={metricValor(alteracoes)}
               detalhe="Atualizações registradas"
-              iconClassName="bg-tertiary-fixed/40 text-tertiary-container"
-              icon={<Icon icon={Pencil} size="md" className="text-tertiary-container" />}
+              icon={Pencil}
             />
-            <CardMetric
+            <PageMetric
               accent="brass"
               rotulo="Cadastros e remoções"
               valor={metricValor(inclusoes + remocoes)}
               detalhe="Inclusões e exclusões"
-              iconClassName="bg-gold-subtle text-brass"
-              icon={<Icon icon={UserPlus} size="md" className="text-brass" />}
+              icon={UserPlus}
             />
-          </div>
+          </PageMetrics>
         </section>
 
         <FiltrosSection>

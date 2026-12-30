@@ -171,9 +171,12 @@ const inadimplenciaMobileFieldIcons: Record<string, LucideIcon> = {
 
 function FilaMobileFieldLabel({ icon, htmlFor, children }: { icon: LucideIcon; htmlFor: string; children: ReactNode }) {
   return (
-    <label htmlFor={htmlFor} className="flex items-center gap-xs text-label-lg text-primary-container">
-      <Icon icon={icon} size="sm" className="shrink-0 text-on-surface-variant" aria-hidden />
-      {children}
+    <label
+      htmlFor={htmlFor}
+      className="flex min-w-0 items-center gap-0.5 text-label-sm leading-tight text-primary-container"
+    >
+      <Icon icon={icon} size="sm" className="size-3.5 shrink-0 text-on-surface-variant" aria-hidden />
+      <span className="min-w-0 truncate">{children}</span>
     </label>
   );
 }

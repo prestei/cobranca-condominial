@@ -2,12 +2,11 @@
 
 import { useCallback, useEffect, useId, useState } from "react";
 import type { FormEvent } from "react";
-import { LayoutGrid, Pencil, Plus, Shield, Trash2, UserRound } from "lucide-react";
+import { LayoutGrid, Pencil, Plus, Shield, Trash2, UserRound, Users } from "lucide-react";
 import { CargoIconeListagem } from "@/components/cargos/cargo-icone-listagem";
 import { CargosSituacaoTabs, type CargosSituacaoId } from "@/components/cargos/cargos-situacao-tabs";
 import { Button } from "@/components/ui/button";
-import { CardMetric } from "@/components/ui/card-metric";
-import { KpiMobileCard } from "@/components/ui/kpi-mobile-card";
+import { PageMetric, PageMetrics } from "@/components/ui/page-metrics";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FilterBar } from "@/components/ui/filter-bar";
@@ -46,16 +45,14 @@ import {
   TableEmpty,
   TableHead,
   TableHeader,
-  TableMobileCard,
-  TableMobileCardHeader,
   TableMobileEmpty,
   TableMobileList,
-  TableMobileTitle,
   TableRow,
   TableDataBar,
   type TableExportFormat,
   type TableSortDirection,
 } from "@/components/ui/table";
+import { TableMobileCompactCard } from "@/components/ui/table-mobile-compact-card";
 import { useToast } from "@/components/ui/toast";
 import { WorkspaceShell } from "@/components/layout/workspace-shell";
 import { Cargo } from "@/data/catalogo";
@@ -543,34 +540,31 @@ export default function CargosPage() {
     ) : (
       <TableMobileList aria-label="Cargos">
         {pageRows.map((item, index) => (
-          <TableMobileCard key={item.id}>
-            <TableMobileCardHeader>
-              <CargoIconeListagem nome={item.nome} />
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-start justify-between gap-x-sm gap-y-xs">
-                  <TableMobileTitle className="min-w-0 flex-1 text-body-md font-semibold leading-snug">
-                    {item.nome}
-                  </TableMobileTitle>
-                  <span className="shrink-0 rounded-full border border-border-subtle bg-surface-subtle px-2 py-0.5 text-body-sm tabular-nums text-on-surface-variant">
-                    {index + 1 + (currentPage - 1) * PAGE_SIZE} de {visible.length}
-                  </span>
-                </div>
-                <p className="mt-xs line-clamp-2 text-body-sm text-on-surface-variant">
-                  {item.descricao.trim() || "Sem descrição"}
-                </p>
-                <div className="mt-xs">
-                  <SituacaoCargoBadge ativo={item.ativo !== false} />
-                </div>
-              </div>
-              <TableActionsButton label={`Ações de ${item.nome}`} actions={acoes(item)} />
-            </TableMobileCardHeader>
-            <div className="mt-sm flex items-center justify-between gap-md border-t border-border-subtle/30 pt-sm">
-              <p className="text-label-sm uppercase text-on-surface-variant">Colaboradores</p>
-              <p className="text-body-md font-semibold tabular-nums text-on-surface">
-                {contagemColaboradores(item.id)}
-              </p>
-            </div>
-          </TableMobileCard>
+          <TableMobileCompactCard
+            key={item.id}
+            lead={<CargoIconeListagem nome={item.nome} />}
+            title={item.nome}
+            subtitle={item.descricao.trim() || "Sem descrição"}
+            position={{ index: index + 1 + (currentPage - 1) * PAGE_SIZE, total: visible.length }}
+            trailing={<TableActionsButton label={`Ações de ${item.nome}`} actions={acoes(item)} />}
+            metrics={[
+              {
+                icon: Shield,
+                label: "Situação",
+                children: <SituacaoCargoBadge ativo={item.ativo !== false} />,
+              },
+              {
+                icon: Users,
+                label: "Colaboradores",
+                children: <span className="tabular-nums">{contagemColaboradores(item.id)}</span>,
+              },
+              {
+                icon: LayoutGrid,
+                label: "Áreas",
+                children: <span className="tabular-nums">{MODULOS_PERMISSAO.length}</span>,
+              },
+            ]}
+          />
         ))}
       </TableMobileList>
     );
@@ -593,41 +587,29 @@ export default function CargosPage() {
       />
       <PageContent className="max-md:gap-md max-md:py-md">
         <section aria-label="Resumo de cargos">
-          <div className="grid grid-cols-1 gap-sm min-[480px]:grid-cols-3 min-[768px]:hidden">
-            <KpiMobileCard rotulo="Cargos no sistema" valor={metricValor(cargos.length)} icon={Shield} destaque />
-            <KpiMobileCard rotulo="Áreas de acesso" valor={metricValor(MODULOS_PERMISSAO.length)} icon={LayoutGrid} />
-            <KpiMobileCard
-              rotulo="Colaboradores vinculados"
-              valor={metricValor(totalColaboradoresVinculados)}
-              icon={UserRound}
-            />
-          </div>
-          <div className="hidden grid-cols-1 gap-md min-[768px]:grid min-[768px]:grid-cols-3">
-            <CardMetric
+          <PageMetrics aria-label="Resumo de cargos" desktopCols={3}>
+            <PageMetric
               accent="primary"
               rotulo="Cargos no sistema"
               valor={metricValor(cargos.length)}
               detalhe="Total de cargos cadastrados"
-              iconClassName="bg-primary-fixed/50 text-primary-container"
-              icon={<Icon icon={Shield} size="md" className="text-primary-container" />}
+              icon={Shield}
             />
-            <CardMetric
+            <PageMetric
               accent="tertiary"
               rotulo="Áreas de acesso"
               valor={metricValor(MODULOS_PERMISSAO.length)}
               detalhe="Áreas disponíveis"
-              iconClassName="bg-tertiary-fixed/40 text-tertiary-container"
-              icon={<Icon icon={LayoutGrid} size="md" className="text-tertiary-container" />}
+              icon={LayoutGrid}
             />
-            <CardMetric
+            <PageMetric
               accent="brass"
               rotulo="Colaboradores vinculados"
               valor={metricValor(totalColaboradoresVinculados)}
               detalhe="Com cargos atribuídos"
-              iconClassName="bg-gold-subtle text-brass"
-              icon={<Icon icon={UserRound} size="md" className="text-brass" />}
+              icon={UserRound}
             />
-          </div>
+          </PageMetrics>
         </section>
 
         <FiltrosSection>

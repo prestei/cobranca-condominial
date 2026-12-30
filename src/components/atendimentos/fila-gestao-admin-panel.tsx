@@ -27,8 +27,7 @@ import {
 } from "@/components/atendimentos/fila-por-grupos-lista";
 import { FilaVisaoListagemTabs } from "@/components/atendimentos/fila-visao-listagem-tabs";
 import { Button } from "@/components/ui/button";
-import { CardMetric } from "@/components/ui/card-metric";
-import { KpiMobileCard } from "@/components/ui/kpi-mobile-card";
+import { PageMetric, PageMetrics } from "@/components/ui/page-metrics";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FilterBar } from "@/components/ui/filter-bar";
@@ -556,36 +555,11 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
         {carregando ? (
           <SkeletonMetrics count={3} desktopCols={3} label="Carregando indicadores da fila" />
         ) : (
-          <>
-            <div className="grid grid-cols-1 gap-sm min-[480px]:grid-cols-3 min-[768px]:hidden">
-              <KpiMobileCard rotulo="Em cobrança" valor={String(resumo.emCobranca)} icon={Clock} destaque />
-              <KpiMobileCard rotulo="Sem responsável" valor={String(resumo.semResponsavel)} icon={Users} />
-              <KpiMobileCard rotulo="Retornos hoje" valor={String(resumo.retornosHoje)} icon={RotateCcw} />
-            </div>
-            <div className="hidden grid-cols-1 gap-md min-[768px]:grid min-[768px]:grid-cols-3">
-              <CardMetric
-                accent="brass"
-                iconClassName="bg-gold-subtle text-brass"
-                icon={<Icon icon={Clock} size="md" className="text-brass" />}
-                rotulo="Em cobrança"
-                valor={String(resumo.emCobranca)}
-              />
-              <CardMetric
-                accent="primary"
-                iconClassName="bg-primary-fixed/50 text-primary-container"
-                icon={<Icon icon={User} size="md" className="text-primary-container" />}
-                rotulo="Sem responsável"
-                valor={String(resumo.semResponsavel)}
-              />
-              <CardMetric
-                accent="tertiary"
-                iconClassName="bg-tertiary-fixed/40 text-tertiary-container"
-                icon={<Icon icon={RotateCcw} size="md" className="text-tertiary-container" />}
-                rotulo="Retornos hoje"
-                valor={String(resumo.retornosHoje)}
-              />
-            </div>
-          </>
+          <PageMetrics aria-label="Indicadores da fila" desktopCols={3}>
+            <PageMetric accent="brass" rotulo="Em cobrança" valor={String(resumo.emCobranca)} icon={Clock} />
+            <PageMetric accent="primary" rotulo="Sem responsável" valor={String(resumo.semResponsavel)} icon={User} />
+            <PageMetric accent="tertiary" rotulo="Retornos hoje" valor={String(resumo.retornosHoje)} icon={RotateCcw} />
+          </PageMetrics>
         )}
       </section>
 

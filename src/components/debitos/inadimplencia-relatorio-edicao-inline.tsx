@@ -688,7 +688,8 @@ export function CampoMoedaMobileEditavel({
   debito,
   parte,
   valorNumerico,
-}: CelulaMoedaEditavelProps) {
+  compacto = false,
+}: CelulaMoedaEditavelProps & { compacto?: boolean }) {
   const edicao = useEdicaoInlineRelatorio();
   const chave = chaveEdicaoParte(debito.id, parte);
   const texto = formatarMoeda(String(valorNumerico));
@@ -701,12 +702,9 @@ export function CampoMoedaMobileEditavel({
     if (ativa) ignorarBlurAteRef.current = performance.now() + 250;
   }, [ativa]);
 
-  return (
-    <>
-      <span className="text-on-surface-variant">{rotulo}</span>
-      {!edicao.habilitada ? (
-        <span className="tabular-nums">{texto}</span>
-      ) : ativa ? (
+  const valorNode = !edicao.habilitada ? (
+    <span className="tabular-nums">{texto}</span>
+  ) : ativa ? (
         <Input
           type="text"
           inputMode="decimal"
@@ -754,7 +752,16 @@ export function CampoMoedaMobileEditavel({
         >
           {texto}
         </button>
-      )}
+      );
+
+  if (compacto) {
+    return valorNode;
+  }
+
+  return (
+    <>
+      <span className="text-on-surface-variant">{rotulo}</span>
+      {valorNode}
     </>
   );
 }

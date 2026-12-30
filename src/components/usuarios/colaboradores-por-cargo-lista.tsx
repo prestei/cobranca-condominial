@@ -29,6 +29,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  tableMobileListGutterClassName,
   type TableAction,
 } from "@/components/ui/table";
 import { formatarData, iniciaisNome, type Cadastros, type Usuario } from "@/data/catalogo";
@@ -324,7 +325,7 @@ export function ColaboradoresPorCargoLista({
   }
 
   return (
-    <div className="flex flex-col gap-lg" aria-label="Colaboradores por cargo">
+    <div className={`flex flex-col gap-lg ${tableMobileListGutterClassName}`} aria-label="Colaboradores por cargo">
       {visiveis.map((grupo) => (
         <PainelCargo
           key={grupo.cargoId}

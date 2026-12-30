@@ -164,18 +164,39 @@ export function SkeletonMetrics({
   };
   const items = Array.from({ length: count }, (_, index) => index);
 
+  const carousel = (
+    <div
+      className={[
+        "flex gap-md overflow-x-auto overscroll-x-contain scroll-px-md px-0 pb-px snap-x snap-mandatory",
+        "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+        "min-[768px]:mx-0 min-[768px]:grid min-[768px]:items-stretch min-[768px]:gap-md min-[768px]:overflow-visible min-[768px]:scroll-p-0 min-[768px]:px-0 min-[768px]:pb-0",
+        desktopColsClass[desktopCols],
+      ].join(" ")}
+    >
+      {items.map((index) => (
+        <div
+          key={index}
+          className="flex min-h-full min-w-full shrink-0 snap-start min-[768px]:min-w-0 min-[768px]:w-auto [&>*]:w-full"
+        >
+          <SkeletonMetricCard />
+        </div>
+      ))}
+    </div>
+  );
+
   const body = (
     <>
-      <div className="grid grid-cols-1 gap-sm min-[480px]:grid-cols-2 min-[768px]:hidden">
-        {items.map((index) => (
-          <SkeletonMetricCard key={index} />
-        ))}
-      </div>
-      <div className={`hidden grid-cols-1 gap-md min-[768px]:grid ${desktopColsClass[desktopCols]}`}>
-        {items.map((index) => (
-          <SkeletonMetricCard key={index} />
-        ))}
-      </div>
+      {carousel}
+      {count > 1 ? (
+        <div className="mt-sm flex justify-center gap-xs min-[768px]:hidden" aria-hidden>
+          {items.map((index) => (
+            <span
+              key={index}
+              className={`size-2 rounded-full ${index === 0 ? "bg-border-strong" : "bg-border-subtle"}`}
+            />
+          ))}
+        </div>
+      ) : null}
     </>
   );
 

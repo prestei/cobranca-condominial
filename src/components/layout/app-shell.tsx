@@ -3,7 +3,7 @@
 import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/context/auth-context";
 import { useCadastrosStatus } from "@/context/cadastros-context";
 import { moduloLeveParaPrefetch } from "@/lib/client/modulos-por-rota";
@@ -13,9 +13,11 @@ import {
   Menu,
   MoreVertical,
   Smartphone,
+  Sparkles,
   UserRound,
   X,
 } from "lucide-react";
+import { useAssistenteAjudaOpcional } from "@/components/ajuda/assistente-flutuante";
 import {
   useCallback,
   useEffect,
@@ -31,8 +33,6 @@ import { SkeletonAppHeader } from "@/components/ui/skeleton";
 import { useContaProfile } from "@/context/conta-profile-context";
 import { usePwaInstall } from "@/hooks/use-pwa-install";
 
-const SIDEBAR_WIDTH = "264px";
-
 type AppShellUser = {
   name: string;
   initials: string;
@@ -41,11 +41,21 @@ type AppShellUser = {
 };
 
 type AppShellContextValue = {
+  mobileNavOpen: boolean;
+  toggleMobileNav: () => void;
   closeMobileNav: () => void;
   closeHeaderMenus: () => void;
 };
 
 const AppShellContext = createContext<AppShellContextValue | null>(null);
+
+export function useAppShell() {
+  const ctx = useContext(AppShellContext);
+  if (!ctx) {
+    throw new Error("useAppShell deve ser usado dentro de AppShell.");
+  }
+  return ctx;
+}
 
 type AppShellHeaderPage = {
   label: string;
@@ -62,6 +72,8 @@ type AppShellProps = {
   className?: string;
   /** Trava a altura da viewport (inbox estilo WhatsApp) — só usar em rotas dedicadas. */
   viewportLocked?: boolean;
+  /** Barra fixa inferior no mobile (abas principais). */
+  mobileTabBar?: ReactNode;
 };
 
 export function AppShell({
@@ -73,7 +85,9 @@ export function AppShell({
   onLogout,
   className,
   viewportLocked = false,
+  mobileTabBar,
 }: AppShellProps) {
+  const pathname = usePathname();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [userOpen, setUserOpen] = useState(false);
   const mobileNavId = useId();
@@ -99,6 +113,10 @@ export function AppShell({
     };
   }, [mobileNavOpen]);
 
+  useEffect(() => {
+    setMobileNavOpen(false);
+  }, [pathname]);
+
   const closeMobileNav = useCallback(() => setMobileNavOpen(false), []);
 
   const toggleMobileNav = useCallback(() => {
@@ -108,34 +126,24 @@ export function AppShell({
 
   const shellContext = useMemo(
     () => ({
+      mobileNavOpen,
+      toggleMobileNav,
       closeMobileNav,
       closeHeaderMenus: closeMenus,
     }),
-    [closeMobileNav, closeMenus],
+    [closeMobileNav, closeMenus, mobileNavOpen, toggleMobileNav],
   );
-
-  const toggleLabel = mobileNavOpen ? "Fechar menu" : "Abrir menu";
 
   return (
     <AppShellContext.Provider value={shellContext}>
       <div
         className={`app-layout flex bg-[#F6F8FB] ${viewportLocked ? "h-dvh overflow-hidden" : "min-h-screen"} ${className ?? ""}`}
       >
-        {mobileNavOpen ? (
-          <button
-            type="button"
-            className="fixed inset-0 z-40 bg-overlay min-[961px]:hidden"
-            aria-label="Fechar menu"
-            onClick={() => setMobileNavOpen(false)}
-          />
-        ) : null}
-
         <div
           id={mobileNavId}
-          className={`pointer-events-auto z-[100] shrink-0 overflow-hidden transition-[width,transform] duration-200 ease-out max-[960px]:fixed max-[960px]:inset-y-0 max-[960px]:left-0 min-[961px]:sticky min-[961px]:top-0 min-[961px]:h-screen min-[961px]:self-start ${
+          className={`pointer-events-auto z-[100] shrink-0 overflow-hidden transition-[transform] duration-200 ease-out max-[960px]:fixed max-[960px]:inset-0 max-[960px]:w-full min-[961px]:sticky min-[961px]:top-0 min-[961px]:h-screen min-[961px]:w-[264px] min-[961px]:self-start ${
             mobileNavOpen ? "max-[960px]:translate-x-0" : "max-[960px]:-translate-x-full"
           } min-[961px]:translate-x-0`}
-          style={{ width: SIDEBAR_WIDTH }}
         >
           <div className="h-full">{sidebar}</div>
         </div>
@@ -143,7 +151,7 @@ export function AppShell({
         <div
           className={`app-main relative z-0 flex min-w-0 flex-1 flex-col ${
             viewportLocked ? "h-dvh min-h-0 w-full overflow-hidden" : ""
-          }`}
+          } ${mobileTabBar ? "max-[960px]:pb-[calc(4.25rem+env(safe-area-inset-bottom,0px))]" : ""}`}
         >
           {userOpen && (
             <button
@@ -159,13 +167,12 @@ export function AppShell({
             headerCarregando={headerCarregando}
             userOpen={userOpen}
             onLogout={onLogout}
-            onToggleSidebar={toggleMobileNav}
-            toggleLabel={toggleLabel}
             onToggleUser={() => {
               setUserOpen((open) => !open);
             }}
           />
           {children}
+          {mobileTabBar}
         </div>
       </div>
     </AppShellContext.Provider>
@@ -179,7 +186,7 @@ type AppShellSidebarProps = HTMLAttributes<HTMLElement> & {
 export function AppShellSidebar({ children, className, ...props }: AppShellSidebarProps) {
   return (
     <aside
-      className={`flex h-full min-h-0 w-full flex-col overflow-hidden bg-primary-container text-on-primary-container ${className ?? ""}`}
+      className={`relative flex h-full min-h-0 w-full flex-col overflow-hidden bg-primary-container text-on-primary-container ${className ?? ""}`}
       {...props}
     >
       {children}
@@ -246,7 +253,7 @@ type AppShellNavProps = HTMLAttributes<HTMLElement> & {
 export function AppShellNav({ children, className, label = "Principal", ...props }: AppShellNavProps) {
   return (
     <nav
-      className={`flex min-h-0 flex-1 flex-col overflow-y-auto px-[14px] py-xs ${className ?? ""}`}
+      className={`flex min-h-0 flex-1 flex-col overflow-y-auto px-[14px] py-xs max-[960px]:pb-[calc(4.25rem+env(safe-area-inset-bottom,0px))] ${className ?? ""}`}
       aria-label={label}
       {...props}
     >
@@ -352,9 +359,7 @@ type AppShellHeaderProps = {
   headerPage?: AppShellHeaderPage;
   headerCarregando: boolean;
   userOpen: boolean;
-  toggleLabel: string;
   onLogout?: () => void | Promise<void>;
-  onToggleSidebar: () => void;
   onToggleUser: () => void;
 };
 
@@ -363,30 +368,22 @@ function AppShellHeader({
   headerPage,
   headerCarregando,
   userOpen,
-  toggleLabel,
   onLogout,
-  onToggleSidebar,
   onToggleUser,
 }: AppShellHeaderProps) {
   const { openContaProfile } = useContaProfile();
   const { showInstallAction, install, isPreparingInstall } = usePwaInstall();
+  const assistenteAjuda = useAssistenteAjudaOpcional();
 
   return (
     <header className="relative z-20 flex h-16 shrink-0 items-center justify-between gap-md border-b border-border-subtle bg-surface-card px-md min-[768px]:px-6">
       {headerCarregando ? (
         <>
-          <AppShellIconButton label={toggleLabel} onClick={onToggleSidebar} className="min-[961px]:hidden">
-            <Menu className="size-[22px]" strokeWidth={1.9} aria-hidden="true" />
-          </AppShellIconButton>
           <SkeletonAppHeader />
         </>
       ) : (
       <>
       <div className="flex min-w-0 flex-1 items-center gap-sm">
-        <AppShellIconButton label={toggleLabel} onClick={onToggleSidebar} className="min-[961px]:hidden">
-          <Menu className="size-[22px]" strokeWidth={1.9} aria-hidden="true" />
-        </AppShellIconButton>
-
         {user ? (
           <div className="flex min-w-0 items-center gap-sm px-xs">
             {user.avatarUrl ? (
@@ -421,7 +418,27 @@ function AppShellHeader({
       </div>
 
       <div className="flex shrink-0 items-center gap-sm">
-        <Link href="/ajuda" aria-label="Ajuda" className={headerIconButtonClassName}>
+        {assistenteAjuda?.disponivel ? (
+          <button
+            type="button"
+            className={`${headerIconButtonClassName} min-[961px]:hidden ${
+              assistenteAjuda.aberto ? "bg-primary-fixed/45 text-brass" : "text-primary-container"
+            }`}
+            aria-label="Assistente"
+            aria-expanded={assistenteAjuda.aberto}
+            onClick={() => {
+              if (userOpen) onToggleUser();
+              assistenteAjuda.toggleAssistente();
+            }}
+          >
+            <Sparkles className="size-[22px]" strokeWidth={1.8} aria-hidden="true" />
+          </button>
+        ) : null}
+        <Link
+          href="/ajuda"
+          aria-label="Ajuda"
+          className={`${headerIconButtonClassName} ${assistenteAjuda?.disponivel ? "max-[960px]:hidden" : ""}`}
+        >
           <HelpCircle className="size-[22px]" strokeWidth={1.8} aria-hidden="true" />
         </Link>
 

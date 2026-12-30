@@ -2,7 +2,7 @@
 
 import { useCadastros, useCadastrosStatus } from "@/context/cadastros-context";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { Share2, Users } from "lucide-react";
+import { Building2, DoorOpen, Share2, Tag, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CardMetric } from "@/components/ui/card-metric";
@@ -20,16 +20,12 @@ import {
   TableEmpty,
   TableHead,
   TableHeader,
-  TableMobileCard,
-  TableMobileCardHeader,
   TableMobileEmpty,
-  TableMobileField,
-  TableMobileFields,
   TableMobileList,
-  TableMobileTitle,
   TableRow,
   type TableExportFormat,
 } from "@/components/ui/table";
+import { TableMobileCompactCard } from "@/components/ui/table-mobile-compact-card";
 import {
   Sheet,
   SheetBody,
@@ -355,26 +351,36 @@ export function DistribuicaoPanel() {
           mobile={
             <TableMobileList aria-label="Unidades para distribuição">
               {filaItens.map((item) => (
-                <TableMobileCard key={item.unidadeId}>
-                  <TableMobileCardHeader>
+                <TableMobileCompactCard
+                  key={item.unidadeId}
+                  lead={
                     <Checkbox
                       aria-label={`Selecionar ${item.identificacao}`}
                       checked={selecionadas.has(item.unidadeId)}
                       onChange={(event) => toggleUnidade(item.unidadeId, event.target.checked)}
                     />
-                    <TableMobileTitle>
-                      {nomeCondominio(item.condominioId)} · {item.identificacao}
-                    </TableMobileTitle>
-                  </TableMobileCardHeader>
-                  <TableMobileFields>
-                    <TableMobileField label="RE">{item.codigoRe ?? "Sem RE"}</TableMobileField>
-                    <TableMobileField label="Situação">
-                      <Badge variant={variantBadgeSituacaoFila(item.situacao)}>
-                        {rotuloSituacaoFila(item.situacao)}
-                      </Badge>
-                    </TableMobileField>
-                  </TableMobileFields>
-                </TableMobileCard>
+                  }
+                  leadIcon={DoorOpen}
+                  title={item.identificacao}
+                  subtitle={nomeCondominio(item.condominioId)}
+                  metrics={[
+                    { icon: Users, label: "RE", children: item.codigoRe ?? "Sem RE" },
+                    {
+                      icon: Tag,
+                      label: "Situação",
+                      children: (
+                        <Badge variant={variantBadgeSituacaoFila(item.situacao)} className="w-fit font-normal">
+                          {rotuloSituacaoFila(item.situacao)}
+                        </Badge>
+                      ),
+                    },
+                    {
+                      icon: Building2,
+                      label: "Condomínio",
+                      children: <span className="line-clamp-2">{nomeCondominio(item.condominioId)}</span>,
+                    },
+                  ]}
+                />
               ))}
               {filaItens.length === 0 ? <TableMobileEmpty>Nenhuma unidade na fila.</TableMobileEmpty> : null}
             </TableMobileList>

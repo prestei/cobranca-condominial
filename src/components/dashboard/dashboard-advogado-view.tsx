@@ -4,8 +4,7 @@ import { useRouter } from "next/navigation";
 import { Building2, Clock, Handshake, Scale, TriangleAlert, Wallet } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { CardMetric } from "@/components/ui/card-metric";
-import { CardMetricRow } from "@/components/ui/card-metric-row";
+import { PageMetric, PageMetrics } from "@/components/ui/page-metrics";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Icon } from "@/components/ui/icon";
 import {
@@ -97,44 +96,40 @@ export function DashboardAdvogadoView({ dados, cadastros, nomeUsuario }: Props) 
 
       <DashboardLayout>
         <section aria-label="Indicadores do escopo">
-          <CardMetricRow aria-label="KPIs jurídicos" desktopCols={4}>
-            <CardMetric
+          <PageMetrics aria-label="KPIs jurídicos">
+            <PageMetric
               accent="primary"
-              iconClassName="bg-primary-fixed/50 text-primary-container"
-              icon={<Icon icon={Building2} size="md" className="text-primary-container" />}
               rotulo="Condomínios"
               valor={dados.condominios.total}
               detalhe="Sob sua responsabilidade"
+              icon={Building2}
               onClick={() => router.push("/condominios")}
             />
-            <CardMetric
+            <PageMetric
               accent="tertiary"
-              iconClassName="bg-tertiary-fixed/40 text-tertiary-container"
-              icon={<Icon icon={Handshake} size="md" className="text-tertiary-container" />}
               rotulo="Propostas em análise"
               valor={neg?.emAnalise ?? "—"}
               detalhe={neg ? `${neg.aceitas} acordo${neg.aceitas === 1 ? "" : "s"} ativos` : undefined}
+              icon={Handshake}
               onClick={neg ? () => router.push("/negociacoes?status=Em+an%C3%A1lise") : undefined}
             />
-            <CardMetric
+            <PageMetric
               accent="critical"
-              iconClassName="bg-error-container text-status-critical"
-              icon={<Icon icon={Scale} size="md" className="text-status-critical" />}
               rotulo="Jurídico em andamento"
               valor={dados.juridico?.abertos ?? 0}
               detalhe={dados.juridico ? `${dados.juridico.total} registrados` : undefined}
+              icon={Scale}
               onClick={() => router.push("/juridico")}
             />
-            <CardMetric
+            <PageMetric
               accent="brass"
-              iconClassName="bg-gold-subtle text-brass"
-              icon={<Icon icon={Wallet} size="md" className="text-brass" />}
               rotulo="Em aberto"
               valor={ind ? dinheiro(ind.totalAtualizado) : "—"}
               detalhe={ind ? `${ind.unidadesDevedoras} unidades` : "Sem permissão"}
+              icon={Wallet}
               onClick={ind ? () => router.push("/debitos") : undefined}
             />
-          </CardMetricRow>
+          </PageMetrics>
         </section>
 
         {neg && neg.pendentesAnalise.length > 0 ? (

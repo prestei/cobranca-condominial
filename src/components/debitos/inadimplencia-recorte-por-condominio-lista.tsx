@@ -27,7 +27,7 @@ import {
 } from "@/data/catalogo";
 import type { DebitoNegociacaoFinanceira } from "@/lib/debitos/negotiation-financial-sync";
 import type { RecorteListagemInadimplenciaId } from "@/lib/debitos/painel-situacao";
-import type { TableAction } from "@/components/ui/table";
+import { tableMobileListGutterClassName, type TableAction } from "@/components/ui/table";
 
 type ListaProps = {
   recorte: RecorteListagemInadimplenciaId;
@@ -251,7 +251,10 @@ export function InadimplenciaRecortePorCondominioLista({
   }
 
   return (
-    <div className="flex flex-col gap-lg" aria-label={`Inadimplência por condomínio — ${recorte}`}>
+    <div
+      className={`flex flex-col gap-lg ${tableMobileListGutterClassName}`}
+      aria-label={`Inadimplência por condomínio — ${recorte}`}
+    >
       {condominios.map((condominio) => (
         <PainelRecorteCondominio
           key={condominio.condominioId}

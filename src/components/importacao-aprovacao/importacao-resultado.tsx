@@ -3,9 +3,7 @@
 import { CheckCircle2, Copy, FileWarning, Sparkles } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { CardMetric } from "@/components/ui/card-metric";
-import { CardMetricRow } from "@/components/ui/card-metric-row";
-import { Icon } from "@/components/ui/icon";
+import { PageMetric, PageMetrics } from "@/components/ui/page-metrics";
 import type { ResultadoConfirmacaoModulo } from "@/shared/types/preview-importacao-modulo";
 import {
   badgeVariantSituacaoImportacao,
@@ -78,50 +76,49 @@ export function ImportacaoResultado({
         </dl>
       </section>
 
-      <CardMetricRow aria-label="Resultado da gravação" desktopCols={2}>
-        <CardMetric
+      <PageMetrics aria-label="Resultado da gravação" desktopCols={2}>
+        <PageMetric
           accent="primary"
           rotulo="Novos"
           valor={String(resultado.novos)}
           detalhe="Registros inseridos"
-          icon={<Icon icon={Sparkles} size="md" className="text-primary-container" />}
+          icon={Sparkles}
           iconClassName="bg-primary-container/15"
         />
-        <CardMetric
+        <PageMetric
           accent="brass"
           rotulo="Atualizados"
           valor={String(resultado.atualizados)}
           detalhe="Registros alterados"
-          icon={<Icon icon={CheckCircle2} size="md" className="text-brass" />}
+          icon={CheckCircle2}
           iconClassName="bg-brass/15"
         />
-        <CardMetric
+        <PageMetric
           accent="tertiary"
           rotulo="Duplicados"
           valor={String(resultado.duplicados)}
           detalhe="Ignorados · não gravados"
-          icon={<Icon icon={Copy} size="md" className="text-tertiary-container" />}
-          iconClassName="bg-tertiary-fixed/40"
+          icon={Copy}
         />
-        <CardMetric
+        <PageMetric
           accent="critical"
           rotulo="Erros na leitura"
           valor={String(resultado.erros)}
           detalhe="Linhas com falha"
-          icon={<Icon icon={FileWarning} size="md" className="text-status-critical" />}
+          icon={FileWarning}
           iconClassName="bg-status-critical/15"
         />
         {exibirManualProtegido ? (
-          <CardMetric
-            accent="tertiary"
+          <PageMetric
             rotulo="Manuais protegidos"
             valor={String(resultado.manualProtegido)}
             detalhe="Não sobrescritos"
-            icon={<Icon icon={FileWarning} size="md" className="text-on-surface-variant" />}
+            icon={FileWarning}
             iconClassName="bg-surface-subtle"
+            iconToneClassName="text-on-surface-variant"
           />
         ) : null}
-      </CardMetricRow>
+      </PageMetrics>
 
       {resultado.complementoCadastroCondominios?.length ? (
         <ImportacaoComplementoCadastroCondominios

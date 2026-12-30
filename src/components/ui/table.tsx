@@ -842,7 +842,7 @@ export function ResponsiveTable({
 
   if (viewport === "mobile") {
     return (
-      <div className={`flex w-full min-w-0 flex-col gap-sm ${className ?? ""}`}>
+      <div className={`flex w-full min-w-0 flex-col gap-sm ${tableMobileListGutterClassName} ${className ?? ""}`}>
         {barMobile}
         {mobile}
       </div>
@@ -863,7 +863,9 @@ export function ResponsiveTable({
       {barDesktop ? <div className="hidden min-w-0 min-[768px]:block">{barDesktop}</div> : null}
       {barMobile ? <div className="min-[768px]:hidden">{barMobile}</div> : null}
       <div className="hidden min-w-0 min-[768px]:block">{desktop}</div>
-      <div className="flex w-full min-w-0 flex-col gap-sm min-[768px]:hidden">{mobile}</div>
+      <div className={`flex w-full min-w-0 flex-col gap-sm min-[768px]:hidden ${tableMobileListGutterClassName}`}>
+        {mobile}
+      </div>
     </div>
   );
 }
@@ -871,6 +873,9 @@ export function ResponsiveTable({
 type TableMobileListProps = HTMLAttributes<HTMLDivElement> & {
   children: ReactNode;
 };
+
+/** Mobile: largura total dentro do `PageContent` (`px-md` = 16px nas laterais). */
+export const tableMobileListGutterClassName = "max-md:min-w-0 max-md:w-full min-[768px]:min-w-0";
 
 export function TableMobileList({ children, className, ...props }: TableMobileListProps) {
   return (
@@ -902,7 +907,7 @@ type TableMobileCardProps = HTMLAttributes<HTMLElement> & {
 export function TableMobileCard({ children, className, ...props }: TableMobileCardProps) {
   return (
     <article
-      className={`w-full min-w-0 rounded-lg border border-border-subtle bg-surface-card px-md pb-md pt-sm shadow-card ${className ?? ""}`}
+      className={`w-full min-w-0 rounded-xl border border-border-subtle bg-surface-card px-md pb-sm pt-sm shadow-card ${className ?? ""}`}
       {...props}
     >
       {children}

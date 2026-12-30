@@ -13,10 +13,9 @@ import {
   Wallet,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { CardMetric } from "@/components/ui/card-metric";
-import { CardMetricRow } from "@/components/ui/card-metric-row";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Icon } from "@/components/ui/icon";
+import { PageMetric, PageMetrics } from "@/components/ui/page-metrics";
 import { useAgendarAtendimento } from "@/context/agendar-atendimento-context";
 import type { DashboardAtendente, DashboardRetornoLinha } from "@/shared/types/dashboard";
 import { percentual, rotuloSituacaoRetorno } from "@/components/dashboard/dashboard-shared";
@@ -115,43 +114,40 @@ export function DashboardAtendenteView({ dados, nomeUsuario }: Props) {
       )}
 
       <section aria-label="Indicadores do dia">
-        <CardMetricRow aria-label="Indicadores do dia" desktopCols={4}>
-          <CardMetric
+        <PageMetrics aria-label="Indicadores do dia">
+          <PageMetric
             accent="primary"
-            iconClassName="bg-primary-fixed/50 text-primary-container"
-            icon={<Icon icon={ClipboardList} size="md" className="text-primary-container" />}
             rotulo="Pendentes"
             valor={pendentes}
+            icon={ClipboardList}
             onClick={() => abrirAtendimentos("operacional=pendentes")}
             ariaLabel={`Pendentes: ${pendentes}.`}
           />
-          <CardMetric
+          <PageMetric
             accent="brass"
-            iconClassName="bg-gold-subtle text-brass"
-            icon={<Icon icon={ListOrdered} size="md" className="text-brass" />}
             rotulo="Na fila"
             valor={dados.fila.emCobranca}
+            icon={ListOrdered}
             onClick={() => abrirAtendimentos()}
             ariaLabel={`Na fila: ${dados.fila.emCobranca}.`}
           />
-          <CardMetric
-            accent="primary"
-            iconClassName="bg-[color-mix(in_srgb,var(--color-status-settled)_14%,white)] text-status-settled"
-            icon={<Icon icon={Phone} size="md" className="text-status-settled" />}
+          <PageMetric
             rotulo="Atendimentos hoje"
             valor={dados.atendimentosHoje}
+            icon={Phone}
+            iconClassName="bg-[color-mix(in_srgb,var(--color-status-settled)_14%,white)] text-status-settled"
+            iconToneClassName="text-status-settled"
             onClick={() => abrirAtendimentos()}
             ariaLabel={`Atendimentos hoje: ${dados.atendimentosHoje}.`}
           />
-          <CardMetric
+          <PageMetric
             accent="tertiary"
-            iconClassName="bg-tertiary-fixed/40 text-tertiary-container"
-            icon={<Icon icon={MessageCircle} size="md" className="text-tertiary-container" />}
             rotulo="Taxa de resposta"
             valor={percentual(dados.operacao.taxaResposta)}
+            icon={MessageCircle}
             ariaLabel={`Taxa de resposta: ${percentual(dados.operacao.taxaResposta)}.`}
           />
-        </CardMetricRow>
+        </PageMetrics>
       </section>
 
       <div className="grid grid-cols-1 gap-md min-[1000px]:grid-cols-[minmax(0,1.65fr)_minmax(17rem,0.9fr)]">

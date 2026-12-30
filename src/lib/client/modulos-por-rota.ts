@@ -6,7 +6,8 @@ export function modulosParaPathname(pathname: string): ModuloDadosOperacionais[]
     return [];
   }
   if (pathname.startsWith("/debitos")) {
-    return [];
+    /** Propostas Aceitas / «Em acordo» entram em `unidadePodeIniciarAtendimento`. */
+    return ["negociacoes"];
   }
   if (pathname.startsWith("/importacoes")) {
     return ["negociacoes"];

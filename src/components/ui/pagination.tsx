@@ -91,12 +91,12 @@ export function Pagination({
         className="flex flex-col items-stretch gap-sm min-[768px]:flex-row min-[768px]:items-center min-[768px]:justify-between"
       >
         <p className="text-body-sm text-on-surface-variant tabular-nums">{resumo}</p>
-        <div className="flex flex-col gap-sm min-[768px]:flex-row min-[768px]:justify-end">
+        <div className="flex flex-row gap-sm">
           <Button
             type="button"
             variant="surface"
             size="sm"
-            className="w-full min-[768px]:w-auto"
+            className="min-w-0 flex-1 min-[768px]:w-auto min-[768px]:flex-none"
             disabled={pageCount <= 1 || current <= 1}
             onClick={() => onPageChange(current - 1)}
           >
@@ -107,7 +107,7 @@ export function Pagination({
             type="button"
             variant="surface"
             size="sm"
-            className="w-full min-[768px]:w-auto"
+            className="min-w-0 flex-1 min-[768px]:w-auto min-[768px]:flex-none"
             disabled={pageCount <= 1 || current >= pageCount}
             onClick={() => onPageChange(current + 1)}
           >

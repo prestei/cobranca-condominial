@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Building2, Layers } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/input";
 import {
@@ -12,10 +13,6 @@ import {
   TableCell,
   TableHead,
   TableHeader,
-  TableMobileCard,
-  TableMobileCardHeader,
-  TableMobileField,
-  TableMobileFields,
   TableMobileList,
   TableMobileTitle,
   TableMobileToolbar,
@@ -23,6 +20,7 @@ import {
   TableSelectCell,
   type TableSortDirection,
 } from "@/components/ui/table";
+import { TableMobileCompactCard } from "@/components/ui/table-mobile-compact-card";
 
 export type CondominioSituation = "Ativo" | "Pendente";
 
@@ -215,25 +213,30 @@ export function CondominiosTable({ rows: sourceRows, onEditRow, viewport = "auto
         <span className="text-label-md text-primary-container">Selecionar todos</span>
       </TableMobileToolbar>
       {rows.map((row) => (
-        <TableMobileCard key={row.id}>
-          <TableMobileCardHeader>
+        <TableMobileCompactCard
+          key={row.id}
+          lead={
             <Checkbox
               checked={selected.has(row.id)}
               aria-label={`Selecionar ${row.name}`}
               onChange={(event) => toggleRow(row.id, event.target.checked)}
             />
-            <TableMobileTitle>{row.name}</TableMobileTitle>
-            <TableActionsButton label={`Ações para ${row.name}`} onClick={() => onEditRow?.(row)} />
-          </TableMobileCardHeader>
-          <TableMobileFields>
-            <TableMobileField label="Unidades" valueClassName="tabular-nums">
-              {row.units}
-            </TableMobileField>
-            <TableMobileField label="Situação">
-              <Badge variant={situationBadge[row.situation]}>{row.situation}</Badge>
-            </TableMobileField>
-          </TableMobileFields>
-        </TableMobileCard>
+          }
+          title={row.name}
+          trailing={<TableActionsButton label={`Ações para ${row.name}`} onClick={() => onEditRow?.(row)} />}
+          metrics={[
+            { icon: Layers, label: "Unidades", children: <span className="tabular-nums">{row.units}</span> },
+            {
+              icon: Building2,
+              label: "Situação",
+              children: (
+                <Badge variant={situationBadge[row.situation]} className="w-fit font-normal">
+                  {row.situation}
+                </Badge>
+              ),
+            },
+          ]}
+        />
       ))}
     </TableMobileList>
   );
