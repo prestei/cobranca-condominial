@@ -216,6 +216,17 @@ const REGEX_UNIDADE_COM_RESPONSAVEL = new RegExp(
 const REGEX_DEBITO =
   /^(.+?)\s+(\d{2}\/\d{4})\s+(\d{2}\/\d{2}\/\d{4})\s+([\d.]+,\d{2})\s+([\d.]+,\d{2})\s+([\d.]+,\d{2})\s+([\d.]+,\d{2})\s+([\d.]+,\d{2})\s*$/;
 
+/**
+ * Tabela “ACORDOS” no fim do relatório Gestão (parcelas futuras): só valor principal, sem juros/multa.
+ * Ex.: `ACORDOS 0 08/15 01/2027 02/01/2027 2 226,32`
+ */
+const REGEX_DEBITO_ACORDO_TABELA_PARCELAS =
+  /^ACORDOS\s+\d+\s+(\d{2}\/\d{2})\s+(\d{2}\/\d{4})\s+(\d{2}\/\d{2}\/\d{4})\s+\d+\s+([\d.]+,\d{2})\s*$/i;
+
+/** Resumo por classe de conta (não é lançamento por unidade). */
+const REGEX_RESUMO_CLASSE_CONTA_ACORDOS =
+  /^ACORDOS\s*\(\d{2}\/\d{2}\)\s+[\d.]+,\d{2}\s+[\d.]+,\d{2}\s*$/i;
+
 const REGEX_TOTAL_DETALHADO =
   /^Total:\s*([\d.]+,\d{2})\s+([\d.]+,\d{2})\s+([\d.]+,\d{2})\s+([\d.]+,\d{2})\s+([\d.]+,\d{2})/i;
 /** TOTAL GERAL ACUMULADO (layout Daniel Jorge / Solar) — 5 colunas monetárias. */
@@ -269,6 +280,49 @@ function somaValores(linhas: LinhaRelatorioInadimplencia[], campo: keyof Pick<
 
 function divergenciaMonetaria(a: number, b: number, tolerancia = 0.05): boolean {
   return Math.abs(a - b) > tolerancia;
+}
+
+function debitosComEncargosProjetadosRelatorio(debitos: LinhaRelatorioInadimplencia[]): LinhaRelatorioInadimplencia[] {
+  return debitos.filter((item) => {
+    const juros = Number(item.juros);
+    const multa = Number(item.multa);
+    const correcao = Number(item.correcao);
+    const original = Number(item.valorOriginal);
+    const total = Number(item.total);
+    return (
+      (Number.isFinite(juros) && juros > 0.001) ||
+      (Number.isFinite(multa) && multa > 0.001) ||
+      (Number.isFinite(correcao) && correcao > 0.001) ||
+      (Number.isFinite(original) && Number.isFinite(total) && Math.abs(total - original) > 0.05)
+    );
+  });
+}
+
+function subtotalUnidadeDivergeDosDebitos(
+  sub: SubtotalUnidadeRelatorio,
+  debitosUnidade: LinhaRelatorioInadimplencia[],
+): boolean {
+  const soma = {
+    valorOriginal: somaValores(debitosUnidade, "valorOriginal"),
+    juros: somaValores(debitosUnidade, "juros"),
+    multa: somaValores(debitosUnidade, "multa"),
+    correcao: somaValores(debitosUnidade, "correcao"),
+    total: somaValores(debitosUnidade, "total"),
+  };
+  const esperado = {
+    valorOriginal: Number(sub.valorOriginal),
+    juros: Number(sub.juros),
+    multa: Number(sub.multa),
+    correcao: Number(sub.correcao),
+    total: Number(sub.total),
+  };
+  return (
+    divergenciaMonetaria(soma.valorOriginal, esperado.valorOriginal) ||
+    divergenciaMonetaria(soma.juros, esperado.juros) ||
+    divergenciaMonetaria(soma.multa, esperado.multa) ||
+    divergenciaMonetaria(soma.correcao, esperado.correcao) ||
+    divergenciaMonetaria(soma.total, esperado.total)
+  );
 }
 
 /** Layout Gestão Condominial: código da unidade em uma linha e nome do responsável na seguinte. */
@@ -465,6 +519,50 @@ export function interpretarTextoRelatorioInadimplenciaGestao(textoBruto: string)
       continue;
     }
 
+    if (REGEX_RESUMO_CLASSE_CONTA_ACORDOS.test(compacta)) {
+      continue;
+    }
+
+    const debitoAcordoTabela = compacta.match(REGEX_DEBITO_ACORDO_TABELA_PARCELAS);
+    if (debitoAcordoTabela && unidadeAtual) {
+      linhaRelatorio += 1;
+      const [, parcela, referencia, vencimento, valor] = debitoAcordoTabela;
+      const vo = normalizarMoedaRelatorio(valor);
+      const categoria = `ACORDOS (${parcela})`;
+      const zero = normalizarMoedaRelatorio("0,00");
+      const interpretacaoSegura = Boolean(vo.valor) && vo.seguro;
+
+      if (!interpretacaoSegura) {
+        inconsistencias.push(
+          criarInconsistencia({
+            categoria: "financeira",
+            severidade: "atencao",
+            codigo: "financeira.interpretacao_insegura",
+            mensagem: `Linha ${linhaRelatorio} (unidade ${unidadeAtual}): parcela de acordo ${parcela} não interpretada com segurança.`,
+            campo: "valorAtualizado",
+          }),
+        );
+      }
+
+      registros.push({
+        pagina: paginaAtual,
+        linhaRelatorio,
+        condominioNome: condominioNome || "—",
+        unidade: unidadeAtual,
+        responsavel: responsavelAtual,
+        categoria,
+        referencia,
+        vencimento,
+        valorOriginal: vo.valor ?? "",
+        juros: zero.valor ?? "0",
+        multa: zero.valor ?? "0",
+        correcao: zero.valor ?? "0",
+        total: vo.valor ?? "",
+        interpretacaoSegura,
+      });
+      continue;
+    }
+
     const debito = compacta.match(REGEX_DEBITO);
     if (debito && unidadeAtual && categoriaDebitoReconhecida(debito[1])) {
       linhaRelatorio += 1;
@@ -588,39 +686,78 @@ export function interpretarTextoRelatorioInadimplenciaGestao(textoBruto: string)
     }
   }
 
+  const subtotaisPorUnidade = new Map<string, SubtotalUnidadeRelatorio[]>();
   for (const sub of subtotais) {
-    const debitosUnidade = registros.filter((item) => item.unidade === sub.unidade);
+    const lista = subtotaisPorUnidade.get(sub.unidade) ?? [];
+    lista.push(sub);
+    subtotaisPorUnidade.set(sub.unidade, lista);
+  }
+
+  for (const [unidade, subs] of subtotaisPorUnidade) {
+    const debitosUnidade = registros.filter((item) => item.unidade === unidade);
     if (debitosUnidade.length === 0) continue;
-    const soma = {
+
+    if (subs.length === 1) {
+      const sub = subs[0]!;
+      let alvo = debitosUnidade;
+      if (subtotalUnidadeDivergeDosDebitos(sub, alvo)) {
+        const comEncargos = debitosComEncargosProjetadosRelatorio(debitosUnidade);
+        if (comEncargos.length > 0 && comEncargos.length < debitosUnidade.length) {
+          alvo = comEncargos;
+        }
+      }
+      if (subtotalUnidadeDivergeDosDebitos(sub, alvo)) {
+        inconsistencias.push(
+          criarInconsistencia({
+            categoria: "financeira",
+            severidade: "atencao",
+            codigo: "financeira.subtotal_unidade_divergente",
+            mensagem: `Subtotal da unidade ${sub.unidade} (pág. ${sub.pagina}) difere da soma das linhas extraídas.`,
+            campo: "valorAtualizado",
+          }),
+        );
+      }
+      continue;
+    }
+
+    const somaSubs = subs.reduce(
+      (acc, sub) => ({
+        valorOriginal: acc.valorOriginal + (Number(sub.valorOriginal) || 0),
+        juros: acc.juros + (Number(sub.juros) || 0),
+        multa: acc.multa + (Number(sub.multa) || 0),
+        correcao: acc.correcao + (Number(sub.correcao) || 0),
+        total: acc.total + (Number(sub.total) || 0),
+      }),
+      { valorOriginal: 0, juros: 0, multa: 0, correcao: 0, total: 0 },
+    );
+    const somaDebitos = {
       valorOriginal: somaValores(debitosUnidade, "valorOriginal"),
       juros: somaValores(debitosUnidade, "juros"),
       multa: somaValores(debitosUnidade, "multa"),
       correcao: somaValores(debitosUnidade, "correcao"),
       total: somaValores(debitosUnidade, "total"),
     };
-    const esperado = {
-      valorOriginal: Number(sub.valorOriginal),
-      juros: Number(sub.juros),
-      multa: Number(sub.multa),
-      correcao: Number(sub.correcao),
-      total: Number(sub.total),
-    };
-    if (
-      divergenciaMonetaria(soma.valorOriginal, esperado.valorOriginal) ||
-      divergenciaMonetaria(soma.juros, esperado.juros) ||
-      divergenciaMonetaria(soma.multa, esperado.multa) ||
-      divergenciaMonetaria(soma.correcao, esperado.correcao) ||
-      divergenciaMonetaria(soma.total, esperado.total)
-    ) {
-      inconsistencias.push(
-        criarInconsistencia({
-          categoria: "financeira",
-          severidade: "atencao",
-          codigo: "financeira.subtotal_unidade_divergente",
-          mensagem: `Subtotal da unidade ${sub.unidade} (pág. ${sub.pagina}) difere da soma das linhas extraídas.`,
-          campo: "valorAtualizado",
-        }),
-      );
+    const divergeAgregado =
+      divergenciaMonetaria(somaDebitos.valorOriginal, somaSubs.valorOriginal) ||
+      divergenciaMonetaria(somaDebitos.juros, somaSubs.juros) ||
+      divergenciaMonetaria(somaDebitos.multa, somaSubs.multa) ||
+      divergenciaMonetaria(somaDebitos.correcao, somaSubs.correcao) ||
+      divergenciaMonetaria(somaDebitos.total, somaSubs.total);
+
+    if (divergeAgregado) {
+      for (const sub of subs) {
+        if (subtotalUnidadeDivergeDosDebitos(sub, debitosUnidade)) {
+          inconsistencias.push(
+            criarInconsistencia({
+              categoria: "financeira",
+              severidade: "atencao",
+              codigo: "financeira.subtotal_unidade_divergente",
+              mensagem: `Subtotal da unidade ${sub.unidade} (pág. ${sub.pagina}) difere da soma das linhas extraídas.`,
+              campo: "valorAtualizado",
+            }),
+          );
+        }
+      }
     }
   }
 

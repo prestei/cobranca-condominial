@@ -65,7 +65,7 @@ function classesGatilho(
   const hoverToolbar = variant === "toolbar" ? "" : item.inactiveHoverClassName;
   const espacamentoCard =
     variant === "card"
-      ? "flex-row gap-sm px-xs py-sm text-label-sm sm:px-md sm:text-label-lg"
+      ? "flex-row gap-sm px-xs py-sm text-label-sm max-sm:justify-center max-sm:gap-0 sm:px-md sm:text-label-lg"
       : "gap-xs px-xs py-sm text-label-sm sm:gap-sm sm:px-md sm:py-sm sm:text-label-lg";
   return `group min-h-12 min-w-0 border-0 border-b-2 font-medium shadow-none ${espacamentoCard} ${transicao} focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brass [&>span:first-child_svg]:!text-current ${
     selecionado
@@ -96,6 +96,7 @@ export function ListagemRecorteTabs({
         key={item.id}
         value={item.id}
         title={item.label}
+        aria-label={item.label}
         className={`inline-flex items-center justify-center ${classesGatilho(item, selecionado, variant)} min-w-0 flex-1 basis-0 ${
           variant === "toolbar" ? "sm:flex-none sm:basis-auto sm:min-w-[9.5rem]" : ""
         }`}
@@ -115,7 +116,7 @@ export function ListagemRecorteTabs({
         <span
           className={
             variant === "card"
-              ? "min-w-0 truncate text-center leading-tight sm:whitespace-nowrap"
+              ? "hidden min-w-0 truncate text-center leading-tight sm:inline sm:whitespace-nowrap"
               : "min-w-0 truncate"
           }
         >

@@ -78,3 +78,21 @@ test("fixture PDF Salvador Life F-0104 (Gestão Condominial / Condomínio21)", (
   assert.ok(relatorio.dataBase);
   assert.ok(readFileSync(fixture).length > 1000);
 });
+
+test("fixture PDF Salvador Life F-0302 — acordo com parcelas na tabela inferior (08/15–15/15)", () => {
+  const fixture = path.join(
+    process.cwd(),
+    "src/test/fixtures/relatorio-inadimplencia-salvador-life-f302-acordos.pdf",
+  );
+  const texto = execFileSync("pdftotext", ["-layout", fixture, "-"], { encoding: "utf8" });
+  const relatorio = interpretarTextoRelatorioInadimplenciaGestao(texto);
+  assert.equal(relatorio.linhas.length, 15);
+  assert.equal(relatorio.linhas[0]?.categoria, "ACORDOS (01/15)");
+  assert.equal(relatorio.linhas[7]?.categoria, "ACORDOS (08/15)");
+  assert.equal(relatorio.linhas[14]?.categoria, "ACORDOS (15/15)");
+  assert.equal(relatorio.linhas[14]?.valorOriginal, "226.35");
+  assert.equal(
+    relatorio.inconsistencias.some((item) => item.codigo === "financeira.subtotal_unidade_divergente"),
+    false,
+  );
+});
