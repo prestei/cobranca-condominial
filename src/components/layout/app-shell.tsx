@@ -17,7 +17,7 @@ import {
   UserRound,
   X,
 } from "lucide-react";
-import { useAssistenteAjudaOpcional } from "@/components/ajuda/assistente-flutuante";
+import { useAssistenteAjudaOpcional } from "@/components/ajuda/assistente-ajuda-context";
 import {
   useCallback,
   useEffect,

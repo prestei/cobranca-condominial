@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { debitoEhParcelaAcordoInadimplida } from "@/data/catalogo";
 import {
-  debitoEhParcelaAcordoInadimplida,
   formatarPeriodoCompetencias,
   trechoParcelasAcordoInadimplidasClausula,
 } from "./variaveis";
@@ -23,9 +23,13 @@ test("formatarPeriodoCompetencias — sequência contígua usa «a»", () => {
 
 test("debitoEhParcelaAcordoInadimplida — linha Acordo sem juros/multas", () => {
   const acordo = { descricao: "Acordo" } as Debito;
+  const extrajudicial = { descricao: "ACORDO EXTRAJUDICIAL" } as Debito;
+  const parcela = { descricao: "Parcela 3 do acordo" } as Debito;
   const juros = { descricao: "Juros" } as Debito;
   const cota = { descricao: "Cotas do Mês" } as Debito;
   assert.equal(debitoEhParcelaAcordoInadimplida(acordo), true);
+  assert.equal(debitoEhParcelaAcordoInadimplida(extrajudicial), true);
+  assert.equal(debitoEhParcelaAcordoInadimplida(parcela), true);
   assert.equal(debitoEhParcelaAcordoInadimplida(juros), false);
   assert.equal(debitoEhParcelaAcordoInadimplida(cota), false);
 });

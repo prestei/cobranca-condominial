@@ -220,7 +220,7 @@ export function IconChoiceGroup({
               className={[
                 `flex min-w-0 flex-1 items-center justify-center rounded-lg border px-md font-semibold transition-colors ${foco}`,
                 segmentoGrande
-                  ? "min-h-[3.75rem] gap-md py-sm text-label-lg"
+                  ? "min-h-[3.75rem] gap-md py-sm text-label-lg max-md:flex-col"
                   : "h-input gap-sm text-body-md",
                 classeOpcao(selecionado, grupoInvalido),
               ].join(" ")}

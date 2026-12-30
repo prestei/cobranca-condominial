@@ -1,6 +1,7 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Handshake } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageContent, PageHeader } from "@/components/layout/page-header";
@@ -20,6 +21,23 @@ import { propostaAcordoQuitado } from "@/lib/negociacoes/helpers";
 import { pendingAgreementPipelineStep } from "@/shared/lib/agreement-pipeline";
 import { parsePropostaNegociacaoId } from "@/lib/api/parse-proposta-id";
 import { resolverPerfilOperacional } from "@/lib/perfil-operacional";
+
+const negociacoesPageHeaderClassName = "max-md:py-sm max-md:[&_h1]:leading-tight max-md:[&_p]:leading-snug";
+
+function descricaoPaginaNegociacoes(advogado: boolean): ReactNode {
+  return (
+    <>
+      <span className="block truncate min-[768px]:hidden">
+        {advogado ? "Propostas e acordos na sua alçada." : "Propostas, alçada e parcelas."}
+      </span>
+      <span className="hidden min-[768px]:block">
+        {advogado
+          ? "Propostas sob sua alçada, decisões e acompanhamento de acordos nos seus condomínios."
+          : "Centro exclusivo de propostas, alçada e acompanhamento de parcelas."}
+      </span>
+    </>
+  );
+}
 
 function NegociacoesPageContent() {
   const router = useRouter();
@@ -193,7 +211,12 @@ function NegociacoesPageContent() {
   if (permissoesCarregando) {
     return (
       <WorkspaceShell>
-        <PageHeader title="Negociações" description="Propostas de acordo e acompanhamento de parcelas." />
+        <PageHeader
+          icon={Handshake}
+          title="Negociações"
+          description={descricaoPaginaNegociacoes(false)}
+          className={negociacoesPageHeaderClassName}
+        />
         <PageContent>
           <SkeletonListPage />
         </PageContent>
@@ -204,7 +227,12 @@ function NegociacoesPageContent() {
   if (!podeLer) {
     return (
       <WorkspaceShell>
-        <PageHeader title="Negociações" description="Propostas de acordo e acompanhamento de parcelas." />
+        <PageHeader
+          icon={Handshake}
+          title="Negociações"
+          description={descricaoPaginaNegociacoes(false)}
+          className={negociacoesPageHeaderClassName}
+        />
         <PageContent>
           <EmptyState title="Sem permissão" description="Você não pode consultar negociações." />
         </PageContent>
@@ -224,12 +252,10 @@ function NegociacoesPageContent() {
       ) : (
         <>
           <PageHeader
+            icon={Handshake}
             title="Negociações"
-            description={
-              perfil === "advogado"
-                ? "Propostas sob sua alçada, decisões e acompanhamento de acordos nos seus condomínios."
-                : "Centro exclusivo de propostas, alçada e acompanhamento de parcelas."
-            }
+            description={descricaoPaginaNegociacoes(perfil === "advogado")}
+            className={negociacoesPageHeaderClassName}
           />
           <PageContent>
             {carregando ? (

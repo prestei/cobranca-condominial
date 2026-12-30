@@ -3,10 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  ImportacaoWizardSheet,
-  type ImportacaoWizardHandle,
-} from "@/components/importacao-wizard/importacao-wizard-sheet";
-import {
   Check,
   ClipboardList,
   Clock,
@@ -50,9 +46,9 @@ import {
   SheetHeaderText,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { usePageExport } from "@/components/layout/page-export-context";
 import {
   ResponsiveTable,
-  TableDataBar,
   TableMobileEmpty,
   type TableExportFormat,
 } from "@/components/ui/table";
@@ -108,8 +104,6 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
   const { pode } = usePermissao();
   const visaoGeral = pode("usuarios", "criar");
   useGarantirDadosOperacionais("cargos", "usuarios", "atendimentos", "negociacoes");
-  const podeImportar = pode("importacoes", "criar");
-  const importacaoWizardRef = useRef<ImportacaoWizardHandle>(null);
   const filaFetchCoalesced = useRef(createCoalescedFetcher()).current;
   const atribuicoesObservadasRef = useRef<string | null>(null);
   const atribuicoesKey = cadastros.atribuicoesCobranca
@@ -504,9 +498,9 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
     }
   }
 
-  function abrirImportacao() {
-    importacaoWizardRef.current?.abrir("debitos");
-  }
+  usePageExport((formato) => {
+    void aoExportar(formato);
+  });
 
   const condominiosCatalogoKey = useMemo(
     () => cadastros.condominios.map((c) => `${c.id}:${c.nome}`).join("|"),
@@ -632,19 +626,10 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
                   setVisao(next);
                 }}
               />
-              <TableDataBar
-                className="w-full shrink-0 justify-end pb-sm min-[768px]:w-auto"
-                onExport={(formato) => void aoExportar(formato)}
-                onImport={abrirImportacao}
-                showImport={podeImportar}
-              />
             </div>
 
             <TabsContent value="condominio" className="flex min-w-0 w-full max-w-full flex-col gap-md !bg-transparent !p-0">
               <ResponsiveTable
-                onExport={(formato) => void aoExportar(formato)}
-                onImport={abrirImportacao}
-                showImport={podeImportar}
                 showExport={false}
                 desktop={
                   <FilaPorGruposLista
@@ -692,9 +677,6 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
             {visaoGeral ? (
               <TabsContent value="atendente" className="flex min-w-0 w-full max-w-full flex-col gap-md !bg-transparent !p-0">
                 <ResponsiveTable
-                  onExport={(formato) => void aoExportar(formato)}
-                  onImport={abrirImportacao}
-                  showImport={podeImportar}
                   showExport={false}
                   desktop={
                     <FilaPorGruposLista
@@ -815,14 +797,6 @@ export function FilaGestaoAdminPanel({ className }: { className?: string }) {
           </SheetForm>
         </SheetContent>
       </Sheet>
-      {podeImportar ? (
-        <ImportacaoWizardSheet
-          ref={importacaoWizardRef}
-          moduloInicial="debitos"
-          moduloTravado
-          onConcluida={() => void recarregar()}
-        />
-      ) : null}
     </div>
   );
 }

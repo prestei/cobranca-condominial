@@ -44,6 +44,55 @@ function rotuloTipo(tipo: string) {
   return TIPOS_MINUTA_UI.find((item) => item.id === tipo)?.label ?? tipo;
 }
 
+type MinutasHeaderActionsProps = {
+  exibirConfigurarAssinatura: boolean;
+  clicksignCarregando: boolean;
+  onConfigurarAssinatura: () => void;
+  loading: boolean;
+  onAtualizar: () => void;
+};
+
+/** Uma única ação no toolbar: no mobile o botão principal ocupa a linha; o refresh fica só no ícone. */
+function MinutasHeaderActions({
+  exibirConfigurarAssinatura,
+  clicksignCarregando,
+  onConfigurarAssinatura,
+  loading,
+  onAtualizar,
+}: MinutasHeaderActionsProps) {
+  return (
+    <div
+      className={`flex w-full items-stretch gap-sm min-[768px]:w-auto min-[768px]:items-center ${exibirConfigurarAssinatura ? "" : "justify-end"}`}
+    >
+      {exibirConfigurarAssinatura ?
+        <Button
+          type="button"
+          variant="outline"
+          size="md"
+          className="min-w-0 flex-1 !w-auto min-[768px]:flex-none"
+          disabled={clicksignCarregando}
+          onClick={onConfigurarAssinatura}
+        >
+          <Icon icon={Settings2} size="sm" />
+          Configurar assinatura
+        </Button>
+      : null}
+      <Button
+        type="button"
+        variant="ghost"
+        size="md"
+        className="shrink-0 !w-auto !px-sm"
+        aria-label="Atualizar lista de documentos"
+        title="Atualizar lista de documentos"
+        disabled={loading}
+        onClick={onAtualizar}
+      >
+        <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} aria-hidden />
+      </Button>
+    </div>
+  );
+}
+
 export function MinutasListPage({ inicial }: MinutasListPageProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -172,34 +221,15 @@ export function MinutasListPage({ inicial }: MinutasListPageProps) {
       <PageHeader
         icon={FileText}
         title="Minutas"
-        description="Docs do Google da conta do escritório. Configure qual termo usar nas negociações."
+        description="Termos no Google Docs do escritório para as negociações."
         actions={
-          <div className="flex flex-wrap items-center gap-sm">
-            {podeEditar && podeLer ?
-              <Button
-                type="button"
-                variant="outline"
-                size="md"
-                disabled={clicksign.carregando}
-                onClick={() => clicksign.setSheetAberto(true)}
-              >
-                <Icon icon={Settings2} size="sm" />
-                Configurar assinatura
-              </Button>
-            : null}
-            <Button
-              type="button"
-              variant="ghost"
-              size="md"
-              className="!px-sm"
-              aria-label="Atualizar lista de documentos"
-              title="Atualizar lista de documentos"
-              disabled={loading}
-              onClick={() => void carregar()}
-            >
-              <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} aria-hidden />
-            </Button>
-          </div>
+          <MinutasHeaderActions
+            exibirConfigurarAssinatura={podeEditar && podeLer}
+            clicksignCarregando={clicksign.carregando}
+            onConfigurarAssinatura={() => clicksign.setSheetAberto(true)}
+            loading={loading}
+            onAtualizar={() => void carregar()}
+          />
         }
       />
       <PageContent className="relative flex min-h-[calc(100dvh-12.5rem)] flex-col gap-md">
@@ -259,12 +289,13 @@ export function MinutasListPage({ inicial }: MinutasListPageProps) {
                         "Usada nas negociações conforme tipo, padrão e condomínios configurados."
                       : "Configure para usar este documento nas negociações. O texto é editado nos Docs do Google."}
                     </p>
-                    <div className="mt-md flex flex-wrap gap-sm border-t border-border-subtle/40 pt-md">
+                    <div className="mt-md grid grid-cols-2 gap-sm border-t border-border-subtle/40 pt-md">
                       {item.urlGoogleDocs ?
                         <Button
                           type="button"
                           size="sm"
                           variant="outline"
+                          className="min-w-0 w-full"
                           onClick={() => window.open(item.urlGoogleDocs!, "_blank", "noopener,noreferrer")}
                         >
                           <Icon icon={ExternalLink} size="sm" />
@@ -276,10 +307,11 @@ export function MinutasListPage({ inicial }: MinutasListPageProps) {
                           type="button"
                           size="sm"
                           variant="secondary"
+                          className="min-w-0 w-full"
                           onClick={() => abrirEditar(item)}
                         >
                           <Icon icon={Pencil} size="sm" />
-                          {item.padrao ? "Configurar padrão" : item.vinculada ? "Editar configuração" : "Configurar uso"}
+                          Configurar
                         </Button>
                       : null}
                       {podeExcluir && item.vinculada && !item.padrao ?
@@ -287,6 +319,7 @@ export function MinutasListPage({ inicial }: MinutasListPageProps) {
                           type="button"
                           size="sm"
                           variant="ghost"
+                          className="col-span-2 min-w-0 w-full min-[480px]:col-span-1"
                           onClick={() => {
                             setExcluirId(item.id);
                             setExcluirGoogleDocumentId(item.googleDocumentId);

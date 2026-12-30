@@ -1,8 +1,8 @@
 import type { LucideIcon } from "lucide-react";
 import type { FilledLucideIcon } from "@/components/icons/whatsapp-icon";
 
-function iconePreenchido(icon: LucideIcon): icon is FilledLucideIcon {
-  return Boolean((icon as FilledLucideIcon).filled);
+function iconePreenchido(icon: LucideIcon | undefined): icon is FilledLucideIcon {
+  return Boolean(icon && (icon as FilledLucideIcon).filled);
 }
 
 export const iconSizes = {
@@ -20,13 +20,15 @@ export const iconStrokeWidths = {
 export type IconSize = keyof typeof iconSizes;
 
 type IconProps = {
-  icon: LucideIcon;
+  icon: LucideIcon | undefined;
   size?: IconSize;
   className?: string;
   label?: string;
 };
 
 export function Icon({ icon: LucideComponent, size = "md", className, label }: IconProps) {
+  if (!LucideComponent) return null;
+
   const aria = {
     "aria-hidden": label ? undefined : true,
     "aria-label": label,

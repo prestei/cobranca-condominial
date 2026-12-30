@@ -1,17 +1,5 @@
 import type { FormEvent, ReactNode } from "react";
-import {
-  AlertTriangle,
-  Building2,
-  Calendar,
-  Clock,
-  Filter,
-  MapPin,
-  RotateCcw,
-  Search,
-  Upload,
-  User,
-  type LucideIcon,
-} from "lucide-react";
+import { Filter, RotateCcw, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { FormField, Input, Select } from "@/components/ui/input";
@@ -81,8 +69,8 @@ type FilterBarProps = {
   toolbarLayout?: "flex" | "proportional";
   /** Layout mobile da fila de cobranças (somente &lt;768px). Desktop permanece toolbar. */
   toolbarMobile?: "fila";
-  /** Variante mobile do layout `default`: grade 2 colunas em card (ex.: Inadimplência). */
-  defaultMobile?: "grid";
+  /** Variante mobile do layout `default`: grade 2 colunas em card. Padrão do produto. */
+  defaultMobile?: "grid" | "stack";
   /** Colunas iguais no desktop (máx. 4). Use 3 quando houver busca + 2 filtros em container estreito. */
   desktopCols?: 2 | 3 | 4;
   /** `false` evita `<form>` aninhado quando o FilterBar está dentro de outro formulário (ex.: prévia no Sheet). */
@@ -149,34 +137,10 @@ const fieldCellClass = "min-w-0 w-full";
 const actionsRowClass =
   "col-span-full flex flex-wrap items-center justify-end gap-sm";
 
-const filaMobileFieldIcons: Record<string, LucideIcon> = {
-  condominio: Building2,
-  situacao: AlertTriangle,
-  re: User,
-  retorno: RotateCcw,
-};
-
-const inadimplenciaMobileFieldIcons: Record<string, LucideIcon> = {
-  periodo: Calendar,
-  "data-base": Calendar,
-  limite: Clock,
-  condominio: Building2,
-  unidade: Building2,
-  administradora: Building2,
-  cidade: MapPin,
-  advogado: User,
-  situacao: AlertTriangle,
-  origem: Upload,
-};
-
-function FilaMobileFieldLabel({ icon, htmlFor, children }: { icon: LucideIcon; htmlFor: string; children: ReactNode }) {
+function MobileFilterFieldLabel({ htmlFor, children }: { htmlFor: string; children: ReactNode }) {
   return (
-    <label
-      htmlFor={htmlFor}
-      className="flex min-w-0 items-center gap-0.5 text-label-sm leading-tight text-primary-container"
-    >
-      <Icon icon={icon} size="sm" className="size-3.5 shrink-0 text-on-surface-variant" aria-hidden />
-      <span className="min-w-0 truncate">{children}</span>
+    <label htmlFor={htmlFor} className="min-w-0 truncate text-label-sm leading-tight text-primary-container">
+      {children}
     </label>
   );
 }
@@ -197,7 +161,7 @@ export function FilterBar({
   variant = "default",
   toolbarLayout: _toolbarLayout = "flex",
   toolbarMobile,
-  defaultMobile,
+  defaultMobile = "grid",
   desktopCols = 4,
   useFormElement = true,
 }: FilterBarProps) {
@@ -362,9 +326,9 @@ export function FilterBar({
         >
           {!hideSearch ? (
             <div className="flex flex-col gap-xs">
-              <FilaMobileFieldLabel icon={Building2} htmlFor={mobileSearchId}>
+              <MobileFilterFieldLabel htmlFor={mobileSearchId}>
                 {searchLabel === "Buscar" ? "Condomínio" : searchLabel}
-              </FilaMobileFieldLabel>
+              </MobileFilterFieldLabel>
               <div className="relative">
                 <Icon
                   icon={Search}
@@ -387,12 +351,9 @@ export function FilterBar({
 
           <div className="grid grid-cols-2 gap-sm">
             {fields.map((field) => {
-              const fieldIcon = filaMobileFieldIcons[field.id] ?? Building2;
               return (
                 <div key={field.id} className="flex min-w-0 flex-col gap-xs">
-                  <FilaMobileFieldLabel icon={fieldIcon} htmlFor={`${field.id}-mobile`}>
-                    {field.label}
-                  </FilaMobileFieldLabel>
+                  <MobileFilterFieldLabel htmlFor={`${field.id}-mobile`}>{field.label}</MobileFilterFieldLabel>
                   {field.type === "date" || field.type === "number" ? (
                     renderFieldControl({ ...field, id: `${field.id}-mobile` }, { toolbarPrefix: false })
                   ) : field.type === "period" ? (
@@ -443,7 +404,7 @@ export function FilterBar({
       useFormElement={useFormElement}
       onApply={onApply}
       className={
-        defaultMobile === "grid"
+        defaultMobile !== "stack"
           ? `hidden min-[768px]:grid ${desktopColsClassName[desktopCols]} min-[768px]:gap-md min-[768px]:rounded-lg min-[768px]:border min-[768px]:border-border-subtle min-[768px]:bg-surface-subtle min-[768px]:p-md`
           : `${fieldsGridClass} min-w-0 w-full max-w-full rounded-lg border border-border-subtle bg-surface-subtle p-md`
       }
@@ -485,7 +446,7 @@ export function FilterBar({
     </FilterShell>
   );
 
-  if (defaultMobile !== "grid") {
+  if (defaultMobile === "stack") {
     return desktopDefaultForm;
   }
 
@@ -500,9 +461,7 @@ export function FilterBar({
       >
         {!hideSearch ? (
           <div className="flex flex-col gap-xs">
-            <FilaMobileFieldLabel icon={Search} htmlFor={mobileSearchId}>
-              {searchLabel}
-            </FilaMobileFieldLabel>
+            <MobileFilterFieldLabel htmlFor={mobileSearchId}>{searchLabel}</MobileFilterFieldLabel>
             <Input
               id={mobileSearchId}
               className={searchInputClass}
@@ -517,16 +476,13 @@ export function FilterBar({
 
         <div className="grid grid-cols-2 gap-sm">
           {fields.map((field) => {
-            const fieldIcon = inadimplenciaMobileFieldIcons[field.id] ?? Building2;
             const spanFull = field.type === "period" || ("mobileColSpan" in field && field.mobileColSpan === 2);
             return (
               <div
                 key={field.id}
                 className={`flex min-w-0 flex-col gap-xs${spanFull ? " col-span-2" : ""}`}
               >
-                <FilaMobileFieldLabel icon={fieldIcon} htmlFor={`${field.id}-mobile`}>
-                  {field.label}
-                </FilaMobileFieldLabel>
+                <MobileFilterFieldLabel htmlFor={`${field.id}-mobile`}>{field.label}</MobileFilterFieldLabel>
                 {renderFieldControl({ ...field, id: `${field.id}-mobile` }, { toolbarPrefix: false })}
               </div>
             );

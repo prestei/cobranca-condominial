@@ -99,7 +99,7 @@ function TabItem({
   onNavigate?: () => void;
 }) {
   const className = [
-    "relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 py-2 text-[0.625rem] font-semibold leading-tight transition-colors",
+    "relative flex h-full min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 overflow-hidden px-1 py-1 text-[0.625rem] font-semibold leading-none transition-colors",
     disabled ? "cursor-not-allowed opacity-45" : "",
     active ? "text-on-primary" : "text-[#C3CFDF] hover:text-on-primary",
   ].join(" ");
@@ -115,7 +115,7 @@ function TabItem({
       >
         <Icon icon={icon} size="sm" />
         {count !== undefined && count > 0 ? (
-          <span className="absolute -right-0.5 -top-0.5 flex min-w-[1.125rem] items-center justify-center rounded-full bg-status-critical px-0.5 text-[0.625rem] font-bold leading-4 text-on-primary">
+          <span className="pointer-events-none absolute right-0 top-0 flex h-4 min-w-4 max-w-[2.25rem] items-center justify-center rounded-full bg-status-critical px-0.5 text-[0.5625rem] font-bold leading-none text-on-primary">
             {count > 99 ? "99+" : count}
           </span>
         ) : null}
@@ -157,11 +157,14 @@ export function AppShellMobileTabBar({ retornoNaUrl, podeAcessar, retornosPenden
 
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-[110] rounded-t-xl border-t border-[#31496C] bg-primary-container pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgb(9_30_49_/12%)] min-[961px]:hidden"
-      style={{ height: `calc(${APP_SHELL_MOBILE_TAB_BAR_HEIGHT} + env(safe-area-inset-bottom, 0px))` }}
+      className="fixed inset-x-0 bottom-0 z-[110] flex flex-col overflow-hidden rounded-t-xl border-t border-[#31496C] bg-primary-container pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgb(9_30_49_/12%)] min-[961px]:hidden"
+      style={{
+        height: `calc(${APP_SHELL_MOBILE_TAB_BAR_HEIGHT} + env(safe-area-inset-bottom, 0px))`,
+        maxHeight: `calc(${APP_SHELL_MOBILE_TAB_BAR_HEIGHT} + env(safe-area-inset-bottom, 0px))`,
+      }}
       aria-label="Navegação principal"
     >
-      <div className="flex h-[4.25rem] w-full min-w-0 items-stretch">
+      <div className="flex h-[4.25rem] min-h-0 max-h-[4.25rem] w-full min-w-0 shrink-0 items-stretch overflow-hidden">
         {TABS.map((tab) => {
           if (tab.kind === "menu") {
             return (

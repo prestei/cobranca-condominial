@@ -53,7 +53,7 @@ import {
   CondominiosPorCidadeLista,
   agruparCondominiosPorCidade,
 } from "@/components/condominios/condominios-por-cidade-lista";
-import { ResponsiveTable, TableDataBar, type TableExportFormat } from "@/components/ui/table";
+import { ResponsiveTable, TableExport, type TableExportFormat } from "@/components/ui/table";
 import { exportarCsv, exportarExcel, exportarPdf } from "@/lib/exportar";
 import { useToast } from "@/components/ui/toast";
 import { WorkspaceShell } from "@/components/layout/workspace-shell";
@@ -89,9 +89,6 @@ import { usePermissao } from "@/hooks/use-permissao";
 import { contatoResponsavelDaUnidade } from "@/lib/contato-responsavel";
 
 const etapasCondominio = ["Dados", "Endereço", "Observação"] as const;
-
-const condominiosMobileDataBarClassName =
-  "grid w-full grid-cols-2 gap-sm [&>button]:min-h-11 [&>button]:w-full [&>button]:justify-center [&>button]:text-label-md";
 
 const estados = [
   "AC",
@@ -782,12 +779,15 @@ export default function CondominiosPage() {
           description="Condomínios da carteira e situação de cada um."
           className="max-md:py-sm max-md:[&_h1]:leading-tight max-md:[&_p]:leading-snug"
           actions={
-            pode("condominios", "criar") ? (
-              <Button size="md" onClick={openCreate}>
-                <Icon icon={Plus} size="sm" />
-                Novo
-              </Button>
-            ) : undefined
+            <>
+              <TableExport onExport={aoExportar} />
+              {pode("condominios", "criar") ? (
+                <Button size="md" onClick={openCreate}>
+                  <Icon icon={Plus} size="sm" />
+                  Novo
+                </Button>
+              ) : null}
+            </>
           }
         />
         <PageContent className="max-md:gap-md max-md:py-md">
@@ -858,17 +858,7 @@ export default function CondominiosPage() {
 
         <h2 className="sr-only">Condomínios por cidade</h2>
         <div className="flex flex-col gap-md">
-          <div className="flex flex-col gap-1">
-            <TableDataBar
-              className="hidden w-full shrink-0 justify-end py-0 min-[768px]:flex min-[768px]:w-auto"
-              onExport={aoExportar}
-            />
-            <TableDataBar
-              className={`min-[768px]:hidden py-0 ${condominiosMobileDataBarClassName}`}
-              onExport={aoExportar}
-            />
-            <ResponsiveTable desktop={desktopTableCidade} mobile={mobileTableCidade} showExport={false} />
-          </div>
+          <ResponsiveTable desktop={desktopTableCidade} mobile={mobileTableCidade} showExport={false} />
         </div>
           </>
           )}

@@ -65,8 +65,8 @@ function classesGatilho(
   const hoverToolbar = variant === "toolbar" ? "" : item.inactiveHoverClassName;
   const espacamentoCard =
     variant === "card"
-      ? "flex-col gap-0.5 px-xs py-sm text-label-sm sm:flex-row sm:gap-sm sm:px-md sm:text-label-lg"
-      : "gap-sm px-md py-sm text-label-lg";
+      ? "flex-row gap-sm px-xs py-sm text-label-sm sm:px-md sm:text-label-lg"
+      : "gap-xs px-xs py-sm text-label-sm sm:gap-sm sm:px-md sm:py-sm sm:text-label-lg";
   return `group min-h-12 min-w-0 border-0 border-b-2 font-medium shadow-none ${espacamentoCard} ${transicao} focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brass [&>span:first-child_svg]:!text-current ${
     selecionado
       ? `${item.activeBorderClassName.replace(/\bborder-/g, "!border-")} !border-b-2 !text-on-surface [&_svg]:!text-current ${fundoAtivo}`
@@ -95,9 +95,9 @@ export function ListagemRecorteTabs({
       <TabsTrigger
         key={item.id}
         value={item.id}
-        title={variant === "card" ? item.label : undefined}
-        className={`inline-flex items-center justify-center ${classesGatilho(item, selecionado, variant)} ${
-          variant === "toolbar" ? "flex-none sm:min-w-[9.5rem]" : "min-w-0 flex-1"
+        title={item.label}
+        className={`inline-flex items-center justify-center ${classesGatilho(item, selecionado, variant)} min-w-0 flex-1 basis-0 ${
+          variant === "toolbar" ? "sm:flex-none sm:basis-auto sm:min-w-[9.5rem]" : ""
         }`}
       >
         <span
@@ -115,8 +115,8 @@ export function ListagemRecorteTabs({
         <span
           className={
             variant === "card"
-              ? "min-w-0 text-center leading-tight whitespace-normal line-clamp-2 sm:whitespace-nowrap"
-              : "whitespace-nowrap"
+              ? "min-w-0 truncate text-center leading-tight sm:whitespace-nowrap"
+              : "min-w-0 truncate"
           }
         >
           {item.label}
@@ -135,7 +135,7 @@ export function ListagemRecorteTabs({
       {variant === "toolbar" ? (
         <TabsList
           aria-label={ariaLabel}
-          className="flex w-full min-w-0 flex-wrap items-end gap-0 border-b-0 bg-transparent"
+          className="flex w-full min-w-0 flex-nowrap items-end gap-0 border-b-0 bg-transparent"
         >
           {gatilhos}
         </TabsList>

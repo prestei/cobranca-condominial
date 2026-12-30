@@ -3,6 +3,7 @@
 import { useCadastros, useCadastrosStatus } from "@/context/cadastros-context";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Building2, DoorOpen, Share2, Tag, Users } from "lucide-react";
+import { ActionToolbarLayout } from "@/components/ui/action-toolbar-layout";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CardMetric } from "@/components/ui/card-metric";
@@ -22,6 +23,7 @@ import {
   TableHeader,
   TableMobileEmpty,
   TableMobileList,
+  TableExport,
   TableRow,
   type TableExportFormat,
 } from "@/components/ui/table";
@@ -281,6 +283,8 @@ export function DistribuicaoPanel() {
           <h2 id="distribuir-titulo" className="text-title-sm text-on-surface">
             Distribuir cobranças
           </h2>
+          <ActionToolbarLayout className="min-w-0 w-full min-[768px]:w-auto">
+            <TableExport onExport={(formato) => void aoExportarFila(formato)} />
           <Button
             type="button"
             size="sm"
@@ -293,6 +297,7 @@ export function DistribuicaoPanel() {
             <Icon icon={Share2} size="sm" />
             Atribuir {selecionadas.size > 0 ? `(${selecionadas.size})` : ""}
           </Button>
+          </ActionToolbarLayout>
         </div>
         <p className="text-body-sm text-on-surface-variant">
           Selecione unidades da fila ativa e atribua a um negociador pelo RE. Redistribuições preservam o histórico;
@@ -300,7 +305,7 @@ export function DistribuicaoPanel() {
         </p>
 
         <ResponsiveTable
-          onExport={(formato) => void aoExportarFila(formato)}
+          showExport={false}
           desktop={
             <Table aria-label="Unidades disponíveis para distribuição" showExport={false}>
               <TableHeader>
@@ -391,14 +396,14 @@ export function DistribuicaoPanel() {
         ) : null}
       </section>
 
-      <section aria-labelledby="historico-titulo">
-        <h2 id="historico-titulo" className="mb-md text-title-sm text-on-surface">
-          Histórico de atribuições
-        </h2>
-        <Table
-          aria-label="Histórico de distribuição"
-          onExport={aoExportarHistorico}
-        >
+      <section aria-labelledby="historico-titulo" className="flex flex-col gap-md">
+        <div className="flex flex-wrap items-center justify-between gap-md">
+          <h2 id="historico-titulo" className="text-title-sm text-on-surface">
+            Histórico de atribuições
+          </h2>
+          <TableExport onExport={aoExportarHistorico} />
+        </div>
+        <Table aria-label="Histórico de distribuição" showExport={false}>
           <TableHeader>
             <TableRow>
               <TableHead>Quando</TableHead>

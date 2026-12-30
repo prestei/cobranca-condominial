@@ -61,7 +61,7 @@ import {
 } from "@/components/ui/sheet";
 import {
   ResponsiveTable,
-  TableDataBar,
+  TableExport,
   type TableExportFormat,
   type TableSortDirection,
 } from "@/components/ui/table";
@@ -138,9 +138,6 @@ type SortKey =
   | "negociador";
 type EditarUnidadeAba = "unidade" | "responsaveis";
 const etapasCadastroUnidade = ["Unidade", "Responsável"] as const;
-
-const unidadesMobileDataBarClassName =
-  "grid w-full grid-cols-2 gap-sm [&>button]:min-h-11 [&>button]:w-full [&>button]:justify-center [&>button]:text-label-md";
 
 const formularioVazio = {
   condominioId: "",
@@ -1154,12 +1151,15 @@ function UnidadesPage() {
         description="Unidades da carteira e situação de cobrança."
         className="max-md:py-sm max-md:[&_h1]:leading-tight max-md:[&_p]:leading-snug"
         actions={
-          pode("unidades", "criar") ? (
-            <Button size="md" onClick={openCreate}>
-              <Icon icon={Plus} size="sm" />
-              Novo
-            </Button>
-          ) : undefined
+          <>
+            <TableExport onExport={aoExportar} />
+            {pode("unidades", "criar") ? (
+              <Button size="md" onClick={openCreate}>
+                <Icon icon={Plus} size="sm" />
+                Novo
+              </Button>
+            ) : null}
+          </>
         }
       />
       <PageContent className="max-md:gap-md max-md:py-md">
@@ -1188,7 +1188,6 @@ function UnidadesPage() {
             searchPlaceholder="Buscar unidade..."
             onApply={handleApply}
             onClear={handleClear}
-            defaultMobile="grid"
             fields={[
               {
                 id: "condominio",
@@ -1237,15 +1236,6 @@ function UnidadesPage() {
         </FiltrosSection>
 
         <section className="flex flex-col gap-md">
-          <div className="flex flex-col gap-1">
-            <TableDataBar
-              className="hidden w-full shrink-0 justify-end py-0 min-[768px]:flex min-[768px]:w-auto"
-              onExport={aoExportar}
-            />
-            <TableDataBar
-              className={`min-[768px]:hidden py-0 ${unidadesMobileDataBarClassName}`}
-              onExport={aoExportar}
-            />
             <ResponsiveTable
             desktop={
               <UnidadesPorCondominioLista
@@ -1286,10 +1276,8 @@ function UnidadesPage() {
                 onSort={handleSort}
               />
             }
-            onExport={aoExportar}
             showExport={false}
             />
-          </div>
         </section>
         </>
         )}

@@ -48,7 +48,7 @@ import {
   TableMobileEmpty,
   TableMobileList,
   TableRow,
-  TableDataBar,
+  TableExport,
   type TableExportFormat,
   type TableSortDirection,
 } from "@/components/ui/table";
@@ -237,14 +237,6 @@ export default function CargosPage() {
     setSituacao(value);
     setAppliedSituacao(value);
     setPage(1);
-  }
-
-  function aoImportar() {
-    toast({
-      variant: "info",
-      title: "Importar",
-      description: "Importação em lote de cargos ainda não está disponível.",
-    });
   }
 
   function linhasExportacao() {
@@ -577,12 +569,15 @@ export default function CargosPage() {
         description="Gerencie os cargos e permissões por área do sistema."
         className="max-md:py-sm max-md:[&_h1]:leading-tight max-md:[&_p]:leading-snug"
         actions={
-          pode("cargos", "criar") ? (
-            <Button size="md" onClick={openCreate}>
-              <Icon icon={Plus} size="sm" />
-              Novo cargo
-            </Button>
-          ) : undefined
+          <>
+            <TableExport onExport={aoExportar} />
+            {pode("cargos", "criar") ? (
+              <Button size="md" onClick={openCreate}>
+                <Icon icon={Plus} size="sm" />
+                Novo cargo
+              </Button>
+            ) : null}
+          </>
         }
       />
       <PageContent className="max-md:gap-md max-md:py-md">
@@ -646,15 +641,6 @@ export default function CargosPage() {
         </FiltrosSection>
 
         <div className="flex flex-col gap-md">
-          <div className="flex flex-col gap-sm border-b border-border-subtle min-[768px]:flex-row min-[768px]:items-end min-[768px]:justify-end">
-            <TableDataBar
-              className="w-full shrink-0 justify-end pb-sm min-[768px]:w-auto"
-              onExport={aoExportar}
-              onImport={aoImportar}
-              showImport
-            />
-          </div>
-
           <CargosSituacaoTabs value={appliedSituacao} onValueChange={handleTabSituacao} />
 
           <section className="overflow-hidden rounded-lg border border-border-subtle bg-surface-card shadow-card">

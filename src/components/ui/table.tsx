@@ -13,6 +13,7 @@ import {
   Upload,
   type LucideIcon,
 } from "lucide-react";
+import { ActionToolbarLayout } from "@/components/ui/action-toolbar-layout";
 import { Icon } from "@/components/ui/icon";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/input";
@@ -48,7 +49,18 @@ function contemNoMenuOuBotao(node: Node | null, path: EventTarget[], button: HTM
   return path.some((alvo) => alvo instanceof Node && (button?.contains(alvo) || menu?.contains(alvo)));
 }
 
-function TableExport({ onExport }: { onExport?: (format: TableExportFormat) => void }) {
+type TableToolbarButtonSize = "sm" | "md" | "lg";
+
+/** Marcador lido por `ActionToolbarLayout` (evita import circular com `table.tsx`). */
+type ToolbarActionComponent = { toolbarSecondary?: boolean };
+
+function TableExport({
+  onExport,
+  size = "md",
+}: {
+  onExport?: (format: TableExportFormat) => void;
+  size?: TableToolbarButtonSize;
+}) {
   const menuId = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -170,7 +182,7 @@ function TableExport({ onExport }: { onExport?: (format: TableExportFormat) => v
         ref={buttonRef}
         type="button"
         variant="surface"
-        size="sm"
+        size={size}
         disabled={exportDesabilitado}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -233,17 +245,22 @@ function TableExport({ onExport }: { onExport?: (format: TableExportFormat) => v
 function TableImport({
   onImport,
   disabled,
+  size = "md",
 }: {
   onImport?: () => void;
   disabled?: boolean;
+  size?: TableToolbarButtonSize;
 }) {
   return (
-    <Button type="button" variant="surface" size="sm" disabled={disabled} onClick={() => onImport?.()}>
+    <Button type="button" variant="surface" size={size} disabled={disabled} onClick={() => onImport?.()}>
       <Icon icon={Upload} size="sm" />
       Importar
     </Button>
   );
 }
+
+(TableExport as ToolbarActionComponent).toolbarSecondary = true;
+(TableImport as ToolbarActionComponent).toolbarSecondary = true;
 
 type TableDataBarProps = {
   onExport?: (format: TableExportFormat) => void;
@@ -259,11 +276,16 @@ function TableDataBar({
   importDisabled,
   className,
 }: TableDataBarProps & { className?: string }) {
+  const importNode =
+    showImport && onImport ? <TableImport onImport={onImport} disabled={importDisabled} /> : null;
+  const exportNode = onExport ? <TableExport onExport={onExport} /> : null;
+  if (!importNode && !exportNode) return null;
+
   return (
-    <div className={`flex flex-wrap justify-end gap-sm ${className ?? ""}`}>
-      {showImport && onImport ? <TableImport onImport={onImport} disabled={importDisabled} /> : null}
-      {onExport ? <TableExport onExport={onExport} /> : null}
-    </div>
+    <ActionToolbarLayout className={`justify-stretch min-[768px]:justify-end ${className ?? ""}`}>
+      {importNode}
+      {exportNode}
+    </ActionToolbarLayout>
   );
 }
 

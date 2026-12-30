@@ -17,6 +17,7 @@ import {
 } from "@/components/atendimentos/registrar-contato-sheet";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { PageHeader } from "@/components/layout/page-header";
+import { PageExportProvider, PageHeaderExportAction } from "@/components/layout/page-export-context";
 import { useToast } from "@/components/ui/toast";
 import { WorkspaceShell } from "@/components/layout/workspace-shell";
 import { canaisAtendimento, montarMotivoPendencia, type Atendimento } from "@/data/catalogo";
@@ -200,14 +201,16 @@ function AtendimentosPage() {
 
   return (
     <WorkspaceShell>
+      <PageExportProvider>
       {visaoGestao ? (
         <div className="flex min-h-0 min-w-0 w-full max-w-full flex-1 flex-col overflow-hidden bg-surface-card">
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
             <PageHeader
               icon={ClipboardList}
               title="Atendimentos"
-              description="Fila de cobrança: retornos, atribuição manual de RE e visão por condomínio ou negociador."
+              description="Filas de cobranças e retornos"
               className="bg-surface-card max-md:py-sm max-md:[&_h1]:leading-tight max-md:[&_p]:leading-snug"
+              actions={<PageHeaderExportAction />}
             />
             {conteudoFila}
           </div>
@@ -250,6 +253,7 @@ function AtendimentosPage() {
         confirmVariant="critical"
         onConfirm={confirmLeave}
       />
+      </PageExportProvider>
     </WorkspaceShell>
   );
 }

@@ -2,10 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import {
-  ImportacaoWizardSheet,
-  type ImportacaoWizardHandle,
-} from "@/components/importacao-wizard/importacao-wizard-sheet";
 import { EncaminhamentoJuridicoSheet } from "@/components/juridico/encaminhamento-juridico-sheet";
 import { PropostaNegociacaoSheet } from "@/components/negociacoes/proposta-negociacao-sheet";
 import { HistoricoUnidadeSheet } from "@/components/unidades/historico-unidade-sheet";
@@ -73,12 +69,10 @@ function FilaCobrancasOperacaoPanel({
   const atendimentos = useCadastrosAtendimentos();
   const { refetch, refetchDadosAtendimentoCondominio, sincronizarAposNegociacao } = useCadastrosStatus();
   const { visao, copy } = useVisaoAtendimentosOperacao();
-  const { permissoes, pode } = usePermissao();
-  const podeImportar = pode("importacoes", "criar");
+  const { permissoes } = usePermissao();
   const podePropostaFila = podeNovaPropostaNaFila(permissoes);
   const podeJuridicoFila = podeSolicitarJuridicoNaFila(permissoes);
   const podeEditarAtendimento = temPermissao(permissoes, "atendimentos", "editar");
-  const importacaoWizardRef = useRef<ImportacaoWizardHandle>(null);
   const atribuicoesKey = cadastros.atribuicoesCobranca
     .map((item) => `${item.id}:${item.encerradoEm ?? ""}:${item.atendenteId}`)
     .join("|");
@@ -562,14 +556,6 @@ function FilaCobrancasOperacaoPanel({
         onConfirm={() => void confirmarConcluirRetorno()}
       />
 
-      {podeImportar ? (
-        <ImportacaoWizardSheet
-          ref={importacaoWizardRef}
-          moduloInicial="debitos"
-          moduloTravado
-          onConcluida={() => void recarregar()}
-        />
-      ) : null}
     </div>
   );
 }

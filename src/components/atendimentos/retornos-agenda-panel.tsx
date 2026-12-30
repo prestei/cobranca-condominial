@@ -392,13 +392,14 @@ export function RetornosAgendaPanel() {
         />
       </FiltrosSection>
 
+      <div className="flex flex-wrap items-center justify-end gap-sm">
+        <TableExport onExport={(formato) => void aoExportar(formato)} />
+      </div>
+
       {carregando ? (
         <SkeletonTable rows={8} cols={6} label="Carregando agenda de retornos" />
       ) : total === 0 ? (
         <>
-          <div className="flex flex-wrap justify-end gap-sm">
-            <TableExport onExport={(formato) => void aoExportar(formato)} />
-          </div>
           <EmptyState
             icon={<Icon icon={CalendarClock} size="lg" className="text-on-surface-variant" />}
             title="Nenhum retorno encontrado"
@@ -412,7 +413,7 @@ export function RetornosAgendaPanel() {
       ) : (
         <>
           <ResponsiveTable
-            onExport={(formato) => void aoExportar(formato)}
+            showExport={false}
             desktop={
               <Table aria-label="Agenda de retornos" showExport={false}>
                 <TableHeader>

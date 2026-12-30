@@ -6,6 +6,7 @@ import {
   ClipboardList,
   DoorOpen,
   FileBarChart,
+  FileText,
   FileUp,
   Handshake,
   LayoutDashboard,
@@ -41,6 +42,7 @@ const ICONE_MODULO: Record<ModuloPermissao, LucideIcon> = {
   disparos_whatsapp: WhatsAppIcon,
   usuarios: UserRound,
   cargos: Shield,
+  minutas: FileText,
   auditoria: ScrollText,
 };
 

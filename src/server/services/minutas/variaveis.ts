@@ -1,6 +1,6 @@
 import {
+  debitoEhParcelaAcordoInadimplida,
   formatarData,
-  grupoDebito,
   type Cadastros,
   type Condominio,
   type Debito,
@@ -555,15 +555,7 @@ function debitosVinculadosProposta(proposta: PropostaNegociacao, cadastros: Cada
   return cadastros.debitos.filter((item) => ids.has(item.id));
 }
 
-/** Parcela de acordo inadimplida (linha «Acordo» na composição), sem juros/multas/honorários do mesmo grupo. */
-export function debitoEhParcelaAcordoInadimplida(debito: Debito): boolean {
-  const desc = (debito.descricao ?? "").trim().toLocaleLowerCase("pt-BR");
-  if (!desc) return false;
-  if (/\b(juros|multas?|atualiz|honorár|honorar|correção|correcao|taxa de cobrança)\b/.test(desc)) {
-    return false;
-  }
-  return grupoDebito(debito.descricao ?? "") === "Acordo" && /\bacordo\b/.test(desc);
-}
+export { debitoEhParcelaAcordoInadimplida } from "@/data/catalogo";
 
 function competenciasUnicasOrdenadas(debitos: Debito[]): string[] {
   const conjunto = new Set<string>();

@@ -348,7 +348,7 @@ function processarInteriorParagrafoTrechoParcelasAcordo(interior: string, trecho
   if (/parcelas de acordo inadimplidas/i.test(textoParagrafo)) return interior;
 
   const novoTexto = textoParagrafo.replace(
-    /(referente às taxas condominiais dos meses de[^,]+)(,\s*acrescidas)/i,
+    /(referente às taxas condominiais(?:\s+referentes)? aos meses de[^,]+)(,\s*acrescidas)/i,
     `$1${marcador}$2`,
   );
   if (novoTexto === textoParagrafo) return interior;

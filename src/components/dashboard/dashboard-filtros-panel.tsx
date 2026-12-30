@@ -169,7 +169,6 @@ export function DashboardFiltrosPanel({ userId, aplicados, onAplicar, onRestaura
         searchValue={busca}
         onSearchChange={setBusca}
         searchPlaceholder="RE, condomínio, unidade, proprietário…"
-        defaultMobile="grid"
         fields={[
           {
             id: "periodo",

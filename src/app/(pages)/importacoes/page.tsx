@@ -21,7 +21,6 @@ import { PageContent, PageHeader } from "@/components/layout/page-header";
 import {
   Sheet,
   SheetBody,
-  SheetClose,
   SheetContent,
   SheetDescription,
   SheetFooter,
@@ -972,7 +971,6 @@ function ImportacoesPage() {
         icon={FileUp}
         title="Importações"
         description="Envie planilhas, confira a prévia e grave."
-        descriptionClassName="text-label-md font-normal normal-case tracking-normal"
         className="max-md:py-sm max-md:[&_h1]:leading-tight max-md:[&_p]:leading-snug"
         actions={
           podeIniciarImportacao ? (
@@ -1021,7 +1019,6 @@ function ImportacoesPage() {
             searchPlaceholder="Buscar importação..."
             onApply={handleApply}
             onClear={handleClear}
-            defaultMobile="grid"
             fields={[
               {
                 id: "tipo",
@@ -1070,7 +1067,7 @@ function ImportacoesPage() {
         >
           <SheetForm id={wizardFormId} onSubmit={handleFormSubmit}>
             <SheetHeader className="items-center">
-              <div className="min-w-0 flex-1 pr-sm">
+              <div className="w-full min-w-0">
                 <SheetTitle id={`${formId}-title`} className="sr-only">
                   {configModulo.tituloSheet}
                 </SheetTitle>
@@ -1079,7 +1076,6 @@ function ImportacoesPage() {
                 </SheetDescription>
                 <FormSteps steps={etapas} current={step} />
               </div>
-              <SheetClose />
             </SheetHeader>
             <div className="relative flex min-h-0 flex-1 flex-col">
               <SheetBody aria-busy={processando || undefined}>

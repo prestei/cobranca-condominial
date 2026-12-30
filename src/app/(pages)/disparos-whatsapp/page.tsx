@@ -722,6 +722,58 @@ function normalizarMensagensConfigPainel(config: PainelDisparo["config"]): Recor
   return mapa;
 }
 
+type DisparoWhatsappHeaderActionsProps = {
+  podeEditar: boolean;
+  sincronizandoCandidatos: boolean;
+  atualizandoResumoFila: boolean;
+  refreshFilaAnimado: boolean;
+  onSincronizar: () => void;
+  config: Parameters<typeof ConfigDisparoWhatsappBotaoSheet>[0]["config"];
+  salvandoConfig: boolean;
+  onSalvarConfig: (form: ConfigDisparoWhatsappForm) => void | Promise<void>;
+  onConexaoAlterada: () => void;
+};
+
+/** Toolbar única no mobile: ícone de atualizar compacto + botões com rótulo curto na mesma linha. */
+function DisparoWhatsappHeaderActions({
+  podeEditar,
+  sincronizandoCandidatos,
+  atualizandoResumoFila,
+  refreshFilaAnimado,
+  onSincronizar,
+  config,
+  salvandoConfig,
+  onSalvarConfig,
+  onConexaoAlterada,
+}: DisparoWhatsappHeaderActionsProps) {
+  return (
+    <div className="flex w-full min-w-0 flex-nowrap items-stretch gap-sm min-[768px]:w-auto min-[768px]:items-center">
+      <ConfigDisparoWhatsappBotaoSheet
+        podeEditar={podeEditar}
+        config={config}
+        salvando={salvandoConfig}
+        onSalvar={onSalvarConfig}
+        onConexaoAlterada={onConexaoAlterada}
+      />
+      {podeEditar ?
+        <Button
+          type="button"
+          variant="ghost"
+          size="md"
+          className="shrink-0 !w-auto !px-sm"
+          aria-label="Atualizar candidatos"
+          title="Atualizar candidatos"
+          onClick={onSincronizar}
+          disabled={sincronizandoCandidatos || atualizandoResumoFila}
+          aria-busy={refreshFilaAnimado}
+        >
+          <RefreshCw className={`size-4 ${refreshFilaAnimado ? "animate-spin" : ""}`} aria-hidden />
+        </Button>
+      : null}
+    </div>
+  );
+}
+
 export default function DisparosWhatsappPage() {
   const { toast, dismiss } = useToast();
   const { user } = useAuth();
@@ -1512,7 +1564,7 @@ export default function DisparosWhatsappPage() {
       <WorkspaceShell>
         <PageHeader
           title="Disparo de cobrança"
-          description="Revise os destinos elegíveis (prazo de inadimplência do condomínio) antes do envio pelo template Meta."
+          description="Dispare régua de cobrança para unidades inadeimplentes"
           icon={WhatsAppIcon}
           actions={
             <div className="flex flex-wrap items-center gap-sm" aria-hidden="true">
@@ -1561,38 +1613,22 @@ export default function DisparosWhatsappPage() {
     <WorkspaceShell>
       <PageHeader
         title="Disparo de cobrança"
-        description="Revise os destinos elegíveis (prazo de inadimplência do condomínio) antes do envio pelo template Meta."
+        description="Dispare régua de cobrança para unidades inadeimplentes"
         icon={WhatsAppIcon}
         actions={
-          <div className="flex flex-wrap items-center gap-sm">
-            {podeEditar ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="md"
-                className="!px-sm"
-                aria-label="Atualizar candidatos"
-                title="Atualizar candidatos"
-                onClick={() => void sincronizar()}
-                disabled={sincronizandoCandidatos || atualizandoResumoFila}
-                aria-busy={refreshFilaAnimado}
-              >
-                <RefreshCw
-                  className={`size-4 ${refreshFilaAnimado ? "animate-spin" : ""}`}
-                  aria-hidden
-                />
-              </Button>
-            ) : null}
-            <ConfigDisparoWhatsappBotaoSheet
-              podeEditar={podeEditar}
-              config={configSheetDisparo}
-              salvando={acao === "config"}
-              onSalvar={salvarConfig}
-              onConexaoAlterada={() => {
-                void carregar();
-              }}
-            />
-          </div>
+          <DisparoWhatsappHeaderActions
+            podeEditar={podeEditar}
+            sincronizandoCandidatos={sincronizandoCandidatos}
+            atualizandoResumoFila={atualizandoResumoFila}
+            refreshFilaAnimado={refreshFilaAnimado}
+            onSincronizar={() => void sincronizar()}
+            config={configSheetDisparo}
+            salvandoConfig={acao === "config"}
+            onSalvarConfig={salvarConfig}
+            onConexaoAlterada={() => {
+              void carregar();
+            }}
+          />
         }
       />
       <PageContent className="flex flex-col gap-lg">
@@ -1625,55 +1661,57 @@ export default function DisparosWhatsappPage() {
             <span>{mensagemAtualizacaoFila}</span>
           </div>
         ) : null}
-        <div className="flex flex-wrap items-center justify-between gap-md rounded-xl border border-border-subtle bg-surface-subtle px-md py-sm">
-          <div className="flex flex-wrap items-center gap-sm">
-            {podeEditar && totalUnidadesCondominioPagina > 0 ? (
+        {totalItensFila > 0 ? (
+          <div className="flex flex-wrap items-center justify-between gap-md rounded-xl border border-border-subtle bg-surface-subtle px-md py-sm">
+            <div className="flex flex-wrap items-center gap-sm">
+              {podeEditar && totalUnidadesCondominioPagina > 0 ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => void alternarInclusaoTodos()}
+                  disabled={pacoteDisparoRodando || acao === "incluir-massa"}
+                >
+                  {selecionadosCondominioPagina > 0 ? (
+                    <>
+                      <ListX className="size-4" aria-hidden />
+                      Desmarcar tudo
+                    </>
+                  ) : (
+                    <>
+                      <ListChecks className="size-4" aria-hidden />
+                      Selecionar tudo
+                    </>
+                  )}
+                </Button>
+              ) : null}
+              {painel?.lote ? (
+                <Badge
+                  variant={variantBadgeStatusLoteDisparoWhatsapp(painel.lote.status)}
+                  className="gap-1"
+                >
+                  {painel.lote.status === "em_revisao" ? <Icon icon={Info} size="sm" /> : null}
+                  {rotuloStatusLoteDisparoWhatsapp(painel.lote.status)}
+                </Badge>
+              ) : null}
+            </div>
+            {podeEditar ? (
               <Button
                 type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => void alternarInclusaoTodos()}
-                disabled={pacoteDisparoRodando || acao === "incluir-massa"}
+                onClick={() => setConfirmarEnvio(true)}
+                disabled={selecionadosCondominioPagina === 0 || bloqueioBotaoEnviar}
+                aria-busy={acao === "enviar"}
               >
-                {selecionadosCondominioPagina > 0 ? (
-                  <>
-                    <ListX className="size-4" aria-hidden />
-                    Desmarcar tudo
-                  </>
+                {acao === "enviar" ? (
+                  <Loader2 className="size-4 animate-spin" aria-hidden />
                 ) : (
-                  <>
-                    <ListChecks className="size-4" aria-hidden />
-                    Selecionar tudo
-                  </>
+                  <Send className="size-4" aria-hidden />
                 )}
+                {acao === "enviar" ? "Enviando…" : "Enviar selecionados"}
               </Button>
             ) : null}
-            {painel?.lote ? (
-              <Badge
-                variant={variantBadgeStatusLoteDisparoWhatsapp(painel.lote.status)}
-                className="gap-1"
-              >
-                {painel.lote.status === "em_revisao" ? <Icon icon={Info} size="sm" /> : null}
-                {rotuloStatusLoteDisparoWhatsapp(painel.lote.status)}
-              </Badge>
-            ) : null}
           </div>
-          {podeEditar ? (
-            <Button
-              type="button"
-              onClick={() => setConfirmarEnvio(true)}
-              disabled={selecionadosCondominioPagina === 0 || bloqueioBotaoEnviar}
-              aria-busy={acao === "enviar"}
-            >
-              {acao === "enviar" ? (
-                <Loader2 className="size-4 animate-spin" aria-hidden />
-              ) : (
-                <Send className="size-4" aria-hidden />
-              )}
-              {acao === "enviar" ? "Enviando…" : "Enviar selecionados"}
-            </Button>
-          ) : null}
-        </div>
+        ) : null}
 
         {totalItensFila === 0 ? (
           emptyState

@@ -54,6 +54,7 @@ import { TableMobileCompactCard } from "@/components/ui/table-mobile-compact-car
 import {
   formatarMoeda,
   nomeCondominio,
+  nomeCondominioSemPrefixoRotulo,
   nomeResponsavel,
   type Debito,
   type Cadastros,
@@ -720,6 +721,7 @@ type ListaProps = {
   /** `desktop` usa tabela; `mobile` usa cards. */
   variante: "desktop" | "mobile";
   descricaoPrazoCondominio?: (condominioId: number) => string | undefined;
+  descricaoPrazoCondominioResumida?: (condominioId: number) => string | undefined;
   edicaoInline?: EdicaoInlineRelatorioConfig;
   excluirDebito?: ExcluirDebitoRelatorioConfig;
 };
@@ -732,6 +734,7 @@ function PainelCondominio({
   dataBase,
   variante,
   descricaoPrazoCondominio,
+  descricaoPrazoCondominioResumida,
   excluirDebito,
 }: {
   condominio: GrupoCondominioInadimplencia;
@@ -741,6 +744,7 @@ function PainelCondominio({
   dataBase: string;
   variante: "desktop" | "mobile";
   descricaoPrazoCondominio?: (condominioId: number) => string | undefined;
+  descricaoPrazoCondominioResumida?: (condominioId: number) => string | undefined;
   excluirDebito?: ExcluirDebitoRelatorioConfig;
 }) {
   const painelId = useId();
@@ -769,6 +773,8 @@ function PainelCondominio({
   );
 
   const linhaPrazo = descricaoPrazoCondominio?.(condominio.condominioId);
+  const linhaPrazoResumida = descricaoPrazoCondominioResumida?.(condominio.condominioId) ?? linhaPrazo;
+  const nomeCondominioMobile = nomeCondominioSemPrefixoRotulo(condominio.nome);
   const rotuloTotalUnidades =
     qtdUnidades === 1 ? "1 unidade" : `${qtdUnidades} unidades`;
 
@@ -787,13 +793,30 @@ function PainelCondominio({
               <Icon icon={BarChart3} size="sm" />
             </span>
             <span className="min-w-0">
-              <span className="block truncate text-body-lg font-semibold text-primary">{condominio.nome}</span>
-              <span className="mt-xs flex flex-wrap items-center gap-x-xs gap-y-0 text-body-sm font-normal text-on-surface-variant">
-                <span className="inline-flex items-center gap-xs">
+              <span
+                className="block truncate text-body-lg font-semibold text-primary min-[768px]:hidden"
+                title={condominio.nome}
+              >
+                {nomeCondominioMobile}
+              </span>
+              <span className="hidden truncate text-body-lg font-semibold text-primary min-[768px]:block">
+                {condominio.nome}
+              </span>
+              <span className="mt-xs text-body-sm font-normal text-on-surface-variant">
+                <span className="inline-flex min-w-0 items-center gap-x-xs min-[768px]:hidden">
                   <Icon icon={MapPin} size="sm" className="shrink-0" aria-hidden />
-                  Unidades e lançamentos por período
+                  <span>
+                    Lançamentos por período
+                    {linhaPrazoResumida ? ` · ${linhaPrazoResumida}` : ""}
+                  </span>
                 </span>
-                {linhaPrazo ? <span>· {linhaPrazo}</span> : null}
+                <span className="hidden flex-wrap items-center gap-x-xs min-[768px]:inline-flex">
+                  <span className="inline-flex items-center gap-xs">
+                    <Icon icon={MapPin} size="sm" className="shrink-0" aria-hidden />
+                    Unidades e lançamentos por período
+                  </span>
+                  {linhaPrazo ? <span>· {linhaPrazo}</span> : null}
+                </span>
               </span>
             </span>
           </span>
@@ -864,6 +887,7 @@ export function InadimplenciaPorCondominioLista({
   dataBase,
   variante,
   descricaoPrazoCondominio,
+  descricaoPrazoCondominioResumida,
   edicaoInline,
   excluirDebito,
 }: ListaProps) {
@@ -913,6 +937,7 @@ export function InadimplenciaPorCondominioLista({
             dataBase={dataBase}
             variante={variante}
             descricaoPrazoCondominio={descricaoPrazoCondominio}
+            descricaoPrazoCondominioResumida={descricaoPrazoCondominioResumida}
             excluirDebito={excluirDebito}
           />
         ))}

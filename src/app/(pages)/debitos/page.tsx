@@ -78,7 +78,7 @@ import {
   SheetHeaderText,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { ResponsiveTable, TableDataBar, type TableAction, type TableExportFormat } from "@/components/ui/table";
+import { ResponsiveTable, TableExport, TableImport, type TableAction, type TableExportFormat } from "@/components/ui/table";
 import { useToast } from "@/components/ui/toast";
 import { WorkspaceShell } from "@/components/layout/workspace-shell";
 import {
@@ -116,6 +116,7 @@ import { DelinquencyTrackingBadge } from "@/components/debitos/delinquency-track
 import {
   computeDelinquencyTrackingForDebt,
   delinquencyTrackingDaysCaptionForCondominiumId,
+  delinquencyTrackingDaysCaptionShortForCondominiumId,
   resolveDelinquencyTrackingDays,
 } from "@/lib/inadimplencia/delinquency-tracking";
 import { useAuth } from "@/context/auth-context";
@@ -545,6 +546,8 @@ function DebitosPage() {
   );
   const descricaoPrazoCondominio = (condominioId: number) =>
     delinquencyTrackingDaysCaptionForCondominiumId(condominioId, cadastros);
+  const descricaoPrazoCondominioResumida = (condominioId: number) =>
+    delinquencyTrackingDaysCaptionShortForCondominiumId(condominioId, cadastros);
   const itensRecorteListagem = visibleComRe;
   const condominioFiltrado =
     appliedCondominioId !== "todos"
@@ -1369,6 +1372,7 @@ function DebitosPage() {
       dataBase={appliedDataBase}
       variante="desktop"
       descricaoPrazoCondominio={descricaoPrazoCondominio}
+      descricaoPrazoCondominioResumida={descricaoPrazoCondominioResumida}
       edicaoInline={edicaoInlineRelatorio}
       excluirDebito={excluirDebitoRelatorio}
     />
@@ -1382,6 +1386,7 @@ function DebitosPage() {
       dataBase={appliedDataBase}
       variante="mobile"
       descricaoPrazoCondominio={descricaoPrazoCondominio}
+      descricaoPrazoCondominioResumida={descricaoPrazoCondominioResumida}
       edicaoInline={edicaoInlineRelatorio}
       excluirDebito={excluirDebitoRelatorio}
     />
@@ -1392,14 +1397,19 @@ function DebitosPage() {
       <PageHeader
         icon={Wallet}
         title="Inadimplência"
-        description="Débitos em aberto na data-base, com valor original, valor atualizado e o corte entre a fase amigável e o jurídico."
+        description="Débitos em aberto na data-base e fase de cobrança."
+        className="max-md:py-sm max-md:[&_h1]:leading-tight max-md:[&_p]:leading-snug"
         actions={
-          pode("debitos", "criar") ? (
-            <Button size="md" onClick={openCreate}>
-              <Icon icon={Plus} size="sm" />
-              Nova inadimplência
-            </Button>
-          ) : undefined
+          <>
+            {podeImportar ? <TableImport onImport={abrirImportacao} /> : null}
+            <TableExport onExport={aoExportar} />
+            {pode("debitos", "criar") ? (
+              <Button size="md" onClick={openCreate}>
+                <Icon icon={Plus} size="sm" />
+                Nova inadimplência
+              </Button>
+            ) : null}
+          </>
         }
       />
       {!paginaCarregando && condominioFiltrado ? (
@@ -1453,7 +1463,6 @@ function DebitosPage() {
             searchPlaceholder="Buscar débito, unidade, condomínio..."
             onApply={handleApply}
             onClear={handleClear}
-            defaultMobile="grid"
             fields={[
             {
               id: "periodo",
@@ -1531,15 +1540,7 @@ function DebitosPage() {
         </FiltrosSection>
 
         <section className="flex flex-col gap-md">
-          <div className="flex flex-col gap-1">
-            <TableDataBar
-              className="w-full shrink-0 justify-end py-0"
-              onExport={aoExportar}
-              onImport={abrirImportacao}
-              showImport={podeImportar}
-            />
-            <InadimplenciaRecorteSituacaoTabs className="min-w-0 w-full" />
-          </div>
+          <InadimplenciaRecorteSituacaoTabs className="min-w-0 w-full" />
 
           {recorteSituacao === "historico" && !unidadeHistoricoPainel ? (
             <p className="rounded-lg border border-border-subtle bg-surface-subtle px-md py-sm text-body-sm text-on-surface-variant">
@@ -1568,9 +1569,6 @@ function DebitosPage() {
               <ResponsiveTable
                 desktop={desktopTableCondominio}
                 mobile={mobileTableCondominio}
-                onExport={aoExportar}
-                onImport={abrirImportacao}
-                showImport={podeImportar}
                 showExport={false}
               />
             ) : usarRecortePorCondominio ? (

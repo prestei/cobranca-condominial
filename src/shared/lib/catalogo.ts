@@ -1032,9 +1032,43 @@ export function grupoDebito(descricao: string) {
     return "Cota ordinária";
   }
   if (texto.includes("taxa extra") || texto.includes("rateio extra") || texto.includes("limpeza de terreno")) return "Taxa extra";
-  if (texto.includes("acordo") || texto.includes("honorário") || texto.includes("honorario")) return "Acordo";
+  if (
+    texto.includes("acordo") ||
+    texto.includes("honorário") ||
+    texto.includes("honorario") ||
+    texto.includes("extrajudicial") ||
+    texto.includes("parcelamento") ||
+    texto.includes("confissão") ||
+    texto.includes("confissao") ||
+    texto.includes("renegoci")
+  ) {
+    return "Acordo";
+  }
   if (texto.includes("infra")) return "Multa por infração";
   return "Outros";
+}
+
+/** Juros, multas, atualização, honorários etc. — não são a linha principal da parcela de acordo. */
+export function debitoEhComplementoEncargoAcordo(descricao: string): boolean {
+  const desc = (descricao ?? "").trim().toLocaleLowerCase("pt-BR");
+  if (!desc) return true;
+  return /\b(juros|multas?|atualiza|honorár|honorar|correção|correcao|taxa de cobrança)\b/.test(desc);
+}
+
+/** Linha principal de parcela de acordo inadimplida na composição (relatório / minuta / disparo). */
+export function debitoEhParcelaAcordoInadimplida(debito: Pick<Debito, "descricao">): boolean {
+  const bruta = (debito.descricao ?? "").trim();
+  if (!bruta || debitoEhComplementoEncargoAcordo(bruta)) return false;
+  const norm = bruta.toLocaleLowerCase("pt-BR");
+  if (norm === "acordo" || /^acordo\b/.test(norm)) return true;
+  if (/\bparcela\b/.test(norm) && /\bacordo\b/.test(norm)) return true;
+  if (grupoDebito(bruta) === "Acordo") return true;
+  return false;
+}
+
+export function debitoEhTaxaCondominialDisparo(debito: Pick<Debito, "descricao">): boolean {
+  const grupo = grupoDebito(debito.descricao ?? "");
+  return grupo === "Cota ordinária" || grupo === "Taxa extra";
 }
 
 export function diasDeAtraso(vencimento: string, dataBase = hojeIso()) {
@@ -1075,6 +1109,17 @@ export function proximoNumero(ids: number[]) {
 export function nomeCondominio(id: number, cadastros?: Cadastros) {
   if (!cadastros) return "—";
   return cadastros.condominios.find((item) => item.id === id)?.nome ?? "—";
+}
+
+/** Nome sem o prefixo «Condomínio» / «CONDOMINIO:» — útil em cabeçalhos estreitos. */
+export function nomeCondominioSemPrefixoRotulo(nome: string): string {
+  const t = nome.trim();
+  if (!t) return t;
+  const aposRotulo = t.match(/^condom[ií]nio\s*:\s*(.+)$/i);
+  if (aposRotulo?.[1]?.trim()) return aposRotulo[1].trim();
+  const aposPalavra = t.match(/^condom[ií]nio\s+(?!21\b)(.+)$/i);
+  if (aposPalavra?.[1]?.trim()) return aposPalavra[1].trim();
+  return t;
 }
 
 export function nomeUsuario(id: number | string, cadastros?: Cadastros) {

@@ -113,15 +113,17 @@ export function ImportacaoArquivoCampo({
           <Icon icon={Upload} size="md" />
         </div>
         <div className="flex min-w-0 flex-col items-center gap-xs">
-          <p className="text-label-lg text-on-surface">
-            {arrastando ? "Solte o arquivo aqui" : "Arraste o arquivo aqui"}
+          <p className="text-label-lg text-on-surface max-md:text-body-md">
+            <span className="max-md:hidden">{arrastando ? "Solte o arquivo aqui" : "Arraste o arquivo aqui"}</span>
+            <span className="hidden max-md:inline">Escolher arquivo</span>
           </p>
-          <p className="text-body-sm text-on-surface-variant">ou escolha no computador</p>
+          <p className="text-body-sm text-on-surface-variant max-md:hidden">ou escolha no computador</p>
         </div>
         <Button
           type="button"
           variant="secondary"
           size="sm"
+          className="max-md:hidden"
           disabled={processando}
           onClick={(event) => {
             event.stopPropagation();

@@ -52,6 +52,23 @@ export function delinquencyTrackingDaysCaptionForCondominiumId(
   return delinquencyTrackingDaysCaption(condominium);
 }
 
+/** Legenda curta para cabeçalhos em telas estreitas (sem omitir dias nem indicar padrão). */
+export function delinquencyTrackingDaysCaptionShort(
+  condominium: Pick<Condominio, "delinquencyTrackingDays"> | null | undefined,
+): string {
+  const dias = resolveDelinquencyTrackingDays(condominium);
+  const personalizado = condominium?.delinquencyTrackingDays != null;
+  return personalizado ? `Prazo ${dias} dias` : `Prazo ${dias}d · padr.`;
+}
+
+export function delinquencyTrackingDaysCaptionShortForCondominiumId(
+  condominiumId: number,
+  catalog: Cadastros,
+): string {
+  const condominium = catalog.condominios.find((item) => item.id === condominiumId) ?? null;
+  return delinquencyTrackingDaysCaptionShort(condominium);
+}
+
 export function classifyDelinquencyTrackingStatus(elapsedDays: number, trackingDays: number): DelinquencyTrackingStatus {
   if (elapsedDays <= 0) return "no_arrears";
   if (elapsedDays > trackingDays) return "term_exceeded";

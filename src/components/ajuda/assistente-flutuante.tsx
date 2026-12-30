@@ -4,9 +4,7 @@ import { Send, Sparkles, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  createContext,
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -14,6 +12,10 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import {
+  AssistenteAjudaContext,
+  useAssistenteAjudaOpcional,
+} from "@/components/ajuda/assistente-ajuda-context";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
@@ -114,20 +116,6 @@ function AssistantMessageContent({
       )}
     </>
   );
-}
-
-type AssistenteAjudaContextValue = {
-  disponivel: boolean;
-  aberto: boolean;
-  setAberto: (aberto: boolean) => void;
-  toggleAssistente: () => void;
-};
-
-const AssistenteAjudaContext = createContext<AssistenteAjudaContextValue | null>(null);
-
-/** Abre/fecha o assistente (ex.: botão no header mobile). */
-export function useAssistenteAjudaOpcional() {
-  return useContext(AssistenteAjudaContext);
 }
 
 type AssistenteDialogProps = {

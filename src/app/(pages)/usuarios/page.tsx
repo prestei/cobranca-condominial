@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import type { FormEvent } from "react";
 import {
   Briefcase,
@@ -26,16 +26,10 @@ import { PAGE_SIZE, Pagination } from "@/components/ui/pagination";
 import { PageContent, PageHeader } from "@/components/layout/page-header";
 import { SkeletonListPage } from "@/components/ui/skeleton";
 import {
-  agruparColaboradoresPorCargo,
-  ColaboradoresPorCargoLista,
-} from "@/components/usuarios/colaboradores-por-cargo-lista";
-import {
   ColaboradoresSituacaoTabs,
   type ColaboradoresSituacaoId,
 } from "@/components/usuarios/colaboradores-situacao-tabs";
-import { ColaboradoresVisaoListagemTabs } from "@/components/usuarios/colaboradores-visao-listagem-tabs";
 import { inadimplenciaDebitoRowClassName, listGroupEmbeddedTableHeaderClassName } from "@/components/ui/list-group-accordion";
-import { Tabs, TabsContent } from "@/components/ui/tabs";
 import {
   Sheet,
   SheetBody,
@@ -64,7 +58,7 @@ import {
   TableMobileEmpty,
   TableMobileList,
   TableRow,
-  TableDataBar,
+  TableExport,
   type TableExportFormat,
   type TableSortDirection,
 } from "@/components/ui/table";
@@ -83,7 +77,6 @@ import { idsCondominiosDoAdvogadoNoCadastro } from "@/lib/usuarios/users-helpers
 import { garantirUsuariosPersistidosNoServidor } from "@/lib/usuarios/users-helpers";
 
 type SortKey = "nome" | "codigoRe" | "email" | "telefone" | "cargo" | "ativo";
-type VisaoListagem = "cargo" | "geral";
 
 const colunasExportacao = [
   "Nome",
@@ -158,7 +151,6 @@ export default function UsuariosPage() {
   const [sortKey, setSortKey] = useState<SortKey>("nome");
   const [sortDirection, setSortDirection] = useState<Exclude<TableSortDirection, "none">>("asc");
   const [page, setPage] = useState(1);
-  const [visao, setVisao] = useState<VisaoListagem>("cargo");
   const [sheetOpen, setSheetOpen] = useState(false);
   const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Usuario | null>(null);
@@ -249,10 +241,6 @@ export default function UsuariosPage() {
   const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
   const pageRows = visible.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
-  const gruposCargo = useMemo(
-    () => agruparColaboradoresPorCargo(visible, cadastros, nomeCargo),
-    [visible, cadastros],
-  );
 
   function directionFor(key: SortKey): TableSortDirection {
     return sortKey === key ? sortDirection : "none";
@@ -293,14 +281,6 @@ export default function UsuariosPage() {
     setSituacao(value);
     setAppliedSituacao(value);
     setPage(1);
-  }
-
-  function aoImportar() {
-    toast({
-      variant: "info",
-      title: "Importar",
-      description: "Importação em lote de colaboradores ainda não está disponível.",
-    });
   }
 
   function linhasExportacao() {
@@ -585,7 +565,6 @@ export default function UsuariosPage() {
       aria-label="Colaboradores"
       showExport={false}
       fitContainer
-      containerClassName="border-0 shadow-none rounded-none"
     >
       <colgroup>
         <col className="min-w-[12rem] w-[26%]" />
@@ -726,12 +705,15 @@ export default function UsuariosPage() {
         description="Colaboradores, cargos e acesso ao sistema."
         className="max-md:py-sm max-md:[&_h1]:leading-tight max-md:[&_p]:leading-snug"
         actions={
-          pode("usuarios", "criar") ? (
-            <Button size="md" onClick={openCreate}>
-              <Icon icon={Plus} size="sm" />
-              Novo
-            </Button>
-          ) : undefined
+          <>
+            <TableExport onExport={aoExportar} />
+            {pode("usuarios", "criar") ? (
+              <Button size="md" onClick={openCreate}>
+                <Icon icon={Plus} size="sm" />
+                Novo
+              </Button>
+            ) : null}
+          </>
         }
       />
       <PageContent className="max-md:gap-md max-md:py-md">
@@ -766,79 +748,24 @@ export default function UsuariosPage() {
           />
         </FiltrosSection>
 
-        <Tabs
-          value={visao}
-          onValueChange={(value) => {
-            setVisao(value as VisaoListagem);
-            setPage(1);
-          }}
-          defaultValue="cargo"
-          className="flex flex-col gap-md"
-        >
-          <div className="flex flex-col gap-sm border-b border-border-subtle min-[768px]:flex-row min-[768px]:items-end min-[768px]:justify-between">
-            <ColaboradoresVisaoListagemTabs
-              className="min-w-0 w-full flex-1"
-              value={visao}
-              onValueChange={(next) => {
-                setVisao(next);
-                setPage(1);
-              }}
-            />
-            <TableDataBar
-              className="w-full shrink-0 justify-end pb-sm min-[768px]:w-auto"
-              onExport={aoExportar}
-              onImport={aoImportar}
-              showImport
-            />
-          </div>
-
+        <div className="flex flex-col gap-md">
           <ColaboradoresSituacaoTabs value={appliedSituacao} onValueChange={handleTabSituacao} />
 
-          <TabsContent value="cargo" className="flex flex-col gap-md !bg-transparent !p-0">
-            <ResponsiveTable
-              desktop={
-                <ColaboradoresPorCargoLista
-                  grupos={gruposCargo}
-                  emptyState={emptyState}
-                  variante="desktop"
-                  rotuloRe={rotuloReListagem}
-                  renderSituacao={(item) => <SituacaoColaboradorBadge ativo={item.ativo !== false} />}
-                  acoes={acoes}
-                />
-              }
-              mobile={
-                <ColaboradoresPorCargoLista
-                  grupos={gruposCargo}
-                  emptyState={emptyState}
-                  variante="mobile"
-                  rotuloRe={rotuloReListagem}
-                  renderSituacao={(item) => <SituacaoColaboradorBadge ativo={item.ativo !== false} />}
-                  acoes={acoes}
-                />
-              }
-              showExport={false}
+          <ResponsiveTable
+            className="min-w-0"
+            desktop={desktopTable}
+            mobile={mobileTable}
+            showExport={false}
+          />
+          {visible.length > 0 ? (
+            <Pagination
+              page={currentPage}
+              total={visible.length}
+              onPageChange={setPage}
+              itemLabel="colaboradores"
             />
-          </TabsContent>
-
-          <TabsContent value="geral" className="flex flex-col gap-md !bg-transparent !p-0">
-            <section className="overflow-hidden rounded-lg border border-border-subtle bg-surface-card shadow-card">
-              <ResponsiveTable
-                className="min-w-0"
-                desktop={desktopTable}
-                mobile={mobileTable}
-                showExport={false}
-              />
-            </section>
-            {visible.length > 0 ? (
-              <Pagination
-                page={currentPage}
-                total={visible.length}
-                onPageChange={setPage}
-                itemLabel="colaboradores"
-              />
-            ) : null}
-          </TabsContent>
-        </Tabs>
+          ) : null}
+        </div>
         </>
         )}
       </PageContent>
@@ -862,7 +789,7 @@ export default function UsuariosPage() {
                     {editingId === null ? "Novo colaborador" : "Editar colaborador"}
                   </SheetTitle>
                   <SheetDescription id={`${formId}-desc`}>
-                    Altere dados do colaborador. Todo colaborador recebe código RE (login) no cadastro.
+                    Crie um novo colaborador ou edite os dados do cadastro.
                   </SheetDescription>
                 </SheetHeaderText>
               </SheetHeaderLead>

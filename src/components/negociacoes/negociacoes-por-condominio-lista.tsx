@@ -5,10 +5,14 @@ import { Building2, ChevronDown } from "lucide-react";
 import { Icon } from "@/components/ui/icon";
 import {
   listGroupAccordionChevronClassName,
-  listGroupAccordionPanelClassName,
-  listGroupAccordionPanelFooterClassName,
   listGroupAccordionToggleClassName,
 } from "@/components/ui/list-group-accordion";
+import {
+  negociacoesPropostasGradeClassName,
+  negociacoesPropostasGradeWrapClassName,
+  negociacoesPropostasPainelClassName,
+  negociacoesPropostasPainelFooterClassName,
+} from "@/components/negociacoes/negociacoes-propostas-layout";
 
 const negociacoesGrupoToggleClassName = `${listGroupAccordionToggleClassName} !py-sm`;
 import { PAGE_SIZE, Pagination, paginacaoUmCondominio } from "@/components/ui/pagination";
@@ -64,7 +68,7 @@ function GradePropostas({
   onEncaminharJuridico?: (proposta: PropostaNegociacao) => void;
 }) {
   return (
-    <div className="grid gap-md min-[768px]:grid-cols-2 min-[1280px]:grid-cols-3">
+    <div className={negociacoesPropostasGradeClassName}>
       {itens.map((item) => (
         <PropostaNegociacaoCard
           key={item.id}
@@ -159,9 +163,9 @@ function PainelCondominio({
           id={painelId}
           role="region"
           aria-label={`Propostas de ${grupo.nome}`}
-          className={listGroupAccordionPanelClassName}
+          className={negociacoesPropostasPainelClassName}
         >
-          <div className="px-md pt-md md:px-md md:pt-md">
+          <div className={negociacoesPropostasGradeWrapClassName}>
             <GradePropostas
               itens={pageItens}
               cadastros={cadastros}
@@ -171,7 +175,7 @@ function PainelCondominio({
             />
           </div>
           {total > PAGE_SIZE ? (
-            <div className={`mt-md border-t border-border-subtle pt-md ${listGroupAccordionPanelFooterClassName}`}>
+            <div className={negociacoesPropostasPainelFooterClassName}>
               <Pagination page={currentPage} pageSize={PAGE_SIZE} total={total} onPageChange={setPage} />
             </div>
           ) : null}

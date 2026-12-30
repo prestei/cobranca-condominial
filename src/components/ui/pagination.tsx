@@ -135,10 +135,10 @@ export function Pagination({
   return (
     <nav
       aria-label="Paginação"
-      className="flex flex-col items-end gap-sm min-[768px]:flex-row min-[768px]:items-center min-[768px]:justify-between"
+      className="flex w-full min-w-0 flex-row items-center justify-between gap-sm"
     >
-      <p className="text-body-sm text-on-surface-variant tabular-nums">{resumo}</p>
-      <div className="flex items-center gap-xs">
+      <p className="min-w-0 shrink text-body-sm text-on-surface-variant tabular-nums">{resumo}</p>
+      <div className="flex shrink-0 items-center gap-xs">
         <button
           type="button"
           className={itemClass(false)}

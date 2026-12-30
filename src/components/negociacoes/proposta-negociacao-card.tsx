@@ -112,7 +112,7 @@ export function PropostaNegociacaoCard({
   const advogadoRotulo = advogado === "—" ? "Sem advogado" : advogado;
 
   const cardSurface = [
-    "flex h-full min-h-[11.5rem] w-full flex-col rounded-xl border p-lg shadow-card transition-colors",
+    "flex h-full min-h-[11.5rem] w-full min-w-0 flex-col rounded-xl border p-lg shadow-card transition-colors",
     selecionada
       ? "border-primary-container bg-surface-card ring-2 ring-primary-container/35"
       : "border-border-subtle bg-surface-card hover:border-border-strong hover:shadow-popover",
@@ -123,19 +123,21 @@ export function PropostaNegociacaoCard({
       <button
         type="button"
         onClick={onClick}
-        className="flex min-h-0 flex-1 cursor-pointer flex-col gap-md text-left"
+        className="flex min-h-0 min-w-0 flex-1 cursor-pointer flex-col gap-md text-left"
       >
-      <div className="flex items-center justify-between gap-sm">
-        <Badge variant={variantStatus}>{rotuloStatus}</Badge>
+      <div className="flex min-w-0 flex-wrap items-center gap-sm">
+        <Badge variant={variantStatus} className="shrink-0">
+          {rotuloStatus}
+        </Badge>
         {rotuloEtapaPendente ? (
-          <Badge variant="secondary" className="max-w-[55%] truncate">
+          <Badge variant="secondary" className="min-w-0 max-w-full truncate">
             Pendente: {rotuloEtapaPendente}
           </Badge>
         ) : emAtraso ? (
-          <Badge variant="error">Em atraso</Badge>
-        ) : (
-          <span className="size-4 shrink-0" aria-hidden />
-        )}
+          <Badge variant="error" className="shrink-0">
+            Em atraso
+          </Badge>
+        ) : null}
       </div>
 
       <div className="flex flex-col gap-xs">

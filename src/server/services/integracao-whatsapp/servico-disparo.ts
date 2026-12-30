@@ -824,6 +824,7 @@ function candidatoDisparoFallbackUnidade(
       referenciaDebito: escolhido.referencia?.trim() ?? "",
       descricaoDebito: escolhido.descricao?.trim() ?? "",
       dataVencimento: escolhido.dataVencimento,
+      debitosAbertosUnidade: debitos,
     }),
   };
 }

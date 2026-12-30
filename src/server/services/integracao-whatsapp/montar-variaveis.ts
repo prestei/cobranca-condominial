@@ -1,4 +1,10 @@
-import { grupoDebito } from "@/data/catalogo";
+import {
+  debitoEhParcelaAcordoInadimplida,
+  debitoEhTaxaCondominialDisparo,
+  debitoEmAbertoOperacional,
+  grupoDebito,
+  type Debito,
+} from "@/data/catalogo";
 import { saudacaoHorarioDisparoWhatsapp } from "@/shared/constants/disparo-whatsapp-mensagem";
 
 export type VariaveisTemplateDisparo = Record<string, string>;
@@ -17,12 +23,28 @@ function mesAnoCompetenciaDisparo(referencia: string, dataVencimento: string) {
   return formatarMesAnoVencimento(dataVencimento);
 }
 
-function rotuloTipoLancamento(descricaoDebito: string) {
+function rotuloTipoLancamentoDebitoUnico(descricaoDebito: string) {
+  const bruta = descricaoDebito.trim();
+  if (bruta && debitoEhParcelaAcordoInadimplida({ descricao: bruta })) return "parcelas de acordo";
   const grupo = grupoDebito(descricaoDebito);
   if (grupo === "Acordo") return "parcelas de acordo";
   if (grupo === "Cota ordinária" || grupo === "Taxa extra") return "taxas condominiais";
-  const texto = descricaoDebito.trim();
-  return texto || "taxas condominiais";
+  return bruta || "taxas condominiais";
+}
+
+export function rotuloTipoLancamentoDisparoWhatsapp(
+  descricaoDebitoGatilho: string,
+  debitosAbertosUnidade?: Debito[],
+) {
+  const lista = debitosAbertosUnidade?.filter(debitoEmAbertoOperacional) ?? [];
+  if (lista.length > 0) {
+    const temParcela = lista.some(debitoEhParcelaAcordoInadimplida);
+    const temTaxa = lista.some(debitoEhTaxaCondominialDisparo);
+    if (temParcela && temTaxa) return "taxas condominiais e parcelas de acordo";
+    if (temParcela) return "parcelas de acordo";
+    if (temTaxa) return "taxas condominiais";
+  }
+  return rotuloTipoLancamentoDebitoUnico(descricaoDebitoGatilho);
 }
 
 export function montarVariaveisDisparo(params: {
@@ -33,6 +55,7 @@ export function montarVariaveisDisparo(params: {
   referenciaDebito: string;
   descricaoDebito: string;
   dataVencimento: string;
+  debitosAbertosUnidade?: Debito[];
 }): VariaveisTemplateDisparo {
   const primeiroNome = params.nomeTitular.trim().split(/\s+/)[0] ?? "";
   return {
@@ -44,7 +67,10 @@ export function montarVariaveisDisparo(params: {
     referencia_debito: params.referenciaDebito.trim(),
     descricao_debito: params.descricaoDebito.trim(),
     mes_ano_vencimento: mesAnoCompetenciaDisparo(params.referenciaDebito, params.dataVencimento),
-    tipo_lancamento: rotuloTipoLancamento(params.descricaoDebito),
+    tipo_lancamento: rotuloTipoLancamentoDisparoWhatsapp(
+      params.descricaoDebito,
+      params.debitosAbertosUnidade,
+    ),
   };
 }
 

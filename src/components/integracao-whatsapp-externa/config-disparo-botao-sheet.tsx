@@ -724,19 +724,30 @@ export function ConfigDisparoWhatsappBotaoSheet({
 
   return (
     <>
-      <Button
-        type="button"
-        variant="outline"
-        size="md"
-        onClick={() => setSheetCondominiosAberto(true)}
-      >
-        <Building2 className="size-4" />
-        Condomínios no disparo
-      </Button>
-      <Button type="button" variant="outline" size="md" onClick={() => setSheetConfigAberto(true)}>
-        <Settings className="size-4" />
-        Configuração
-      </Button>
+      <div className="flex min-w-0 flex-1 items-stretch gap-sm">
+        <Button
+          type="button"
+          variant="outline"
+          size="md"
+          className="min-w-0 flex-1 !w-auto px-sm min-[768px]:flex-none min-[768px]:px-7"
+          onClick={() => setSheetCondominiosAberto(true)}
+        >
+          <Building2 className="size-4 shrink-0" />
+          <span className="truncate min-[768px]:hidden">Condomínios</span>
+          <span className="truncate hidden min-[768px]:inline">Condomínios no disparo</span>
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="md"
+          className="min-w-0 flex-1 !w-auto px-sm min-[768px]:flex-none min-[768px]:px-7"
+          onClick={() => setSheetConfigAberto(true)}
+        >
+          <Settings className="size-4 shrink-0" />
+          <span className="truncate min-[768px]:hidden">Config.</span>
+          <span className="truncate hidden min-[768px]:inline">Configuração</span>
+        </Button>
+      </div>
 
       <Sheet open={sheetCondominiosAberto} onOpenChange={setSheetCondominiosAberto}>
         <SheetContent size="wide" aria-labelledby="condominios-disparo-whatsapp-titulo">
@@ -807,8 +818,8 @@ export function ConfigDisparoWhatsappBotaoSheet({
               event.preventDefault();
             }}
           >
-            <SheetHeader>
-              <SheetHeaderLead>
+            <SheetHeader className="relative max-md:flex-col max-md:items-stretch max-md:gap-sm">
+              <SheetHeaderLead className="order-1 min-w-0 flex-1 max-md:pr-12">
                 <SheetHeaderIcon>
                   <Icon icon={Settings} size="md" />
                 </SheetHeaderIcon>
@@ -819,23 +830,21 @@ export function ConfigDisparoWhatsappBotaoSheet({
                   </SheetDescription>
                 </SheetHeaderText>
               </SheetHeaderLead>
-              <div className="flex shrink-0 items-center gap-xs">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="!px-md"
-                  disabled={carregandoTemplatesMeta || contasWhatsappConfig.length === 0}
-                  onClick={() => void carregarTemplatesDaConta(true)}
-                >
-                  <RefreshCw
-                    className={`size-4 ${carregandoTemplatesMeta ? "animate-spin" : ""}`}
-                    aria-hidden
-                  />
-                  Atualizar
-                </Button>
-                <SheetClose />
-              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="order-3 w-full !px-md min-[768px]:order-2 min-[768px]:w-auto min-[768px]:shrink-0"
+                disabled={carregandoTemplatesMeta || contasWhatsappConfig.length === 0}
+                onClick={() => void carregarTemplatesDaConta(true)}
+              >
+                <RefreshCw
+                  className={`size-4 ${carregandoTemplatesMeta ? "animate-spin" : ""}`}
+                  aria-hidden
+                />
+                Atualizar
+              </Button>
+              <SheetClose className="order-2 absolute right-md top-md z-10 min-[768px]:static min-[768px]:order-3 min-[768px]:shrink-0" />
             </SheetHeader>
             <SheetBody className="flex flex-col gap-md">
               <Tabs value={aba} onValueChange={setAba} className="flex flex-col gap-md">
@@ -926,14 +935,14 @@ export function ConfigDisparoWhatsappBotaoSheet({
                         </div>
                       </div>
                     )}
-                    <div className="flex items-center justify-between gap-sm">
+                    <div className="flex flex-col gap-sm min-[768px]:flex-row min-[768px]:items-center min-[768px]:justify-between">
                       <label
                         htmlFor="disparo-whatsapp-mensagem"
                         className="text-label-lg text-primary-container"
                       >
                         Texto do template
                       </label>
-                      <div className="flex shrink-0 items-center gap-xs">
+                      <div className="flex flex-wrap items-center gap-xs min-[768px]:shrink-0">
                         <Button
                           type="button"
                           size="sm"

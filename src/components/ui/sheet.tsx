@@ -298,15 +298,20 @@ export function SheetFooter({ className, ...props }: HTMLAttributes<HTMLDivEleme
   );
 }
 
-type SheetCloseProps = ButtonHTMLAttributes<HTMLButtonElement>;
+type SheetCloseProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+  /** Não ocupa coluna no flex do header (ex.: etapas em largura total). Use `SheetHeader` com `relative`. */
+  overlay?: boolean;
+};
 
-export function SheetClose({ className, onClick, ...props }: SheetCloseProps) {
+export function SheetClose({ className, overlay = false, onClick, ...props }: SheetCloseProps) {
   const { onOpenChange } = useSheetContext();
 
   return (
     <button
       type="button"
-      className={`inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-md text-on-surface-variant transition-colors hover:bg-surface-subtle hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass ${className ?? ""}`}
+      className={`inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-md text-on-surface-variant transition-colors hover:bg-surface-subtle hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass ${
+        overlay ? "absolute right-md top-md z-10 min-[768px]:right-lg" : ""
+      } ${className ?? ""}`}
       aria-label="Fechar"
       onClick={(event) => {
         onClick?.(event);

@@ -6,7 +6,7 @@ import {
   CelulaInadimplenciaExpansivel,
 } from "@/components/atendimentos/celula-inadimplencia-expansivel";
 import { FilaInadimplenciaDebitosExpandido } from "@/components/atendimentos/fila-inadimplencia-debitos-expandido";
-import { Building2, CalendarClock, ChevronDown, HandCoins, Layers, ListOrdered, Tag, User } from "lucide-react";
+import { Building2, CalendarClock, ChevronDown, HandCoins, Layers, ListOrdered, User } from "lucide-react";
 import { AtalhosContatoAtendente } from "@/components/atendimentos/atalhos-contato-atendente";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -44,7 +44,12 @@ import {
   tableMobileListGutterClassName,
 } from "@/components/ui/table";
 import { TableMobileCompactCard } from "@/components/ui/table-mobile-compact-card";
-import { formatarData, nomeCondominio, type Cadastros } from "@/data/catalogo";
+import {
+  formatarData,
+  nomeCondominio,
+  nomeCondominioSemPrefixoRotulo,
+  type Cadastros,
+} from "@/data/catalogo";
 import type { CanalAtalhoContato } from "@/lib/contato-responsavel";
 import { FilaNegociacaoIndicador } from "@/components/atendimentos/fila-negociacao-indicador";
 import {
@@ -73,9 +78,22 @@ function rotuloUnidade(item: FilaCobrancaItem) {
   return rotuloIdentificacaoUnidade(item.identificacao, item.bloco, { separador: " - " });
 }
 
-function tituloCobrancaMobile(item: FilaCobrancaItem, modo: "condominio" | "atendente", cadastros: Cadastros) {
-  if (modo === "condominio") return rotuloUnidade(item);
-  return `${nomeCondominio(item.condominioId, cadastros)} - ${rotuloUnidade(item)}`;
+function rotuloUnidadeFilaMobile(item: FilaCobrancaItem) {
+  return `Unidade ${rotuloUnidade(item)}`;
+}
+
+function cabecalhoCobrancaMobile(
+  item: FilaCobrancaItem,
+  modo: "condominio" | "atendente",
+  cadastros: Cadastros,
+): { title: string; subtitle?: string } {
+  if (modo === "condominio") {
+    return { title: rotuloUnidadeFilaMobile(item) };
+  }
+  return {
+    title: nomeCondominioSemPrefixoRotulo(nomeCondominio(item.condominioId, cadastros)),
+    subtitle: rotuloUnidadeFilaMobile(item),
+  };
 }
 
 function CelulaProximoRetorno({ data }: { data: string | null }) {
@@ -467,28 +485,29 @@ function TabelaMobile({
           modo === "condominio" && visaoGeral
             ? { icon: User, label: "RE", children: item.codigoRe ?? "Sem responsável" }
             : {
-                icon: modo === "atendente" ? Building2 : CalendarClock,
-                label: modo === "atendente" ? "Condomínio" : "Último",
+                icon: CalendarClock,
+                label: "Último",
                 children: (
                   <span className="truncate">
-                    {modo === "atendente"
-                      ? nomeCondominio(item.condominioId, cadastros)
-                      : item.ultimoAtendimento
-                        ? formatarDataHoraUltimoAtendimentoFila(item.ultimoAtendimento) || "—"
-                        : "—"}
+                    {item.ultimoAtendimento
+                      ? formatarDataHoraUltimoAtendimentoFila(item.ultimoAtendimento) || "—"
+                      : "—"}
                   </span>
                 ),
               };
+
+        const cabecalho = cabecalhoCobrancaMobile(item, modo, cadastros);
 
         return (
           <TableMobileCompactCard
             key={item.unidadeId}
             id={`fila-unidade-${item.unidadeId}`}
-            className={
-              mostraContato
-                ? "border-brass/25 bg-gradient-to-b from-gold-subtle/70 to-surface-card"
-                : undefined
-            }
+            className={[
+              "!px-sm",
+              mostraContato ? "border-brass/25 bg-gradient-to-b from-gold-subtle/70 to-surface-card" : "",
+            ]
+              .filter(Boolean)
+              .join(" ")}
             lead={
               <span className="flex size-10 shrink-0 items-center justify-center">
                 <BotaoExpandirDebitosFila
@@ -498,7 +517,8 @@ function TabelaMobile({
                 />
               </span>
             }
-            title={tituloCobrancaMobile(item, modo, cadastros)}
+            title={cabecalho.title}
+            subtitle={cabecalho.subtitle}
             position={totalItens > 0 ? { index: index + 1 + pageOffset, total: totalItens } : undefined}
             trailing={
               acoesExtras.length > 0 ? (
@@ -522,22 +542,21 @@ function TabelaMobile({
                   </Badge>
                 ),
               },
-              {
-                icon: Tag,
-                label: "Negociação",
-                children: (
-                  <FilaNegociacaoIndicador
-                    negociacao={item.negociacao}
-                    className="max-w-full truncate text-[11px] font-normal"
-                  />
-                ),
-              },
-              colunaContexto,
-              {
-                icon: CalendarClock,
-                label: "Retorno",
-                children: <CelulaProximoRetorno data={item.proximoRetorno} />,
-              },
+              ...(modo === "condominio"
+                ? [colunaContexto]
+                : [
+                    {
+                      icon: CalendarClock,
+                      label: "Último",
+                      children: (
+                        <span className="max-w-full truncate text-[11px] font-normal text-on-surface">
+                          {item.ultimoAtendimento
+                            ? formatarDataHoraUltimoAtendimentoFila(item.ultimoAtendimento) || "—"
+                            : "Sem contato"}
+                        </span>
+                      ),
+                    },
+                  ]),
             ]}
           >
             {expandido ? (

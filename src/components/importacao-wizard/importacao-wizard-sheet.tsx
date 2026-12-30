@@ -21,7 +21,6 @@ import { FormField } from "@/components/ui/input";
 import {
   Sheet,
   SheetBody,
-  SheetClose,
   SheetContent,
   SheetDescription,
   SheetFooter,
@@ -649,7 +648,7 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
         >
           <SheetForm id={wizardFormId} onSubmit={handleFormSubmit}>
             <SheetHeader className="items-center">
-              <div className="min-w-0 flex-1 pr-sm">
+              <div className="w-full min-w-0">
                 <SheetTitle id={`${formId}-title`} className="sr-only">
                   {configModulo.tituloSheet}
                 </SheetTitle>
@@ -658,7 +657,6 @@ export const ImportacaoWizardSheet = forwardRef<ImportacaoWizardHandle, Props>(f
                 </SheetDescription>
                 <FormSteps steps={etapas} current={step} />
               </div>
-              <SheetClose />
             </SheetHeader>
             <div className="relative flex min-h-0 flex-1 flex-col">
               <SheetBody aria-busy={processando || undefined}>

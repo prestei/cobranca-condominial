@@ -112,12 +112,29 @@ export function TableMobileCompactCard({
     <TableMobileCard className={["pb-sm", className].filter(Boolean).join(" ")} {...props}>
       <TableMobileCardHeader>
         {leadNode}
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-start justify-between gap-x-sm gap-y-xs">
-            <TableMobileTitle className="min-w-0 flex-1 text-body-md font-semibold leading-snug">{title}</TableMobileTitle>
-            {position ? <TableMobilePositionBadge index={position.index} total={position.total} /> : null}
-          </div>
-          {subtitle ? <div className="mt-xs min-w-0 text-body-sm text-on-surface-variant">{subtitle}</div> : null}
+        <div className="flex min-w-0 flex-1 flex-col justify-center self-stretch">
+          {subtitle ? (
+            <>
+              <TableMobileTitle className="truncate text-body-md font-semibold leading-snug">{title}</TableMobileTitle>
+              <div className="mt-xs flex min-w-0 items-center justify-between gap-sm">
+                <p className="min-w-0 flex-1 truncate text-body-sm font-medium text-on-surface-variant">
+                  {subtitle}
+                </p>
+                {position ? (
+                  <TableMobilePositionBadge index={position.index} total={position.total} className="shrink-0" />
+                ) : null}
+              </div>
+            </>
+          ) : (
+            <div className="flex min-w-0 items-center justify-between gap-sm">
+              <TableMobileTitle className="min-w-0 flex-1 truncate text-body-md font-semibold leading-snug">
+                {title}
+              </TableMobileTitle>
+              {position ? (
+                <TableMobilePositionBadge index={position.index} total={position.total} className="shrink-0" />
+              ) : null}
+            </div>
+          )}
         </div>
         {trailing ?? <span className="size-8 shrink-0" aria-hidden="true" />}
       </TableMobileCardHeader>

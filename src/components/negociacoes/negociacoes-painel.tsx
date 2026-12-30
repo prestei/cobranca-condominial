@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Briefcase, CalendarX2, CircleCheck, Clock, Handshake, ListChecks, TriangleAlert, type LucideIcon } from "lucide-react";
+import { Briefcase, CalendarX2, CircleCheck, Clock, Handshake, ListChecks, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Icon } from "@/components/ui/icon";
@@ -15,6 +15,7 @@ import {
   type GrupoPropostasAtendente,
 } from "@/components/negociacoes/negociacoes-por-atendente-lista";
 import { NegociacoesVisaoListagemTabs } from "@/components/negociacoes/negociacoes-visao-listagem-tabs";
+import { PageMetric, PageMetrics } from "@/components/ui/page-metrics";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import {
   nomeCondominio,
@@ -35,6 +36,12 @@ type Metricas = {
   etapasPendentes: number;
 };
 
+const negociacoesStatusChipClassName =
+  "w-full min-w-0 justify-center !px-xs text-label-sm min-[768px]:w-auto min-[768px]:flex-none min-[768px]:!px-5 min-[768px]:text-body-sm";
+
+const negociacoesStatusChipsClassName =
+  "grid w-full min-w-0 grid-cols-3 gap-xs min-[768px]:flex min-[768px]:w-auto min-[768px]:flex-wrap min-[768px]:justify-end min-[768px]:gap-sm";
+
 type Props = {
   cadastros: Cadastros;
   metricas: Metricas;
@@ -50,40 +57,6 @@ type Props = {
   gruposCondominio: GrupoPropostasCondominio[];
   gruposAtendente: GrupoPropostasAtendente[];
 };
-
-function FaixaIndicador({
-  rotulo,
-  valor,
-  destaque,
-  icon,
-  iconClassName,
-}: {
-  rotulo: string;
-  valor: string;
-  destaque?: boolean;
-  icon: LucideIcon;
-  iconClassName: string;
-}) {
-  return (
-    <div
-      className={[
-        "flex min-w-[7.5rem] flex-1 items-center gap-sm rounded-lg px-md py-sm",
-        destaque ? "bg-error-container/15" : "bg-surface-subtle",
-      ].join(" ")}
-    >
-      <div
-        className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${iconClassName}`}
-        aria-hidden
-      >
-        <Icon icon={icon} size="sm" />
-      </div>
-      <div className="flex min-w-0 flex-col gap-xs">
-        <span className="text-metric tabular-nums text-on-surface">{valor}</span>
-        <span className="text-body-sm leading-snug text-on-surface-variant">{rotulo}</span>
-      </div>
-    </div>
-  );
-}
 
 export function NegociacoesPainel({
   cadastros,
@@ -153,19 +126,25 @@ export function NegociacoesPainel({
     <div className="flex flex-col gap-lg">
       <section className="overflow-hidden rounded-xl border border-border-subtle bg-gradient-to-br from-primary-fixed/35 via-surface-card to-surface-card shadow-card">
         <div className="flex flex-col gap-md p-lg min-[768px]:flex-row min-[768px]:items-center min-[768px]:justify-between">
-          <div className="flex items-center gap-md">
+          <div className="flex min-w-0 items-center gap-md">
             <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary-container/15 text-primary-container">
               <Icon icon={Handshake} size="lg" />
             </div>
-            <div>
-              <p className="text-label-sm uppercase tracking-wide text-on-surface-variant">Centro de negociações</p>
-              <h2 className="text-headline-sm text-on-surface">Propostas e acompanhamento de acordos</h2>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-label-sm uppercase tracking-wide text-on-surface-variant">
+                Centro de negociações
+              </p>
+              <h2 className="text-headline-sm text-on-surface">
+                <span className="block truncate min-[768px]:hidden">Propostas e acordos</span>
+                <span className="hidden min-[768px]:inline">Propostas e acompanhamento de acordos</span>
+              </h2>
             </div>
           </div>
-          <div className="flex flex-wrap gap-sm">
+          <div className={negociacoesStatusChipsClassName} role="group" aria-label="Filtrar por status">
             <Button
               type="button"
               size="sm"
+              className={negociacoesStatusChipClassName}
               variant={status === "pendentes" ? "primary" : "secondary"}
               onClick={() => selecionarChip("pendentes")}
             >
@@ -176,6 +155,7 @@ export function NegociacoesPainel({
                 key={item}
                 type="button"
                 size="sm"
+                className={negociacoesStatusChipClassName}
                 variant={status === item ? "primary" : "secondary"}
                 onClick={() => selecionarChip(item)}
               >
@@ -185,6 +165,7 @@ export function NegociacoesPainel({
             <Button
               type="button"
               size="sm"
+              className={negociacoesStatusChipClassName}
               variant={status === "quitadas" ? "primary" : "secondary"}
               onClick={() => selecionarChip("quitadas")}
             >
@@ -192,46 +173,47 @@ export function NegociacoesPainel({
             </Button>
           </div>
         </div>
-        <div className="flex flex-wrap gap-sm border-t border-border-subtle bg-surface-card/80 px-lg py-md">
-          <FaixaIndicador
-            rotulo="Propostas na carteira"
-            valor={metricValor(metricas.total)}
-            icon={Briefcase}
-            iconClassName="bg-primary-fixed/50 text-primary-container"
-          />
-          <FaixaIndicador
-            rotulo="Em análise"
-            valor={metricValor(metricas.emAnalise)}
-            icon={Clock}
-            iconClassName="bg-tertiary-fixed/40 text-tertiary-container"
-          />
-          <FaixaIndicador
-            rotulo="Acordos ativos"
-            valor={metricValor(metricas.aceitas)}
-            icon={CircleCheck}
-            iconClassName="bg-badge-success-subtle text-badge-success-emphasis"
-          />
-          <FaixaIndicador
-            rotulo="Parcelas vencidas"
-            valor={metricValor(metricas.parcelasVencidas)}
-            destaque
-            icon={CalendarX2}
-            iconClassName="bg-error-container/25 text-error"
-          />
-          <FaixaIndicador
-            rotulo="Risco de descumprimento"
-            valor={metricValor(metricas.acordosComDescumprimento)}
-            destaque
-            icon={TriangleAlert}
-            iconClassName="bg-error-container/25 text-error"
-          />
-          <FaixaIndicador
-            rotulo="Etapas pendentes"
-            valor={metricValor(metricas.etapasPendentes)}
-            destaque={metricas.etapasPendentes > 0}
-            icon={ListChecks}
-            iconClassName="bg-badge-secondary-subtle text-badge-secondary-emphasis"
-          />
+        <div className="border-t border-border-subtle bg-surface-card/80 px-lg py-md">
+          <PageMetrics aria-label="Indicadores de negociações" desktopCols={3}>
+            <PageMetric
+              rotulo="Propostas na carteira"
+              valor={metricValor(metricas.total)}
+              icon={Briefcase}
+              accent="primary"
+            />
+            <PageMetric
+              rotulo="Em análise"
+              valor={metricValor(metricas.emAnalise)}
+              icon={Clock}
+              accent="tertiary"
+            />
+            <PageMetric
+              rotulo="Acordos ativos"
+              valor={metricValor(metricas.aceitas)}
+              icon={CircleCheck}
+              iconClassName="bg-badge-success-subtle text-badge-success-emphasis"
+              iconToneClassName="text-badge-success-emphasis"
+            />
+            <PageMetric
+              rotulo="Parcelas vencidas"
+              valor={metricValor(metricas.parcelasVencidas)}
+              icon={CalendarX2}
+              accent="critical"
+            />
+            <PageMetric
+              rotulo="Risco de descumprimento"
+              valor={metricValor(metricas.acordosComDescumprimento)}
+              icon={TriangleAlert}
+              accent="critical"
+            />
+            <PageMetric
+              rotulo="Etapas pendentes"
+              valor={metricValor(metricas.etapasPendentes)}
+              icon={ListChecks}
+              iconClassName="bg-badge-secondary-subtle text-badge-secondary-emphasis"
+              iconToneClassName="text-badge-secondary-emphasis"
+            />
+          </PageMetrics>
         </div>
       </section>
 

@@ -37,6 +37,7 @@ import {
   TableMobileEmpty,
   TableMobileList,
   TableRow,
+  TableExport,
   type TableExportFormat,
   type TableSortDirection,
 } from "@/components/ui/table";
@@ -422,6 +423,7 @@ export default function AuditoriaPage() {
         title="Histórico de alterações"
         description="Quem alterou o quê no sistema e quando."
         className="max-md:py-sm max-md:[&_h1]:leading-tight max-md:[&_p]:leading-snug"
+        actions={<TableExport onExport={aoExportar} />}
       />
       <PageContent className="max-md:gap-md max-md:py-md">
         {erroCarregamento ? (
@@ -503,7 +505,7 @@ export default function AuditoriaPage() {
         </FiltrosSection>
 
         <section className="flex flex-col gap-md">
-          <ResponsiveTable desktop={desktopTable} mobile={mobileTable} onExport={aoExportar} />
+          <ResponsiveTable desktop={desktopTable} mobile={mobileTable} showExport={false} />
         </section>
         {visible.length > 0 ? <Pagination page={currentPage} total={visible.length} onPageChange={setPage} /> : null}
           </>
